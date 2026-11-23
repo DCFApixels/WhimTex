@@ -154,11 +154,8 @@ namespace DCFApixels.WhimTex
                     bool animated = program.UsesTime || window.Target.IsEffect && window.Target.Layer.UsesTime;
                     double now = EditorApplication.timeSinceStartup;
                     if (!dirty && !resize && (!animated || now < renderAt || renderedFrame == ShaderGraphClock.Frame)) return completed;
-                    var previous = RenderTexture.active;
-                    bool srgb = GL.sRGBWrite;
-                    try
+                    using (WhimTexProfiler.Measure("shadergraph.preview.render", window.document))
                     {
-                        using var profile = WhimTexProfiler.Measure("shadergraph.preview.render", window.document);
                         if (resize)
                         {
                             if (texture != null) ProfiledRenderTexture.ReleaseTemporary(texture);
@@ -169,22 +166,8 @@ namespace DCFApixels.WhimTex
                             (float)Mathf.Max(window.document.width, window.document.height) / size, applyTransform: false, applyFx: false,
                             transformFxCoordinates: host.IsEffect && !host.Layer.IsGroup)
                             .WithShaderGraphPreviewTime(ShaderGraphClock.Seconds);
-                        if (host.IsEffect) program.BindEffect(window.Graph, context, state.bindings, branchCurrent: true);
-                        else
-                        {
-                            program.Bind(window.Graph, context, state.bindings, branchCurrent: true);
-                            program.PrepareCoordinates(host.Layer, context);
-                        }
-                        using var input = host.IsEffect
-                            ? new ShaderLayerInput(canvas.BorrowFXPreviewInput(context), context, owned: false)
-                            : window.document.ResolveShaderInput(host.Behaviour, context);
-                        if (host.IsEffect) host.Layer.BindShaderFXCoordinates(program.Material, context);
-                        var inputTexture = input.Bind(program.Material, program.EmptyInput);
-                        using var bindings = window.document.BindShaderTextureLayers(program.BoundGraphParameters, host.Layer, context,
-                            host.IsEffect ? input.Texture as RenderTexture : null);
-                        bindings?.Apply(program.Material);
-                        GL.sRGBWrite = false;
-                        program.Render(inputTexture, texture, context);
+                        var input = host.IsEffect ? canvas.BorrowFXPreviewInput(context) : null;
+                        program.RenderGraphNodePreview(window.Graph, host.Layer, host.IsEffect, input, texture, context, state.bindings);
                         PreviewSourceChanged();
                         DisplayedSVM = false;
 
@@ -195,7 +178,6 @@ namespace DCFApixels.WhimTex
                         renderedFrame = ShaderGraphClock.Frame;
                         renderAt = now + (EditorWindow.focusedWindow == window ? 1d / 30 : .1d);
                     }
-                    finally { program.Material.SetTexture("_MainTex", null); RenderTexture.active = previous; GL.sRGBWrite = srgb; }
                     return true;
                 }
                 catch (Exception error)

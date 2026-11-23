@@ -99,6 +99,7 @@ Assistant или восстановить потерянный кандидат 
 | `whimtex_profile` | Захват, чтение и экспорт данных профайлера; [контракт](../Documentation~/AgentAPI.md#profiler-captures). |
 | `whimtex_fx_compile` | Компиляция пресета или raw HLSL без правки документа, с предупреждениями и ошибками. |
 | `whimtex_render_probe` | Композит, слой, вход/выход FX и каналы для дискового, Assistant или Headless документа. |
+| `whimtex_graph_probe` | Компактный `draftGraph` для повторной вставки или PNG выхода выбранной ноды Shader/FX. |
 | `whimtex_comments` | Фильтрация и сортировка обсуждений из файла/Assistant/Headless, контекст с изображениями и масками, receipts по workId; `op:open` явно открывает ссылку на обсуждение в UI. |
 | `whimtex_storage_inspect` | Каталог TIFF-блоков без материализации Drawing. |
 | `whimtex_document_validate` | Проверка модели, ссылок, лимитов и Shader FX; опционально рендер. |

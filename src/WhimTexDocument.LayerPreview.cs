@@ -31,8 +31,12 @@ namespace DCFApixels.WhimTex
             if (layer == null || effect == null) return null;
             int count = layer.fx?.IndexOf(effect) ?? -1;
             if (count < 0) return null;
-            return RenderShaderFXPreview(layer, count, outputWidth, outputHeight, scale, previewTime);
+            return RenderShaderFXInput(layer, count, outputWidth, outputHeight, scale, previewTime);
         }
+
+        internal RenderTexture RenderShaderFXInput(Layer layer, int index, int outputWidth, int outputHeight,
+            float scale, float? previewTime) =>
+            RenderShaderFXPreview(layer, index, outputWidth, outputHeight, scale, previewTime);
 
         private RenderTexture RenderShaderFXPreview(Layer layer, int count, int outputWidth, int outputHeight,
             float scale, float? previewTime, bool finishLayer = false, bool includeDisabled = true)

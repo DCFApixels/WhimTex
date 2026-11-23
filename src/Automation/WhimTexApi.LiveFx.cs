@@ -121,21 +121,23 @@ namespace DCFApixels.WhimTex
                 JObject spec = Obj(item, "fx operation");
                 string op = Text(spec, "op", "add");
                 Require(op == "add" || op == "replace" || op == "set" || op == "remove", "FX op must be add, replace, set or remove.");
-                if (op == "remove") Keys(spec, "op", "index");
-                else Keys(spec, "op", "index", "program", "mode", "draftGraph", "draftCode", "workingCode", "draftCodeParameters", "compile",
+                if (op == "remove") Keys(spec, "op", "index", "fxId");
+                else Keys(spec, "op", "index", "fxId", "program", "mode", "draftGraph", "draftCode", "workingCode", "draftCodeParameters", "compile",
                     "presetId", "includeBasePath", "parameters", "randomizeSeeds", "enabled");
-                Require(op == "add" || spec["index"] != null, "replace/remove requires an explicit FX index.");
                 Require(op == "add" || layer.fx.Count > 0, "Cannot replace/remove from an empty FX list.");
-                int index = Int(spec, "index", layer.fx.Count, 0, op == "add" ? layer.fx.Count : layer.fx.Count - 1);
+                Require(op != "add" || spec["fxId"] == null, "add uses index for insertion, not fxId.");
+                int index = op == "add" ? Int(spec, "index", layer.fx.Count, 0, layer.fx.Count) : RequiredFxIndex(layer, spec);
                 if (op == "remove") { layer.fx.RemoveAt(index); continue; }
                 RequireGraphics();
                 ShaderFX fx;
+                IReadOnlyList<ShaderParameter> sourceParameters = null;
                 if (op == "set")
                 {
                     Require(spec["presetId"] == null && spec["includeBasePath"] == null,
                         "Use replace to load a preset or change includeBasePath.");
                     Require(layer.fx[index] != null, "The Shader effect is missing.");
-                    fx = layer.fx[index].CloneForDocument(owner);
+                    sourceParameters = layer.fx[index].Parameters;
+                    fx = layer.fx[index].CloneForDocument(owner, preserveIdentity: !IsSharedFx(owner, layer.fx[index], layer));
                     created.Add(fx);
                     if (HasFxProgramEdit(spec))
                     {
@@ -149,8 +151,8 @@ namespace DCFApixels.WhimTex
                     fx = CreateFxProgramDraft(owner, spec, true, null);
                     created.Add(fx);
                 }
-                SetFxValues(fx, spec["parameters"], owner);
-                RandomizeFxSeeds(fx, spec["randomizeSeeds"], spec["parameters"], true);
+                SetFxValues(fx, spec["parameters"], owner, sourceParameters);
+                RandomizeFxSeeds(fx, spec["randomizeSeeds"], spec["parameters"], true, sourceParameters);
                 if (spec["enabled"] != null) fx.Active = Bool(spec, "enabled");
                 Require(fx.Parameters.Count <= MaxFxParameters, "At most 128 FX parameters are supported by live authoring.", "resource_limit");
                 if (op == "add") layer.fx.Insert(index, fx);
@@ -172,6 +174,7 @@ namespace DCFApixels.WhimTex
                 if (fxEntry is ShaderFX fx)
                 {
                     entry["type"] = "shaderFX"; entry["embedded"] = fx.EmbeddedOwner == owner;
+                    entry["id"] = fx.Id;
                     entry["enabled"] = fx.Active;
                     entry["draftCode"] = fx.Code;
                     entry["mode"] = fx.Mode.ToString();

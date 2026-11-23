@@ -44,6 +44,13 @@ namespace DCFApixels.WhimTex
         }
 
         void UnityEngine.ISerializationCallbackReceiver.OnBeforeSerialize() { }
+        internal ShaderCompilationState CopyStoredState() => new ShaderCompilationState
+        {
+            draftFailed = draftFailed, hasError = hasError,
+            diagnosticMessages = diagnosticMessages == null ? null : (ShaderDiagnostic[])diagnosticMessages.Clone(),
+            diagnosticFingerprint = diagnosticFingerprint, hasDiagnosticFingerprint = hasDiagnosticFingerprint,
+            requiresGraphValidation = hasError
+        };
         void UnityEngine.ISerializationCallbackReceiver.OnAfterDeserialize()
         {
             diagnostics = null; diagnosticView = null; attempted = false; diagnosticSourceRevision = 0;
@@ -100,7 +107,7 @@ namespace DCFApixels.WhimTex
 
     /// <summary>Editable shader source shared by layer generators, FX and presets.</summary>
     [Serializable]
-    public sealed class ShaderProgram
+    public sealed partial class ShaderProgram
     {
         public ShaderProgramMode mode;
         public ShaderGraph draftGraph = ShaderGraph.CreateDefault();

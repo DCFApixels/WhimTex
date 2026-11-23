@@ -36,6 +36,8 @@ See [shared editing operations](AgentAPI.md#shared-editing-operations) for the c
 This is an immediate edit, not a replacement for reserving an output while doing lengthy generation.
 Use `whimtex_fx_catalog` to discover installed presets and `whimtex_render_probe` to inspect FX
 input/output or isolated channels without changing the document.
+`whimtex_graph_probe` can also read an open Shader/FX graph as reusable JSON or
+render one selected node output. See [graph inspection and previews](AgentAPI.md#read-and-preview-an-individual-shader-graph).
 
 Shader layers use shared `add`/`set` operations with `settings.shader`; immediate `fx` edits
 also accept `program`, `mode` and `draftGraph`. Both hosts use the same program shape: `mode`,
@@ -511,17 +513,21 @@ For generated Drawing content, `imagePath` and `fx` can be supplied together at 
 For parameter layers, put `fx` inside `layer` or at the root, never both. Pixel-replacement jobs do
 not accept FX changes; lock the existing layer for a separate FX edit instead.
 
-Each `fx` entry has `op` (`add` by default, `replace`, `set`, `remove`) and an optional FX `index`.
-Add appends by default, or inserts at the specified index. Replace/remove require an explicit index
-from the layer's `fx` snapshot; `set` also requires an existing index. Indices refer to the document-owned FX list,
-and each operation uses the list after the preceding operation. Unmentioned entries stay unchanged.
-Replace creates a fresh document-owned FX with independent values. Remove accepts only op/index.
+Each `fx` entry has `op` (`add` by default, `replace`, `set`, `remove`). Add appends by default,
+or inserts at `index`; it does not accept `fxId`. Replace, set and remove select an existing FX by
+`index` or by `fxId` from the snapshot's persistent `id`. If both are supplied, they must select
+the same effect. Repeated occurrences of the same FX in one stack require `index` to disambiguate.
+Each operation uses the list after the preceding operation. Unmentioned entries stay unchanged.
+Replace creates a fresh document-owned FX with independent values. Remove accepts only
+`op`, `index` and `fxId`. Ordinary set preserves IDs; detaching one occurrence of a shared FX
+remaps its FX and parameter IDs. Inspect the result to address the detached instance.
 Add/replace accept `presetId`, `program`, or flat `mode`/`draftGraph`/Code fields. Set can edit the
 program, values and enabled state; use replace to change a preset or include base. The same
-program-field exclusions and name/value parameter formats apply as in [shared FX edits](AgentAPI.md#fx-edits-and-presets).
+program-field exclusions and ID-or-name/value parameter formats apply as in [shared FX edits](AgentAPI.md#fx-edits-and-presets).
 
-Non-null `Layer.fx` entries are `ShaderFX` instances; persistent JSON also permits internal `$ref`
-references to these document models, but never `$asset` FX items. External Material, Shader and ShaderFX `.asset`
+Non-null `Layer.fx` entries are `ShaderFX` instances. Persistent JSON stores them as
+`{id,name,active,program}` or repeated `{ref:id}` records, never `$asset` FX items.
+The stable stored FX ID is independent of the live operation's current list index. External Material, Shader and ShaderFX `.asset`
 references are unsupported; old JSON/TIFF containing them is rejected with a diagnostic, without
 migration or source-document rewrite. Internal Materials and compiled Unity Shaders still execute
 the HLSL. Catalog discovery and exact-version links in both project/package and user libraries are
@@ -539,11 +545,12 @@ described in [FX edits and presets](AgentAPI.md#fx-edits-and-presets).
   before its first save). Prefer explicit project paths. An FX does not require its own shader file.
 - Declare at most 128 parameters in code using `@param` [HLSL metadata](ShaderFX.md#parameter-declarations),
   including their initial values. Do not redeclare the generated uniforms. The first-line catalog
-  marker is required only for HLSL catalog files. `parameters` accepts a name/value object,
+  marker is required only for HLSL catalog files. `parameters` accepts an ID-or-name/value object,
   not an inspection-record array; Graph declarations live in `program.draftGraph.parameters`.
 - To change values after completion, inspect the finished layer and use the shared
   [FX editing operations](AgentAPI.md#fx-edits-and-presets) through `whimtex_assistant_execute`.
-  There, `parameters` is a name/value object. The shared contract defines supported value types,
+  There, `parameters` is an ID-or-name/value object; specifying the same parameter by both keys is rejected.
+  The shared contract defines supported value types,
   ranges, gradients and texture/layer references. Do not submit inspection's parameter records
   directly as an operation. Finish pending jobs/locks before starting this immediate batch.
 - At most 16 FX operations per request and 32 resulting FX entries. Keep GPU work bounded:
@@ -556,7 +563,7 @@ AssetDatabase refresh or an exported `.shader` file. Compile errors return `shad
 with compiler diagnostics; the live content stays unchanged, and the pending job can be corrected.
 Previews do not publish candidate effects or add Undo entries. Completion is one Undo action.
 Embedded code, parameters and compiled shader follow the document's usual save lifecycle.
-Inspection exposes each FX's code, parameters, diagnostics and pending-change state.
+Inspection exposes each FX's persistent `id`, code, parameter IDs and values, diagnostics and pending-change state.
 Each Shader FX also exposes structured `diagnosticMessages`, `warnings` and `errors` with the same
 severity/message/location as normal Apply and Console. The `diagnostics` text remains available;
 Console deduplication never hides records from inspection.

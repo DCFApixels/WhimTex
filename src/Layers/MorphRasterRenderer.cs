@@ -136,6 +136,62 @@ namespace DCFApixels.WhimTex
             }
         }
 
+        private static void EnsureMaterial()
+        {
+            if (material != null) return;
+            var shader = Shader.Find("Hidden/WhimTex/MorphRaster");
+            if (shader == null || !shader.isSupported)
+                throw new InvalidOperationException("WhimTex raster morph shader is unavailable.");
+            material = new Material(shader) { hideFlags = HideFlags.HideAndDontSave };
+        }
+
+        private static void BindMatchingInputs(RenderTexture to, int pointCount, int segmentCount, bool stationary)
+        {
+            material.SetTexture("_ToTex", to);
+            material.SetInteger("_AnchorCount", pointCount);
+            material.SetInteger("_SegmentCount", segmentCount);
+            material.SetInteger("_CheckStationary", stationary ? 1 : 0);
+        }
+
+        // The returned linear half texture belongs to the caller. RG and BA are signed UV vectors.
+        internal static Texture2D BakeMap(RenderTexture from, RenderTexture to, MorphGroupLayerBehaviour settings, MorphTransition transition)
+        {
+            if (from == null || to == null || from.width != to.width || from.height != to.height)
+                throw new ArgumentException("Morph endpoints must have matching dimensions.");
+            EnsureMaterial();
+            var previous = RenderTexture.active;
+            bool srgb = GL.sRGBWrite;
+            var cache = new FlowCache();
+            RenderTexture target = null;
+            try
+            {
+                GL.sRGBWrite = false;
+                var edges = transition?.RasterGuides(from.width, from.height);
+                bool detail = !settings.classicLiao;
+                var anchors = transition?.RasterAnchors(detail && settings.matching == MorphMatching.MARCO, edges, from.width, from.height);
+                material.SetVector("_RasterSize", new Vector4(from.width, from.height, 0, 0));
+                BindMatchingInputs(to, anchors?.Count ?? 0, edges?.Count ?? 0, settings.preserveStationaryDetails);
+                var flow = cache.Get(from, to, default, anchors, detail, settings.preserveGeometry, edges,
+                    settings.preserveStationaryDetails, detail && settings.matching == MorphMatching.ThreeHypotheses);
+                if (detail && settings.visibilityMask) flow = cache.WithVisibility();
+                bool curved = settings.interpolation == MorphInterpolation.AutomaticCurve;
+                var path = curved ? cache.GetArc(edges) : flow;
+                material.SetInteger("_Curved", curved ? 1 : 0);
+                target = HdrUtility.Temporary(from.width, from.height);
+                Graphics.Blit(path, target, material, Pass("BakeSourceMap"));
+                return HdrUtility.ReadLinear(target);
+            }
+            finally
+            {
+                RenderTexture.active = previous;
+                GL.sRGBWrite = srgb;
+                material.SetTexture("_MainTex", null);
+                material.SetTexture("_ToTex", null);
+                if (target != null) ProfiledRenderTexture.ReleaseTemporary(target);
+                cache.Clear();
+            }
+        }
+
         // Endpoints are borrowed straight linear RGBA. The caller releases the returned temporary.
         internal static RenderTexture Render(RenderTexture from, RenderTexture to, IReadOnlyList<MorphAnchor> anchors, float t,
             FlowCache cache = null, (Layer, Layer, ulong, ulong, int, int, float) pair = default,
@@ -164,13 +220,7 @@ namespace DCFApixels.WhimTex
             bool srgb = GL.sRGBWrite;
             try
             {
-                if (material == null)
-                {
-                    var shader = Shader.Find("Hidden/WhimTex/MorphRaster");
-                    if (shader == null || !shader.isSupported)
-                        throw new InvalidOperationException("WhimTex raster morph shader is unavailable.");
-                    material = new Material(shader) { hideFlags = HideFlags.HideAndDontSave };
-                }
+                EnsureMaterial();
 
                 int width = from.width, height = from.height;
                 bool fullPrecision = from.format == RenderTextureFormat.ARGBFloat || to.format == RenderTextureFormat.ARGBFloat;
@@ -184,15 +234,12 @@ namespace DCFApixels.WhimTex
                 else
                 {
                     int segmentCount = segments?.Count ?? 0;
-                    material.SetInteger("_SegmentCount", segmentCount);
                     int count = anchors?.Count ?? 0;
-                    material.SetInteger("_AnchorCount", count);
+                    BindMatchingInputs(to, count, segmentCount, holdStill);
                     material.SetFloat("_MorphTime", t);
                     material.SetInteger("_RefineTrace", count >= 2 || segmentCount > 0 ? 1 : 0);
-                    material.SetTexture("_ToTex", to);
                     bool detailMatching = !classicLiao;
                     bool useVisibility = detailMatching && visibilityMask;
-                    material.SetInteger("_CheckStationary", holdStill ? 1 : 0);
                     bool useThree = detailMatching && threeHypotheses;
                     var flow = cache != null ? cache.Get(from, to, pair, anchors, detailMatching, preserveGeometry, segments, holdStill, useThree) :
                         (temporaryFlow = BuildFlow(from, to, anchors, detailMatching, preserveGeometry, segments, holdStill, useThree, out temporaryFeatures));

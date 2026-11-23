@@ -863,12 +863,12 @@ Every layer requires `behaviour`. Omitted `id` receives a fresh GUID; explicit n
 | `rendering` | `opacity`, `blendMode`, `colorRange`, `blendRange`, `channelMapping`, `compositing` |
 | `behaviour` | `type` (persistent lowercase ID or alias), optional `behaviourVersion`, and `data` (type-specific fields) |
 | `transform` | Native `TextureTransform` fields; inspect the schema and an exported example |
-| `fx` | FX with `$type: "ShaderFX"`, nested `program`, `active`, optional `$name`; Code parameters live in `program.draftCodeParameters`, Graph parameters in `program.draftGraph.parameters` |
+| `fx` | FX records with stable `id`, display `name`, `active` and nested `program`; repeated uses are `{ref:id}`. Code parameters live in `program.draftCodeParameters`, Graph parameters in `program.draftGraph.parameters` |
 | `children` | Group children in top-to-bottom order |
 
 `behaviour.type` resolves through the shared registry: prefer `whimtex.gradient`, `whimtex.shader`, etc.
 A lowercase short alias such as `gradient` is also accepted. CLR behaviour names and uppercase IDs fail.
-`$type` remains auxiliary metadata for objects such as ShaderFX, never a behaviour selector.
+FX have an explicit `id`/`name`/`active`/`program` record; do not add CLR metadata or `fxVersion`.
 For instance, Color Fill uses `ColorFillLayerBehaviour.storedColor`, not `properties.color`.
 Groups use `behaviour.type:"whimtex.group"`, `behaviour.data:{}`, `group:true`, `children` and `rendering.compositing`.
 They can carry their own FX; FX process the combined children before group opacity/blending.
@@ -878,12 +878,17 @@ this tree. `Previous`, `Specific` and `AllBelow` have their usual stack semantic
 include required sources and clipping bases when copying a selection. Do not use `@aliases`.
 Every FX model instance owns its parameter values and enabled state in the document. Reuse a marked
 Code/Graph preset source or author an embedded program; supply independent FX models for separate effects.
-JSON `fx` items may only be `ShaderFX` model objects, `null`, or internal `$ref` references to
-`ShaderFX` models in this document. `$id`/`$ref` are serialization identities, separate from layer
-IDs; a `$ref` refers to the same model instance. `$asset` is not allowed as an FX list item.
+JSON `fx` items are explicit FX records, `null`, or `{ref:id}` references to a defined
+FX instance in this document. Preserve the stable FX and parameter IDs across saving and normal
+edits; independent copies remap them. Names and list order are not addresses. The C#
+`ShaderParameterAddress(layerId,fxId,parameterId)` resolves an editable parameter in the active
+mode, or in an explicitly selected `ShaderProgramMode`; it does not address working snapshots. `$asset` is not allowed
+as an FX item. The former `$type`/`$id`/`$name`/`$ref`/`shaderKey` metadata is rejected.
+The owning layer's `layerVersion` governs FX records and their programs; there is no `fxVersion`.
+Program, parameter and control fields come from the explicit shared
+persistence contract, not every public runtime field.
 External Material, Shader and ShaderFX `.asset` FX references are unsupported in JSON/TIFF
-and are explicitly rejected, even when unresolved, with
-`External FX references are no longer supported. Use a marked .hlsl preset or inline HLSL code.`
+and are explicitly rejected by the strict model reader, even when unresolved.
 There is no migration or source-document rewrite.
 This restriction does not affect texture asset parameters or same-document layer bindings.
 
@@ -894,7 +899,7 @@ Numbers and booleans are not quoted strings. Enum names are case-sensitive.
 
 ### Noise, gradients and SDF
 
-Noise settings are directly in `behaviour`, not `properties.noise`.
+Noise settings belong in `behaviour.data`.
 `scale`, `scaleY` and `scaleZ` store explicit axis scales; omitted fields use frozen version-1 defaults (`8`, `8`, `1`), not another axis.
 `warpScale` and `warpScaleY` are per-axis multipliers of the main scale.
 `offset` is `[x,y,z]`; Z is used by `ThreeD` slices.
@@ -1197,7 +1202,7 @@ Command envelopes are separate from content; see the [JSON agent API](../AgentAP
 | A remote Drawing `url` or Base64 pixels | TIFF for Drawing pixels, or a verified File asset reference |
 | `opacity: 80` for 80% | `opacity: 0.8` |
 | ShaderLab, GLSL `mix`, invented helpers | HLSL `ApplyFX`, `lerp`, documented helpers below |
-| Live FX operations (`op`, `presetId`, `set`) inside stored content | `fx[]` with `$type: "ShaderFX"` and nested `program`, including both modes and native parameter values |
+| Live FX operations (`op`, `presetId`, `set`) inside stored content | `fx[]` with `id`, `name`, `active` and nested `program`, including both modes and parameter IDs/values |
 
 ## Upgrading old clipboard data
 
@@ -1880,7 +1885,7 @@ asset GUIDs do not supply a missing preset ID. Project/package and external user
 both require an exact version match. Missing, broken, conflicting or differently versioned sources
 use the saved document program while retaining the link for later retry. TIFF/JSON store
 `program.presetId` and `program.presetVersion` with both modes and captured sources; source paths and dependency hashes
-are transient. `shaderKey` remains the separate FX instance identity. For connected operations,
+are transient. The FX record's `id` stores its separate instance identity. For connected operations,
 use the ID returned by `whimtex_fx_catalog`: declared preset ID when available, otherwise source
 path. Do not copy an example GUID when creating a new source; generate a new GUID or use
 **Save Preset…**, which creates a new ID/version 1 and preserves an overwritten destination’s

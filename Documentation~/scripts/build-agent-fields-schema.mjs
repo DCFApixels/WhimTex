@@ -177,7 +177,7 @@ const fxProgramFields = {
   draftCode: { ...str(65536), minLength: 1, description: 'Inline Code source. Add/replace defaults to Code unless draftGraph or mode selects Graph. Both modes remain stored.' },
   compile: { ...bool, default: true, description: 'Program changes compile the selected mode by default. false retains an editable draft and stored declarations. Value-only set/copy does not recompile unless explicitly true.' },
   includeBasePath: { ...str(4096), description: 'Include base for inline program creation; not accepted by set/copy or with presetId.' },
-  parameters: { type: 'object', additionalProperties: true, description: 'Values keyed by active parameter name, validated against declarations. Graph mode uses draftGraph.parameters; Code uses draftCodeParameters.' },
+  parameters: { type: 'object', additionalProperties: true, description: 'Values keyed by active parameter id or name, validated against declarations; addressing one parameter twice is rejected. Graph mode uses draftGraph.parameters; Code uses draftCodeParameters. Ordinary set preserves identity; an independent copy or detachment from a shared FX remaps copied IDs.' },
   randomizeSeeds: { type: 'array', minItems: 1, maxItems: 128, items: str(256) },
   enabled: bool
 };
@@ -185,19 +185,28 @@ const fxContent = (op, extra, required) => ({
   ...object({ op: { const: op }, index: integer(0, 31), ...fxProgramFields, ...extra }, ['op', ...required]),
   not: { anyOf: [...programExclusions, ...(op === 'set' || op === 'copy' ? [{ required: ['presetId'] }, { required: ['includeBasePath'] }] : [])] }
 });
-const fxCreate = op => ({ ...fxContent(op, {}, op === 'replace' ? ['index'] : []),
-  anyOf: ['program', 'presetId', 'draftGraph', 'draftCode'].map(field => ({ required: [field] })).concat([
-    { required: ['mode'], properties: { mode: { const: 'Graph' } } }
-  ])
+const fxSelect = (rule, indexKey = 'index', idKey = 'fxId') => ({
+  ...rule,
+  properties: { ...rule.properties, [idKey]: { $ref: 'document.schema.json#/$defs/ShaderFX/properties/id',
+    description: 'Persistent FX id from the inspected source layer. If an index is also supplied, both must identify the same effect. Repeated occurrences of that FX in the stack require an index to disambiguate.' } },
+  allOf: [{ anyOf: [{ required: [indexKey] }, { required: [idKey] }] }]
 });
+const fxCreate = op => {
+  const rule = { ...fxContent(op, {}, []),
+    anyOf: ['program', 'presetId', 'draftGraph', 'draftCode'].map(field => ({ required: [field] })).concat([
+      { required: ['mode'], properties: { mode: { const: 'Graph' } } }
+    ])
+  };
+  return op === 'replace' ? fxSelect(rule) : rule;
+};
 defs.fxEdit = { oneOf: [
-  fxCreate('add'), fxCreate('replace'), fxContent('set', {}, ['index']),
-  fxContent('copy', { sourceLayer: str(256), sourceIndex: integer(0, 31) }, ['sourceLayer', 'sourceIndex']),
-  object({ op: { const: 'remove' }, index: integer(0, 31) }, ['op', 'index']),
-  object({ op: { const: 'move' }, index: integer(0, 31), toIndex: integer(0, 31) }, ['op', 'index', 'toIndex']),
-  object({ op: { const: 'apply' }, index: integer(0, 31), allowRasterize: bool }, ['op', 'index']),
+  fxCreate('add'), fxCreate('replace'), fxSelect(fxContent('set', {}, [])),
+  fxSelect(fxContent('copy', { sourceLayer: str(256), sourceIndex: integer(0, 31) }, ['sourceLayer']), 'sourceIndex', 'sourceFxId'),
+  fxSelect(object({ op: { const: 'remove' }, index: integer(0, 31) }, ['op'])),
+  fxSelect(object({ op: { const: 'move' }, index: integer(0, 31), toIndex: integer(0, 31) }, ['op', 'toIndex'])),
+  fxSelect(object({ op: { const: 'apply' }, index: integer(0, 31), allowRasterize: bool }, ['op'])),
   object({ op: { const: 'applyAll' }, allowRasterize: bool }, ['op'])
-], description: 'Path/batch FX edit. add/replace accept Code, Graph, full shared programs or shared presets. set/copy retain omitted mode data. The live fx array accepts add/replace/set/remove with the same content fields (no copy/move/apply).' };
+], description: 'Path/batch FX edit. Existing effects use index or fxId; copy selects sourceIndex or sourceFxId. Index/ID agreement and ambiguous shared occurrences are checked against the current stack at runtime. add/copy uses index only for destination insertion. add/replace accept Code, Graph, full shared programs or shared presets. set/copy retain omitted mode data. The live fx array accepts add/replace/set/remove with the same content and selector fields (no copy/move/apply).' };
 const seamless = defs.makeSeamless.properties;
 Object.assign(defs.noise.properties.scale, { default: [8,8,1], description: 'Scalar sets XY, or XYZ in active ThreeD. [x,y] preserves Z; [x,y,z] sets all axes literally. Inspect returns XYZ, including inactive Z. XY units span the shorter canvas side; Z multiplies Offset Z to select a ThreeD slice and defaults to 1 in older files. Ignored by White/Blue. Seamless fits complete lattice cells per octave/warp, so small Scale changes can quantize.' });
 for (const [field, type] of Object.entries({

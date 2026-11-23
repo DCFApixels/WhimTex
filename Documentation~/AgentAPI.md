@@ -99,6 +99,7 @@ Import/save commands do import the specific image or document asset they write.
 | `whimtex_fx_catalog` | Optional `query`, `presetId` | Discover installed presets; inspect defaults, bounds and enum choices |
 | `whimtex_assistant_execute` | Absolute `requestPath` | Revision-checked shared operations in an open window; one Undo step, no save |
 | `whimtex_render_probe` | Absolute `requestPath` | Render composite/layer/FX stages and channels; report linear ranges |
+| `whimtex_graph_probe` | Absolute `requestPath` | Read reusable compact graph JSON or render one node output |
 | `whimtex_profile` | Absolute `requestPath` | Record, summarize, compare with a pinned baseline or export bounded profiler captures; [contract](#profiler-captures) |
 | `whimtex_comments` | Absolute `requestPath` | Query discussions, export context/masks, inspect work receipts or explicitly open a discussion link |
 | `whimtex_document_status` | `assetPath` | Disk revision, GUID, importer, dirty/live/lock and staged recovery state |
@@ -1266,13 +1267,25 @@ All resulting FX instances are document-owned, with independent values and enabl
 | Edit | Fields and behavior |
 |---|---|
 | `add` | Supply `presetId`, a complete `program`, or flat program fields (`draftGraph`, `draftCode`, `mode`); `mode:"Graph"` alone starts an effect graph. Optional insertion `index` (default append), `parameters`, `enabled`, `compile` (default true). Raw code supports optional `includeBasePath`, required for relative includes |
-| `replace` | Existing `index`, otherwise the same fields as add |
-| `set` | Existing `index`; optional `parameters`, `enabled` or program edits. Parameter-only changes preserve the program without recompiling. Program edits compile by default; `compile:false` retains a draft. Use `replace` to load a preset or change the include base |
-| `remove` | Existing `index` |
-| `move` | Existing `index` and `toIndex`, the final index after removal |
-| `copy` | `sourceLayer` ID or alias, `sourceIndex`; optional destination insertion `index`, `parameters`, `enabled`. Independent copy in the destination layer |
-| `apply` | Existing `index`; bake that FX and all preceding entries, including disabled entries (removed without rendering). Later FX remain |
+| `replace` | Existing `index` or `fxId`, otherwise the same fields as add |
+| `set` | Existing `index` or `fxId`; optional `parameters`, `enabled` or program edits. Parameter-only changes preserve the program without recompiling. Program edits compile by default; `compile:false` retains a draft. Use `replace` to load a preset or change the include base |
+| `remove` | Existing `index` or `fxId` |
+| `move` | Existing `index` or `fxId`, and `toIndex`, the final index after removal |
+| `copy` | `sourceLayer` ID or alias, and `sourceIndex` or `sourceFxId`; optional destination insertion `index`, `parameters`, `enabled`. Independent copy in the destination layer |
+| `apply` | Existing `index` or `fxId`; bake that FX and all preceding entries, including disabled entries (removed without rendering). Later FX remain |
 | `applyAll` | Bake the complete nonempty stack |
+
+FX inspection snapshots expose `id`, the persistent instance ID also available as `ShaderFX.Id`.
+Use it as `fxId` to select an existing effect. Supplying both `index` and `fxId` requires them to
+select the same effect. If the same FX instance occurs more than once in the stack, also supply
+`index` to choose its occurrence. The same rules apply to `sourceIndex`/`sourceFxId` for `copy`.
+`add` and `copy` use `index` only as the destination insertion position; neither takes `fxId`.
+`applyAll` takes neither selector. Each operation resolves against the stack left by the preceding edit.
+
+Ordinary `set` preserves FX and parameter IDs. If it detaches one occurrence of a shared instance,
+the detached FX and its parameters receive new IDs. `copy` and layer duplication create independent
+IDs and remap internal parameter references; duplication also renews a Shader layer's own program
+parameter IDs. Inspect the result before addressing the new copy or detached instance.
 
 The shared program shape is `mode` (`Graph`/`Code`, enum `ShaderProgramMode`), `draftGraph`, draft
 `draftCode`, applied `workingCode`, `draftCodeParameters`, `presetId` and `presetVersion`. `program`
@@ -1282,7 +1295,7 @@ supplies the whole program and include base. Flat edits retain omitted fields; `
 retaining the source's include base. A new `draftGraph` without `mode` selects Graph; on an existing
 FX, select the mode explicitly. Both modes survive switching, snapshots and document storage.
 
-Graph parameters use the same name/value overrides below. FX Graph Sample Input reads the
+Graph parameters use the same ID-or-name/value overrides below. FX Graph Sample Input reads the
 preceding chain image. Input selection, transforms and blending remain host-specific; using
 the same program in a Shader layer need not produce identical pixels. The shared codec is
 `WhimTexDocumentJson.ShaderProgramSnapshot` / `ReadShaderProgram`.
@@ -1290,13 +1303,15 @@ Inspect current discovery and snapshots before constructing operations.
 
 `add`, `replace`, `set` and `copy` also accept `randomizeSeeds:["_Seed"]`. Names must identify
 explicit `seed(float)` declarations; the first seed control defines each inclusive integer range.
-Do not include the same name in `parameters`. Each FX gets an independent choice when executed;
+Do not also set that parameter through `parameters`, whether keyed by ID or name. Each FX gets an independent choice when executed;
 validation/dry runs do not randomize. This uses the ordinary copy-on-write, Undo and invalidation
 path without recompiling a `set`. Catalog/live parameter snapshots expose `seed`, `seedMinimum`
 and `seedMaximum`; bounds are null for other parameters. Values remain fixed until explicitly edited.
 
-`parameters` is a **name/value object**, not a replacement list. Types are inferred from existing
-declarations; unknown names, invalid enum values and hard-range violations fail. Use numbers for
+`parameters` is an **ID-or-name/value object**, not a replacement list. Keys resolve against the
+active mode's existing declarations, first by parameter `id`, then by name. Addressing the same
+parameter twice, such as once by ID and once by name, is rejected. Types are inferred from existing
+declarations; unknown keys, invalid enum values and hard-range violations fail. Use numbers for
 enums, booleans only for declared bool types and the value formats below. Unmentioned values remain.
 Indices refer to the latest inspected stack and change after each edit. Limits: 32 edits per
 operation, 32 FX per layer, 128 parameters per effect, 65,536 characters of raw HLSL.
@@ -1317,14 +1332,14 @@ operation, 32 FX per layer, 128 parameters per effect, 65,536 characters of raw 
 | `Transform2D` | Partial object with `position:[x,y]`, `size:[x,y]`, `rotation`, or nine row-major `matrix` values. Matrix excludes the other three fields. Components are finite, within ±1e15; size components must have absolute value at least 0.00001. Position and size use normalized input units (center `[0.5,0.5]`, full size `[1,1]`); rotation uses counterclockwise degrees |
 
 The reservation/lock `fx` format in [LiveAgentAPI](LiveAgentAPI.md#inline-shader-fx)
-accepts the same program fields and name/value object, not inspection's parameter records.
+accepts the same program fields, `fxId` selector and ID-or-name/value object, not inspection's parameter records.
 It supports add/replace/set/remove with its own operation limit. Finish pending jobs before using `whimtex_assistant_execute`
 for FX value edits. See [HLSL declarations](ShaderFX.md#parameter-declarations)
 for the corresponding source syntax.
 
 `Layer.fx` is a `List<ShaderFX>`; these edits operate on document-owned Graph/Code FX with independent
-values. JSON list items are `ShaderFX` models, `null`, or internal `$ref` references to those
-models, never `$asset`; see the [JSON model contract](JSON_FORMAT.md#envelope-and-model).
+values. JSON list items are `{id,name,active,program}` FX records, `null`, or `{ref:id}`
+references to those document-owned instances, never `$asset`; see the [JSON model contract](JSON_FORMAT.md#envelope-and-model).
 There is no external Material/Shader/ShaderFX `.asset` source mode or
 Material render branch. Compiled Unity Shaders and internal Materials remain HLSL execution
 resources. Old external FX references in JSON/TIFF are rejected with a clear diagnostic before
@@ -1749,6 +1764,43 @@ component, including alpha, follows the same filtering contract.
 
 Shader Graph discovery exposes [16 WT noise kinds](ShaderLayer.md#wt-noise-nodes)
 and the fixed 2D [Erosion Noise](ShaderLayer.md#erosion-noise) graph node.
+
+#### Read and preview an individual Shader Graph
+
+`whimtex_graph_probe --requestPath <absolute JSON path>` and
+`WhimTexApi.GraphProbeJson(json)` accept one document source (`assetPath`,
+`assistantSessionId` or `headlessSessionId`), a stable `layer` ID and optional
+`fxId` or zero-based `index` for an effect on that layer.
+
+```json
+{"apiVersion":1,"op":"inspect","assistantSessionId":"SESSION","layer":"LAYER"}
+```
+
+Copy the response's `draftGraph` object directly into `settings.shader.draftGraph`
+or the FX edit's `draftGraph` field. Use the existing graph edit operation and
+`compile:true` to apply it. Defaults are omitted where the existing graph reader
+restores them. Node IDs, coordinates, edges, parameters, inactive authored inputs,
+Sub Graphs and archived HLSL sources remain available. Asset and layer references
+retain their identities and require the same dependencies in the destination.
+The default `version:"draft"` reads current editable data, including unsaved edits.
+`version:"working"` selects an existing applied graph and returns it in the same
+insertable `draftGraph` field.
+
+```json
+{"apiVersion":1,"op":"render","assistantSessionId":"SESSION","layer":"LAYER","node":"NODE","port":"Out","size":256,"time":0}
+```
+
+Use the node ID and output port from the graph. Without `port`, the probe uses
+the saved preview output when valid or the first numeric output. `subGraphId`
+selects a node in a Sub Graph definition, evaluated with its interface defaults.
+The graph Output node accepts `RGBA`. `size` is a square side length from
+16 to 1024 (default 256), `time` is nonnegative seconds (default 0), and
+`channel` accepts `rgba`, `r`, `g`, `b` or `a`. The response's absolute
+`outputPath` points to a PNG under `Temp/WhimTex`.
+
+Captures use native HLSL and the node preview's layer/FX bindings, including the
+incoming image before the selected FX. The graph can be closed and the node
+preview collapsed. Both operations leave the document and its preview settings intact.
 
 For Shader and FX edits using `draftGraph` or `program.draftGraph`, omit `position`
 on a new node to arrange it after all nodes and edges have been read. This also

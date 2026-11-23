@@ -1,5 +1,26 @@
 # Running WhimTex tests
 
+## FX identity and explicit shader storage
+
+On 2026-11-21, all eight `fx-identity-v1` groups passed in Test6.6
+(Unity 6000.7.0a6), with 3031 assertions. Coverage includes shared and forward FX
+references, invalid IDs, stable selectors and parameter addresses, independent
+copies, preset parameter/layout remapping, copy-on-write, two native Undo/Redo
+cycles, and ordinary JSON/TIFF save/reopen/resave. Active Code and Graph FX retain
+their pixels after copying and reopening within 1e-5 per RGBA component.
+
+Raw codec/copy cases compare authored nulls and different Draft/Working values.
+Native Undo and file cases initialize native serialization before their baseline;
+the TIFF case also renders once to apply current values to Working. Every stored
+field is then compared, including inactive programs and disabled/shared effects.
+No user document or user Undo records were changed. Temporary assets were removed.
+
+The JSON/TIFF `document-versioning-v1` regression entries passed again (1104
+assertions), as did all 11 `ci-docs` contracts. Receipts are in project
+`Temp/WhimTex/test-runs/fx-identity-v1-verified.json`,
+`document-fx-v1-final-baseline.json` and `2026-11-21T11-51-16.312Z-95528.json`.
+This is targeted coverage, not a run of the entire historical test catalog.
+
 ## Document format v1
 
 On 2026-11-21, all five `document-versioning-v1` entries passed in Test6.6

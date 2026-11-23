@@ -44,12 +44,24 @@ JSON-поля версии контейнера нет: три семантич�
 - Общий HLSL uniform — `_RenderScale`, без алиаса `_PreviewScale`.
 - Applied snapshot и неприменённый черновик остаются раздельными. Reader не меняет внешние
   HLSL-пресеты. `Layer.fx` — `List<ShaderFX>`: принадлежащие документу HLSL-экземпляры с
-  независимыми значениями; проектные `.hlsl` связаны с исходником, пользовательские — embedded snapshots.
+  независимыми значениями; проектные и пользовательские `.hlsl` связываются по объявленному ID
+  и точной версии, сохраняя embedded program для fallback.
   `Code → Embed Copy` отключает HLSL-связь и делает код редактируемым внутри документа.
   ShaderFX preset `.asset`, внешние Material/Shader FX и документы `.asset` не поддерживаются.
-  JSON-элементы `fx` — модели `ShaderFX`, `null` или внутренние `$ref`, но не `$asset`.
-  Старые внешние FX-ссылки в JSON/TIFF явно отклоняются, включая неразрешимые:
-  `External FX references are no longer supported. Use a marked .hlsl preset or inline HLSL code.`
+  JSON-элементы `fx` — записи `{id,name,active,program}`, `null` или повторные `{ref:id}`, но не `$asset`.
+  `id` сохраняет ShaderFX.Id (существующий ShaderKey экземпляра); parameter.id сохраняется отдельно в каждой ветке
+  программы. ShaderParameterAddress(layerId,fxId,parameterId) хранит LayerId/FxId/ParameterId;
+  TryResolve(document,out) выбирает активный режим, overload с ShaderProgramMode — draft заданного
+  режима. Документ передаётся отдельно; пустой FxId выбирает программу Shader-слоя.
+  Имена и позиции не являются постоянным адресом.
+  Сохранение и обычный set оставляют ID; независимая копия или фактическое отделение shared FX
+  переназначают ID копии и внутренние ссылки. Старые `$type/$id/$name/$ref/shaderKey` в FX явно
+  отклоняются. Запись FX и её program версионируются через layerVersion; `fxVersion` нет.
+  ShaderProgram, ShaderParameter, ShaderParameterControl,
+  ShaderLayoutContainer и ShaderEnableCondition имеют явные списки сохраняемых полей; фиксированные
+  file keys через StorageFieldName общие для JSON и генератора схемы.
+  Внешние FX-ссылки в текущем JSON/TIFF явно отклоняются строгим общим reader, включая неразрешимые.
+  Старые TIFF-контейнеры отклоняются до чтения модели.
   Миграций, пропуска таких FX и перезаписи исходных документов нет; подробности — в
   [контракте FX](../Documentation~/ShaderFX.md#document-owned-hlsl-effects).
 - Drawing brush settings обслуживают API-рисование по слою, `PaintToolSettings` —

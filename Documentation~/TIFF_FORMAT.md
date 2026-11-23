@@ -22,20 +22,25 @@ reference, not a promise that arbitrary image editors will preserve the document
 
 ## HLSL effect ownership and unsupported references
 
-The editable model's `Layer.fx` is a `List<ShaderFX>` of document-owned HLSL effects. Each
-instance has independent parameter values and enabled state. Project/package presets may link
-to marked `.hlsl` sources; user-library presets keep embedded snapshots, and inline HLSL remains
+The editable model's `Layer.fx` is a `List<ShaderFX>` of document-owned HLSL effects.
+The shared model stores `{id,name,active,program}` and repeated `{ref:id}` records. IDs preserve
+the existing FX instance identity and parameter IDs remain in their program collections. No
+`fxVersion` is added: the owning layer's `layerVersion` governs FX records and their programs.
+Old `$type/$id/$name/$ref/shaderKey` FX metadata is rejected. The same
+explicit shader persistence field lists drive JSON and TIFF records. Each
+instance has independent parameter values and enabled state. Project/package and user-library presets may link
+to marked `.hlsl` sources by declared ID and exact version, with embedded fallback programs; inline HLSL remains
 supported. Shared source code does not share mutable FX settings. Compiled Unity Shaders and
 internal Materials are execution resources, not external FX entries.
 
 For a linked `.hlsl` preset, **Code → Embed Copy** detaches the source link and keeps editable
 code and values in the document. It does not reintroduce external ShaderFX asset references.
 
-Old TIFF models containing external Material, Shader or ShaderFX `.asset` references in `fx`
-are rejected, including unresolved references, with
-`External FX references are no longer supported. Use a marked .hlsl preset or inline HLSL code.`
-They are not treated as
-missing optional assets or converted to HLSL. There is no automatic migration or document rewrite;
+Current JSON/TIFF models containing external Material, Shader or ShaderFX `.asset` references in
+`fx` are rejected by the shared strict reader, including unresolved references. Pre-v1 TIFF
+encodings are rejected by the container reader before reading the model.
+External FX references are not treated as missing optional assets or converted to HLSL.
+There is no automatic migration or document rewrite;
 keep originals and use a matching older checkout. The same boundary applies to
 [document/clipboard JSON](JSON_FORMAT.md#asset-references). It does not remove external texture
 parameters or marked HLSL source links.

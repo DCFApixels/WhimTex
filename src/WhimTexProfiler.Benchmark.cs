@@ -608,11 +608,10 @@ namespace DCFApixels.WhimTex
     {
         internal ShaderFX CloneForBenchmark(WhimTexDocument owner)
         {
-            var copy = CloneForClipboard();
-            copy.RestoreDocumentOwner(owner);
+            var copy = CloneForDocument(owner, preserveIdentity: true);
+            copy.DetachCatalog();
             copy.SuspendDocumentCatalogReload();
             // Stable serialization/hash identity; all runtime shader/material objects are still owned copies.
-            copy.shaderKey = shaderKey;
             return copy;
         }
     }

@@ -425,6 +425,26 @@ Shader "Hidden/WhimTex/MorphRaster"
         #include "MorphRasterVisibility.hlsl"
         #include "MorphRasterRigidity.hlsl"
 
+        float4 BakeSourceMap(Varyings input) : SV_Target
+        {
+            // Find the midpoint-grid correspondence whose start lies at this A texel.
+            float2 a = (RasterPixel(input.uv) + .5) / _RasterSize;
+            float2 m = a;
+            float best = 1e30;
+            float4 bestPath = 0;
+            [loop] for (int i = 0; i < 24; i++)
+            {
+                float4 path = _MainTex.SampleLevel(sampler_linear_clamp, m, 0);
+                float2 residual = a - (m - .5 * path.xy);
+                float2 pixels = residual * _RasterSize;
+                float error = dot(pixels, pixels);
+                if (error < best) { best = error; bestPath = path; }
+                if (error < .0001) break;
+                m += residual * (i == 0 ? 1 : .65);
+            }
+            return float4(bestPath.xy, _Curved != 0 ? bestPath.zw : float2(0, 0));
+        }
+
         float4 CopyEndpoint(Varyings input) : SV_Target
         {
             return _MainTex.Load(int3(RasterPixel(input.uv), 0));
@@ -814,6 +834,15 @@ Shader "Hidden/WhimTex/MorphRaster"
             #pragma target 3.5
             #pragma vertex Vert
             #pragma fragment SmoothLocalPreference
+            ENDCG
+        }
+        Pass
+        {
+            Name "BakeSourceMap"
+            CGPROGRAM
+            #pragma target 3.5
+            #pragma vertex Vert
+            #pragma fragment BakeSourceMap
             ENDCG
         }
     }

@@ -230,13 +230,13 @@ namespace DCFApixels.WhimTex
         }
 
         /// <summary>Independent in-memory document snapshot with its own Drawing pixels and FX.</summary>
-        internal static WhimTexDocument CreateEditableCopy(WhimTexDocument source)
+        internal static WhimTexDocument CreateEditableCopy(WhimTexDocument source, bool requireWorkingPrograms = true)
         {
             if (source == null || !string.IsNullOrEmpty(source.documentLoadWarning))
                 throw new WhimTexDocumentException("An incomplete document cannot be copied safely.");
             if (AssetDatabase.Contains(source))
                 throw new WhimTexDocumentException("Editable documents must be in-memory models, not Unity assets.");
-            ValidateEffectsForSave(source);
+            if (requireWorkingPrograms) ValidateEffectsForSave(source);
             source.SyncDrawingLayerTextures();
             // An independent in-memory copy needs raw snapshots, not compressed-cache lookup/inflation.
             using var container = new WhimTexDocumentContainer { ReusePixelCache = false };

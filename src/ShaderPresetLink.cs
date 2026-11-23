@@ -112,15 +112,8 @@ namespace DCFApixels.WhimTex
             if (working != null && !ReferenceEquals(working, next))
                 foreach (var parameter in working)
                     if (parameter != null && remap.TryGetValue(parameter.id, out string id)) parameter.id = id;
-            RemapNodes(graph);
-            if (!ReferenceEquals(graph, workingGraph)) RemapNodes(workingGraph);
-            void RemapNodes(ShaderGraph owner)
-            {
-                if (owner == null) return;
-                foreach (var node in owner.AllNodes())
-                    if (node.kind == ShaderGraphNodeKind.Parameter && node.parameterId != null && remap.TryGetValue(node.parameterId, out string id))
-                        node.parameterId = id;
-            }
+            ShaderProgram.RemapParameterReferences(graph, remap);
+            if (!ReferenceEquals(graph, workingGraph)) ShaderProgram.RemapParameterReferences(workingGraph, remap);
         }
 
         internal void Adopt(ShaderPresetIO.Loaded loaded)

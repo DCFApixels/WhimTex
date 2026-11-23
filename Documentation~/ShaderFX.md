@@ -478,8 +478,8 @@ External Material and Shader objects cannot serve as FX entries; the separate Ma
 render branch is removed. Unity Shader compilation and internal Materials remain execution resources
 for Code and generated Graph HLSL, not a user-facing FX source mode. Texture asset parameters remain supported.
 
-JSON and TIFF containing old external FX references are rejected, including unresolved references,
-with `External FX references are no longer supported. Use a marked .hlsl preset or inline HLSL code.`
+Current JSON and TIFF models containing external FX references are rejected by the strict reader,
+including unresolved references. Pre-v1 TIFF encodings fail container validation.
 They are not skipped as missing assets, migrated, converted to
 inline HLSL or rewritten. Keep originals and use a matching older checkout when needed. This does
 not prohibit current HLSL source links or external texture parameters.
@@ -943,8 +943,17 @@ Diagnostics explain the source failure even when the embedded program renders su
 TIFF and JSON persist `program.presetId`, `program.presetVersion` and the embedded program. Resolved source path and dependency
 hash are transient lookup/cache state. Render fallback code expands custom dependencies for both
 project/package and user-library sources; engine includes and external texture inputs remain dependencies.
-Icon stripping is deferred and is not part of this change. `shaderKey` remains the FX instance identity;
-this source contract introduces no document-wide migration or shared mutable parameter values.
+Icon stripping is deferred and is not part of this change. Stored FX `id` preserves the runtime
+instance identity independently of `program.presetId`; a shared preset does not share mutable values.
+The document record is `{id,name,active,program}`, and repeated instances use `{ref:id}`.
+The owning layer's `layerVersion` governs FX storage; there is no `fxVersion`, and retired
+CLR serialization metadata is rejected. Public
+`ShaderParameterAddress(layerId,fxId,parameterId)` resolves editable parameters in the active mode
+or an explicitly selected Code/Graph mode. Saving and ordinary set operations preserve identity;
+independent copies and actual detachment from a shared FX instance remap the copied identities.
+Program, parameter, control, layout-container and enable-condition fields use the explicit shared
+persistence contract and fixed file keys; runtime field additions or renames do not automatically
+alter the document schema. See [FX parameter identity](JSON_FORMAT.md#fx-parameter-identity-and-explicit-fields).
 The catalog API identifies entries by declared preset ID, or by source path when no valid identity exists.
 
 Duplicate IDs are conflicts even when file contents are identical or versions differ. Keep the previously

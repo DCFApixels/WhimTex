@@ -11,6 +11,9 @@ Read the [authoring guide](Documentation~/AI/README.md), the
 Open the [clipboard example index](Documentation~/Examples/Clipboard/README.md), then read an
 actual procedural recipe matching the task. These are stored documents, not live API requests.
 Use `behaviour:{type:"whimtex.gradient",behaviourVersion:1,data:{...}}`, `layerVersion:1`, layer `rendering` and `fx`; do not use CLR behaviour `$type` names or live FX operation envelopes.
+FX entries use `{id,name,active,program}`; repeated instances use `{ref:id}`. Preserve FX and
+parameter IDs when editing a recipe. Old FX `$type/$id/$name/$ref/shaderKey` fields are rejected;
+there is no `fxVersion`.
 `document` is optional, but specify width and height for predictable source-canvas context.
 There is no root `kind` discriminator. Default export mode is `FullOptimized`; use Full/Compact on request.
 

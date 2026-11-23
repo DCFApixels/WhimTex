@@ -87,8 +87,8 @@ namespace DCFApixels.WhimTex
                 string op = Text(spec, "op");
                 if (op == "apply" || op == "applyAll")
                 {
-                    Keys(spec, "op", "index", "allowRasterize");
-                    Require(op != "applyAll" || spec["index"] == null, "applyAll does not take index.");
+                    Keys(spec, "op", "index", "fxId", "allowRasterize");
+                    Require(op != "applyAll" || spec["index"] == null && spec["fxId"] == null, "applyAll does not take index/fxId.");
                     int last = op == "applyAll" ? layer.fx.Count - 1 : RequiredFxIndex(layer, spec);
                     Require(last >= 0, "No FX to apply.");
                     Require(layer.Behaviour is DrawingLayerBehaviour || Bool(spec, "allowRasterize"),
@@ -107,8 +107,8 @@ namespace DCFApixels.WhimTex
                 }
                 if (op == "remove" || op == "move")
                 {
-                    if (op == "remove") Keys(spec, "op", "index");
-                    else Keys(spec, "op", "index", "toIndex");
+                    if (op == "remove") Keys(spec, "op", "index", "fxId");
+                    else Keys(spec, "op", "index", "fxId", "toIndex");
                     int index = RequiredFxIndex(layer, spec);
                     Require(op != "move" || spec["toIndex"] != null, "move requires toIndex.");
                     int destination = op == "move" ? Int(spec, "toIndex", -1, 0, layer.fx.Count - 1) : 0;
@@ -118,11 +118,13 @@ namespace DCFApixels.WhimTex
                     continue;
                 }
                 Require(op == "add" || op == "replace" || op == "set" || op == "copy", "Unknown FX edit: " + op);
-                Keys(spec, "op", "index", "program", "mode", "draftGraph", "draftCode", "workingCode", "draftCodeParameters", "compile", "includeBasePath", "presetId", "parameters", "randomizeSeeds", "enabled", "sourceLayer", "sourceIndex");
+                Keys(spec, "op", "index", "fxId", "program", "mode", "draftGraph", "draftCode", "workingCode", "draftCodeParameters", "compile", "includeBasePath", "presetId", "parameters", "randomizeSeeds", "enabled", "sourceLayer", "sourceIndex", "sourceFxId");
                 bool insert = op == "add" || op == "copy";
-                Require(op == "copy" || spec["sourceLayer"] == null && spec["sourceIndex"] == null, "Only copy takes sourceLayer/sourceIndex.");
+                Require(!insert || spec["fxId"] == null, "add/copy uses index for insertion, not fxId.");
+                Require(op == "copy" || spec["sourceLayer"] == null && spec["sourceIndex"] == null && spec["sourceFxId"] == null, "Only copy takes sourceLayer/sourceIndex/sourceFxId.");
                 int at = insert ? Int(spec, "index", layer.fx.Count, 0, layer.fx.Count) : RequiredFxIndex(layer, spec);
                 ShaderFX effect = null;
+                IReadOnlyList<ShaderParameter> sourceParameters = null;
                 try
                 {
                     if (op == "set" || op == "copy")
@@ -131,11 +133,12 @@ namespace DCFApixels.WhimTex
                             "set/copy retains its include base; use replace to load a preset or change includeBasePath.");
                         var sourceLayer = op == "copy" ? Resolve(document, Text(spec, "sourceLayer"), aliases) : layer;
                         Require(sourceLayer != null, "Copy source layer not found.", "layer_not_found");
-                        Require(op != "copy" || spec["sourceIndex"] != null && sourceLayer.fx.Count > 0, "copy requires an existing sourceIndex.");
-                        int sourceIndex = op == "copy" ? Int(spec, "sourceIndex", -1, 0, sourceLayer.fx.Count - 1) : at;
+                        int sourceIndex = op == "copy" ? RequiredFxIndex(sourceLayer, spec, "sourceIndex", "sourceFxId") : at;
                         Require(sourceLayer.fx[sourceIndex] != null, "The Shader effect is missing.");
                         // Copy-on-write never changes another layer's parameter values.
-                        effect = ((ShaderFX)sourceLayer.fx[sourceIndex]).CloneForDocument(document);
+                        var source = sourceLayer.fx[sourceIndex];
+                        sourceParameters = source.Parameters;
+                        effect = source.CloneForDocument(document, preserveIdentity: op == "set" && !IsSharedFx(document, source, layer));
                         if (HasFxProgramEdit(spec))
                         {
                             effect.ReplaceProgram(ReadFxProgramEdit(effect.Program, spec, document, aliases));
@@ -147,8 +150,8 @@ namespace DCFApixels.WhimTex
                     {
                         effect = CreateFxProgramDraft(document, spec, execute, aliases);
                     }
-                    SetFxValues(effect, spec["parameters"], document);
-                    RandomizeFxSeeds(effect, spec["randomizeSeeds"], spec["parameters"], execute);
+                    SetFxValues(effect, spec["parameters"], document, sourceParameters);
+                    RandomizeFxSeeds(effect, spec["randomizeSeeds"], spec["parameters"], execute, sourceParameters);
                     if (spec["enabled"] != null) effect.Active = Bool(spec, "enabled");
                     Require(effect.Parameters.Count <= MaxFxParameters, "At most 128 FX parameters are supported.", "resource_limit");
                     WhimTexDocumentJson.ValidateShaderProgramInputs(document, layer, effect.Program, effectContext: true);
@@ -216,10 +219,40 @@ namespace DCFApixels.WhimTex
             catch { Object.DestroyImmediate(effect); throw; }
         }
 
-        private static int RequiredFxIndex(Layer layer, JObject spec)
+        private static int RequiredFxIndex(Layer layer, JObject spec, string indexKey = "index", string idKey = "fxId")
         {
-            Require(spec["index"] != null && layer.fx.Count > 0, "An explicit existing FX index is required.");
-            return Int(spec, "index", -1, 0, layer.fx.Count - 1);
+            Require(layer.fx.Count > 0 && (spec[indexKey] != null || spec[idKey] != null), "An existing FX index or persistent fxId is required.");
+            if (spec[idKey] == null) return Int(spec, indexKey, -1, 0, layer.fx.Count - 1);
+            string id = Text(spec, idKey);
+            int at = layer.fx.FindIndex(fx => fx != null && fx.Id == id);
+            Require(at >= 0, "FX id not found: " + id, "fx_not_found");
+            if (spec[indexKey] != null)
+            {
+                int index = Int(spec, indexKey, -1, 0, layer.fx.Count - 1);
+                Require(layer.fx[index]?.Id == id, "FX index and id select different effects.");
+                return index;
+            }
+            Require(layer.fx.FindLastIndex(fx => fx != null && fx.Id == id) == at,
+                "The same FX occurs more than once in this stack; also specify index to select its occurrence.");
+            return at;
+        }
+
+        private static bool IsSharedFx(WhimTexDocument document, ShaderFX fx, Layer editedLayer)
+        {
+            int uses = 0;
+            void Visit(List<Layer> layers)
+            {
+                if (layers == null) return;
+                foreach (var layer in layers)
+                {
+                    // A live edit may operate on a staged layer with the same identity.
+                    var entries = layer.Id == editedLayer.Id ? editedLayer.fx : layer.fx;
+                    if (entries != null) foreach (var entry in entries) if (entry == fx) uses++;
+                    Visit(layer.children);
+                }
+            }
+            if (document != null) Visit(document.layers);
+            return uses > 1;
         }
 
         private static ShaderParameter ReadFxParameterValue(ShaderParameter target, JToken token, WhimTexDocument owner)
@@ -325,7 +358,8 @@ namespace DCFApixels.WhimTex
             return value;
         }
 
-        private static void RandomizeFxSeeds(ShaderFX effect, JToken token, JToken values, bool execute)
+        private static void RandomizeFxSeeds(ShaderFX effect, JToken token, JToken values, bool execute,
+            IReadOnlyList<ShaderParameter> source = null)
         {
             if (token == null) return;
             Require(token is JArray seeds && seeds.Count > 0 && seeds.Count <= 128, "randomizeSeeds must contain 1..128 parameter names.");
@@ -335,9 +369,10 @@ namespace DCFApixels.WhimTex
                 Require(item.Type == JTokenType.String, "randomizeSeeds entries must be names.");
                 string name = (string)item;
                 Require(names.Add(name), "Duplicate randomized Seed: " + name);
-                Require(values?[name] == null, "Cannot set and randomize the same Seed: " + name);
                 var parameter = effect.Parameters.FirstOrDefault(p => p.name == name);
                 Require(parameter != null, "Unknown FX parameter: " + name);
+                if (values is JObject assigned) foreach (var value in assigned.Properties())
+                    Require(FindFxParameter(effect, value.Name, source) != parameter, "Cannot set and randomize the same Seed: " + name);
                 var control = ShaderSeed.Control(parameter);
                 Require(control != null, "Parameter is not declared seed: " + name);
                 ShaderSeed.Validate(control);
@@ -346,14 +381,25 @@ namespace DCFApixels.WhimTex
             }
         }
 
-        private static void SetFxValues(ShaderFX effect, JToken token, WhimTexDocument document)
+        private static ShaderParameter FindFxParameter(ShaderFX effect, string key, IReadOnlyList<ShaderParameter> source)
+        {
+            var target = effect.Parameters.FirstOrDefault(p => p.id == key);
+            if (target == null && source != null)
+                foreach (var old in source) if (old.id == key)
+                { target = effect.Parameters.FirstOrDefault(p => p.name == old.name); break; }
+            return target ?? effect.Parameters.FirstOrDefault(p => p.name == key);
+        }
+
+        private static void SetFxValues(ShaderFX effect, JToken token, WhimTexDocument document, IReadOnlyList<ShaderParameter> source = null)
         {
             if (token == null) return;
-            var values = Obj(token, "parameters (name/value object)");
+            var values = Obj(token, "parameters (id or name/value object)");
+            var assigned = new HashSet<string>(StringComparer.Ordinal);
             foreach (var property in values.Properties())
             {
-                var target = effect.Parameters.FirstOrDefault(p => p.name == property.Name);
+                var target = FindFxParameter(effect, property.Name, source);
                 Require(target != null, "Unknown FX parameter: " + property.Name);
+                Require(assigned.Add(target.id), "The same parameter was specified more than once: " + target.name);
                 var parsed = ReadFxParameterValue(target, property.Value.DeepClone(), document);
                 if (target.type == ShaderParameterType.Float || target.type == ShaderParameterType.Enum)
                 {

@@ -51,6 +51,7 @@ context.case('AgentSamples original assertions and branches', async () => {
       const layers = [...walk(recipe.layers)], namedIds = layers.filter(l => l.id).map(l => l.id), ids = new Set(namedIds);
       assert.equal(layers.length, entry.layers);
       assert.equal(ids.size, namedIds.length);
+      const fxIds = new Set();
       for (const l of layers) {
         assert.ok(l.layerName.trim() && !/^Shader Processor \d|^New Layer/.test(l.layerName));
         assert.equal(l.layerVersion, 1);
@@ -61,8 +62,17 @@ context.case('AgentSamples original assertions and branches', async () => {
         assert.ok(!l.asset && !l.url);
         if (l.behaviour.data.inputMode === 'Specific') assert.ok(ids.has(l.behaviour.data.targetLayerId), entry.id + ': missing target');
         for (const fx of l.fx ?? []) {
-          if (fx.$ref) continue;
-          assert.equal(fx.$type, 'ShaderFX');
+          if (fx.ref) {
+            assert.deepEqual(Object.keys(fx), ['ref']);
+            assert.ok(fxIds.has(fx.ref), entry.id + ': unresolved FX reference');
+            continue;
+          }
+          assert.deepEqual(Object.keys(fx).sort(), ['active', 'id', 'name', 'program']);
+          assert.ok(typeof fx.id === 'string' && fx.id.trim());
+          assert.ok(!fxIds.has(fx.id), entry.id + ': duplicate FX identity');
+          fxIds.add(fx.id);
+          assert.equal(typeof fx.name, 'string');
+          assert.equal(typeof fx.active, 'boolean');
           assert.ok(fx.program);
           assert.ok(fx.program.mode === 'Graph' || fx.program.draftCode.trim());
           for (const p of [...(fx.program.draftCodeParameters ?? []), ...(fx.program.workingCodeParameters ?? []), ...(fx.program.draftGraph?.parameters ?? [])])

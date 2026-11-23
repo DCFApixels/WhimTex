@@ -22,14 +22,18 @@ const string RbfContract = " Rbf (ID 14, UI RBF Your SDF) is an experimental 2D 
     public static string Run()
     {
         var assembly = typeof(WhimTexDocument).Assembly;
+        // Uses the codec's persistence descriptors, including the explicit frozen shader contracts.
         var fields = typeof(WhimTexDocumentJson).GetMethod("Fields", BindingFlags.NonPublic | BindingFlags.Static);
+        var storageFieldName = typeof(WhimTexDocumentJson).GetMethod("StorageFieldName", BindingFlags.NonPublic | BindingFlags.Static);
         var drawingStorageField = typeof(WhimTexDocumentJson).GetMethod("IsDrawingPixelStorageField", BindingFlags.NonPublic | BindingFlags.Static);
         var definitions = new Dictionary<string, object>();
         var asset = D(("type", "object"), ("additionalProperties", false), ("required", new[] { "$asset" }),
             ("properties", D(("$asset", D(("type", "object"), ("additionalProperties", false),
                 ("properties", D(("guid", D(("type", "string"))), ("path", D(("type", "string"))),
                     ("localId", D(("type", "string"))), ("type", D(("type", "string"))))), ("required", new[] { "guid", "path", "localId", "type" }))))));
-        var reference = D(("type", "object"), ("additionalProperties", false), ("required", new[] { "$ref" }), ("properties", D(("$ref", D(("type", "string"))))));
+        var reference = D(("type", "object"), ("additionalProperties", false), ("required", new[] { "ref" }),
+            ("properties", D(("ref", D(("type", "string"), ("minLength", 1), ("maxLength", 128),
+                ("pattern", @"\S"), ("not", D(("pattern", @"[\r\n\t\u0000]"))))))));
         object Number(Type type) => type == typeof(float) ? D(("type", "number"), ("minimum", -float.MaxValue), ("maximum", float.MaxValue)) :
             type == typeof(int) ? D(("type", "integer"), ("minimum", int.MinValue), ("maximum", int.MaxValue)) :
             type == typeof(byte) ? D(("type", "integer"), ("minimum", 0), ("maximum", 255)) :
@@ -159,7 +163,7 @@ const string RbfContract = " Rbf (ID 14, UI RBF Your SDF) is an experimental 2D 
                 if (type == typeof(ShaderProgram))
                     ((Dictionary<string, object>)definitions[name])["description"] = "Editable program shared by Shader layers and FX. mode selects Graph or Code without conversion. Both branches, parameter values, functions, subgraphs and embedded include sources persist in all write modes. presetId/presetVersion link the same catalog; the full local program remains usable and editable without the preset. Layer input settings and FX activation belong to the host. A Self texture is supported by FX only; layer hosts reject Self in either branch. Code text is limited to 8 MiB UTF-8 per field; TIFF deduplicates/compresses shader source text in a shared table with a 32 MiB budget.";
                 if (type == typeof(ShaderFX))
-                    ((Dictionary<string, object>)definitions[name])["description"] = "Document-owned Shader effect with an editable shared program. Graph and Code modes retain independent data. Graph SampleInput reads the image entering this effect in its chain. active controls application. $ref shares an owned FX object within the document; external ShaderFX assets are unsupported.";
+                    ((Dictionary<string, object>)definitions[name])["description"] = "Document-owned Shader effect: stable id, display name, active and an editable shared program. id is the persistent FX instance identity; repeated references use {ref:id}. Graph and Code modes retain independent data. Graph SampleInput reads the image entering this effect in its chain. active controls application. No fxVersion or CLR serialization metadata. External ShaderFX assets are unsupported.";
                 if (type == typeof(GradientLayerBehaviour)) ((Dictionary<string, object>)definitions[name])["required"] = new[] { "gradientType" };
                 if (type == typeof(MeshGradient))
                 {
@@ -170,313 +174,323 @@ const string RbfContract = " Rbf (ID 14, UI RBF Your SDF) is an experimental 2D 
                         D(("required", new[] { "hueChroma" }), ("properties", D(("hueChroma", D(("type", "array")))))) };
                 }
                 if (type == typeof(Layer)) ((Dictionary<string, object>)definitions[name])["required"] = new[] { "behaviour" };
-                if (!typeof(LayerBehaviour).IsAssignableFrom(type)) properties["$type"] = D(("const", name));
+                if (!typeof(LayerBehaviour).IsAssignableFrom(type) && type != typeof(ShaderFX)) properties["$type"] = D(("const", name));
                 if (type == typeof(ShaderFX))
-                { properties["$id"] = D(("type", "string")); properties["$name"] = D(("type", "string")); }
+                {
+                    properties["id"] = D(("type", "string"), ("minLength", 1), ("maxLength", 128), ("pattern", @"\S"),
+                        ("not", D(("pattern", @"[\r\n\t\u0000]"))),
+                        ("description", "Stable FX instance ID, retained across saves. Repeated references use this same id; it is independent of presetId and list position. Omission on input assigns a new ID."));
+                    properties["name"] = D(("type", "string"), ("description", "Editable display name, independent of identity."));
+                    properties["active"] = D(("type", "boolean"), ("default", true));
+                    properties["program"] = D(("allOf", new[] { Schema(typeof(ShaderProgram)), D(("type", "object")) }));
+                }
                 if (type == typeof(DrawingLayerBehaviour)) properties["contentOmitted"] = D(("const", true));
                 foreach (FieldInfo f in (FieldInfo[])fields.Invoke(null, new object[] { type }))
-                    if (!(type == typeof(WhimTexDocument) && f.Name == "layers") && !(type == typeof(DrawingLayerBehaviour) && (bool)drawingStorageField.Invoke(null, new object[] { f.Name })))
-                        properties[f.Name] = (type == typeof(ShaderLayerBehaviour) || type == typeof(ShaderFX)) && f.Name == "program"
+                {
+                    string fieldName = (string)storageFieldName.Invoke(null, new object[] { f });
+                    if (type != typeof(ShaderFX) && !(type == typeof(WhimTexDocument) && fieldName == "layers") && !(type == typeof(DrawingLayerBehaviour) && (bool)drawingStorageField.Invoke(null, new object[] { fieldName })))
+                        properties[fieldName] = (type == typeof(ShaderLayerBehaviour) || type == typeof(ShaderFX)) && fieldName == "program"
                             ? D(("allOf", new[] { Schema(typeof(ShaderProgram)), D(("type", "object")) })) :
-                            type == typeof(ShaderProgram) && f.Name == "draftGraph"
+                            type == typeof(ShaderProgram) && fieldName == "draftGraph"
                             ? D(("allOf", new[] { Schema(typeof(ShaderGraph)), D(("type", "object")) })) :
-                            type == typeof(ShaderProgram) && f.Name == "mode"
+                            type == typeof(ShaderProgram) && fieldName == "mode"
                             ? D(("type", "string"), ("enum", Enum.GetNames(typeof(ShaderProgramMode))), ("default", "Graph"),
                                 ("description", "Select an independent stored mode without conversion or draft application.")) :
-                            type == typeof(ShaderLayerBehaviour) && f.Name == "inputMode"
+                            type == typeof(ShaderLayerBehaviour) && fieldName == "inputMode"
                             ? D(("type", "string"), ("enum", Enum.GetNames(typeof(ShaderLayerInputMode))), ("default", "None"),
                                 ("description", "Shared Graph/Code source. None reads transparent black; Texture uses inputTexture; Layer uses inputLayerId; CompositeBelow reads the lower composition including external backdrops through Pass Through ancestors. Isolated/clipped groups stop inheritance. Self and above are excluded. Blending is independent; Crossfade mixes before/after without accumulating alpha.")) :
-                            type == typeof(ShaderLayerBehaviour) && f.Name == "inputLayerId"
+                            type == typeof(ShaderLayerBehaviour) && fieldName == "inputLayerId"
                             ? D(("type", new[] { "string", "null" }), ("default", null),
                                 ("description", "Source layer/group ID. Retained and remapped even when inputMode is not Layer. Empty selections read transparent black. Validation rejects unresolved nonempty selected IDs and self/cyclic dependencies.")) :
-                            type == typeof(ShaderProgram) && (f.Name == "draftCode" || f.Name == "workingCode")
-                            ? D(("type", f.Name == "draftCode" ? new[] { "string" } : new[] { "string", "null" }), ("maxLength", 8 * 1024 * 1024), ("default", ShaderLayerBehaviour.DefaultCode),
-                                ("description", f.Name == "draftCode" ? "Editable WhimTex HLSL ApplyFX/@param draft. Saving or changing mode does not apply it." :
+                            type == typeof(ShaderProgram) && (fieldName == "draftCode" || fieldName == "workingCode")
+                            ? D(("type", fieldName == "draftCode" ? new[] { "string" } : new[] { "string", "null" }), ("maxLength", 8 * 1024 * 1024), ("default", ShaderLayerBehaviour.DefaultCode),
+                                ("description", fieldName == "draftCode" ? "Editable WhimTex HLSL ApplyFX/@param draft. Saving or changing mode does not apply it." :
                                     "Last successfully compiled HLSL source used by Code rendering; not a compiled GPU binary. Null means no accepted Code source. Omission alongside an explicit code draft also means null, so a code-only FX recipe can apply its supplied source. workingCodeParameters retains working values; draftCodeParameters supplies them when no saved values exist. Retained while Graph is active.")) :
-                            type == typeof(ShaderProgram) && (f.Name is "draftCodeParameters" or "workingCodeParameters")
+                            type == typeof(ShaderProgram) && (fieldName is "draftCodeParameters" or "workingCodeParameters")
                             ? D(("type", "array"), ("default", Array.Empty<object>()), ("items", Schema(typeof(ShaderParameter))),
-                                ("description", f.Name == "draftCodeParameters" ? "Accepted Code declarations and current values, including control metadata and texture identities. Retained independently of draftGraph.parameters. Array replacement; no reparse of draft code." :
+                                ("description", fieldName == "draftCodeParameters" ? "Accepted Code declarations and current values, including control metadata and texture identities. Retained independently of draftGraph.parameters. Array replacement; no reparse of draft code." :
                                     "Last working Code declarations and bound values. Retained separately so a broken draft can change or remove declarations without losing the rendered result. Omitted/empty values use draftCodeParameters when preparing the saved source.")) :
-                            type == typeof(ShaderGraph) && f.Name == "version"
+                            type == typeof(ShaderGraph) && fieldName == "version"
                             ? D(("const", 1)) :
-                            (type == typeof(ShaderGraph) || type == typeof(ShaderGraphSubGraph)) && f.Name == "nodes"
+                            (type == typeof(ShaderGraph) || type == typeof(ShaderGraphSubGraph)) && fieldName == "nodes"
                             ? D(("type", "array"), ("maxItems", 512), ("items", Schema(typeof(ShaderGraphNode)))) :
-                            (type == typeof(ShaderGraph) || type == typeof(ShaderGraphSubGraph)) && (f.Name == "notes" || f.Name == "groups")
+                            (type == typeof(ShaderGraph) || type == typeof(ShaderGraphSubGraph)) && (fieldName == "notes" || fieldName == "groups")
                             ? D(("type", "array"), ("default", Array.Empty<object>()), ("maxItems", 512), ("items", Schema(f.FieldType.GetGenericArguments()[0])),
                                 ("description", "Editor annotations only; excluded from shader/render fingerprints. IDs are unique across nodes, notes and groups. Groups contain node/note IDs in elements; one group per element, no nesting.")) :
-                            (type == typeof(ShaderGraphNote) || type == typeof(ShaderGraphGroup)) && f.Name == "id"
+                            (type == typeof(ShaderGraphNote) || type == typeof(ShaderGraphGroup)) && fieldName == "id"
                             ? D(("type", "string"), ("pattern", "^[A-Za-z0-9_]{1,64}$")) :
-                            type == typeof(ShaderGraphGroup) && f.Name == "elements"
+                            type == typeof(ShaderGraphGroup) && fieldName == "elements"
                             ? D(("type", "array"), ("default", Array.Empty<object>()), ("uniqueItems", true), ("items", D(("type", "string")))) :
-                            type == typeof(ShaderGraphNote) && f.Name == "theme"
+                            type == typeof(ShaderGraphNote) && fieldName == "theme"
                             ? D(("type", "integer"), ("minimum", 0), ("maximum", 1), ("default", 0)) :
-                            type == typeof(ShaderGraphNote) && f.Name == "fontSize"
+                            type == typeof(ShaderGraphNote) && fieldName == "fontSize"
                             ? D(("type", "integer"), ("minimum", 0), ("maximum", 3), ("default", 1)) :
-                            type == typeof(ShaderGraphNote) && f.Name == "hueShift"
+                            type == typeof(ShaderGraphNote) && fieldName == "hueShift"
                             ? D(("type", "number"), ("minimum", -180), ("maximum", 180), ("default", 0),
                                 ("description", "HSV hue rotation in degrees, applied to the native note background, outlines and text palette. Saturation, value, alpha and non-color styling stay unchanged. Retained across note theme changes. Zero uses the unmodified native colors.")) :
-                            type == typeof(ShaderGraphNote) && f.Name == "size"
+                            type == typeof(ShaderGraphNote) && fieldName == "size"
                             ? D(("type", "array"), ("minItems", 2), ("maxItems", 2), ("items", D(("type", "number"), ("exclusiveMinimum", 0))), ("default", new[] { 200, 160 })) :
-                            (type == typeof(ShaderGraph) || type == typeof(ShaderGraphSubGraph)) && f.Name == "edges"
+                            (type == typeof(ShaderGraph) || type == typeof(ShaderGraphSubGraph)) && fieldName == "edges"
                             ? D(("type", "array"), ("maxItems", 4096), ("items", Schema(typeof(ShaderGraphEdge)))) :
-                            type == typeof(ShaderGraph) && f.Name == "subGraphs"
+                            type == typeof(ShaderGraph) && fieldName == "subGraphs"
                             ? D(("type", "array"), ("default", Array.Empty<object>()), ("maxItems", 128), ("items", Schema(typeof(ShaderGraphSubGraph)))) :
-                            type == typeof(ShaderGraphSubGraph) && (f.Name == "inputs" || f.Name == "outputs")
-                            ? D(("type", "array"), ("minItems", f.Name == "outputs" ? 1 : 0), ("maxItems", 64), ("items", Schema(typeof(ShaderGraphInterfacePort)))) :
-                            (type == typeof(ShaderGraphSubGraph) || type == typeof(ShaderGraphInterfacePort)) && f.Name == "id"
+                            type == typeof(ShaderGraphSubGraph) && (fieldName == "inputs" || fieldName == "outputs")
+                            ? D(("type", "array"), ("minItems", fieldName == "outputs" ? 1 : 0), ("maxItems", 64), ("items", Schema(typeof(ShaderGraphInterfacePort)))) :
+                            (type == typeof(ShaderGraphSubGraph) || type == typeof(ShaderGraphInterfacePort)) && fieldName == "id"
                             ? D(("type", "string"), ("pattern", "^[A-Za-z0-9_]{1,64}$")) :
-                            (type == typeof(ShaderGraphSubGraph) || type == typeof(ShaderGraphInterfacePort)) && f.Name == "name"
+                            (type == typeof(ShaderGraphSubGraph) || type == typeof(ShaderGraphInterfacePort)) && fieldName == "name"
                             ? D(("type", "string"), ("pattern", "\\S")) :
-                            type == typeof(ShaderGraphInterfacePort) && f.Name == "uvDefault"
+                            type == typeof(ShaderGraphInterfacePort) && fieldName == "uvDefault"
                             ? D(("type", "boolean"), ("default", false), ("description", "Use current evaluation UV when unconnected. Valid only with type Float2.")) :
-                            type == typeof(ShaderGraph) && f.Name == "parameters"
+                            type == typeof(ShaderGraph) && fieldName == "parameters"
                             ? D(("type", "array"), ("maxItems", 256), ("items", Schema(typeof(ShaderParameter)))) :
-                            type == typeof(ShaderGraph) && f.Name == "parameterLayout"
+                            type == typeof(ShaderGraph) && fieldName == "parameterLayout"
                             ? D(("type", "array"), ("default", Array.Empty<object>()), ("maxItems", 1024), ("items", Schema(typeof(ShaderGraphParameterItem))),
                                 ("description", "Ordered recursive roots; sole source of Graph parameter grouping and display order. parameters retains declarations and values. Omitted/unreferenced parameters become ungrouped roots during normalization. Preserve the whole tree, stable IDs, header references and empty containers in complete graph/program copies, including inactive and working graphs. Node-selection clipboard preserves retained parameter leaves with their ancestor containers and relative order, omitting unrelated branches and empty containers. Imported parameter/container IDs and retained header references are remapped; a header is retained only if its parameter is included. Reused destination parameters keep their existing placement. control.containers is a renderer projection, not an alternative layout source.")) :
-                            type == typeof(ShaderGraphParameterItem) && f.Name == "id"
+                            type == typeof(ShaderGraphParameterItem) && fieldName == "id"
                             ? D(("type", "string"), ("pattern", "\\S"), ("description", "Container GUID or, for a parameter leaf, exactly parameterId. Use IDs, never titles, for edits. Preserve existing IDs when copying complete graphs.")) :
-                            type == typeof(ShaderGraphParameterItem) && f.Name == "containerId"
+                            type == typeof(ShaderGraphParameterItem) && fieldName == "containerId"
                             ? D(("type", "integer"), ("minimum", 0), ("maximum", int.MaxValue), ("default", 0),
                                 ("description", "Internal stable numeric container ID. Zero/omitted is assigned by normalization; preserve an existing positive value. Ignored on parameter leaves.")) :
-                            type == typeof(ShaderGraphParameterItem) && f.Name == "children"
+                            type == typeof(ShaderGraphParameterItem) && fieldName == "children"
                             ? D(("type", "array"), ("default", Array.Empty<object>()), ("maxItems", 1024), ("items", Schema(typeof(ShaderGraphParameterItem))),
                                 ("description", "Ordered children. Parameter leaves require an empty list. Empty containers remain editable.")) :
-                            type == typeof(ShaderGraphParameterItem) && f.Name == "headerParameterId"
+                            type == typeof(ShaderGraphParameterItem) && fieldName == "headerParameterId"
                             ? D(("type", new[] { "string", "null" }), ("default", (object)null),
                                 ("description", "Optional graph.parameters[].id reference to a visible, unconditional direct child leaf with one effective control and a unique parameter name in the graph. Requires a nonblank container title. Group/Foldout accept Float, Vector2, Vector3, Vector (Vector4), Color, Toggle, Enum and Seed controls; resource controls are not supported. Tabs has no header; Tab accepts a scalar Toggle only. Null/empty clears the header.")) :
-                            type == typeof(ShaderGraph) && f.Name == "sources"
+                            type == typeof(ShaderGraph) && fieldName == "sources"
                             ? D(("type", "array"), ("default", Array.Empty<object>()), ("maxItems", 4096),
                                 ("items", D(("allOf", new[] { Schema(typeof(ShaderGraphSource)), D(("type", "object")) }))),
                                 ("description", "Embedded HLSL source archive. At most 32 MiB of UTF-8 text across all entries, 8 MiB per entry, 32768 include directives and 64 nested modules. Capture and validation retain every source, including inactive preprocessor branches. TIFF deduplicates/compresses text across all graphs; JSON retains plain code.")) :
-                            type == typeof(ShaderGraph) && f.Name == "functions"
+                            type == typeof(ShaderGraph) && fieldName == "functions"
                             ? D(("type", "array"), ("default", Array.Empty<object>()), ("maxItems", 512), ("items", Schema(f.FieldType.GetGenericArguments()[0]))) :
-                            type == typeof(ShaderGraphFunction) && f.Name == "hasDraftPorts"
+                            type == typeof(ShaderGraphFunction) && fieldName == "hasDraftPorts"
                             ? D(("type", "boolean"), ("default", false),
                                 ("description", "Marks a pending port draft, including an intentionally empty draftPorts list. A nonempty draftPorts also implies a draft. An empty/null draftPorts without this flag uses the applied ports, including after Unity domain reload or JsonUtility copying.")) :
-                            type == typeof(ShaderGraphNode) && f.Name == "subGraphId"
+                            type == typeof(ShaderGraphNode) && fieldName == "subGraphId"
                             ? D(("type", new[] { "string", "null" }), ("description", "SubGraph node reference to graph.subGraphs[].id. Ports are stable interface IDs from that definition, not pin display names.")) :
-                            type == typeof(ShaderGraphNode) && f.Name == "literal"
+                            type == typeof(ShaderGraphNode) && fieldName == "literal"
                             ? D(("allOf", new[] { Schema(typeof(ShaderParameter)) }), ("description", "Local value of a Value node, encoded as a ShaderParameter. Omit for Float 0 or for matrix values.")) :
-                            type == typeof(ShaderGraphNode) && f.Name == "matrixRows"
+                            type == typeof(ShaderGraphNode) && fieldName == "matrixRows"
                             ? D(("type", new[] { "array", "null" }), ("minItems", 2), ("maxItems", 4), ("items", Schema(typeof(Vector4))),
                                 ("description", "Value node matrix rows in order. Supply the number of rows selected by valueType (Matrix2x2, Matrix3x3 or Matrix4x4). Only the first matching number of components of each row are used. Omit for the identity matrix.")) :
-                            type == typeof(ShaderGraphNode) && f.Name == "previewExpanded"
+                            type == typeof(ShaderGraphNode) && fieldName == "previewExpanded"
                             ? D(("type", "boolean"), ("default", true),
                                 ("description", "Per-node preview expansion, retained in the document and clipboard, including Sub Graph nodes. Editor layout only; excluded from shader compilation and rendered-image cache fingerprints.")) :
-                            type == typeof(ShaderGraphNode) && f.Name == "userColor"
+                            type == typeof(ShaderGraphNode) && fieldName == "userColor"
                             ? D(("type", new[] { "string", "null" }),
                                 ("description", "Optional HTML node-header color, saved by the editor as #RRGGBB. Used only by User Defined Color Mode. Null/empty/unrecognized colors retain the theme default. Presentation only; no effect on shader compilation or rendering.")) :
-                            type == typeof(ShaderGraphNode) && f.Name == "previewHeight"
+                            type == typeof(ShaderGraphNode) && fieldName == "previewHeight"
                             ? D(("type", "boolean"), ("default", false),
                                 ("description", "Per-node preview presentation: false=Image, true=Height. Retained in the document, clipboard and Undo, including nested Sub Graph nodes. Does not affect shader compilation or rendered-image caches.")) :
-                            type == typeof(ShaderGraphNode) && f.Name == "previewOutput"
+                            type == typeof(ShaderGraphNode) && fieldName == "previewOutput"
                             ? D(("type", new[] { "string", "null" }), ("default", (object)null),
                                 ("description", "Output port ID shown in the node preview, shared by Image/Height. Null or an unavailable output displays the first numeric output without overwriting the saved choice. Retained in the document, clipboard and Undo; does not affect the final shader.")) :
-                            type == typeof(ShaderGraphNode) && f.Name == "parameterId"
+                            type == typeof(ShaderGraphNode) && fieldName == "parameterId"
                             ? D(("type", new[] { "string", "null" }), ("description", "Parameter: root graph.parameters[].id. SubGraphInput: the enclosing definition's inputs[].id; output port is Out. Interface nodes cannot be created in the root graph.")) :
-                            type == typeof(ShaderGraphNode) && f.Name == "floorPredicate"
+                            type == typeof(ShaderGraphNode) && fieldName == "floorPredicate"
                             ? D(("type", "boolean"), ("default", true),
                                 ("description", "Switch only: compare floor(Predicate) when true, including for negative values. Disable for fractional thresholds. Enum parameters supply their scalar option values without generating cases.")) :
-                            type == typeof(ShaderGraphNode) && f.Name == "switchCases"
+                            type == typeof(ShaderGraphNode) && fieldName == "switchCases"
                             ? D(("type", new[] { "array", "null" }), ("default", (object)null), ("maxItems", 26), ("items", Schema(typeof(ShaderGraphSwitchCase))),
                                 ("description", "Switch ordered cases; first match wins, otherwise Fallback. Null/omitted gives A Equal 0 and B Equal 1; an empty array always uses Fallback. Case port values are unique stable input IDs, excluding Predicate and Fallback; use them in inputs[].port and edges[].inputPort. Cases and Fallback infer the widest Float-Float4 output, with Color treated as Float4.")) :
-                            type == typeof(ShaderGraphSwitchCase) && f.Name == "port"
+                            type == typeof(ShaderGraphSwitchCase) && fieldName == "port"
                             ? D(("type", "string"), ("pattern", "^[A-Za-z0-9_]+$"), ("minLength", 1), ("maxLength", 64),
                                 ("description", "Stable unique Switch input identifier, not its displayed label. Exclude Predicate/Fallback and retain it when editing comparisons or case order.")) :
-                            type == typeof(ShaderGraphSwitchCase) && f.Name == "comparison"
+                            type == typeof(ShaderGraphSwitchCase) && fieldName == "comparison"
                             ? D(("type", "string"), ("enum", Enum.GetNames(typeof(ShaderGraphComparison))), ("default", "Equal"),
                                 ("description", "Exact comparison of the optionally floored Predicate with threshold; no equality tolerance.")) :
-                            type == typeof(ShaderGraphSwitchCase) && f.Name == "threshold"
+                            type == typeof(ShaderGraphSwitchCase) && fieldName == "threshold"
                             ? D(("type", "number"), ("default", 0), ("description", "Finite scalar Switch comparison threshold.")) :
-                            type == typeof(ShaderGraphNode) && f.Name == "heightSource"
+                            type == typeof(ShaderGraphNode) && fieldName == "heightSource"
                             ? D(("type", "string"), ("enum", Enum.GetNames(typeof(ShaderGraphHeightSource))), ("default", "Texture"),
                                 ("description", "HeightToNormal/HeightToDistortion: Texture requires a Height resource, source-texel Radius and channel/wrap/filter; Value accepts Float Height and reevaluates its branch at neighboring UVs with document-pixel Radius. Both retain derivative, Strength and FlipX/FlipY. ParallaxMapping/ParallaxOcclusionMapping also use Texture/Value, but take Amplitude in UV units and no Radius/derivative/Flip settings; Value Height defaults to 0.5 and is reevaluated at sample UV.")) :
-                            type == typeof(ShaderGraphNode) && f.Name == "rangeLuminance"
+                            type == typeof(ShaderGraphNode) && fieldName == "rangeLuminance"
                             ? D(("type", "boolean"), ("default", false), ("description", "Range Mask Input: false=Components, true=Luminance. Luminance converts Color/vectors to one scalar, preserves scalar inputs and returns Float; Falloff is independent.")) :
-                            type == typeof(ShaderGraphNode) && f.Name == "paletteKeys"
+                            type == typeof(ShaderGraphNode) && fieldName == "paletteKeys"
                             ? D(("type", "boolean"), ("default", false),
                                 ("description", "PaletteQuantize Palette source: false=Samples (uniform Colors samples), true=Gradient Keys (all authored colors, no interpolation). Colors becomes inactive but retains its value/connections. Distance is independently selected by option.")) :
-                            type == typeof(ShaderGraphNode) && f.Name == "adaptiveSharpen"
+                            type == typeof(ShaderGraphNode) && fieldName == "adaptiveSharpen"
                             ? D(("type", "boolean"), ("default", false),
                                 ("description", "Sharpen bottom Adaptive setting. False uses ordinary Gaussian sharpening with Quality option 0=Standard (default), 1=High. Standard half-extent max(1,ceil(abs(Radius))) doubles in High, halving spacing over the same area. True hides and ignores Quality, selects a fixed 3x3 local-contrast path with Radius/Strength and bounds the correction to local component min/max. Every component, including alpha, is processed independently. Stored on the node, not in inputs.")) :
-                            type == typeof(ShaderGraphNode) && f.Name == "kuwaharaHighPrecision"
+                            type == typeof(ShaderGraphNode) && fieldName == "kuwaharaHighPrecision"
                             ? D(("type", "boolean"), ("default", false),
                                 ("description", "Kuwahara High Precision. True forces direct dense-quadrant evaluation. False permits summed-area tables when max(0,floor(Radius))>5, Radius is unconnected, UV uses the standard current-pixel source (unconnected, not Value) and evaluation is outside sampled/For/Fractal/Scatter scopes. Both settings then use the same document-resolution source grid with a real radius-sized halo; prepared output interpolates between pixel centers and clamps outside the canvas. Other contexts already use direct input-branch evaluation. Stored on the node, not in inputs; In, UV and Radius are unchanged.")) :
-                            type == typeof(ShaderGraphNode) && f.Name == "filterQuality"
+                            type == typeof(ShaderGraphNode) && fieldName == "filterQuality"
                             ? D(("type", "string"), ("enum", new[] { "Standard", "High" }), ("default", "Standard"),
                                 ("description", "DirectionalBlur/RadialBlur/BilateralBlur density, independent of Radial Spin/Zoom and Bilateral Source/Custom guide modes. Half-path length L in document pixels is abs(Radius), distance-to-Center*abs(radians(Angle)) for Spin, or distance-to-Center*abs(Strength) for Zoom. Standard extent=max(1,ceil(L)); High doubles extent, retaining sample positions and halving spacing. Directional/Radial use 2*extent+1 Gaussian-weighted samples. Bilateral uses L=abs(Radius) and a square grid of (2*extent+1)^2 samples; High approaches four times the source evaluations at large radii. No fixed cap or Samples port. RGBA/HDR filter independently; no implicit Buffer.")) :
-                            type == typeof(ShaderGraphNode) && f.Name == "option"
+                            type == typeof(ShaderGraphNode) && fieldName == "option"
                             ? D(("type", "integer"), ("default", 0),
                                 ("description", "Zero-based node mode; use discovery modes for kind-specific values. ColorMask/ReplaceColor/PaletteQuantize Distance: 0=Linear (linear RGB), 1=Perceptual (default, Oklab); ColorMask/ReplaceColor also offer 2=Chroma (Oklab a/b, ignoring L). ColorMask uses Color/KeyColor/Range/Fuzziness and Float Out; ReplaceColor exposes the same selection as Float Mask. Range=0.1 is the full-selection radius, Fuzziness=0.05 the outer linear fade. Nonpositive Fuzziness gives a hard inclusive boundary, negative Range acts as zero. Neither has an upper bound; alpha is ignored and HDR RGB is not clipped. Truchet Shape: 0=Arcs (default), 1=Lines. Supersample Quality: 0=2x2 (default), 1=3x3, 2=4x4. CausticsNoise Algorithm: 0=OpenSimplex2S, 1=Simplex (default); both share inputs including optional Dispersion=1 (nonnegative, no upper limit) and output the complete 0..1 profile as Float Value and RGB Color (alpha=1). Dispersion affects only Color. RangeMask: 0=Linear (default), 1=Smooth inward falloff; scalar Center=0.5, Width=0.2, Feather=0; rangeLuminance=false uses component-wise numeric In/Out; true selects Linear luminance before masking and returns Float (scalar input unchanged). Width includes transitions, Feather clamps to 0..Width/2, Width<=0 is empty. GaborNoise Profile: 0=Sine, 1=Triangle, 2=Pulse, affecting only Phasor. PhaseOffset (cycles, default 0) shifts Value, Phase, Phasor, Gradient and Curl. Intensity is independent. Width controls the Pulse Phasor. Blur/ordinary Sharpen/Dilate/Erode Quality: option 0=Standard (default), 1=High. Standard half-extent is max(1,ceil(abs(Radius))); High doubles it, halving spacing over the same area while preserving Standard sample positions. Adaptive Sharpen hides and ignores Quality but retains the selection. EdgeDetection has a fixed 3x3 Sobel kernel. RadialBlur: 0=Spin, 1=Zoom; DirectionalBlur has no mode. RGBShift: 0=Radial (default), 1=Directional, 2=Triangle. Color In/Out, Amount=2 document pixels and Blend=1. Radial uses Center=(0.5,0.5) and Falloff=1. Directional and Triangle use Angle=0 degrees. Triangle samples the three channels at equal radii in directions 120 degrees apart. SlopeBlur: 0=Average, 1=Min, 2=Max. BilateralBlur: 0=Source, 1=Custom (adds dynamic numeric/Color Guide, default scalar 0; Out follows In only). TileUV: 0=Grid, 1=Staggered (activates RowOffset). RotateAboutAxis Unit: 0=Radians (default), 1=Degrees; Float3 In/Axis and scalar Rotation, Float3 Out. Log Base: 0=Base E (default), 1=Base 2, 2=Base 10. Refract: 0=Critical Angle, 1=Safe (default); Float3 Incident/Normal, scalar IORSource/IORMedium, Refracted(Float3) and Intensity(Float) outputs. Flipbook: 0=Bottom to Top, 1=Top to Bottom. Dither: 0=Bayer 4x4, 1=Bayer 2x2, 2=Bayer 8x8.")) :
-                            type == typeof(ShaderGraphNode) && f.Name == "constant"
+                            type == typeof(ShaderGraphNode) && fieldName == "constant"
                             ? D(("type", "string"), ("enum", Enum.GetNames(typeof(ShaderGraphConstant))), ("default", "PI"),
                                 ("description", "Constant node selection. Emits a Float HLSL literal; arbitrary values use parameters or unconnected inputs.")) :
-                            type == typeof(ShaderGraphNode) && f.Name == "fractal"
+                            type == typeof(ShaderGraphNode) && fieldName == "fractal"
                             ? D(("type", "string"), ("enum", Enum.GetNames(typeof(ShaderGraphFractal))),
                                 ("description", "Fractal node: FBm (default), Ridged, PingPong, Multifractal, HybridMultifractal, HeteroTerrain or RidgedMultifractal; numeric/Color In is repeated in the 2D graph domain, not through per-noise WT fractal evaluation. Octaves=3, Lacunarity=2, Gain=0.5, WeightedStrength=0, PingPongStrength=2, Bias=1, Feedback=2 and SeedStep=1 are input ports. The four multifractal/terrain modes transform source values by s=2*In-1 and return raw unclamped heights. Bias applies to Hybrid/Hetero/RidgedMultifractal; nonnegative Feedback applies to Hybrid/RidgedMultifractal. WeightedStrength and PingPongStrength do not apply to these four modes; inactive ports retain values/connections. A source containing Buffer requires an unconnected literal SeedStep=0. Warp kinds retain None (default), Progressive or Independent with Octaves/Lacunarity/Gain. Ordinary scalar/grain noise has no fractal controls and retains only None in this shared storage field; old embedded fractal data is unsupported. The public WT HLSL API is unchanged.")) :
-                            type == typeof(ShaderGraphNode) && f.Name == "bufferResolution"
+                            type == typeof(ShaderGraphNode) && fieldName == "bufferResolution"
                             ? D(("type", "string"), ("enum", Enum.GetNames(typeof(ShaderGraphBufferResolution))), ("default", "Canvas"),
                                 ("description", "Buffer: Canvas uses current render-target dimensions, including node preview resolution; Custom uses exact bufferSize. Linear float32 RGBA GPU buffers reuse allocation; bound data/context changes invalidate contents. External RenderTexture inputs and CustomFunction code conservatively refresh each owner render. No generated pixels are serialized.")) :
-                            type == typeof(ShaderGraphNode) && f.Name == "bufferSize"
+                            type == typeof(ShaderGraphNode) && fieldName == "bufferSize"
                             ? D(("type", "array"), ("minItems", 2), ("maxItems", 2), ("items", D(("type", "integer"), ("minimum", 1), ("maximum", int.MaxValue))), ("default", new[] { 512, 512 }),
                                 ("description", "Buffer Custom resolution [width,height], stored as Vector2Int. Retained but inactive for Canvas; both values must be positive. Runtime allocation remains subject to supported GPU texture dimensions.")) :
-                            type == typeof(ShaderGraphNode) && f.Name == "noiseDimensions"
+                            type == typeof(ShaderGraphNode) && fieldName == "noiseDimensions"
                             ? D(("type", "string"), ("enum", Enum.GetNames(typeof(ShaderGraphNoiseDimensions))), ("default", "TwoD"),
                                 ("description", "WT noise width: OneD=0, TwoD=1, ThreeD=2. Scalar/warp Position, Scale, Offset, Period, Direction and vector outputs follow the selected width; Offset and Period are active only with noisePeriodic. Gradient exists in all dimensions, Curl only in 2D/3D on supported bases. Triangle Voronoi and Caustics Noise accept only TwoD. Grain accepts only OneD/TwoD and retains Float2 Position/ImageSize without Offset. Discovery settings.noiseDimensions.values supplies exact ports and outputTypes. Dimension changes retain values and connections; unavailable connected ports remain visible but inactive.")) :
-                            type == typeof(ShaderGraphNode) && f.Name == "noiseDistribution"
+                            type == typeof(ShaderGraphNode) && fieldName == "noiseDistribution"
                             ? D(("type", "string"), ("enum", Enum.GetNames(typeof(ShaderGraphNoiseDistribution))), ("default", "Uniform"),
                                 ("description", "CellularNoise/TriangleVoronoiNoise point distribution: Uniform=0 or FixedRadius=1. Jitter is a dimension-width numeric input: Float/Float2/Float3 for Cellular and Float2 for Triangle Voronoi, initially all ones and clamped per axis to 0..1. Equal active components retain scalar-jitter behavior; scalar wires broadcast.")) :
-                            type == typeof(ShaderGraphNode) && f.Name == "noiseMetric"
+                            type == typeof(ShaderGraphNode) && fieldName == "noiseMetric"
                             ? D(("type", "string"), ("enum", Enum.GetNames(typeof(ShaderGraphNoiseMetric))), ("default", "Euclidean"),
                                 ("description", "CellularNoise distance metric: Euclidean=0, EuclideanSquared=1, Manhattan=2, Hybrid=3 (Manhattan plus squared Euclidean).")) :
-                            type == typeof(ShaderGraphNode) && f.Name == "noiseOutput"
+                            type == typeof(ShaderGraphNode) && fieldName == "noiseOutput"
                             ? D(("type", "string"), ("enum", Enum.GetNames(typeof(ShaderGraphNoiseOutput))), ("default", "F1"),
                                 ("description", "CellularNoise normalized Value selection: CellValue=0, F1=1, F2=2, Add=3, Subtract=4, Multiply=5, Divide=6, DistanceToEdge=8. Smoothness=0 preserves hard results; 0..1 smooths all Value modes. Metric is ignored only for DistanceToEdge (Euclidean). Auxiliary F1/F2/CellValue/ToPoint remain hard, unfiltered first-octave geometry; there is no uint ID port.")) :
-                            type == typeof(ShaderGraphNode) && f.Name == "noiseFiltering"
+                            type == typeof(ShaderGraphNode) && fieldName == "noiseFiltering"
                             ? D(("type", "boolean"), ("default", false),
                                 ("description", "Noise filtering defaults off. WT scalar/warp and both CausticsNoise algorithms use unwrapped Position derivatives and graph sample footprints in sampled branches. Fractal defaults on and uses this flag for octave attenuation in its 2D graph domain. No implicit texture mapping; grain uses its separate pixel-based settings.")) :
-                            type == typeof(ShaderGraphNode) && f.Name == "noisePeriodic"
+                            type == typeof(ShaderGraphNode) && fieldName == "noisePeriodic"
                             ? D(("type", "boolean"), ("default", false),
                                 ("description", "Enables Offset and Period for scalar/warp and both Caustics Noise algorithms. Offset defaults to 0 per axis and shifts Position in input units before Scale and periodic reduction. Period defaults to 1 per axis. Caustics Noise Simplex rotates its lattice orthogonally and repeats corner hashes without blending, fitting each positive axis to max(1,floor(abs(Scale)*Period+0.5)) noise-space units (Scale=8/Period=1 retain density 8). OpenSimplex2S repeats corner hashes on both halves of an axis-aligned BCC lattice without blending copies; periodic orientation changes while nonperiodic ImproveXY and graph Scale*1.125 calibration remain. Its 578-unit Evolution loop fits 501 temporal lattice units. Nonpositive Period components disable an axis. Disabled keeps both at zero without evaluating their inputs; unconnected ports hide, connected ports remain visible but inactive, and stored values and connections survive toggling. Grain has neither control.")) :
-                            type == typeof(ShaderGraphNode) && f.Name == "scatterPeriodic"
+                            type == typeof(ShaderGraphNode) && fieldName == "scatterPeriodic"
                             ? D(("type", "boolean"), ("default", false),
                                 ("description", "Scatter periodic placement; independent of noisePeriodic. Count=(8,8) defines the grid per UV unit when false, or per Period when true. Period is a Float2 input defaulting to (1,1), with each component evaluated as max(abs(value),0.0001). Period hides when disabled; connected inactive ports retain their edge and value. Density, Mask, ScaleMap and RotationMap sample the canonical instance center, wrapped into Period when periodic. Source is reevaluated within instance-local 0..1; other settings use Scatter evaluation UV. ScatterInstance provides local UV, stable hash-derived 24-bit Index, Random in 0..1 and canonical Center to Source and center-sampled controls. Nested Scatter uses the innermost context; live instance-dependent buffer producers are invalid. Mode uses option: 0 Max (default), 1 Add, 2 Alpha Over. Max/Add preserve Source type; Alpha Over returns straight-alpha Color. No generated instance data is serialized.")) :
-                            type == typeof(ShaderGraphNode) && f.Name == "noiseInverted"
+                            type == typeof(ShaderGraphNode) && fieldName == "noiseInverted"
                             ? D(("type", "boolean"), ("default", false),
                                 ("description", "WhiteNoise/BlueNoise inversion, applied independently to monochrome Value and independent-RGB Color (alpha 1).")) :
-                            type == typeof(ShaderGraphNode) && f.Name == "rotationOrder"
+                            type == typeof(ShaderGraphNode) && fieldName == "rotationOrder"
                             ? D(("type", "string"), ("enum", Enum.GetNames(typeof(ShaderGraphRotationOrder))),
                                 ("default", "ZXY"), ("description", "EulerToQuaternion/QuaternionToEuler extrinsic axis order, applied left to right about fixed axes. Units use option: 0 Radians, 1 Degrees (default), 2 Turns.")) :
-                            type == typeof(ShaderGraphNode) && (f.Name == "inputAngleUnit" || f.Name == "outputAngleUnit")
+                            type == typeof(ShaderGraphNode) && (fieldName == "inputAngleUnit" || fieldName == "outputAngleUnit")
                             ? D(("type", "string"), ("enum", Enum.GetNames(typeof(ShaderGraphAngleUnit))),
-                                ("default", f.Name == "inputAngleUnit" ? "Degrees" : "Radians"),
+                                ("default", fieldName == "inputAngleUnit" ? "Degrees" : "Radians"),
                                 ("description", "ConvertAngle source/destination units. One turn is 360 degrees or 2*pi radians. Component-wise numeric conversion; no clamp, wrap or implicit wire conversion.")) :
-                            type == typeof(ShaderGraphNode) && (f.Name == "inputColorSpace" || f.Name == "outputColorSpace")
+                            type == typeof(ShaderGraphNode) && (fieldName == "inputColorSpace" || fieldName == "outputColorSpace")
                             ? D(("type", "string"), ("enum", Enum.GetNames(typeof(ShaderGraphColorSpace))),
-                                ("default", f.Name == "inputColorSpace" ? "LinearRGB" : "SRGB"),
+                                ("default", fieldName == "inputColorSpace" ? "LinearRGB" : "SRGB"),
                                 ("description", "ConvertColor's explicit source/destination space. HSV/HSL use sRGB-encoded RGB and hue in turns. HSV excludes negative RGB but preserves HDR Value; HSL is SDR (0..1). LinearRGB, SRGB and Oklab retain signed/HDR values. Alpha is unchanged.")) :
-                            type == typeof(ShaderGraphNode) && f.Name == "channel"
+                            type == typeof(ShaderGraphNode) && fieldName == "channel"
                             ? D(("type", "string"), ("enum", Enum.GetNames(typeof(ShaderGraphChannel))), ("default", "Luminance"),
                                 ("description", "Channel for GradientMap and height/mask inputs listed by discovery settings.channel.inputs, including Height Source Texture and Value. Luminance uses Linear RGB weights. Scalar inputs pass through unchanged; Float2/3 use zero for missing RGB and one for missing alpha. No clamp or Gamma conversion. Ordinary math casts remain unchanged.")) :
-                            type == typeof(ShaderGraphNode) && f.Name == "derivative"
+                            type == typeof(ShaderGraphNode) && fieldName == "derivative"
                             ? D(("type", "string"), ("enum", Enum.GetNames(typeof(ShaderGraphDerivative))), ("default", "Scharr"),
                                 ("description", "Height node finite-difference stencil. Radius uses bound-source texels for heightSource Texture or document pixels for Value; gradient magnitude is retained before constructing the signed XYZ normal.")) :
-                            type == typeof(ShaderGraphNode) && f.Name == "expression"
+                            type == typeof(ShaderGraphNode) && fieldName == "expression"
                             ? D(("type", "string"), ("default", "A"), ("maxLength", 4096),
                                 ("description", "Expression node HLSL formula. Variables become case-sensitive input names; valueType selects Float-Float4 for all inputs and Out. Functions, numeric literals, comments, casts and swizzles do not create inputs. Empty expression returns zero. Invalid expressions may be retained as uncompiled drafts.")) :
-                            type == typeof(ShaderGraphNode) && f.Name == "loopPartnerId"
+                            type == typeof(ShaderGraphNode) && fieldName == "loopPartnerId"
                             ? D(("type", new[] { "string", "null" }), ("description", "ForBegin/ForEnd partner node ID. Endpoints must reference each other in the same graph. Initial sets the numeric/Color state type; Index starts at zero, Value carries state, Result returns the final state. Other node kinds leave this field null.")) :
-                            type == typeof(ShaderGraphNode) && f.Name == "swizzle"
+                            type == typeof(ShaderGraphNode) && fieldName == "swizzle"
                             ? D(("type", new[] { "string", "null" }), ("default", "xxxx"),
                                 ("description", "Swizzle node mask: 1–4 xyzw/rgba letters (case-insensitive) or _ for zero. Output width is mask length. Input width is max(source width, highest mask component); connected scalars repeat and shorter vectors gain zeros. Unconnected values expose inferred components directly. Invalid masks may be retained as uncompiled drafts.")) :
-                            type == typeof(MeshGradient) && (f.Name == "columns" || f.Name == "rows")
+                            type == typeof(MeshGradient) && (fieldName == "columns" || fieldName == "rows")
                             ? D(("type", "integer"), ("minimum", 1), ("maximum", MeshGradient.MaxCells)) :
-                            (type == typeof(MeshGradient) || type == typeof(FreeformGradient)) && f.Name == "colorMode"
+                            (type == typeof(MeshGradient) || type == typeof(FreeformGradient)) && fieldName == "colorMode"
                             ? D(("type", "string"), ("enum", new[] { "Linear", "Gamma", "Perceptual", "Hue" })) :
-                            type == typeof(MeshGradient) && f.Name == "hueChroma"
+                            type == typeof(MeshGradient) && fieldName == "hueChroma"
                             ? D(("type", new[] { "array", "null" }), ("minItems", 16), ("maxItems", 2401), ("items", Number(typeof(float))),
                                 ("description", "Required non-null for Hue: one finite chroma coefficient per color control, length equals (3*columns+1)*(3*rows+1). Colors hold OKLab/alpha; this scalar lattice is subdivided alongside them to preserve appearance. Controls can be negative; evaluated target chroma cannot. Null for other models.")) :
-                            type == typeof(MeshGradient) && f.Name == "positions"
+                            type == typeof(MeshGradient) && fieldName == "positions"
                             ? D(("type", "array"), ("minItems", 16), ("maxItems", 2401), ("items", Tuple(2))) :
-                            type == typeof(MeshGradient) && f.Name == "colors"
+                            type == typeof(MeshGradient) && fieldName == "colors"
                             ? D(("type", "array"), ("minItems", 16), ("maxItems", 2401), ("items", Tuple(4))) :
-                            type == typeof(MeshGradient) && f.Name == "nodeModes"
+                            type == typeof(MeshGradient) && fieldName == "nodeModes"
                             ? D(("type", new[] { "array", "null" }), ("minItems", 4), ("maxItems", (MeshGradient.MaxCells + 1) * (MeshGradient.MaxCells + 1)), ("items", Schema(typeof(MeshGradientNodeMode)))) :
-                            type == typeof(MeshGradient) && f.Name == "patchPriorities"
+                            type == typeof(MeshGradient) && fieldName == "patchPriorities"
                             ? D(("type", new[] { "array", "null" }), ("minItems", 1), ("maxItems", MeshGradient.MaxCells * MeshGradient.MaxCells),
                                 ("items", D(("type", "array"), ("minItems", 3), ("maxItems", 3), ("items", D(("type", "number"), ("minimum", 0), ("maximum", 1))))),
                                 ("description", "Optional row-major priority coefficients per cell. Retained u slopes in the first row and v slopes in the first column define subdivision intervals. Each axis is normalized; zero totals and null/omission use equal intervals. Effective priorities are continuous across shared edges; independent stored offsets do not select front surfaces. Clone/API reads canonicalize the planes. Length equals columns*rows; finite nonnegative triples sum to at most 1. Preserve coefficients when replacing a mesh.")) :
-                            type == typeof(FreeformGradient) && f.Name == "points"
+                            type == typeof(FreeformGradient) && fieldName == "points"
                             ? D(("type", "array"), ("minItems", 1), ("maxItems", FreeformGradient.MaxPoints), ("items", Schema(typeof(FreeformGradientPoint)))) :
-                            type == typeof(FreeformGradientPoint) && f.Name == "influence"
+                            type == typeof(FreeformGradientPoint) && fieldName == "influence"
                             ? D(("type", "number"), ("minimum", FreeformGradient.MinInfluence), ("maximum", FreeformGradient.MaxInfluence), ("default", .35),
                                 ("description", "Relative influence in local layer coordinates; 0.35 is displayed as 35%. Smooth inverse-distance mixing has no hard boundary.")) :
-                            type == typeof(FreeformGradientPoint) && f.Name == "position"
+                            type == typeof(FreeformGradientPoint) && fieldName == "position"
                             ? D(("type", "array"), ("minItems", 2), ("maxItems", 2), ("items", D(("type", "number"), ("minimum", -10000), ("maximum", 10000)))) :
-                            type == typeof(FreeformGradientPoint) && f.Name == "color"
+                            type == typeof(FreeformGradientPoint) && fieldName == "color"
                             ? D(("type", "array"), ("minItems", 4), ("maxItems", 4), ("prefixItems", new object[] { Number(typeof(float)), Number(typeof(float)), Number(typeof(float)), D(("type", "number"), ("minimum", 0), ("maximum", 1)) }), ("items", false),
                                 ("description", "Straight encoded RGBA; signed HDR RGB is retained. Mixing decodes RGB into linear working space; alpha uses the same weights.")) :
-                            type == typeof(ShapeLayerBehaviour) && (f.Name == "rectangleCorners" || f.Name == "polygonCorners")
-                            ? D(("type", "array"), ("minItems", f.Name == "rectangleCorners" ? 4 : 3), ("maxItems", f.Name == "rectangleCorners" ? 4 : 32), ("items", Schema(typeof(ShapeLayerBehaviour.Corner)))) :
-                            type == typeof(Layer) && f.Name == "groupFxInLayerSpace"
+                            type == typeof(ShapeLayerBehaviour) && (fieldName == "rectangleCorners" || fieldName == "polygonCorners")
+                            ? D(("type", "array"), ("minItems", fieldName == "rectangleCorners" ? 4 : 3), ("maxItems", fieldName == "rectangleCorners" ? 4 : 32), ("items", Schema(typeof(ShapeLayerBehaviour.Corner)))) :
+                            type == typeof(Layer) && fieldName == "groupFxInLayerSpace"
                             ? D(("type", "boolean"), ("default", false), ("description", "On groups only, preserve a converted source layer's LayerToLocal FX coordinates instead of the ordinary group's canvas coordinates. Character Text-to-Vector sets this true; non-group layers ignore it. Retained by save and Undo.")) :
-                            type == typeof(GradientLayerBehaviour) && f.Name == "circularStartAngle"
+                            type == typeof(GradientLayerBehaviour) && fieldName == "circularStartAngle"
                             ? D(("type", "number"), ("default", 0), ("description", "Angular gradient start angle in counterclockwise degrees from the local left ray. Independent of transform and palette. One period spans 360/circularRepetitions degrees; default start angle preserves the existing field.")) :
-                            (type == typeof(SDFLayerBehaviour) || type == typeof(OutlineLayerBehaviour)) && f.Name == "miterLimit"
+                            (type == typeof(SDFLayerBehaviour) || type == typeof(OutlineLayerBehaviour)) && fieldName == "miterLimit"
                             ? D(("type", "number"), ("minimum", 1), ("maximum", 64),
 ("description", "Range 1..64, default 4. Finite dimensionless miter-length limit relative to the contour offset. Used by Sharp, CornerFit and Spring; excessive joins are beveled. Rbf retains but ignores this value. Same field on SDF and Outline. CornerFit/Spring apply it only to AA-verified corners with bounded local endpoint influence; it does not validate uncertain corners. In Sharp, values above 4 cannot override the separate raster angular-safety cap; unsupported or very acute corners can round.")) :
-                            type == typeof(SDFLayerBehaviour) && f.Name == "contourMergeDistance"
+                            type == typeof(SDFLayerBehaviour) && fieldName == "contourMergeDistance"
                             ? D(("type", "number"), ("minimum", 0), ("maximum", 2), ("default", 0),
                                 ("description", "Experimental SDF-only contour merge in current raster/render pixels, independent of distance remap width. Finite 0..2 inclusive; default 0 disables it. Applies only to Sharp and MTSDF; other modes retain but ignore it, with the same validation. One pass merges disjoint consecutive-vertex pairs within one contour, shortest eligible pairs first, to their midpoints. Each pair is within the requested distance; each original vertex is used at most once. Never merges different loops or builds multi-vertex clusters. A topology conflict rolls back the whole batch. Existing safety protections remain. May shift short details and does not guarantee restored sharpness.")) :
-                            type == typeof(ShapeLayerBehaviour.Corner) && f.Name == "amount" ? D(("type", "number"), ("minimum", 0), ("maximum", 1)) :
-                            type == typeof(TextLayerBehaviour) && f.Name == "edgeMode" ? D(("type", "string"), ("enum", Enum.GetNames(typeof(TextEdgeMode))), ("default", "HintedAA"),
+                            type == typeof(ShapeLayerBehaviour.Corner) && fieldName == "amount" ? D(("type", "number"), ("minimum", 0), ("maximum", 1)) :
+                            type == typeof(TextLayerBehaviour) && fieldName == "edgeMode" ? D(("type", "string"), ("enum", Enum.GetNames(typeof(TextEdgeMode))), ("default", "HintedAA"),
                                 ("description", "Glyph rasterization: HintedAA (default) uses grid-fitted antialiasing; Antialiased uses antialiasing without hinting; Pixel uses binary glyph coverage, snapped glyph placement and nearest sampling by default. Explicit filtering and FX can soften Pixel output; this is not final-alpha quantization. The mode is part of the saved-appearance key.")) :
-                            type == typeof(TextLayerBehaviour) && (f.Name == "fontSize" || f.Name == "maxFontSize") ? D(("type", "number"), ("minimum", 1), ("maximum", 2048)) :
-                            type == typeof(TextLayerBehaviour) && f.Name == "fallbackPixelScale" ? D(("type", "number"), ("exclusiveMinimum", 0), ("maximum", 16384), ("default", 1),
+                            type == typeof(TextLayerBehaviour) && (fieldName == "fontSize" || fieldName == "maxFontSize") ? D(("type", "number"), ("minimum", 1), ("maximum", 2048)) :
+                            type == typeof(TextLayerBehaviour) && fieldName == "fallbackPixelScale" ? D(("type", "number"), ("exclusiveMinimum", 0), ("maximum", 16384), ("default", 1),
                                 ("description", "Pixel scale of the retained font fallback bitmap. Missing-font rendering rescales its placement by current pixelScale/reference without changing retained typography.")) :
-                            type == typeof(TextLayerBehaviour) && f.Name == "characterHorizontalScale" ? D(("type", "number"), ("minimum", .01), ("maximum", 10)) :
-                            type == typeof(TextLayerBehaviour) && f.Name == "layoutOffset" ? D(("type", "array"), ("minItems", 2), ("maxItems", 2),
+                            type == typeof(TextLayerBehaviour) && fieldName == "characterHorizontalScale" ? D(("type", "number"), ("minimum", .01), ("maximum", 10)) :
+                            type == typeof(TextLayerBehaviour) && fieldName == "layoutOffset" ? D(("type", "array"), ("minItems", 2), ("maxItems", 2),
                                 ("items", D(("type", "number"), ("minimum", -1000000), ("maximum", 1000000))), ("default", new[] { 0, 0 }),
                                 ("description", "Layout translation in local document pixels before rasterization, independent of the layer transform. Preserved across Point/Frame switches.")) :
                             type == typeof(TextSpacing) ? D(("type", "number"), ("minimum", -1), ("maximum", 10)) :
-                            type == typeof(TextLayerBehaviour) && f.Name == "frameSize" ? D(("type", "array"), ("minItems", 2), ("maxItems", 2),
+                            type == typeof(TextLayerBehaviour) && fieldName == "frameSize" ? D(("type", "array"), ("minItems", 2), ("maxItems", 2),
                                 ("items", D(("type", "number"), ("minimum", 1), ("maximum", 32768)))) :
-                            type == typeof(WhimTexDocument) && (f.Name == "width" || f.Name == "height")
+                            type == typeof(WhimTexDocument) && (fieldName == "width" || fieldName == "height")
                             ? D(("type", "integer"), ("minimum", 1), ("maximum", 16384)) :
-                            type == typeof(WhimTexDocument) && f.Name == "pixelScale"
+                            type == typeof(WhimTexDocument) && fieldName == "pixelScale"
                             ? D(("type", "number"), ("exclusiveMinimum", 0), ("maximum", 16384), ("default", 1),
                                 ("description", "Logical pixel lengths multiplied once at rendering/painting. Does not change source texel indices, canvas buffer dimensions, antialiasing grids, normalized layer coordinates or UI pixels.")) :
-                            type == typeof(Layer) && f.Name == "sourcePixelScale"
+                            type == typeof(Layer) && fieldName == "sourcePixelScale"
                             ? D(("type", "number"), ("minimum", 0), ("maximum", 16384), ("default", 0),
                                 ("description", "Source pixel-scale reference retained at the first canvas change; zero uses the current document pixelScale.")) :
-                            type == typeof(Layer) && f.Name == "sourceCanvasScale"
+                            type == typeof(Layer) && fieldName == "sourceCanvasScale"
                             ? D(("type", "array"), ("minItems", 2), ("maxItems", 2), ("default", new[] { 1, 1 }),
                                 ("items", D(("type", "number"), ("exclusiveMinimum", 0))),
                                 ("description", "Per-source-axis physical pixel metric accumulated by Scale, including nested rotations and quarter turns. Perspective uses the Jacobian at the source centre. Crop and Orientation retain it. Multiplies sourceCanvasSize only for pixel-sized Pattern/Grain parameters; source buffers and dimensionless Noise retain their original basis.")) :
-                            type == typeof(ShaderParameter) && f.Name == "pixelUnits"
+                            type == typeof(ShaderParameter) && fieldName == "pixelUnits"
                             ? D(("type", "boolean"), ("default", false), ("description", "Shared Code/Graph numeric px metadata; the retained logical value is multiplied by document pixelScale once when uploaded. Preserve it in full document copies; do not pre-scale stored values. Not applicable to Enum, Seed, Point, Normal or Transform2D.")) :
-                            type == typeof(ShaderParameterControl) && (f.Name == "hasMinimum" || f.Name == "hasMaximum")
+                            type == typeof(ShaderParameterControl) && (fieldName == "hasMinimum" || fieldName == "hasMaximum")
                             ? D(("type", "boolean"), ("default", false), ("description", "For type Seed, both hasMinimum and hasMaximum must explicitly be true for validation and Random, including with the parameter's Range UI off. They describe the control's numeric generation bounds in valueMinimum/valueMaximum, not the parameter's UI range flags. Other controls use these flags to enable their corresponding limits.")) :
-                            type == typeof(ShaderParameter) && (f.Name == "hasMinimum" || f.Name == "hasMaximum")
+                            type == typeof(ShaderParameter) && (fieldName == "hasMinimum" || fieldName == "hasMaximum")
                             ? D(("type", "boolean"), ("default", false), ("description", "Enables the corresponding parameter-level Float limit. A Graph Seed parameter keeps both flags false with Range off, while its Seed control always keeps both flags true. A single enabled Float bound must be hard; soft Float boundaries require both finite limits with minimum < maximum. Vector2 ranges require both finite hard limits with minimum < maximum; cyclic ranges also require both hard limits.")) :
-                            (type == typeof(ShaderParameter) || type == typeof(ShaderParameterControl)) && (f.Name == "softMinimum" || f.Name == "softMaximum")
+                            (type == typeof(ShaderParameter) || type == typeof(ShaderParameterControl)) && (fieldName == "softMinimum" || fieldName == "softMaximum")
                             ? D(("type", "boolean"), ("default", false), ("description", "Makes the corresponding enabled scalar limit soft. Float soft boundaries require both finite limits with minimum < maximum; manual values may exceed a soft endpoint. Seed Random uses its control's valueMinimum/valueMaximum as inclusive generation bounds while manual seeds remain within -16777216..16777216 for valueType float. Not a soft Vector2 interval or cyclic limit.")) :
-                            type == typeof(ShaderParameterControl) && f.Name == "optionNames"
+                            type == typeof(ShaderParameterControl) && fieldName == "optionNames"
                             ? D(("type", "array"), ("items", Schema(typeof(string))), ("description", "Enum option names paired by index with optionValues. Retain names and order; the selected parameter stores the associated value, not this array index.")) :
-                            type == typeof(ShaderParameterControl) && f.Name == "optionValues"
+                            type == typeof(ShaderParameterControl) && fieldName == "optionValues"
                             ? D(("type", "array"), ("items", Number(typeof(double))), ("description", "Enum values paired by index with optionNames. Graph Enum uses finite float values, including fractional values; Code may use other declared scalar types.")) :
-                            (type == typeof(ShaderParameter) || type == typeof(ShaderParameterControl)) && f.Name == "valueType"
+                            (type == typeof(ShaderParameter) || type == typeof(ShaderParameterControl)) && fieldName == "valueType"
                             ? D(("type", new[] { "string", "null" }), ("default", null), ("pattern", "^(bool|int|uint|half|float)[234]?$"),
                                 ("description", "Declared HLSL scalar/vector type, independent of the control presentation. Resource parameters have no numeric valueType.")) :
-                            type == typeof(ShaderParameter) && f.Name == "integerValues"
+                            type == typeof(ShaderParameter) && fieldName == "integerValues"
                             ? D(("type", "array"), ("minItems", 4), ("maxItems", 4), ("default", new long[4]),
                                 ("items", D(("type", "integer"), ("minimum", int.MinValue), ("maximum", uint.MaxValue))),
                                 ("description", "Exact integer/bool components; active count and signedness follow valueType. Bool components are 0/1.")) :
-                            type == typeof(ShaderParameterControl) && f.Name == "rgba"
+                            type == typeof(ShaderParameterControl) && fieldName == "rgba"
                             ? D(("type", "boolean"), ("default", false)) :
-                            type == typeof(ShaderParameterControl) && (f.Name == "valueMinimum" || f.Name == "valueMaximum")
+                            type == typeof(ShaderParameterControl) && (fieldName == "valueMinimum" || fieldName == "valueMaximum")
                             ? D(("type", "number"), ("default", 0), ("description", "Seed control's inclusive numeric validation/Random bound; explicitly supply both valueMinimum and valueMaximum. Graph float Seed with Range off requires -16777216 and 16777216 respectively; with Range on, use the parameter's selected minimum/maximum. Both control hasMinimum/hasMaximum flags remain true in either case.")) :
-                            type == typeof(ShaderParameterControl) && f.Name == "enableIf"
+                            type == typeof(ShaderParameterControl) && fieldName == "enableIf"
                             ? D(("type", "array"), ("default", Array.Empty<object>()), ("maxItems", 16),
                                 ("items", Schema(typeof(ShaderEnableCondition))),
                                 ("description", "Enclosing @enableif scalar comparisons, combined with AND. Inspector controls remain visible and become disabled when any condition fails; stored values and shader evaluation are unchanged.")) :
-                            type == typeof(ShaderParameterControl) && f.Name == "containers"
+                            type == typeof(ShaderParameterControl) && fieldName == "containers"
                             ? D(("type", "array"), ("default", Array.Empty<object>()), ("maxItems", 16),
                                 ("items", Schema(typeof(ShaderLayoutContainer))),
                                 ("description", "Outer-to-inner HLSL inspector layout path: Group, Foldout, Tabs, Tab. Derived from metadata, independent of shader values. Selected tabs and foldout expansion are editor-local and not stored here.")) :
-                            type == typeof(ShaderParameterControl) && f.Name == "previewParameters"
+                            type == typeof(ShaderParameterControl) && fieldName == "previewParameters"
                             ? D(("type", "array"), ("default", Array.Empty<string>()), ("maxItems", 128),
                                 ("items", D(("type", "string"), ("pattern", "^[A-Za-z_][A-Za-z0-9_]*$"))),
                                 ("description", "Ordered @param names explicitly passed after float2 uv to previewFunction. Empty retains the UV-only/optional-own-value signature. Referenced types must match exactly.")) :
-                            (type == typeof(ShaderParameter) || type == typeof(ShaderParameterControl)) && f.Name == "cyclicRange"
+                            (type == typeof(ShaderParameter) || type == typeof(ShaderParameterControl)) && fieldName == "cyclicRange"
                             ? D(("type", "boolean"), ("default", false), ("description", "Shared Code/Graph cyclic range, equivalent to [min % max] HLSL metadata. Vector2 endpoints may cross the seam; Float numeric edits repeat while slider dragging stays bounded. Two hard finite limits with min < max are required. Ordinary Vector2 ranges order X <= Y; cyclic ranges retain start/end direction and full-cycle winding.")) :
-                            type == typeof(Layer) && f.Name == "sourceCanvasSize"
+                            type == typeof(Layer) && fieldName == "sourceCanvasSize"
                             ? D(("type", "array"), ("minItems", 2), ("maxItems", 2), ("default", new[] { 0, 0 }),
                                 ("items", D(("type", "integer"), ("minimum", 0), ("maximum", 16384))),
                                 ("anyOf", new[] { D(("const", new[] { 0, 0 })), D(("items", D(("type", "integer"), ("minimum", 1), ("maximum", 16384)))) }),
                                 ("description", "Source reference canvas dimensions retained by Crop. [0,0] uses the current canvas; otherwise both dimensions must be positive and their product at most 16,777,216. Keeps Noise, ordinary Pattern and uninitialized Drawing sources at their original pixel scale. Not a source-image resolution, crop rectangle or rendering cache.")) :
-                            type == typeof(Layer) && f.Name == "id" ? D(("type", "string"), ("minLength", 1)) : Schema(f.FieldType);
+                            type == typeof(Layer) && fieldName == "id" ? D(("type", "string"), ("minLength", 1)) : Schema(f.FieldType);
+                }
                 if (type == typeof(ShaderGraphSource))
                 {
                     var definition = (Dictionary<string, object>)definitions[name];
@@ -567,7 +581,7 @@ const string RbfContract = " Rbf (ID 14, UI RBF Your SDF) is an experimental 2D 
                     ((Dictionary<string, object>)definitions[name])["allOf"] = new[] { D(("if", alphaChannel), ("then", alphaValue)) };
                 }
                 if (type == typeof(Layer))
-                    ((Dictionary<string, object>)properties["fx"])["description"] = "Document-owned shared Shader programs in Code or Graph mode. Both modes and a complete preset fallback are embedded. Internal $ref identities are supported; external Material, Shader and ShaderFX asset references are rejected.";
+                    ((Dictionary<string, object>)properties["fx"])["description"] = "Document-owned FX records with stable id, name, active and program. Both modes and a complete preset fallback are embedded. Repeated {ref:id} identities are supported; external Material, Shader and ShaderFX asset references and old $type/$id/$name/$ref/shaderKey metadata are rejected.";
                 if (type == typeof(ShapeLayerBehaviour) || type == typeof(VectorShape))
                 {
                     var paintConstraints = new List<object>();

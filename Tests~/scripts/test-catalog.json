@@ -2,6 +2,16 @@
   "version": 2,
   "scope": "Structured product scenarios and runner contracts. All required sources and frozen reference inputs are in the package; no Legacy archive or Git object dependency.",
   "profiles": {
+    "fx-identity-v1": [
+      "fx-identity-json",
+      "fx-identity-validation",
+      "fx-identity-addresses",
+      "fx-identity-clone",
+      "fx-identity-api",
+      "fx-identity-undo",
+      "fx-identity-tiff",
+      "fx-identity-render"
+    ],
     "document-versioning-v1": [
       "document-versioning-registry",
       "document-versioning-upgrades",
@@ -724,6 +734,14 @@
       "reference-fixtures"
     ],
     "verify": [
+      "fx-identity-json",
+      "fx-identity-validation",
+      "fx-identity-addresses",
+      "fx-identity-clone",
+      "fx-identity-api",
+      "fx-identity-undo",
+      "fx-identity-tiff",
+      "fx-identity-render",
       "document-versioning-json",
       "document-versioning-tiff",
       "document-versioning-registry",
@@ -1443,6 +1461,14 @@
       "tiled-drawing-quota-release"
     ],
     "regressions": [
+      "fx-identity-json",
+      "fx-identity-validation",
+      "fx-identity-addresses",
+      "fx-identity-clone",
+      "fx-identity-api",
+      "fx-identity-undo",
+      "fx-identity-tiff",
+      "fx-identity-render",
       "document-versioning-json",
       "document-versioning-tiff",
       "document-versioning-registry",
@@ -2784,6 +2810,14 @@
       "alpha-presence-v1"
     ],
     "fx": [
+      "fx-identity-json",
+      "fx-identity-validation",
+      "fx-identity-addresses",
+      "fx-identity-clone",
+      "fx-identity-api",
+      "fx-identity-undo",
+      "fx-identity-tiff",
+      "fx-identity-render",
       "shader-graph-parameter-removal",
       "shader-graph-parameter-layout",
       "shader-graph-parameter-layout-reliability",
@@ -3088,6 +3122,14 @@
       "layer-copy-naming-v1"
     ],
     "contracts": [
+      "fx-identity-json",
+      "fx-identity-validation",
+      "fx-identity-addresses",
+      "fx-identity-clone",
+      "fx-identity-api",
+      "fx-identity-undo",
+      "fx-identity-tiff",
+      "fx-identity-render",
       "document-versioning-json",
       "document-versioning-tiff",
       "document-versioning-registry",
@@ -3316,6 +3358,14 @@
       "layer-opacity-slider-v1"
     ],
     "documents": [
+      "fx-identity-json",
+      "fx-identity-validation",
+      "fx-identity-addresses",
+      "fx-identity-clone",
+      "fx-identity-api",
+      "fx-identity-undo",
+      "fx-identity-tiff",
+      "fx-identity-render",
       "document-versioning-json",
       "document-versioning-tiff",
       "document-versioning-registry",
@@ -4073,6 +4123,29 @@
       "setup": "Detached Shader and FX drafts via the agent edit paths, then arrange a selection in an owned canvas.",
       "teardown": "Close the owned test window, clear its Undo and destroy the unsaved document.",
       "description": "Automatic placement only for new omitted coordinates, Sub Graph scopes, selected real node bounds, stable HLSL and Undo."
+    },
+    {
+      "id": "shader-graph-probe",
+      "file": "Tests~/Cases/Automation/ShaderGraphProbeTests.cs",
+      "runner": "run_script",
+      "entry": "ShaderGraphProbeTests.Run",
+      "args": [],
+      "reviewFiles": [
+        "src/Automation/WhimTexApi.GraphProbe.cs",
+        "src/WhimTexDocumentJson.CompactGraph.cs",
+        "src/ShaderProgramRuntime.cs"
+      ],
+      "timeoutMs": 60000,
+      "category": "regression",
+      "groups": ["automation", "shadergraph", "fx"],
+      "effects": ["windows", "temp-files"],
+      "result": {
+        "kind": "structured"
+      },
+      "prerequisites": "Connected graphical Editor.",
+      "setup": "Author two equivalent Shader layers and one Shader FX in a separate unsaved document.",
+      "teardown": "Destroy the owned fixture and remove its temporary PNGs.",
+      "description": "Lossless compact graph re-authoring, identical render, node and Sub Graph previews, correct FX input and unchanged document revision."
     },
     {
       "id": "tiled-paint-native-comparison",
@@ -16603,6 +16676,22 @@
       "prerequisites": "Matching Editor with WhimTex morph sources compiled.",
       "setup": "Managed geometry and one owned transient document.",
       "teardown": "Destroy the owned document.",
+      "result": { "kind": "structured" },
+      "supportFiles": ["Tests~/Framework/TestApi.cs"]
+    },
+    {
+      "id": "morph-source-map",
+      "file": "Tests~/Cases/Rendering/MorphSourceMapTests.cs",
+      "runner": "run_script",
+      "entry": "MorphSourceMapTests.Run",
+      "args": [],
+      "category": "regression",
+      "timeoutMs": 60000,
+      "effects": ["assets", "temp-files"],
+      "groups": ["regression", "canvas"],
+      "prerequisites": "Ready editor with graphics.",
+      "setup": "Own two asymmetric RGBA keys, a temporary sprite renderer and a unique imported EXR.",
+      "teardown": "Delete only the owned EXR, release render resources and retain comparison images under Temp/WhimTex.",
       "result": { "kind": "structured" },
       "supportFiles": ["Tests~/Framework/TestApi.cs"]
     },
@@ -60010,6 +60099,290 @@
       "prerequisites": "Idle graphical Test6.6 Editor with compiled document v1 contracts. JSON reflection binds to the registry signature to avoid duplicate Newtonsoft types.",
       "setup": "Normal Save/Load/resave of owned nested groups, exact Drawing RGBA, deferred decoding and resave before pixel access, independent editable copy pixels/FX/comments, comment replies and attachment, gradient/noise inactive fields, shared disabled FX, normalized active Graph with inactive Code, canonical signed JSON model and rendered composite.",
       "teardown": "Destroy owned documents, Drawing textures, embedded FX and composites; clear only owned Undo; restore render state; remove only the GUID-scoped Assets/__WhimTexDocumentV1_* folder. Generated runner artifacts stay in Temp/WhimTex. No user assets or documents edited."
+    },
+    {
+      "id": "fx-identity-json",
+      "file": "Tests~/Cases/FX/FxIdentityContractTests.cs",
+      "runner": "run_script",
+      "entry": "FxIdentityContractTests.RunJson",
+      "args": [],
+      "timeoutMs": 60000,
+      "category": "regression",
+      "groups": [
+        "fx",
+        "documents",
+        "contracts"
+      ],
+      "supportFiles": [
+        "Tests~/Framework/TestApi.cs"
+      ],
+      "reviewFiles": [
+        "src/ShaderFX.cs",
+        "src/ShaderProgram.cs",
+        "src/ShaderProgram.Identity.cs",
+        "src/WhimTexDocumentJson.cs",
+        "src/WhimTexDocumentJson.Effects.cs",
+        "src/WhimTexDocumentJson.ShaderFields.cs"
+      ],
+      "effects": [
+        "user-state"
+      ],
+      "result": {
+        "kind": "structured"
+      },
+      "prerequisites": "Idle graphical Test6.6 Editor with compiled stable FX identity, canonical FX codec and ShaderParameterAddress. No user Undo or editing during the case. Newtonsoft types are resolved from the public contract signature.",
+      "setup": "Canonical FX id/name/active/program and ref records, shared ownership, Code/Graph draft/working/inactive states, all JSON writing modes, reorder and rename.",
+      "teardown": "Clear only owned Undo; destroy owned documents, FX and resources; restore render state. TIFF case removes only its GUID-scoped Assets/__WhimTexFxIdentity_* folder. Runner artifacts remain under Temp/WhimTex. No user assets, documents, windows or Default registry changes."
+    },
+    {
+      "id": "fx-identity-validation",
+      "file": "Tests~/Cases/FX/FxIdentityContractTests.cs",
+      "runner": "run_script",
+      "entry": "FxIdentityContractTests.RunValidation",
+      "args": [],
+      "timeoutMs": 60000,
+      "category": "regression",
+      "groups": [
+        "fx",
+        "documents",
+        "contracts"
+      ],
+      "supportFiles": [
+        "Tests~/Framework/TestApi.cs"
+      ],
+      "reviewFiles": [
+        "src/ShaderFX.cs",
+        "src/ShaderProgram.cs",
+        "src/ShaderProgram.Identity.cs",
+        "src/WhimTexDocumentJson.cs",
+        "src/WhimTexDocumentJson.Effects.cs",
+        "src/WhimTexDocumentJson.ShaderFields.cs"
+      ],
+      "effects": [
+        "user-state"
+      ],
+      "result": {
+        "kind": "structured"
+      },
+      "prerequisites": "Idle graphical Test6.6 Editor with compiled stable FX identity, canonical FX codec and ShaderParameterAddress. No user Undo or editing during the case. Newtonsoft types are resolved from the public contract signature.",
+      "setup": "Forward FX references, duplicate definitions and parameter IDs, invalid IDs/refs, unknown fields, and rejection of fxVersion or legacy/internal metadata.",
+      "teardown": "Clear only owned Undo; destroy owned documents, FX and resources; restore render state. TIFF case removes only its GUID-scoped Assets/__WhimTexFxIdentity_* folder. Runner artifacts remain under Temp/WhimTex. No user assets, documents, windows or Default registry changes."
+    },
+    {
+      "id": "fx-identity-addresses",
+      "file": "Tests~/Cases/FX/FxIdentityContractTests.cs",
+      "runner": "run_script",
+      "entry": "FxIdentityContractTests.RunAddresses",
+      "args": [],
+      "timeoutMs": 60000,
+      "category": "regression",
+      "groups": [
+        "fx",
+        "documents",
+        "contracts"
+      ],
+      "supportFiles": [
+        "Tests~/Framework/TestApi.cs"
+      ],
+      "reviewFiles": [
+        "src/ShaderFX.cs",
+        "src/ShaderProgram.cs",
+        "src/ShaderProgram.Identity.cs",
+        "src/WhimTexDocumentJson.cs",
+        "src/WhimTexDocumentJson.Effects.cs",
+        "src/WhimTexDocumentJson.ShaderFields.cs"
+      ],
+      "effects": [
+        "user-state"
+      ],
+      "result": {
+        "kind": "structured"
+      },
+      "prerequisites": "Idle graphical Test6.6 Editor with compiled stable FX identity, canonical FX codec and ShaderParameterAddress. No user Undo or editing during the case. Newtonsoft types are resolved from the public contract signature.",
+      "setup": "ShaderParameterAddress resolves only owner/FX/parameter IDs, active or explicit inactive draft mode, Shader-layer null FxId, reordering, renaming and missing-owner negatives.",
+      "teardown": "Clear only owned Undo; destroy owned documents, FX and resources; restore render state. TIFF case removes only its GUID-scoped Assets/__WhimTexFxIdentity_* folder. Runner artifacts remain under Temp/WhimTex. No user assets, documents, windows or Default registry changes."
+    },
+    {
+      "id": "fx-identity-clone",
+      "file": "Tests~/Cases/FX/FxIdentityContractTests.cs",
+      "runner": "run_script",
+      "entry": "FxIdentityContractTests.RunClone",
+      "args": [],
+      "timeoutMs": 60000,
+      "category": "regression",
+      "groups": [
+        "fx",
+        "documents",
+        "contracts"
+      ],
+      "supportFiles": [
+        "Tests~/Framework/TestApi.cs"
+      ],
+      "reviewFiles": [
+        "src/ShaderFX.cs",
+        "src/ShaderProgram.cs",
+        "src/ShaderProgram.Identity.cs",
+        "src/WhimTexDocumentJson.cs",
+        "src/WhimTexDocumentJson.Effects.cs",
+        "src/WhimTexDocumentJson.ShaderFields.cs",
+        "src/WhimTexDocument.Duplication.cs"
+      ],
+      "effects": [
+        "user-state"
+      ],
+      "result": {
+        "kind": "structured"
+      },
+      "prerequisites": "Idle graphical Test6.6 Editor with compiled stable FX identity, canonical FX codec and ShaderParameterAddress. No user Undo or editing during the case. Newtonsoft types are resolved from the public contract signature.",
+      "setup": "Ordinary snapshots retain identities; independent FX and Shader-layer copies renew parameter identities across both modes/snapshots and remap Parameter nodes, layout rows and header bindings. Linked preset refresh preserves copied IDs and remaps both Graph snapshots without preset assets.",
+      "teardown": "Clear only owned Undo; destroy owned documents, FX and resources; restore render state. TIFF case removes only its GUID-scoped Assets/__WhimTexFxIdentity_* folder. Runner artifacts remain under Temp/WhimTex. No user assets, documents, windows or Default registry changes."
+    },
+    {
+      "id": "fx-identity-api",
+      "file": "Tests~/Cases/FX/FxIdentityContractTests.cs",
+      "runner": "run_script",
+      "entry": "FxIdentityContractTests.RunApi",
+      "args": [],
+      "timeoutMs": 60000,
+      "category": "regression",
+      "groups": [
+        "fx",
+        "documents",
+        "contracts"
+      ],
+      "supportFiles": [
+        "Tests~/Framework/TestApi.cs"
+      ],
+      "reviewFiles": [
+        "src/ShaderFX.cs",
+        "src/ShaderProgram.cs",
+        "src/ShaderProgram.Identity.cs",
+        "src/WhimTexDocumentJson.cs",
+        "src/WhimTexDocumentJson.Effects.cs",
+        "src/WhimTexDocumentJson.ShaderFields.cs",
+        "src/Automation/WhimTexApi.FxOperations.cs"
+      ],
+      "effects": [
+        "user-state"
+      ],
+      "result": {
+        "kind": "structured"
+      },
+      "prerequisites": "Idle graphical Test6.6 Editor with compiled stable FX identity, canonical FX codec and ShaderParameterAddress. No user Undo or editing during the case. Newtonsoft types are resolved from the public contract signature.",
+      "setup": "Ordinary API set with stable fxId and parameter-ID keys preserves identities after reorder; shared set separates ownership and renews IDs; sourceFxId copy preserves source. Name/ID duplicate set and Seed set/randomize conflicts are rejected for unique and shared FX without source mutation.",
+      "teardown": "Clear only owned Undo; destroy owned documents, FX and resources; restore render state. TIFF case removes only its GUID-scoped Assets/__WhimTexFxIdentity_* folder. Runner artifacts remain under Temp/WhimTex. No user assets, documents, windows or Default registry changes."
+    },
+    {
+      "id": "fx-identity-undo",
+      "file": "Tests~/Cases/FX/FxIdentityContractTests.cs",
+      "runner": "run_script",
+      "entry": "FxIdentityContractTests.RunUndo",
+      "args": [],
+      "timeoutMs": 60000,
+      "category": "regression",
+      "groups": [
+        "fx",
+        "documents",
+        "contracts"
+      ],
+      "supportFiles": [
+        "Tests~/Framework/TestApi.cs"
+      ],
+      "reviewFiles": [
+        "src/ShaderFX.cs",
+        "src/ShaderProgram.cs",
+        "src/ShaderProgram.Identity.cs",
+        "src/WhimTexDocumentJson.cs",
+        "src/WhimTexDocumentJson.Effects.cs",
+        "src/WhimTexDocumentJson.ShaderFields.cs"
+      ],
+      "effects": [
+        "user-state"
+      ],
+      "result": {
+        "kind": "structured"
+      },
+      "prerequisites": "Idle graphical Test6.6 Editor with compiled stable FX identity, canonical FX codec and ShaderParameterAddress. No user Undo or editing during the case. Newtonsoft types are resolved from the public contract signature.",
+      "setup": "Normalize only the owned fixture through public EditorJsonUtility before the baseline, verifying authored values and IDs; real Undo.RegisterCompleteObjectUndo followed by two Undo/Redo cycles compares every field for reordered layers/FX/parameters, names, enabled flags, draft/working values and durable addresses.",
+      "teardown": "Clear only owned Undo; destroy owned documents, FX and resources; restore render state. TIFF case removes only its GUID-scoped Assets/__WhimTexFxIdentity_* folder. Runner artifacts remain under Temp/WhimTex. No user assets, documents, windows or Default registry changes."
+    },
+    {
+      "id": "fx-identity-tiff",
+      "file": "Tests~/Cases/FX/FxIdentityContractTests.cs",
+      "runner": "run_script",
+      "entry": "FxIdentityContractTests.RunTiff",
+      "args": [],
+      "timeoutMs": 60000,
+      "category": "regression",
+      "groups": [
+        "fx",
+        "documents",
+        "contracts"
+      ],
+      "supportFiles": [
+        "Tests~/Framework/TestApi.cs"
+      ],
+      "reviewFiles": [
+        "src/ShaderFX.cs",
+        "src/ShaderProgram.cs",
+        "src/ShaderProgram.Identity.cs",
+        "src/WhimTexDocumentJson.cs",
+        "src/WhimTexDocumentJson.Effects.cs",
+        "src/WhimTexDocumentJson.ShaderFields.cs",
+        "src/WhimTexDocumentFile.cs",
+        "src/WhimTexDocumentFile.Json.cs",
+        "src/WhimTexDocumentJson.Storage.cs"
+      ],
+      "effects": [
+        "assets",
+        "temp-files",
+        "user-state"
+      ],
+      "result": {
+        "kind": "structured"
+      },
+      "prerequisites": "Idle graphical Test6.6 Editor with compiled stable FX identity, canonical FX codec and ShaderParameterAddress. No user Undo or editing during the case. Newtonsoft types are resolved from the public contract signature.",
+      "setup": "Normal JSON and TIFF save/reopen/resave of shared Code/Graph FX including disabled/inactive state, stable parameter addresses, reorder and rename.",
+      "teardown": "Clear only owned Undo; destroy owned documents, FX and resources; restore render state. TIFF case removes only its GUID-scoped Assets/__WhimTexFxIdentity_* folder. Runner artifacts remain under Temp/WhimTex. No user assets, documents, windows or Default registry changes."
+    },
+    {
+      "id": "fx-identity-render",
+      "file": "Tests~/Cases/FX/FxIdentityContractTests.cs",
+      "runner": "run_script",
+      "entry": "FxIdentityContractTests.RunRender",
+      "args": [],
+      "timeoutMs": 60000,
+      "category": "regression",
+      "groups": [
+        "fx",
+        "documents",
+        "contracts"
+      ],
+      "supportFiles": [
+        "Tests~/Framework/TestApi.cs"
+      ],
+      "reviewFiles": [
+        "src/ShaderFX.cs",
+        "src/ShaderProgram.cs",
+        "src/ShaderProgram.Identity.cs",
+        "src/WhimTexDocumentJson.cs",
+        "src/WhimTexDocumentJson.Effects.cs",
+        "src/WhimTexDocumentJson.ShaderFields.cs",
+        "src/WhimTexDocumentFile.cs",
+        "src/WhimTexDocumentFile.Json.cs",
+        "src/WhimTexDocumentJson.Storage.cs"
+      ],
+      "effects": [
+        "assets",
+        "temp-files",
+        "user-state"
+      ],
+      "result": {
+        "kind": "structured"
+      },
+      "prerequisites": "Idle graphical Test6.6 Editor with compiled stable FX identity, canonical FX codec and ShaderParameterAddress. No user Undo or editing during the case. Newtonsoft types are resolved from the public contract signature.",
+      "setup": "Active Code and Graph FX must visibly affect pixels; independent copies renew FX and parameter IDs and preserve all rendered RGBA channels; normal TIFF reopen of original and copied documents preserves identities and pixels.",
+      "teardown": "Clear only owned Undo; destroy owned documents, FX and resources; restore render state. TIFF case removes only its GUID-scoped Assets/__WhimTexFxIdentity_* folder. Runner artifacts remain under Temp/WhimTex. No user assets, documents, windows or Default registry changes."
     }
   ]
 }

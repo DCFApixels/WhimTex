@@ -24,7 +24,8 @@ use v1 defaults. Full Optimized exports retain inactive settings; Compact may om
 defaults after lossless version selection. Existing PNG previews were retained; changing recipe
 structure alone is not proof of a new render comparison. All samples are procedural; no external images,
 downloads or project-specific asset references are required. Embedded HLSL and its parameter values
-are separate data. Preserve both when adapting a sample.
+are separate data. Preserve both when adapting a sample. FX use `{id,name,active,program}`;
+retain those stable IDs and the parameter IDs inside each program. There is no `fxVersion`.
 
 Read a chosen document with `WhimTexDocumentJson.Read`, or copy it into an authorized Assets folder
 and open it in WhimTex. Agents can use `whimtex_document_json` (`validate`, `write`, `insert`).

@@ -323,10 +323,11 @@ namespace DCFApixels.WhimTex
                 preparation = ShaderGraphPreparation.Enqueue(session, previewNode, previewPort, sourcePath, priority, simplifiedLighting);
             }
             internal CompilationRequest(ShaderGraph graph, ShaderGraphCompilation compilation, ulong fingerprint, string sourcePath, bool synchronous, bool effectContext = false, bool collectProgramDiagnostics = false,
-                string preparedSource = null, ShaderSourceAnalysis preparedAnalysis = default)
+                string preparedSource = null, ShaderSourceAnalysis preparedAnalysis = default, int lightingVariant = 0)
             {
                 this.collectProgramDiagnostics = collectProgramDiagnostics;
                 this.effectContext = effectContext;
+                this.lightingVariant = lightingVariant;
                 this.sourcePath = sourcePath;
                 this.graph = graph; this.fingerprint = fingerprint; this.compilation = compilation;
                 priority = new ShaderGraphPreparation.Priority(collectProgramDiagnostics);
@@ -567,6 +568,39 @@ namespace DCFApixels.WhimTex
             Material.SetInt("_UnboundedUv", 0);
             ProjectiveMatrix.Identity.SetShader(Material, "_UvRow");
             ProjectiveMatrix.Identity.SetShader(Material, "_GraphCanvasRow");
+        }
+
+        // Both the graph window and an isolated agent capture use the same layer/FX bindings.
+        internal void RenderGraphNodePreview(ShaderGraph graph, Layer layer, bool effect, RenderTexture effectInput,
+            RenderTexture target, in LayerRenderContext context, ShaderGraphBindingState prepared = null)
+        {
+            var document = context.activeDocument;
+            var previous = RenderTexture.active;
+            bool srgb = GL.sRGBWrite;
+            try
+            {
+                if (effect) BindEffect(graph, context, prepared, branchCurrent: true);
+                else
+                {
+                    Bind(graph, context, prepared, branchCurrent: true);
+                    PrepareCoordinates(layer, context);
+                }
+                using var input = effect
+                    ? new ShaderLayerInput(effectInput, context, owned: false)
+                    : document.ResolveShaderInput((ShaderLayerBehaviour)layer.Behaviour, context);
+                if (effect) layer.BindShaderFXCoordinates(Material, context);
+                var source = input.Bind(Material, EmptyInput);
+                using var textures = document.BindShaderTextureLayers(BoundGraphParameters, layer, context, effectInput);
+                textures?.Apply(Material);
+                GL.sRGBWrite = false;
+                Render(source, target, context);
+            }
+            finally
+            {
+                Material.SetTexture("_MainTex", null);
+                RenderTexture.active = previous;
+                GL.sRGBWrite = srgb;
+            }
         }
         internal ShaderParameterBindings.Binding[] PrepareParameterPlan(IReadOnlyList<ShaderParameter> parameters)
             => parameterPlan.Prepare(parameters, compilation.parameters);

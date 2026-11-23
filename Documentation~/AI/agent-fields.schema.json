@@ -2594,7 +2594,7 @@
             "parameters": {
               "type": "object",
               "additionalProperties": true,
-              "description": "Values keyed by active parameter name, validated against declarations. Graph mode uses draftGraph.parameters; Code uses draftCodeParameters."
+              "description": "Values keyed by active parameter id or name, validated against declarations; addressing one parameter twice is rejected. Graph mode uses draftGraph.parameters; Code uses draftCodeParameters. Ordinary set preserves identity; an independent copy or detachment from a shared FX remaps copied IDs."
             },
             "randomizeSeeds": {
               "type": "array",
@@ -2780,7 +2780,7 @@
             "parameters": {
               "type": "object",
               "additionalProperties": true,
-              "description": "Values keyed by active parameter name, validated against declarations. Graph mode uses draftGraph.parameters; Code uses draftCodeParameters."
+              "description": "Values keyed by active parameter id or name, validated against declarations; addressing one parameter twice is rejected. Graph mode uses draftGraph.parameters; Code uses draftCodeParameters. Ordinary set preserves identity; an independent copy or detachment from a shared FX remaps copied IDs."
             },
             "randomizeSeeds": {
               "type": "array",
@@ -2793,11 +2793,14 @@
             },
             "enabled": {
               "type": "boolean"
+            },
+            "fxId": {
+              "$ref": "document.schema.json#/$defs/ShaderFX/properties/id",
+              "description": "Persistent FX id from the inspected source layer. If an index is also supplied, both must identify the same effect. Repeated occurrences of that FX in the stack require an index to disambiguate."
             }
           },
           "required": [
-            "op",
-            "index"
+            "op"
           ],
           "not": {
             "anyOf": [
@@ -2900,6 +2903,22 @@
                 }
               }
             }
+          ],
+          "allOf": [
+            {
+              "anyOf": [
+                {
+                  "required": [
+                    "index"
+                  ]
+                },
+                {
+                  "required": [
+                    "fxId"
+                  ]
+                }
+              ]
+            }
           ]
         },
         {
@@ -2967,7 +2986,7 @@
             "parameters": {
               "type": "object",
               "additionalProperties": true,
-              "description": "Values keyed by active parameter name, validated against declarations. Graph mode uses draftGraph.parameters; Code uses draftCodeParameters."
+              "description": "Values keyed by active parameter id or name, validated against declarations; addressing one parameter twice is rejected. Graph mode uses draftGraph.parameters; Code uses draftCodeParameters. Ordinary set preserves identity; an independent copy or detachment from a shared FX remaps copied IDs."
             },
             "randomizeSeeds": {
               "type": "array",
@@ -2980,11 +2999,14 @@
             },
             "enabled": {
               "type": "boolean"
+            },
+            "fxId": {
+              "$ref": "document.schema.json#/$defs/ShaderFX/properties/id",
+              "description": "Persistent FX id from the inspected source layer. If an index is also supplied, both must identify the same effect. Repeated occurrences of that FX in the stack require an index to disambiguate."
             }
           },
           "required": [
-            "op",
-            "index"
+            "op"
           ],
           "not": {
             "anyOf": [
@@ -3065,7 +3087,23 @@
                 ]
               }
             ]
-          }
+          },
+          "allOf": [
+            {
+              "anyOf": [
+                {
+                  "required": [
+                    "index"
+                  ]
+                },
+                {
+                  "required": [
+                    "fxId"
+                  ]
+                }
+              ]
+            }
+          ]
         },
         {
           "type": "object",
@@ -3132,7 +3170,7 @@
             "parameters": {
               "type": "object",
               "additionalProperties": true,
-              "description": "Values keyed by active parameter name, validated against declarations. Graph mode uses draftGraph.parameters; Code uses draftCodeParameters."
+              "description": "Values keyed by active parameter id or name, validated against declarations; addressing one parameter twice is rejected. Graph mode uses draftGraph.parameters; Code uses draftCodeParameters. Ordinary set preserves identity; an independent copy or detachment from a shared FX remaps copied IDs."
             },
             "randomizeSeeds": {
               "type": "array",
@@ -3154,12 +3192,15 @@
               "type": "integer",
               "minimum": 0,
               "maximum": 31
+            },
+            "sourceFxId": {
+              "$ref": "document.schema.json#/$defs/ShaderFX/properties/id",
+              "description": "Persistent FX id from the inspected source layer. If an index is also supplied, both must identify the same effect. Repeated occurrences of that FX in the stack require an index to disambiguate."
             }
           },
           "required": [
             "op",
-            "sourceLayer",
-            "sourceIndex"
+            "sourceLayer"
           ],
           "not": {
             "anyOf": [
@@ -3240,7 +3281,23 @@
                 ]
               }
             ]
-          }
+          },
+          "allOf": [
+            {
+              "anyOf": [
+                {
+                  "required": [
+                    "sourceIndex"
+                  ]
+                },
+                {
+                  "required": [
+                    "sourceFxId"
+                  ]
+                }
+              ]
+            }
+          ]
         },
         {
           "type": "object",
@@ -3253,11 +3310,30 @@
               "type": "integer",
               "minimum": 0,
               "maximum": 31
+            },
+            "fxId": {
+              "$ref": "document.schema.json#/$defs/ShaderFX/properties/id",
+              "description": "Persistent FX id from the inspected source layer. If an index is also supplied, both must identify the same effect. Repeated occurrences of that FX in the stack require an index to disambiguate."
             }
           },
           "required": [
-            "op",
-            "index"
+            "op"
+          ],
+          "allOf": [
+            {
+              "anyOf": [
+                {
+                  "required": [
+                    "index"
+                  ]
+                },
+                {
+                  "required": [
+                    "fxId"
+                  ]
+                }
+              ]
+            }
           ]
         },
         {
@@ -3276,12 +3352,31 @@
               "type": "integer",
               "minimum": 0,
               "maximum": 31
+            },
+            "fxId": {
+              "$ref": "document.schema.json#/$defs/ShaderFX/properties/id",
+              "description": "Persistent FX id from the inspected source layer. If an index is also supplied, both must identify the same effect. Repeated occurrences of that FX in the stack require an index to disambiguate."
             }
           },
           "required": [
             "op",
-            "index",
             "toIndex"
+          ],
+          "allOf": [
+            {
+              "anyOf": [
+                {
+                  "required": [
+                    "index"
+                  ]
+                },
+                {
+                  "required": [
+                    "fxId"
+                  ]
+                }
+              ]
+            }
           ]
         },
         {
@@ -3298,11 +3393,30 @@
             },
             "allowRasterize": {
               "type": "boolean"
+            },
+            "fxId": {
+              "$ref": "document.schema.json#/$defs/ShaderFX/properties/id",
+              "description": "Persistent FX id from the inspected source layer. If an index is also supplied, both must identify the same effect. Repeated occurrences of that FX in the stack require an index to disambiguate."
             }
           },
           "required": [
-            "op",
-            "index"
+            "op"
+          ],
+          "allOf": [
+            {
+              "anyOf": [
+                {
+                  "required": [
+                    "index"
+                  ]
+                },
+                {
+                  "required": [
+                    "fxId"
+                  ]
+                }
+              ]
+            }
           ]
         },
         {
@@ -3321,7 +3435,7 @@
           ]
         }
       ],
-      "description": "Path/batch FX edit. add/replace accept Code, Graph, full shared programs or shared presets. set/copy retain omitted mode data. The live fx array accepts add/replace/set/remove with the same content fields (no copy/move/apply)."
+      "description": "Path/batch FX edit. Existing effects use index or fxId; copy selects sourceIndex or sourceFxId. Index/ID agreement and ambiguous shared occurrences are checked against the current stack at runtime. add/copy uses index only for destination insertion. add/replace accept Code, Graph, full shared programs or shared presets. set/copy retain omitted mode data. The live fx array accepts add/replace/set/remove with the same content and selector fields (no copy/move/apply)."
     },
     "outline": {
       "type": "object",

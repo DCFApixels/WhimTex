@@ -25,7 +25,7 @@ namespace DCFApixels.WhimTex
         private Slider timeline;
         private Label clock, hint;
         private HelpBox fallback;
-        private Button remove, midpoint, finishGuide;
+        private Button remove, midpoint, finishGuide, bakeMap;
         private EndpointPane a, b, pendingPane;
         private bool IsRaster => morph?.mode == MorphMode.Raster;
         private enum GuideSelection { Point, Segment, Path }
@@ -327,6 +327,9 @@ namespace DCFApixels.WhimTex
             midpoint = new Button(() => SeekMidpoint(pairs.index)) { text = "Preview Midpoint", name = "morphMidpoint" };
             finishGuide = new Button(FinishGuide) { name = "finishMorphGuide", text = "Finish Guide" };
             actions.Add(midpoint);
+            bakeMap = new Button(BakeSelectedMap) { name = "bakeMorphMap", text = "Bake Morph Map…",
+                tooltip = "Save this pair’s motion in frame A coordinates as a linear EXR. Visibility, foreground compositing and tone corrections are preview effects." };
+            actions.Add(bakeMap);
             actions.Add(finishGuide);
             actions.Add(remove);
             header.Add(actions);
@@ -464,6 +467,7 @@ namespace DCFApixels.WhimTex
                 resultFlow.Clear();
             }
             SetVisible(midpoint, timelineVisible && to != null);
+            SetVisible(bakeMap, raster && to != null);
             RefreshFallback();
             a.Bind(from);
             b.Bind(to);

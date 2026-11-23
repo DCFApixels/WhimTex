@@ -175,6 +175,11 @@ namespace DCFApixels.WhimTex
                 copy.AssignNewId();
                 copies.Add(source, copy);
                 copiedIds.Add(source.Id, copy.Id);
+                if (copy.Behaviour is ShaderLayerBehaviour shaderCopy)
+                {
+                    shaderCopy.program = ShaderProgramStorage.CopyProgram(((ShaderLayerBehaviour)source.Behaviour).program);
+                    shaderCopy.program.RenewParameterIds();
+                }
                 if (copy?.Behaviour is DrawingLayerBehaviour drawing)
                 {
                     drawing.CloneStoredTexture();

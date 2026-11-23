@@ -57,6 +57,10 @@ namespace DCFApixels.WhimTex
         public static JObject RenderProbe([CliArg("requestPath", "Absolute JSON request path", Required = true)] string requestPath)
             => JObject.Parse(WhimTexApi.RenderProbeFile(requestPath));
 
+        [CliCommand("whimtex_graph_probe", "Read a compact reusable draftGraph or render one node output to PNG in its Shader layer or FX context.", MainThreadRequired = true)]
+        public static JObject GraphProbe([CliArg("requestPath", "Absolute path to a graph probe JSON request", Required = true)] string requestPath)
+            => JObject.Parse(WhimTexApi.GraphProbeFile(requestPath));
+
         [CliCommand("whimtex_comments", "Read/filter/sort discussions and work receipts; op:context bundles layers, masks and context images from a saved/open/Headless document. op:open navigates to a discussion link. Does not edit document data.", MainThreadRequired = true)]
         public static JObject Comments([CliArg("requestPath", "Absolute JSON request path", Required = true)] string requestPath)
             => JObject.Parse(WhimTexApi.CommentsFile(requestPath));

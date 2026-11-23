@@ -16,6 +16,7 @@ namespace DCFApixels.WhimTex
             WhimTexDocumentJson.PreserveShaderCodeParameterAssets(graph.parameters, copy.parameters);
             return copy;
         }
+        internal static ShaderProgram CopyProgram(ShaderProgram program) => (ShaderProgram)CopyData(program);
         private static object CopyData(object value)
         {
             if (value == null || value is string || value is UnityEngine.Object || value.GetType().IsValueType) return value;

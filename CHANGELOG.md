@@ -6,6 +6,10 @@ All notable changes to WhimTex are documented in this file.
 
 ### Added
 
+- Added a Shader Graph probe for agents. Read a Shader layer or FX as compact JSON that can be reused directly as `draftGraph`, or render an individual node output to PNG.
+
+- Edit Morph can bake a Raster pair’s Linear or Automatic Curve motion into a signed EXR in frame A coordinates. The new **WhimTex/Sprites/Baked Morph** shader plays the transition on a SpriteRenderer using the two frames and one map.
+
 - Document format **v1** adds independent `documentVersion`, `layerVersion` and
   `behaviourVersion` contracts, permanent behaviour IDs and short aliases. JSON
   and TIFF share the same records and data-only migration pipeline. Layer and
@@ -1069,6 +1073,15 @@ All notable changes to WhimTex are documented in this file.
 
 ### Changed
 
+- FX document records now use stable `id`, `name`, `active` and `program` fields,
+  with `{ref:id}` for shared instances. Their storage evolves through `layerVersion`;
+  no `fxVersion` is added. Shader programs and parameter metadata use explicit
+  persistence descriptors with fixed keys. `ShaderParameterAddress` resolves editable
+  parameters by layer/FX/parameter IDs; agent edits accept `fxId`, `sourceFxId` and
+  parameter IDs as alternatives to indices and names. Ordinary edits preserve identity;
+  independent copies and detached shared effects remap their IDs. Earlier pre-release
+  FX `$type/$id/$name/$ref/shaderKey` records are rejected without conversion.
+
 - Gradient fields, color controls, layer and graph previews, Post FX previews and agent review images now reuse repeating 2×2 transparency tiles. Each view keeps its original cell size and palette.
 
 - **Blur Brush** now edits sparse Drawing regions beyond the Transform frame and
@@ -1657,6 +1670,8 @@ All notable changes to WhimTex are documented in this file.
 - Agent APIs, JSON schemas and authoring references cover the new layer/tool settings, comments and profiling. Shared FX parameter edits validate declared values and source dependencies; render probes support TIFF/JSON and return explicit image paths and linear-channel diagnostics.
 
 ### Fixed
+
+- Reopening embedded FX from JSON restores the saved Working program without applying pending Code edits. Independent FX copies preserve the source's authored fields, and preset refresh retains remapped parameter references in graph groups and headers.
 
 - A new paint stroke can reclaim Undo space only from its own document. A stroke larger than the journal's entire budget is rejected before any history is retired.
 - If GPU data for a committed stroke is lost before readback, other documents can still finish strokes and use Undo/Redo. The affected Drawing layer reports the loss when exact pixels are required.

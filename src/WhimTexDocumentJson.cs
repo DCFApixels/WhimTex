@@ -180,6 +180,7 @@ namespace DCFApixels.WhimTex
                 // Retain source-style paths after combining settings and layers for the model reader.
                 model.AddAnnotation(new ModelJsonPaths());
                 _ = new JObject { ["document"] = model };
+                context.IndexEffects(model["layers"] as JArray);
                 result.Document = (WhimTexDocument)context.Value(model, typeof(WhimTexDocument));
                 result.Document.jsonWriteMode = mode;
                 result.Effects = context.Effects;
@@ -239,6 +240,7 @@ namespace DCFApixels.WhimTex
         internal static FieldInfo[] Fields(Type type)
         {
             if (FieldCache.TryGetValue(type, out var result)) return result;
+            if (ShaderStorageFields.TryGetValue(type, out var contract)) return FieldCache[type] = contract;
             var fields = new List<FieldInfo>();
             for (var current = type; current != null && current != typeof(object) &&
                 current != typeof(Object) && current != typeof(ScriptableObject); current = current.BaseType)
@@ -483,13 +485,14 @@ namespace DCFApixels.WhimTex
             return roots;
         }
 
-        private sealed class Writer
+        private sealed partial class Writer
         {
             internal readonly List<string> Warnings = new();
             internal bool DrawingPixelsOmitted;
             private readonly WhimTexJsonWriteOptions options;
             private readonly WhimTexDocument document;
-            private readonly Dictionary<ShaderFX, string> effects = new();
+            private readonly Dictionary<UnityObjectID, string> effects = new();
+            private readonly Dictionary<string, UnityObjectID> effectIds = new(StringComparer.Ordinal);
             private int depth, count;
             internal Writer(WhimTexJsonWriteOptions options, WhimTexDocument document) { this.options = options; this.document = document; }
 
@@ -558,7 +561,7 @@ namespace DCFApixels.WhimTex
                     else encoded = Value(item, field.FieldType);
                     // Version selection sees the complete persisted state, including dormant
                     // fields and explicit defaults. No writing mode may discard that state.
-                    node[field.Name] = encoded;
+                    node[StorageFieldName(field)] = encoded;
                 }
                 return node;
             }
@@ -576,18 +579,7 @@ namespace DCFApixels.WhimTex
                     JToken primitive = WriteUnityValue(value);
                     if (primitive != null) return primitive;
                     if (value is ShaderFX fx)
-                    {
-                        if (AssetDatabase.Contains(fx) && fx.EmbeddedOwner == null)
-                            throw new WhimTexDocumentException(ShaderFX.HlslOnlyMessage);
-                        if (effects.TryGetValue(fx, out string reference)) return new JObject { ["$ref"] = reference };
-                        reference = "fx" + effects.Count;
-                        effects.Add(fx, reference);
-                        var data = ObjectFields(fx);
-                        data.AddFirst(new JProperty("$id", reference));
-                        data.AddFirst(new JProperty("$type", TypeName(type)));
-                        data["$name"] = fx.name;
-                        return data;
-                    }
+                        return WriteEffect(fx);
                     if (value is Object asset && !(value is WhimTexDocument))
                     {
                         if (!AssetDatabase.TryGetGUIDAndLocalFileIdentifier(asset, out string guid, out long localId))
@@ -628,7 +620,7 @@ namespace DCFApixels.WhimTex
             }
         }
 
-        private sealed class Reader
+        private sealed partial class Reader
         {
             internal readonly List<string> Warnings = new();
             internal readonly List<Object> Created = new();
@@ -681,6 +673,7 @@ namespace DCFApixels.WhimTex
                     return list;
                 }
                 var node = token as JObject ?? throw new WhimTexDocumentException("Expected object: " + token.Path);
+                if (declared == typeof(ShaderFX)) return ReadEffect(node);
                 Type behaviourType = null;
                 if (typeof(LayerBehaviour).IsAssignableFrom(declared))
                 {
@@ -691,7 +684,7 @@ namespace DCFApixels.WhimTex
                     node = node["data"] as JObject ?? throw JsonError(node, "Behaviour data must be an object.");
                     if (node.ContainsKey("$type")) throw JsonError(node["$type"], "Behaviour identity belongs in type, outside data.");
                 }
-                foreach (string metadata in new[] { "$type", "$id", "$name", "$ref" })
+                foreach (string metadata in new[] { "$type" })
                     if (node.TryGetValue(metadata, out var metadataValue) && metadataValue.Type != JTokenType.String)
                         throw JsonError(metadataValue, "Expected a string.");
                 if (node["$asset"] is JObject asset)
@@ -709,20 +702,14 @@ namespace DCFApixels.WhimTex
                     }
                     return resolved;
                 }
-                if (node["$ref"] != null)
-                {
-                    CheckKeys(node, "$ref");
-                    if (!references.TryGetValue((string)node["$ref"], out var fx) || !declared.IsInstanceOfType(fx))
-                        throw new WhimTexDocumentException("Invalid FX reference: " + token.Path);
-                    return fx;
-                }
                 Type type = behaviourType ?? declared;
                 if (node["$type"] != null && (!Types.TryGetValue((string)node["$type"], out type) || !declared.IsAssignableFrom(type)))
                     throw new WhimTexDocumentException("Unknown or incompatible type: " + node["$type"]);
                 if (type.IsAbstract || behaviourType == null && type.Assembly != typeof(WhimTexDocument).Assembly)
                     throw new WhimTexDocumentException("Unsupported JSON type: " + type.FullName);
-                if (type != typeof(ShaderFX) && (node.ContainsKey("$id") || node.ContainsKey("$name")))
-                    throw JsonError(node["$id"] ?? node["$name"], "Only ShaderFX supports this metadata.");
+                if (type == typeof(ShaderFX)) throw JsonError(node, "FX records are only allowed in a layer's fx list.");
+                if (node.ContainsKey("$id") || node.ContainsKey("$name") || node.ContainsKey("$ref"))
+                    throw JsonError(node, "Legacy object metadata is unsupported. FX records use id/name and {ref:id}.");
                 JObject renderingFields = null;
                 if (type == typeof(Layer))
                 {
@@ -737,23 +724,17 @@ namespace DCFApixels.WhimTex
                 object result;
                 if (typeof(ScriptableObject).IsAssignableFrom(type))
                 {
-                    if (type != typeof(WhimTexDocument) && type != typeof(ShaderFX)) throw new WhimTexDocumentException("Unsupported owned object: " + type.Name);
+                    if (type != typeof(WhimTexDocument)) throw new WhimTexDocumentException("Unsupported owned object: " + type.Name);
                     var obj = ScriptableObject.CreateInstance(type);
                     obj.hideFlags = HideFlags.HideAndDontSave;
                     Created.Add(obj);
                     result = obj;
-                    if (obj is ShaderFX shader)
-                    {
-                        Effects.Add(shader);
-                        shader.name = (string)node["$name"] ?? "Shader FX";
-                        if (node["$id"] != null) references.Add((string)node["$id"], shader);
-                    }
                 }
                 else result = Activator.CreateInstance(type, true);
-                var fields = Fields(type).ToDictionary(f => f.Name, StringComparer.Ordinal);
+                var fields = Fields(type).ToDictionary(StorageFieldName, StringComparer.Ordinal);
                 foreach (var property in node.Properties())
                 {
-                    if (property.Name == "$type" || property.Name == "$id" || property.Name == "$name") continue;
+                    if (property.Name == "$type") continue;
                     if (type == typeof(Layer) && (property.Name is "layerVersion" or "rendering")) continue;
                     // Older full documents stored the raster solver alongside the guide data.
                     if (result is MorphGroupLayerBehaviour && property.Name == "rasterMethod" &&
@@ -790,7 +771,8 @@ namespace DCFApixels.WhimTex
                 JObject defaults = DefaultsFor(type);
                 foreach (var field in fields.Values)
                 {
-                    JToken value = node[field.Name] ?? renderingFields?[field.Name] ?? defaults?[field.Name];
+                    string storedName = StorageFieldName(field);
+                    JToken value = node[storedName] ?? renderingFields?[storedName] ?? defaults?[storedName];
                     if (value != null) field.SetValue(result, Value(value, field.FieldType, result, field.Name));
                     else if (type == typeof(GradientLayerBehaviour) && field.Name == "mesh")
                         continue; // An omitted inactive mesh retains the model's initial grid.

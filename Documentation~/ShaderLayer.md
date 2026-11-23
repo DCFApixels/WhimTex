@@ -46,6 +46,14 @@ or the generated Graph source. An FX with no applied Code can store null here.
 `WhimTexDocumentJson.ShaderProgramSnapshot` and `ReadShaderProgram` provide the shared codec
 for document, preset and API data, including inactive content.
 
+Program, parameter, control, layout-container and enable-condition fields use explicit persistence
+descriptors with fixed file keys, shared with the schema generator. Adding or renaming a runtime
+field does not silently change this storage contract. `ShaderParameterAddress(layerId, null,
+parameterId)` resolves a Shader layer's editable parameter in its active mode; the overload taking
+`ShaderProgramMode` selects that mode's draft, including an inactive mode. FX parameters use
+the owning layer ID and `ShaderFX.Id` in the same address. See
+[persistent parameter identity](JSON_FORMAT.md#fx-parameter-identity-and-explicit-fields).
+
 `ShaderProgramRuntime.CompileDraft` and `RestoreWorking` select the source explicitly and share
 candidate preparation and compilation. Hosts commit a successful candidate, register user Undo
 and notify the document; restoration does not register an edit. Code declaration parsing and

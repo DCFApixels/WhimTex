@@ -808,13 +808,46 @@ fallback по описанному выше правилу. Warning не ста�
 
 ## TIFF, JSON, Outputs и импорт
 
+### Выполнено: основа хранения и идентичность FX
+
 Первый отдельный этап хранения реализован по последующему поручению:
 [формат v1](../../Documentation~/JSON_FORMAT.md#versions-and-persistent-identities)
 с `documentVersion`, `layerVersion`, `behaviourVersion`, постоянными ID типов,
 псевдонимами, миграциями и выбором минимального представления без потерь.
 TIFF и JSON используют общие записи; проверка — профиль `document-versioning-v1`.
-Этот этап сохраняет текущее дерево Layers. Общий граф, Inputs/Outputs и полная
+
+Второй отдельно порученный этап выполнен в текущей модели Layers:
+
+- FX сохраняются как `{id,name,active,program}`, повторные ссылки — `{ref:id}`.
+  `ShaderFX.Id` сохраняет прежнюю идентичность экземпляра. Запись FX и её программа
+  входят в `layerVersion`; отдельного `fxVersion` нет. Старые `$type/$id/$name/$ref/shaderKey`
+  явно отклоняются; конвертер прежней pre-release оболочки не добавлен.
+- `ShaderParameterAddress(layerId,fxId,parameterId)` разрешает editable parameter активного
+  режима или draft явно выбранного Code/Graph. Пустой FxId выбирает программу Shader-слоя.
+  Документ передаётся при разрешении. Сохранение и обычный set сохраняют ID; независимое
+  копирование и фактическое отделение shared FX переназначают ID и внутренние ссылки.
+  Дублирование Shader-слоя также обновляет ID параметров собственной программы.
+- ShaderProgram, ShaderParameter, ShaderParameterControl, ShaderLayoutContainer и
+  ShaderEnableCondition используют явные descriptors: Fields и StorageFieldName общие
+  для codec и генератора схемы. Новый runtime field не становится полем файла автоматически.
+- API snapshots возвращают FX.id; существующий FX выбирается по fxId или index, источник
+  копии — по sourceFxId или sourceIndex. Одновременные ID и индекс должны совпадать;
+  повторное вхождение shared FX требует индекса. Параметры принимаются по ID или имени,
+  повторное назначение одному параметру отклоняется.
+
+Контракты: [JSON и адреса параметров](../../Documentation~/JSON_FORMAT.md#fx-parameter-identity-and-explicit-fields),
+[API](../../Documentation~/AgentAPI.md#fx-edits-and-presets). Проверены schema/source-кейсы,
+все 47 JSON-рецептов и неизменность программ/parameter IDs при замене 142 FX-оболочек.
+Подтверждены штатная компиляция Unity без ошибок и повторный прогон 1104 проверок
+JSON/TIFF baseline. Все восемь групп `fx-identity-v1` прошли 3031 проверку:
+JSON, валидация, адреса, копирование, API, Undo/Redo, TIFF и совпадение пикселей
+активных Code/Graph FX после копирования и открытия. Все 11 контрактов `ci-docs`
+также прошли. Условия и границы проверки — в [отчёте тестов](../../Tests~/RUNNING_TESTS.md#fx-identity-and-explicit-shader-storage).
+
+Эти этапы сохраняют текущее дерево Layers. Общий граф, Inputs/Outputs и полная
 переносимость пикселей в JSON ниже остаются предложением F18.
+
+### Предложение графового хранения
 
 Для нового формата сохранять graph, Inputs, Outputs, FX instances и resource
 table, а не одновременно старое дерево слоёв и его графовую копию. Layout

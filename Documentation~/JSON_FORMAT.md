@@ -800,21 +800,56 @@ Use the exact enum spellings in the [generated schema](AI/document.schema.json).
 Type-specific settings live in `behaviour.data`; `behaviour.type` selects a registered lowercase
 persistent ID or alias. `transform`, `fx` and `children` belong to the layer. `rendering` contains
 `opacity`, `blendMode`, `colorRange`, `blendRange`, `channelMapping` and `compositing`. Layer order
-is top to bottom. `$type` remains auxiliary metadata for non-behaviour model objects only. Unity vectors and colors
+is top to bottom. FX use the explicit records below; CLR metadata is not their identity. Unity vectors and colors
 are fixed-length numeric arrays; transform `Double2` values use objects with `x` and `y`.
 Writers use the field's current component count. JSON permits shorter float-vector arrays,
 filling added components with zero. TIFF document records use the same value reader; auxiliary
 tagged payloads still require exact field types.
 Scalars, integer-vector conversions, narrowing and shortened colors/quaternions remain invalid.
-`Layer.fx` is a `List<ShaderFX>`. A model entry contains document-owned HLSL effect data with
-`$type: "ShaderFX"`, shared `program`, `active` and optional `$name`. Each effect
-has independent values and enabled state; a shared preset source does not share mutable settings.
+`Layer.fx` is a `List<ShaderFX>`. Its persisted entries are explicit FX records,
+`null`, or repeated references of the form `{"ref":"persistent-fx-id"}`. A full FX record
+contains `id`, `name`, `active` and `program`. `id` stores the existing FX instance identity
+(`ShaderFX.Id`, backed by the existing `ShaderKey`); it survives saving and reopening and does not depend on
+list order or display name. `name` stores the Unity object's display name. A repeated `ref`
+resolves to the same document-owned FX instance, not a preset or external asset.
+Each independent FX has its own ID and mutable parameter values, even when it uses the same preset.
+On input, omitting `id` assigns a new identity; `name` defaults to `Shader FX` and `active` to
+`true`. An explicit `id` or `ref` must be a nonblank string of at most 128 characters without
+carriage returns, newlines, tabs or NUL. Duplicate definitions and unresolved references are rejected.
 
-JSON `fx` items may only be `ShaderFX` model objects, `null`, or internal `{"$ref":"..."}`
-references resolving to a `ShaderFX` model object in the same document. Optional `$id` on a
-model object supplies that internal serialization identity; it is separate from a layer ID.
-An internal `$ref` refers to that model instance, not an external preset asset. An item with
-`$asset` is invalid even when its expected type is ShaderFX and the asset exists.
+The retired `$type`, `$id`, `$name`, `$ref` and `shaderKey` FX fields are rejected explicitly.
+There is no `fxVersion`; the layer's `layerVersion` governs its FX records and their stored programs.
+This is a pre-release v1 contract change, not a converter for the earlier FX envelope. An FX
+item with `$asset` remains invalid even when that asset exists.
+
+### FX parameter identity and explicit fields
+
+Every `ShaderParameter` retains its existing `id` across saving and reopening. The public
+`ShaderParameterAddress(layerId, fxId, parameterId)` stores readonly `LayerId`, `FxId` and
+`ParameterId`. The owning document is supplied to resolution, so there is no extra document-ID
+field. `FxId` is the public `ShaderFX.Id`; null or empty selects the Shader layer's own program.
+`TryResolve(document, out ShaderParameter)` selects the program's active mode;
+`TryResolve(document, ShaderProgramMode, out ShaderParameter)` selects the editable draft
+parameters of an explicit mode, including an inactive mode. This address does not select the
+working snapshot. Names, labels, HLSL names and list indices are not durable identities.
+
+Persistence and normal parameter edits preserve IDs. An independent copy remaps FX and parameter
+IDs with their internal references. A set operation keeps identity unless it actually detaches
+a shared FX instance. Code/Graph and draft/working collections remain separate; ID preservation
+does not merge them. Retain values, control declarations and inactive settings in snapshots.
+Reopening an embedded FX restores its saved Working program without applying pending Code edits.
+A code-only recipe without a Working snapshot compiles its Draft; linked presets keep their
+existing source-refresh behavior. Rendering still applies current parameter values to Working.
+
+`ShaderProgram`, `ShaderParameter`, `ShaderParameterControl`, `ShaderLayoutContainer` and
+`ShaderEnableCondition` use explicit persistence field lists shared by the JSON codec and schema generator.
+`StorageFieldName(FieldInfo)` maps each descriptor to its fixed file key; changing a CLR field
+name does not implicitly rename persisted keys. Adding a public runtime field does not
+automatically add it to the file contract. The program retains `mode`, `draftGraph`,
+`workingGraph`, `draftCode`, `workingCode`, `draftCodeParameters`, `workingCodeParameters`,
+`presetId` and `presetVersion`. Parameter records retain identity, values and supported control
+metadata; transient caches and compiler/runtime handles remain excluded. No new FX or parameter
+version field is introduced. The [generated schema](AI/document.schema.json) lists the approved fields.
 
 ### Canvas frame changes
 
@@ -1024,8 +1059,7 @@ reference; retain its identity when saving again, including across Unity seriali
 This missing-asset behavior applies only to supported asset fields, such as texture parameters.
 External Material, Shader and ShaderFX `.asset` references in `fx` are unsupported input, even
 if their assets still exist or their identities cannot be resolved. Reject the document or clipboard
-payload before accepting it, with
-`External FX references are no longer supported. Use a marked .hlsl preset or inline HLSL code.`
+payload before accepting it with a structural validation diagnostic.
 This is a structural error, not a missing-asset warning. Do not silently drop the entry,
 convert it to inline HLSL, migrate it or overwrite the source document. Marked HLSL source links
 and external texture parameters remain supported; see [FX ownership](ShaderFX.md#document-owned-hlsl-effects).

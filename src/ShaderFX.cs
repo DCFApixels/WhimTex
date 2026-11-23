@@ -109,6 +109,9 @@ namespace DCFApixels.WhimTex
             {
                 ValidatePresetReference();
                 if (IsCatalogLinked) ReloadCatalogSource(true);
+                // Reopening restores the applied snapshot; it must not apply an uncompiled edit.
+                // Authored recipes without a working snapshot still compile their draft.
+                else if (Program.HasWorkingProgram(Mode)) RestoreWorkingProgram();
                 else CompileAgentDraft();
                 warning = DiagnosticNotice;
                 return !IsUnavailable;
@@ -119,6 +122,16 @@ namespace DCFApixels.WhimTex
         internal WhimTexDocument EmbeddedOwner => embeddedOwner;
         internal void RestoreDocumentOwner(WhimTexDocument owner) => embeddedOwner = owner;
         internal string ShaderKey => string.IsNullOrEmpty(shaderKey) ? shaderKey = Guid.NewGuid().ToString("N") : shaderKey;
+        /// <summary>Persistent identity within a document, independent of the FX stack position.</summary>
+        public string Id => ShaderKey;
+
+        internal void RestoreStorage(string id, string title, bool enabled, ShaderProgram source)
+        {
+            shaderKey = id;
+            name = title;
+            active = enabled;
+            program = source;
+        }
         internal string SourcePath
         {
             get
@@ -202,16 +215,23 @@ namespace DCFApixels.WhimTex
                 ShaderSourceBuilder.HasRelativeIncludes(draftCode)) documentIncludeBasePath = SourcePath;
         }
 
-        internal ShaderFX CloneForDocument(WhimTexDocument owner)
+        internal ShaderFX CloneForDocument(WhimTexDocument owner, bool preserveIdentity = false)
         {
-            ShaderFX copy = Instantiate(this);
+            ShaderFX copy = CreateInstance<ShaderFX>();
             copy.name = name;
+            copy.active = active;
             copy.embeddedOwner = owner;
-            copy.shaderKey = Guid.NewGuid().ToString("N");
+            copy.shaderKey = preserveIdentity ? Id : Guid.NewGuid().ToString("N");
             copy.hideFlags = HideFlags.HideAndDontSave;
-            if (string.IsNullOrEmpty(copy.documentIncludeBasePath)) copy.documentIncludeBasePath = SourcePath;
+            copy.documentIncludeBasePath = string.IsNullOrEmpty(documentIncludeBasePath) ? SourcePath : documentIncludeBasePath;
             try
             {
+                // Native Instantiate materializes null inline values on the SOURCE as well.
+                // Copy authoring state explicitly; executable resources remain independently owned.
+                copy.program = ShaderProgramStorage.CopyProgram(Program);
+                copy.codeCompilationStatus = codeCompilationStatus?.CopyStoredState();
+                copy.graphCompilationStatus = graphCompilationStatus?.CopyStoredState();
+                if (!preserveIdentity) copy.Program.RenewParameterIds();
                 if (Program.HasWorkingProgram(Mode)) copy.RestoreWorkingProgram();
                 return copy;
             }

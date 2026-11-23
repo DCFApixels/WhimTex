@@ -19,7 +19,7 @@ context.case("RemainingLegacyCleanup original assertion inputs and source contra
   // Live FX uses the shared program contract; the retired flat `code` field is not accepted.
   const liveFxKeys = live.match(/else Keys\(spec,\s*([^;]+)\);/)?.[1];
   assert.deepEqual(liveFxKeys?.match(/"[^"]+"/g)?.map(key => JSON.parse(key)), [
-    'op', 'index', 'program', 'mode', 'draftGraph', 'draftCode', 'workingCode', 'draftCodeParameters', 'compile',
+    'op', 'index', 'fxId', 'program', 'mode', 'draftGraph', 'draftCode', 'workingCode', 'draftCodeParameters', 'compile',
     'presetId', 'includeBasePath', 'parameters', 'randomizeSeeds', 'enabled'
   ], 'Live FX accepts current shared program fields and rejects retired inputs');
   assert.match(read('src/Automation/WhimTexApi.FxOperations.cs'), /ReadFxParameterValue\(ShaderParameter target, JToken token/);

@@ -17,7 +17,13 @@ context.case('DocumentJsonSchema original assertions and branches', async () => 
       'properties', 'additionalProperties', 'required', 'items', 'prefixItems', 'minItems', 'maxItems', 'minLength', 'maxLength', 'pattern', 'minimum', 'exclusiveMinimum', 'maximum', 'exclusiveMaximum', 'deprecated', 'description', 'default', 'not', 'contentEncoding', 'uniqueItems']);
     function validate(value, rule, location = '$') {
       for (const key of Object.keys(rule)) assert(keywords.has(key), `Unsupported schema keyword ${key}`);
-      if (rule.$ref) validate(value, schema.$defs[rule.$ref.slice('#/$defs/'.length)], location);
+      if (rule.$ref) {
+        const [file, fragment] = rule.$ref.split('#');
+        assert(file === '' || file === 'document.schema.json', `Unsupported schema source ${file}`);
+        const target = fragment.slice(1).split('/').reduce((node, key) => node?.[key.replaceAll('~1', '/').replaceAll('~0', '~')], schema);
+        assert(target, `Unresolved schema reference ${rule.$ref}`);
+        validate(value, target, location);
+      }
       if (rule.oneOf) {
         const matches = rule.oneOf.filter(r => { try { validate(value, r, location); return true; } catch { return false; } });
         assert.equal(matches.length, 1, `${location}: exactly one schema variant must match`);
@@ -199,7 +205,7 @@ context.case('DocumentJsonSchema original assertions and branches', async () => 
         if (identities.has(field)) continue;
         // The reader explicitly retains the initial grid when inactive mesh data is omitted.
         if (type === 'GradientLayerBehaviour' && field === 'mesh') continue;
-        if (type === 'ShaderFX' && field === 'program' && definition.required?.includes(field)) continue;
+        if (type === 'ShaderFX' && (field === 'name' || field === 'program' && definition.required?.includes(field))) continue;
         if (type === 'Layer' && field === 'rendering') {
           for (const [name, itemRule] of Object.entries(rule.properties)) validate(defaults.Layer[name], itemRule, `defaults.Layer.rendering.${name}`);
           continue;
@@ -242,7 +248,28 @@ context.case('DocumentJsonSchema original assertions and branches', async () => 
     const layerFx = fields => ({ format: 'whimtex.document', documentVersion: 1,
       layers: [{ id: 'fx', behaviour: behaviourRecord('ColorFillLayerBehaviour'), ...fields }] });
     validate(layerFx({ fx: [] }), schema);
-    validate(layerFx({ fx: [{ $type: 'ShaderFX', $id: 'owned', program: { mode: 'Code', draftCode: 'float4 ApplyFX(PinnedUV _pinnedUv, float4 c){ float2 uv = _pinnedUv;return c;}' } }, { $ref: 'owned' }, null] }), schema);
+    assert.deepEqual(Object.keys(schema.$defs.ShaderFX.properties).sort(), ['active', 'id', 'name', 'program']);
+    assert.equal(schema.$defs.ShaderFX.properties.fxVersion, undefined);
+    const fxRecord = { id: 'stable-fx', name: 'Editable display name', active: true, program: { mode: 'Graph' } };
+    validate(layerFx({ fx: [fxRecord, { ref: 'stable-fx' }] }), schema);
+    validate(layerFx({ fx: [{ program: { mode: 'Graph' } }] }), schema);
+    validate(layerFx({ fx: [{ ...fxRecord, id: 'a'.repeat(128) }, { ref: 'a'.repeat(128) }] }), schema);
+    for (const metadata of ['$type', '$id', '$name', '$ref', 'shaderKey', 'fxVersion'])
+      assert.throws(() => validate(layerFx({ fx: [{ ...fxRecord, [metadata]: metadata === 'fxVersion' ? 1 : 'old' }] }), schema));
+    const invalidFxIds = ['', ' ', null, 5, 'a'.repeat(129), 'a\nb', 'a\r', '\ta', 'a\0'];
+    for (const ref of invalidFxIds) assert.throws(() => validate(layerFx({ fx: [{ ref }] }), schema));
+    assert.throws(() => validate(layerFx({ fx: [{ ref: 'stable-fx', active: false }] }), schema));
+    for (const id of invalidFxIds) assert.throws(() => validate(layerFx({ fx: [{ ...fxRecord, id }] }), schema));
+    assert.throws(() => validate(layerFx({ fx: [{ ...fxRecord, program: { newRuntimeField: true } }] }), schema));
+    assert.throws(() => validate({ name: '_Value', newRuntimeField: true }, schema.$defs.ShaderParameter));
+    assert.throws(() => validate({ label: 'Value', newRuntimeField: true }, schema.$defs.ShaderParameterControl));
+    assert.throws(() => validate({ title: 'Group', newRuntimeField: true }, schema.$defs.ShaderLayoutContainer));
+    assert.throws(() => validate({ parameter: '_Value', newRuntimeField: true }, schema.$defs.ShaderEnableCondition));
+    const generator = fs.readFileSync(path.join(root, 'Documentation~/scripts/DocumentJsonSchema.cs'), 'utf8');
+    assert.match(generator, /GetMethod\("StorageFieldName"/);
+    assert.match(generator, /properties\[fieldName\]/, 'Schema keys come from the codec storage descriptor');
+
+    validate(layerFx({ fx: [{ id: 'owned', name: 'Owned FX', active: true, program: { mode: 'Code', draftCode: 'float4 ApplyFX(PinnedUV _pinnedUv, float4 c){ float2 uv = _pinnedUv;return c;}' } }, { ref: 'owned' }, null] }), schema);
     for (const type of ['UnityEngine.Material', 'UnityEngine.Shader', 'DCFApixels.WhimTex.ShaderFX'])
       assert.throws(() => validate(layerFx({ fx: [{ $asset: { guid: 'missing', path: 'Assets/RemovedFX.asset', localId: '0', type } }] }), schema), 'Only HLSL model entries and internal identities are allowed');
     assert.throws(() => validate(layerFx({ modifiers: [] }), schema));
@@ -302,6 +329,24 @@ context.case('DocumentJsonSchema original assertions and branches', async () => 
     validate(vectorLayer({ brushDraft: draft }), schema);
     assert.deepEqual(defaults.VectorBrushDraft.frame, [0, 0, 1, 1]);
     const agentFields = JSON.parse(fs.readFileSync(path.join(root, 'Documentation~/AI/agent-fields.schema.json'), 'utf8'));
+    const fxEdit = agentFields.$defs.fxEdit;
+    for (const op of ['set', 'remove', 'move', 'apply', 'replace']) {
+      const content = { op, ...(op === 'move' ? { toIndex: 0 } : {}), ...(op === 'replace' ? { mode: 'Graph' } : {}) };
+      for (const selector of [{ index: 0 }, { fxId: 'persistent-fx' }, { index: 0, fxId: 'persistent-fx' }])
+        validate({ ...content, ...selector }, fxEdit);
+      assert.throws(() => validate(content, fxEdit), `${op} requires an existing effect selector`);
+      assert.throws(() => validate({ ...content, fxId: '' }, fxEdit));
+    }
+    for (const source of [{ sourceIndex: 0 }, { sourceFxId: 'persistent-fx' }, { sourceIndex: 0, sourceFxId: 'persistent-fx' }])
+      validate({ op: 'copy', sourceLayer: 'source-layer', index: 1, ...source }, fxEdit);
+    assert.throws(() => validate({ op: 'copy', sourceLayer: 'source-layer' }, fxEdit));
+    assert.throws(() => validate({ op: 'copy', sourceLayer: 'source-layer', sourceFxId: 'persistent-fx', fxId: 'destination' }, fxEdit));
+    validate({ op: 'add', mode: 'Graph', index: 0 }, fxEdit);
+    assert.throws(() => validate({ op: 'add', mode: 'Graph', fxId: 'persistent-fx' }, fxEdit));
+    validate({ op: 'applyAll' }, fxEdit);
+    assert.throws(() => validate({ op: 'applyAll', fxId: 'persistent-fx' }, fxEdit));
+    validate({ op: 'set', fxId: 'persistent-fx', parameters: { 'parameter-id': .5, _Other: 1 } }, fxEdit);
+    // The schema checks request shape; stack identity agreement and duplicate parameter targets require runtime data.
     const morphDefaults = defaults.MorphGroupLayerBehaviour;
     assert.equal(morphDefaults.visibilityMask, true);
     assert.equal(morphDefaults.preserveStationaryDetails, false, 'Omitted document setting defaults off');
@@ -391,7 +436,7 @@ context.case('DocumentJsonSchema original assertions and branches', async () => 
     validate(noise({ offset: [0, 1] }), schema);
     const shape = (settings) => ({ ...empty, layers: [{ id: 'shape', behaviour: behaviourRecord('ShapeLayerBehaviour', { ...settings }) }] });
     const vector = (vectorValue) => ({ ...empty, layers: [{ id: 'vector', behaviour: behaviourRecord('ColorFillLayerBehaviour'),
-      fx: [{ $type: 'ShaderFX', program: { mode: 'Code', draftCodeParameters: [{ type: 'Vector', vectorValue }] } }] }] });
+      fx: [{ id: 'parameter-fixture', name: 'Parameter fixture', active: true, program: { mode: 'Code', draftCodeParameters: [{ type: 'Vector', vectorValue }] } }] }] });
     for (const value of [[1, 2], [1, 2, 3], [1, 2, 3, 4]]) validate(vector(value), schema);
     for (const value of [[1], [1, 2, 3, 4, 5]]) assert.throws(() => validate(vector(value), schema));
     validate(shape({ rectangleCorners: [{ amount: .1 }, { style: 'Bevel', amount: .4 }, {}, {}], edgeMode: 'Step' }), schema);
@@ -411,7 +456,7 @@ context.case('DocumentJsonSchema original assertions and branches', async () => 
     validate(noise({ scale: 0, scaleY: 0, seed: -2147483648, offset: [-100, 200, 0] }), schema);
     validate(noise({ scale: 2000, warpStrength: -25 }), schema);
     const curve = (key) => ({ ...empty, layers: [{ id: 'curve', behaviour: behaviourRecord('ColorFillLayerBehaviour'),
-      fx: [{ $type: 'ShaderFX', program: { mode: 'Code', draftCodeParameters: [{ type: 'Curve', curveValue: { preWrap: 'Default', postWrap: 'Default', keys: [key] } }] } }] }] });
+      fx: [{ id: 'parameter-fixture', name: 'Parameter fixture', active: true, program: { mode: 'Code', draftCodeParameters: [{ type: 'Curve', curveValue: { preWrap: 'Default', postWrap: 'Default', keys: [key] } }] } }] }] });
     validate(curve([0, 1, 'Infinity', '-Infinity', 0.3, 0.3, 'Both']), schema);
     for (const key of [[0, 1, 'NaN', 0, 0, 0, 'None'], [0, 1, 0, 0, 0, 0, '999'], ['Infinity', 1, 0, 0, 0, 0, 'None']])
       assert.throws(() => validate(curve(key), schema));
