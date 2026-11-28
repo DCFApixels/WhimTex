@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 
 namespace DCFApixels.WhimTex.Storage
 {
@@ -53,6 +54,11 @@ namespace DCFApixels.WhimTex.Storage
             if (id < 0) return false;
             if (id < 64)
             { ulong bit = 1UL << id; bool seen = (frame.Seen & bit) != 0; frame.Seen |= bit; return seen; }
+            return SeenLarge(ref frame, id);
+        }
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        static bool SeenLarge(ref Frame frame, int id)
+        {
             if (frame.LargeIds == null) frame.LargeIds = new HashSet<int>();
             return !frame.LargeIds.Add(id);
         }
@@ -64,46 +70,58 @@ namespace DCFApixels.WhimTex.Storage
             ref var frame = ref Current;
             if (frame.Item) Throw.InvalidOperation("An item delegate transfers exactly one value.");
             if (frame.Finished) return false;
-            if (IsReading)
-            {
-                PreservePending();
-                if (!wire.NextField(out int id, out string name, out var kind))
-                { frame.Finished = true; frame.Active = false; return false; }
-                if (++frame.Count > wire.Limits.MaxFields) Throw.Storage("Too many fields.");
-                if (wire.Format == StorageFormat.Json)
-                {
-                    if (frame.JsonNames == null) frame.JsonNames = new HashSet<string>(StringComparer.Ordinal);
-                    if (!frame.JsonNames.Add(name)) Throw.Storage("Duplicate JSON key: " + name);
-                    id = frame.Layout.Id(name);
-                }
-                if (Seen(ref frame, id)) Throw.Storage("Duplicate field ID: " + id);
-                frame.Id = id; frame.Name = name; frame.Kind = kind; frame.Active = true; frame.Consumed = false;
-                return true;
-            }
-            if (frame.EndRequested)
-            {
-                if (frame.Extensions != null)
-                    foreach (var field in frame.Extensions.Fields)
-                    {
-                        if (field.Format != wire.Format) Throw.Storage("Unknown data cannot be converted to another encoding. Retain the original format.");
-                        if (!WasWritten(ref frame, field.Id))
-                        {
-                            if (++frame.FieldsWritten > wire.Limits.MaxFields) Throw.Storage("Too many output fields.");
-                            unknownBytes += field.Binary != null ? field.Binary.Length : System.Text.Encoding.UTF8.GetByteCount(field.Json);
-                            if (unknownBytes > wire.Limits.MaxUnknownBytes) Throw.Storage("Total unknown data limit exceeded.");
-                            wire.Replay(field);
-                        }
-                    }
-                wire.EndRecord(); frame.Finished = true; frame.Active = false; return false;
-            }
+            if (IsReading) return NextRead(ref frame);
+            if (frame.EndRequested) return EndRecord(ref frame);
             if ((long)frame.Count++ > wire.Limits.MaxFields) Throw.Storage("Missing EndWrite or excessively sparse field IDs.");
             frame.Id++; frame.Name = frame.Layout.Name(frame.Id); frame.Active = true; frame.Consumed = false;
             return true;
         }
 
+        // Keep reading, JSON names and opaque data out of the ordinary writer's JIT path.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        bool NextRead(ref Frame frame)
+        {
+            if (frame.Active && !frame.Consumed) PreservePending();
+            if (!wire.NextField(out int id, out string name, out var kind))
+            { frame.Finished = true; frame.Active = false; return false; }
+            if (++frame.Count > wire.Limits.MaxFields) Throw.Storage("Too many fields.");
+            if (wire.Format == StorageFormat.Json) id = JsonFieldId(ref frame, name);
+            if (Seen(ref frame, id)) Throw.Storage("Duplicate field ID: " + id);
+            frame.Id = id; frame.Name = name; frame.Kind = kind; frame.Active = true; frame.Consumed = false;
+            return true;
+        }
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        static int JsonFieldId(ref Frame frame, string name)
+        {
+            if (frame.JsonNames == null) frame.JsonNames = new HashSet<string>(StringComparer.Ordinal);
+            if (!frame.JsonNames.Add(name)) Throw.Storage("Duplicate JSON key: " + name);
+            return frame.Layout.Id(name);
+        }
+        bool EndRecord(ref Frame frame)
+        {
+            if (frame.Extensions != null) ReplayExtensions(ref frame);
+            wire.EndRecord(); frame.Finished = true; frame.Active = false; return false;
+        }
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        void ReplayExtensions(ref Frame frame)
+        {
+            foreach (var field in frame.Extensions.Fields)
+            {
+                if (field.Format != wire.Format) Throw.Storage("Unknown data cannot be converted to another encoding. Retain the original format.");
+                if (!WasWritten(ref frame, field.Id))
+                {
+                    if (++frame.FieldsWritten > wire.Limits.MaxFields) Throw.Storage("Too many output fields.");
+                    unknownBytes += field.Binary != null ? field.Binary.Length : System.Text.Encoding.UTF8.GetByteCount(field.Json);
+                    if (unknownBytes > wire.Limits.MaxUnknownBytes) Throw.Storage("Total unknown data limit exceeded.");
+                    wire.Replay(field);
+                }
+            }
+        }
+
         /// <summary>No-op while reading: unknown future fields do not terminate a record.</summary>
         public void EndWrite() { if (!IsReading) Current.EndRequested = true; }
 
+        [MethodImpl(MethodImplOptions.NoInlining)]
         void PreservePending()
         {
             ref var frame = ref Current;
@@ -127,18 +145,19 @@ namespace DCFApixels.WhimTex.Storage
             {
                 if (!wire.Matches(frame.Kind, kind)) Throw.Storage("Wrong wire type for field " + frame.Id);
             }
-            else
-            {
-                if (!frame.Item)
-                {
-                    if (frame.Name == null) Throw.Storage("Field " + frame.Id + " has no frozen key in version " + frame.Version);
-                    if (Seen(ref frame, frame.Id)) Throw.Storage("Duplicate field.");
-                    if (++frame.FieldsWritten > wire.Limits.MaxFields) Throw.Storage("Too many output fields.");
-                    wire.WriteField(frame.Id, frame.Name, kind);
-                }
-                else wire.BeginItem(kind);
-            }
+            else BeginWrite(ref frame, kind);
             frame.Consumed = true; return true;
+        }
+        void BeginWrite(ref Frame frame, WireKind kind)
+        {
+            if (!frame.Item)
+            {
+                if (frame.Name == null) Throw.Storage("Field " + frame.Id + " has no frozen key in version " + frame.Version);
+                if (Seen(ref frame, frame.Id)) Throw.Storage("Duplicate field.");
+                if (++frame.FieldsWritten > wire.Limits.MaxFields) Throw.Storage("Too many output fields.");
+                wire.WriteField(frame.Id, frame.Name, kind);
+            }
+            else wire.BeginItem(kind);
         }
         bool Null(bool writingNull)
         {
@@ -148,19 +167,15 @@ namespace DCFApixels.WhimTex.Storage
         }
         internal T ReadRecord<T>(RecordSchema<T> schema, RecordHeader header) where T : ITransferable
         {
-            CheckHeader(schema, header);
-            var layout = schema.ForRead(header.Version, header.MinimumReader);
+            var layout = ReadLayout(schema, header);
             T value = schema.Factory(layout.Version);
             if (!typeof(T).IsValueType && value is null) Throw.Storage("Record factory returned null.");
-            ExtensionData extensions = header.Version > schema.CurrentVersion
-                ? new ExtensionData { SourceVersion = header.Version, MinimumReader = header.MinimumReader } : null;
-            if (header.Version > schema.CurrentVersion) futureRecords++;
-            Push(schema, layout, header.Version, header.MinimumReader, extensions);
+            BeginReadRecord(schema, layout, header);
             try
             {
                 value.Transfer(this);
                 // A consumer may exit early; still consume/preserve the rest of this scope.
-                while (Next()) { }
+                FinishReadRecord();
                 value.Storage = Current.Extensions;
                 schema.Completed?.Invoke(ref value, layout.Version);
                 if (!typeof(T).IsValueType && value is null) Throw.Storage("Migration returned null.");
@@ -170,6 +185,23 @@ namespace DCFApixels.WhimTex.Storage
             }
             finally { Pop(); }
         }
+        RecordLayout ReadLayout(RecordSchema schema, RecordHeader header)
+        {
+            CheckHeader(schema, header);
+            return schema.ForRead(header.Version, header.MinimumReader);
+        }
+        void BeginReadRecord(RecordSchema schema, RecordLayout layout, RecordHeader header)
+        {
+            var extensions = header.Version > schema.CurrentVersion ? FutureRecord(header) : null;
+            Push(schema, layout, header.Version, header.MinimumReader, extensions);
+        }
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        ExtensionData FutureRecord(RecordHeader header)
+        {
+            futureRecords++;
+            return new ExtensionData { SourceVersion = header.Version, MinimumReader = header.MinimumReader };
+        }
+        void FinishReadRecord() { while (Next()) { } }
         void CheckHeader(RecordSchema schema, RecordHeader header)
         {
             if (!string.IsNullOrEmpty(header.TypeId) && header.TypeId != schema.TypeId && registry.Resolve(header.TypeId) != schema)
@@ -182,28 +214,38 @@ namespace DCFApixels.WhimTex.Storage
             if (!typeof(T).IsValueType && value is null) Throw.Storage("Root or concrete record is null.");
             var ext = value.Storage;
             var layout = schema.ForWrite(in value);
-            if (ext != null && ext.SourceVersion > 0)
-            {
-                if (layout.Version > ext.SourceVersion) Throw.Storage("An edit requires a new version, but unknown fields belong to the saved version.");
-                layout = schema.ForRead(ext.SourceVersion, ext.MinimumReader);
-            }
-            int version = ext != null && ext.SourceVersion > 0 ? ext.SourceVersion : layout.Version;
-            int minimum = ext != null && ext.SourceVersion > 0 ? ext.MinimumReader : layout.MinimumReaderVersion;
-            if (ext != null)
-                foreach (var field in ext.Fields)
-                    if (field.Format != wire.Format) Throw.Storage("Cannot convert preserved unknown data between encodings.");
-            wire.WriteHeader(schema, version, minimum, type);
-            Push(schema, layout, version, minimum, ext);
+            BeginWriteRecord(schema, layout, ext, type);
             try
             {
                 value.Transfer(this);
-                if (!Current.Finished)
-                {
-                    if (!Current.EndRequested) Throw.Storage("Transfer did not call EndWrite.");
-                    Next();
-                }
+                FinishWriteRecord();
             }
             finally { Pop(); }
+        }
+        void BeginWriteRecord(RecordSchema schema, RecordLayout layout, ExtensionData ext, bool type)
+        {
+            int version = layout.Version, minimum = layout.MinimumReaderVersion;
+            if (ext != null) PrepareExtensions(schema, ext, ref layout, ref version, ref minimum);
+            wire.WriteHeader(schema, version, minimum, type);
+            Push(schema, layout, version, minimum, ext);
+        }
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        void PrepareExtensions(RecordSchema schema, ExtensionData ext, ref RecordLayout layout, ref int version, ref int minimum)
+        {
+            if (ext.SourceVersion > 0)
+            {
+                if (layout.Version > ext.SourceVersion) Throw.Storage("An edit requires a new version, but unknown fields belong to the saved version.");
+                layout = schema.ForRead(ext.SourceVersion, ext.MinimumReader);
+                version = ext.SourceVersion; minimum = ext.MinimumReader;
+            }
+            foreach (var field in ext.Fields)
+                if (field.Format != wire.Format) Throw.Storage("Cannot convert preserved unknown data between encodings.");
+        }
+        void FinishWriteRecord()
+        {
+            if (Current.Finished) return;
+            if (!Current.EndRequested) Throw.Storage("Transfer did not call EndWrite.");
+            Next();
         }
 
         public void Field(ref bool value) { Begin(WireKind.Bool); wire.Scalar(ref value); }

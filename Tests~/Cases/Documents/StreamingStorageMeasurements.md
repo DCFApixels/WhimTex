@@ -1,5 +1,229 @@
 # Streaming storage verification and measurements
 
+## Cold binary path optimization — 2026-11-29
+
+Implemented the three candidates from the audit below. Binary v1, JSON v1,
+public API, version selection, validation and opaque-data ownership are unchanged.
+Native storage remains deferred. This module is still isolated from document IO.
+
+- `ReadWriter` separates normal traversal from JSON name handling, large-ID sets,
+  unknown replay and future-version bookkeeping. Generic record wrappers share
+  nongeneric scope work. All applicable checks still execute.
+- Up to 16 numeric components use explicit little-endian words, avoiding the
+  generic Span/cast helpers on first vector use. Larger arrays retain block IO.
+- Dense layouts retain one numeric lookup array, not an additional dictionary;
+  required dictionaries are pre-sized. Single-layout schemas skip sorting;
+  registrations without aliases skip the temporary alias-validation set.
+
+### Method and first call
+
+Same Test6.6 Editor, Unity 6000.7.0a6, Ryzen 9 8945HX. A numeric record is 138
+bytes (float, int, ulong, Color, Vector3Int, Matrix4x4). Each cold scenario runs
+after its own normal domain reload, before any serializer operation. Loading the
+isolated assembly does not call the serializer. Only the measurement helpers are
+calibrated. `streaming-storage-cold-read` builds input with an independent
+BinaryWriter oracle, so its first read is not warmed by a module write.
+
+There are two before/three after cold-write runs and two before/two after
+cold-read runs. The original three production files were saved before editing,
+temporarily restored for the second control, then the exact tested optimized
+files were restored and recompiled. This checks timing drift as well as the
+initial before/after pair. No Profiler settings or user assets were changed.
+Times exclude CLI, compilation, assembly loading and disk IO. Domain-cold is not
+a measurement of starting a new Editor process or saving a complete document.
+
+| Phase | Before median (range), ms | After median (range), ms |
+| --- | ---: | ---: |
+| First WriteBinary, constructor excluded | 3.630 (3.401–3.859) | 2.638 (2.442–3.179) |
+| Constructor + first write | 4.040 (3.817–4.263) | 3.335 (2.914–3.763) |
+| Schema/registry + constructor + first write | 5.548 (5.378–5.717) | 4.930 (4.200–5.136) |
+| First ReadBinary with no preceding write, constructor excluded | 4.885 (4.730–5.040) | 3.385 (3.213–3.557) |
+| Constructor + first read | 5.291 (5.139–5.444) | 3.873 (3.701–4.046) |
+| Schema/registry + constructor + first read | 6.859 (6.714–7.004) | 5.150 (5.031–5.269) |
+
+The IO call itself is about 27%/31% faster for cold writing/reading; including
+schema and session setup gives about 11%/25%. This is a small sample and a result
+for this record/runtime, not a general latency guarantee. The first constructor
+remained variable (before 0.403–0.416 ms, after 0.471–0.697 ms); its allocation
+size is unchanged. First Color handling dropped from 0.744–0.872 ms to
+0.231–0.304 ms; first Next dropped from 0.405–0.498 to 0.186–0.315 ms.
+
+The first read **after a write** is a different measurement: 1.347–1.364 ms before,
+1.389–1.860 ms after. Reading now initializes its separate helpers at that point
+instead of paying for more read machinery in the first write. Do not advertise
+an improvement for this partial-warm phase. The independent cold-read comparison
+above includes the complete read path. The public Mono.JIT recorder still gives
+no samples in this capture state; this is inferred first-execution cost, not a
+direct JIT-duration measurement.
+
+### Repeated calls and managed memory
+
+Final control/optimized diagnostics each alternate five batches of 20,000 writes
+and reads. Medians and full ranges (no removed outliers):
+
+| Operation | Before | After |
+| --- | ---: | ---: |
+| 20,000 writes | 42.124 ms (41.166–44.431) | 35.807 ms (34.335–41.056) |
+| 20,000 reads | 56.968 ms (56.304–61.332) | 53.536 ms (51.661–54.696) |
+| Write per record, median | 2.106 microseconds | 1.790 microseconds |
+| Read per record, median | 2.848 microseconds | 2.677 microseconds |
+| Main-thread allocation events in each numeric batch | 0 | 0 |
+
+The separate broad benchmark's single 20,000-write batch was 42.530 → 46.325 ms;
+this disagrees with the repeated series, which is why the series was added.
+Bulk arrays, strings and opaque payloads retain the same allocation counts. Their
+timings fluctuate with destination allocation/GC; no broad speedup is claimed.
+For example 100 packed-float reads varied 11.155 → 14.352 ms, while packed-int
+reads were 10.727 → 6.905 ms. Their block-copy implementation is retained.
+
+| Managed allocation phase | Before bytes / events | After bytes / events |
+| --- | ---: | ---: |
+| First schema + registry | 4,170 / 72 | 2,948 / 54 |
+| First constructor | 19,017 / 18 | 19,017 / 18 |
+| First WriteBinary alone | 2,522 / 31 | 1,490 / 20 |
+| First ReadBinary alone, no prior write | 3,028 / 43 | 2,188 / 32 |
+| Additional schema + registry, per instance | 2,592 / 43 | 1,748 / 32 |
+| Additional serializer, per instance | 18,480 / 7 | 18,480 / 7 |
+
+Allocation bytes use an Editor-wide counter; event counts are restricted to the
+measuring thread. Some reused batches include 9,558 background bytes but zero
+main-thread events; those bytes are not attributed to serialization. Required
+result arrays, strings and unknown data still allocate; numeric transfers of
+known structs with reused sessions have zero main-thread events. No native
+allocations, pooling warmup or hidden startup work were added to production.
+
+### Verification and evidence
+
+All seven regression groups pass: 1,728 assertions (including 102 new checks).
+New cases cover ID 63/64 and 4095/4096, gaps/out-of-order declarations, duplicate
+IDs/names, aliases without partial registration, frozen input arrays, minimum
+version selection and a rejecting single-version predicate. Numeric arrays at
+15/16/17 elements check the small/block boundary against independent bytes,
+including 1–3-byte non-seekable streams. Existing corruption, strict UTF-8,
+truncation, byte/depth/count limits, migrations, unknown preservation and JSON
+tests remain enabled. The broad benchmark passes another 65,552 assertions.
+One initial added test used a helper that did not catch InvalidOperationException;
+its expected sealed-registry exception is now checked explicitly.
+
+Raw files in `Temp/WhimTex/StreamingStorage/`:
+`cold-opt-before-numbers.txt`, `cold-opt-before-numbers-2.txt`,
+`cold-opt-after-numbers-{1,2,3}.txt`, `cold-opt-before-read.txt`,
+`cold-opt-before-read-2.txt`, `cold-opt-after-read-{1,2}.txt`,
+`cold-opt-{before,after}-benchmark-warm.txt`.
+Corresponding JSON receipts are in `Temp/WhimTex/test-runs/cold-opt-*.json`;
+complete regression receipt: `cold-opt-regressions-fixed.json`.
+
+## First-call attribution and native memory audit — 2026-11-29
+
+The preceding research stage left production storage unchanged. Added four diagnostic
+scenarios in `StreamingStorageColdStartTests.cs`: `streaming-storage-cold-numbers`,
+`streaming-storage-cold-scalar`, `streaming-storage-cold-empty` and
+`streaming-storage-cold-buffers`. Each runs alone after a normal domain reload.
+Three numeric-record runs, one scalar run, one empty run and two buffer runs
+passed. Only measurement helpers are calibrated; no storage operation precedes
+the first write. Synthetic schemas and data do not access documents or assets.
+
+The same 138-byte numeric layout as the earlier benchmark has six fields. Its
+transfer callback additionally timestamps field boundaries. Median and range of
+the three independent first-use runs:
+
+| Phase | Median | Range | Managed bytes / events |
+| --- | ---: | ---: | ---: |
+| Construct schema and registry (previously excluded) | 1.561 ms | 1.522–2.290 ms | 4,170 / 72 |
+| First serializer constructor | 0.444 ms | 0.412–0.551 ms | 19,017 / 18 |
+| First WriteBinary after that constructor | 3.528 ms | 3.354–5.206 ms | 2,522 / 31 |
+| Constructor + first write in the same run | 3.940 ms | 3.798–5.757 ms | 21,539 / 49 |
+| Next serializer constructor | 0.0047 ms | 0.0045–0.0059 ms | 18,480 / 7 |
+| First read after write, constructor excluded | 1.346 ms | 1.313–1.947 ms | 1,058 / 17 |
+
+The third cold run was slower across schema, constructor, fields and reading;
+it is retained, not discarded as an outlier. Reused writes in all runs were
+2.05–2.09 microseconds per record with no managed allocations, measured as a
+20,000-operation batch. The single next write was 0.0080–0.0114 ms and includes
+instrumentation overhead; it is not the steady-state throughput figure.
+
+The first `Next` inside the transfer callback took 0.430–0.496 ms. First Float4
+components (Color) took 0.685–1.240 ms; first Int3 components took 0.320–0.548 ms.
+The latter already follow warmed field/tag handling within that first record.
+Matrix components then reuse the float block path (0.138–0.429 ms). The independent
+empty-record and single-float first writes took 2.327 and 2.140 ms respectively,
+excluding their constructors. These are single runs with different closed generic
+record types, so their difference is not interpreted as a negative field cost.
+
+This points to first-execution/JIT/type-initialization cost, not the amount of
+payload copied. It does **not** measure JIT time directly. Unity exposes a
+`Mono.JIT` recorder handle, but it produced no samples in this Editor's current
+capture state. No Profiler setting was changed. Raw `jitEvents=0/jitMs=0` columns
+are unavailable attribution, not zero compilation. Unity documents first-call
+JIT separately in its [marker reference](https://docs.unity.com/en-us/engine/6000.7/manual/analysis/profiler/markers).
+
+### Managed versus native scratch buffers
+
+Compared exactly the current 16 KiB + 1 KiB byte-buffer payload with two
+`NativeArray<byte>` buffers using `Allocator.Persistent`. Native leak detection
+remained Enabled; all native allocations were disposed in `finally`/`using`.
+Editor startup may already use NativeArray internals, so this is first use in the
+post-reload test, not a guarantee of wholly cold native infrastructure.
+
+| Two-buffer operation | Time | Managed allocation |
+| --- | ---: | ---: |
+| First managed allocation | 0.0033–0.0034 ms | 17,472 B / 2 events |
+| First native allocation, cleared | 0.0704–0.0785 ms | 0 B / 0 events |
+| First native disposal, separately timed | 0.0645–0.0702 ms | 0 B / 0 events |
+| 1,000 managed allocations | 23.19–34.30 ms | approximately 17.47 MB / 2,000 events |
+| 1,000 native allocations + disposal, cleared | 0.724–0.807 ms | 0 B / 0 events |
+| 1,000 native allocations + disposal, uninitialized | 0.590–0.892 ms | 0 B / 0 events |
+
+Native payload is still 17,408 bytes per pair; zero managed allocation does not
+mean zero memory. Repeated managed creation includes allocator/GC pressure and
+one run's background byte noise; native creation includes disposal. This compares
+buffer lifetimes only, not complete serializers or file IO. Reused existing
+serializer sessions already have zero allocation for known numeric transfers.
+For the current cold call, the managed buffer allocation itself is only about
+0.003 ms and cannot explain a multi-millisecond delay.
+
+Public runtime method inspection confirmed that this Unity `FileStream` inherits
+`Stream.Read(Span<byte>)` and `Stream.Write(ReadOnlySpan<byte>)`. Reading their BCL
+IL showed `ArrayPool<byte>.Shared.Rent`, the byte-array virtual IO call, `CopyTo`
+and `Return`. `MemoryStream` overrides those Span methods. A native scratch buffer
+passed through the inherited FileStream adapter therefore still requires a
+managed staging array and copy; a pool miss can allocate on first use. No Unity
+internal APIs were inspected. Merely changing the scratch-buffer storage does
+not create end-to-end native IO.
+
+### Candidates proposed by that audit (implemented in the section above)
+
+1. Reduce the first-executed code in `Next`, `Begin` and generic record wrappers.
+   Keep JSON reading, opaque replay and version-extension handling in dedicated
+   helpers; keep all guards and compatible-version selection. Share nongeneric
+   bookkeeping where possible. This targets the common empty/scalar overhead
+   and repeated JIT of large closed generic wrappers. Measure before adopting:
+   smaller methods can also introduce extra calls on the repeated path.
+2. Give 2–16-component values a small dedicated binary path; keep bounded
+   `MemoryMarshal`/Span block transfer for bulk arrays. First Color/Int3 calls
+   currently reach generic block helpers and their framework dependencies.
+   Their measured cost is a candidate region, not a promised saving.
+3. Simplify schema setup for dense field IDs and a single layout: avoid retaining
+   both the numeric dictionary and dense array, pre-size required lookup tables,
+   and avoid sorting a one-element version array. JSON names, duplicate checks,
+   sparse IDs and version selection must keep the same contract. This addresses
+   additional real first-use setup that prior serializer timers excluded.
+
+For memory, native storage is most useful as an **optional direct buffer/payload
+API** with explicit ownership, allowing large arrays to remain native from input
+through output. Keep the existing Stream/managed-value API. The current frame
+stack contains schema, extension and string references, so it cannot simply
+become `NativeArray<Frame>`. Strings and requested managed result arrays still
+allocate. Opaque values can use a native owned store only with an explicit
+copy/disposal lifetime for independent record owners. These changes are more
+involved than replacing the scratch arrays. Long-lived session buffers require
+Persistent or a caller-owned suitable allocator; Temp is only for synchronous
+scope-local work, not retained data. See Unity's
+[allocator lifetimes](https://docs.unity.com/en-us/engine/6000.7/manual/analysis/performance-memory/collections/allocation/allocator-overview).
+
+Reports: `Temp/WhimTex/test-runs/storage-cold-{numbers-1,numbers-2,numbers-3,scalar-1,empty-1,buffers-1,buffers-2}.json`;
+raw phase tables: `Temp/WhimTex/StreamingStorage/cold-phases-*.txt`.
+
 ## Tags, opaque fields and short strings — 2026-11-28
 
 This update builds on the block-transfer implementation below. It adds buffered

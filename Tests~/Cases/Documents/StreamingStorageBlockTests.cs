@@ -239,7 +239,7 @@ public static class StreamingStorageBlockTests
         var session = Session();
         CheckVectors(c,session);
         foreach (int prefix in new[] {0,1,16351,16352,16353,16383,16384})
-        foreach (int count in new[] {0,1,3,4095,4096,4097,32768})
+        foreach (int count in new[] {0,1,3,15,16,17,4095,4096,4097,32768})
         {
             var p = Make(prefix, count, "text 🌊\0конец"); var expected = Golden(p); var bytes = Write(session, p);
             Same(c, expected, bytes, "array/component encoding " + prefix + "/" + count);

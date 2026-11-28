@@ -225,7 +225,9 @@ still decode normally. Concrete nested records do not repeat their type identity
 Float/int arrays use bounded block copies: one field tag and count for the whole
 array, without delegates, scopes or type tags for individual elements. Small
 vectors, Color, Quaternion and matrices transfer components in one group using
-stack storage. Component order is explicit, including row-major matrix order;
+stack storage and explicit fixed-width words for up to 16 components; they do not
+initialize the generic block/cast path on first use. Larger numeric arrays retain
+bounded Span block transfer. Component order is explicit, including row-major matrix order;
 no Unity struct is dumped from memory. The binary encoding remains little-endian,
 with scalar conversion on hosts whose native order differs.
 
@@ -243,6 +245,14 @@ Unknown-field retention reconstructs the consumed prefix without creating a
 second serializer/buffer pair, then copies raw payload in bounded chunks while
 the reader continues validating nested tags, counts and limits. Retained bytes
 are still independently owned; allocation grows only as input actually arrives.
+
+Record wrappers share nongeneric scope bookkeeping. JSON name lookup, large-ID
+duplicate sets, future-version handling and unknown-field replay are separate
+helpers, keeping these branches out of the first ordinary binary write. Validation
+still runs for every applicable input. Dense layouts use a name array instead of
+also retaining a numeric dictionary; sparse layouts use a dictionary. JSON lookup
+tables are pre-sized, a single version needs no sorting, and registrations without
+aliases need no temporary alias set. The serialized contract is unchanged.
 
 Reading necessarily allocates new class instances, strings, blobs and destination
 arrays. Decimal/Guid convenience overloads also allocate small bit arrays. The

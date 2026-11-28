@@ -1091,6 +1091,9 @@ All notable changes to WhimTex are documented in this file.
   copies payload in chunks without allocating a second serializer per field.
   Binary bytes, version contracts, JSON behavior and validation remain unchanged.
   Explicit serialization failures use shared non-inlined exception helpers.
+  First-use work is reduced by separating record traversal from JSON and unknown
+  data handling, using direct word transfer for small vectors and matrices, and
+  avoiding redundant schema lookup tables and single-version sorting.
 
 - FX document records now use stable `id`, `name`, `active` and `program` fields,
   with `{ref:id}` for shared instances. Their storage evolves through `layerVersion`;

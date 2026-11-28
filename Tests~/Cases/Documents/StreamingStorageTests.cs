@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using System.Diagnostics;
@@ -340,6 +341,26 @@ public static class StreamingStorageTests
         public ExtensionData Storage{get;set;} public System.Numerics.Vector4 Value;
         public void Transfer(ReadWriter rw){while(rw.Next())switch(rw.FieldID){case 0:rw.Field(ref Value);break;default:rw.EndWrite();break;}}
     }
+    public struct LayoutProbe : ITransferable
+    {
+        public ExtensionData Storage { get; set; }
+        public int Last, A, B, C, D, E;
+        public void Transfer(ReadWriter rw)
+        {
+            while(rw.Next())
+            {
+                if(rw.FieldID > Last) { rw.EndWrite(); continue; }
+                switch(rw.FieldID)
+                {
+                    case 0: rw.Field(ref A); break;
+                    case 63: rw.Field(ref B); break;
+                    case 64: rw.Field(ref C); break;
+                    case 4095: rw.Field(ref D); break;
+                    case 4096: rw.Field(ref E); break;
+                }
+            }
+        }
+    }
     public static string RunLayouts() => TestContext.Run("Canonical vector layouts and binary golden",c=>
     {
         var serializer=new StorageSerializer(Registry());
@@ -373,6 +394,51 @@ public static class StreamingStorageTests
         }
         var wrongType=(byte[])original.Clone();wrongType[6]=(byte)'b';
         Fails(c,()=>Read(serializer,wrongType,NumbersSchema),"same-length wrong type cannot pass cached UTF8 comparison");
+        foreach(int last in new[]{4095,4096})
+        {
+            // Out-of-order declarations, gaps, bitmap/hash-set boundary, dense/sparse lookup boundary.
+            var keys=new List<FieldKey>{K(64,"c"),K(0,"a"),K(4095,"d"),K(63,"b")};
+            if(last==4096)keys.Add(K(4096,"e"));
+            var fields=keys.ToArray();
+            var layout=L(1,1,fields);
+            fields[0]=K(1,"changed"); // construction must own frozen mappings
+            var schema=new RecordSchema<LayoutProbe>("test.layout",v=>new LayoutProbe{Last=last},new[]{layout});
+            var probe=new LayoutProbe{Last=last,A=11,B=22,C=33,D=44,E=last==4096?55:0};
+            foreach(bool binary in new[]{true,false})
+            {
+                var restored=binary?Read(serializer,Binary(serializer,probe,schema),schema):ReadJson(serializer,Json(serializer,probe,schema),schema);
+                c.Equal(probe.A,restored.A,"layout field0");c.Equal(probe.B,restored.B,"layout field63");
+                c.Equal(probe.C,restored.C,"layout field64");c.Equal(probe.D,restored.D,"layout field4095");
+                c.Equal(probe.E,restored.E,"layout field4096");c.True(restored.Storage==null,"all fields understood");
+            }
+            Fails(c,()=>L(1,1,K(last,"a"),K(last,"b")),"duplicate dense/sparse ID");
+            Fails(c,()=>L(1,1,K(0,"a"),K(last,"a")),"duplicate dense/sparse JSON name");
+        }
+        var versions=new[]{L(3,1,K(0,"value")),L(1,1,K(0,"value")),L(2,1,K(0,"value"))};
+        var latest=new RecordSchema<ColorRecord>("test.version",v=>default,versions);
+        versions[0]=L(99,99,K(0,"changed"));
+        c.Equal(3,latest.CurrentVersion,"schema owns sorted version array");
+        c.True(Json(serializer,source,latest).Contains("\"recordVersion\":3"),"absent predicate chooses latest version");
+        var minimum=new RecordSchema<ColorRecord>("test.version",v=>default,
+            new[]{L(3,1,K(0,"value")),L(1,1,K(0,"value")),L(2,1,K(0,"value"))},
+            (in ColorRecord value,int version)=>version>=2);
+        c.True(Json(serializer,source,minimum).Contains("\"recordVersion\":2"),"predicate chooses minimum even if declared out of order");
+        var rejecting=new RecordSchema<ColorRecord>("test.version",v=>default,new[]{L(1,1,K(0,"value"))},
+            (in ColorRecord value,int version)=>false);
+        Fails(c,()=>Binary(serializer,source,rejecting),"single-version predicate cannot be skipped");
+        Fails(c,()=>new RecordSchema<ColorRecord>("test.version",v=>default,new[]{L(1,1),L(1,1)}),"duplicate version validation");
+        Fails(c,()=>L(1,1,default(FieldKey)),"default key is invalid");
+        var registry=new StorageRegistry();
+        Fails(c,()=>registry.Register(colorSchema,"old","old"),"duplicate aliases within registration");
+        Fails(c,()=>registry.Register(colorSchema,colorSchema.TypeId),"alias cannot equal canonical ID");
+        Fails(c,()=>registry.Register(colorSchema," "),"blank alias");
+        registry.Register(colorSchema,"old");
+        c.True(ReferenceEquals(colorSchema,registry.Get<ColorRecord>()),"failed alias registrations leave registry unchanged");
+        registry.Seal();
+        bool sealedRejected=false;
+        try { registry.Register(NumbersSchema); }
+        catch(InvalidOperationException error) { sealedRejected=error.Message=="Registry is sealed."; }
+        c.True(sealedRejected,"sealed registry still rejects registrations");
     });
 
     public struct PackedSamples : ITransferable

@@ -39,6 +39,31 @@ domain reload to measure first use. Use `--allow-effects temp-files`; it writes
 only under `Temp/WhimTex/StreamingStorage`. Repeated runs characterize warm calls,
 not another cold domain. Production document serialization remains unchanged.
 
+For first-call attribution, select one of `streaming-storage-cold-numbers`,
+`streaming-storage-cold-scalar`, `streaming-storage-cold-empty` or
+`streaming-storage-cold-buffers` after a separate normal domain reload. Do not
+combine them into one cold profile. They split schema/session/first IO costs and
+compare owned managed/native buffers, without changing production storage or
+Profiler settings. All four scenarios passed on 2026-11-29. The registered
+`Mono.JIT` marker returned no samples; its zero columns do not measure JIT cost.
+See the same measurement report for first-use ranges and native IO limitations.
+
+The first-use optimization passed all seven groups with 1,728 assertions on
+2026-11-29. Added dense/sparse layout boundaries, alias-registration atomicity,
+immutable version lists, single-version rejection predicates and 15/16/17-element
+wire checks. Evidence: `Temp/WhimTex/test-runs/cold-opt-regressions-fixed.json`.
+The expanded benchmark passed another 65,552 assertions. Its invocation in this
+comparison follows the cold-read diagnostic, so its first-session rows describe
+a warm runtime; they must not be reported as cold calls.
+
+Use `streaming-storage-cold-read` for a genuinely first read: its bytes come from
+an independent BinaryWriter oracle, with no module write preceding it. Numbers
+now measures five repeated read/write batches after the first-call phases.
+Both scenarios require their own domain reload and `--allow-effects temp-files`.
+Only instrumentation is calibrated. Allocation bytes cover the whole Editor;
+zero main-thread allocation events remain the check for the reused numeric path.
+Native buffer implementation is deferred; the buffer diagnostic is prior research.
+
 The initial Safe Mode was caused by a missing generic-collection import in the
 new module, now fixed. The initial managed-thread allocation counter returned
 zero even for deliberate allocations; those allocation results were rejected.

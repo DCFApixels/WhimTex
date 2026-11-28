@@ -4229,6 +4229,181 @@
       "teardown": "Only owned managed data and streams. Benchmark writes Temp/WhimTex/StreamingStorage/benchmark.txt. No user document, Undo state or assets changed."
     },
     {
+      "id": "streaming-storage-cold-read",
+      "file": "Tests~/Cases/Documents/StreamingStorageColdStartTests.cs",
+      "runner": "run_script",
+      "entry": "StreamingStorageColdStartTests.RunReadFirst",
+      "args": [],
+      "timeoutMs": 60000,
+      "category": "diagnostic",
+      "groups": [
+        "documents",
+        "streaming-storage"
+      ],
+      "supportFiles": [
+        "Tests~/Framework/TestApi.cs"
+      ],
+      "reviewFiles": [
+        "src/Experimental/StreamingStorage/StorageContract.cs",
+        "src/Experimental/StreamingStorage/StorageWire.cs",
+        "src/Experimental/StreamingStorage/BinaryStorageWire.cs",
+        "src/Experimental/StreamingStorage/JsonStorageWire.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Values.cs",
+        "src/Experimental/StreamingStorage/StorageSerializer.cs",
+        "src/Experimental/StreamingStorage/Throw.cs"
+      ],
+      "effects": [
+        "temp-files"
+      ],
+      "result": {
+        "kind": "structured"
+      },
+      "prerequisites": "Idle Test6.6 Editor with the isolated DCFApixels.WhimTex.StreamingStorage assembly compiled and loaded.",
+      "setup": "Run alone immediately after a normal domain reload, before any storage call. Public JIT/allocation recorders; only instrumentation is calibrated.",
+      "teardown": "Owned native buffers are disposed in finally. Reports only in Temp/WhimTex/StreamingStorage; no production or Editor settings changes."
+    },
+    {
+      "id": "streaming-storage-cold-numbers",
+      "file": "Tests~/Cases/Documents/StreamingStorageColdStartTests.cs",
+      "runner": "run_script",
+      "entry": "StreamingStorageColdStartTests.RunNumbers",
+      "args": [],
+      "timeoutMs": 60000,
+      "category": "diagnostic",
+      "groups": [
+        "documents",
+        "streaming-storage"
+      ],
+      "supportFiles": [
+        "Tests~/Framework/TestApi.cs"
+      ],
+      "reviewFiles": [
+        "src/Experimental/StreamingStorage/StorageContract.cs",
+        "src/Experimental/StreamingStorage/StorageWire.cs",
+        "src/Experimental/StreamingStorage/BinaryStorageWire.cs",
+        "src/Experimental/StreamingStorage/JsonStorageWire.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Values.cs",
+        "src/Experimental/StreamingStorage/StorageSerializer.cs",
+        "src/Experimental/StreamingStorage/Throw.cs"
+      ],
+      "effects": [
+        "temp-files"
+      ],
+      "result": {
+        "kind": "structured"
+      },
+      "prerequisites": "Idle Test6.6 Editor with the isolated DCFApixels.WhimTex.StreamingStorage assembly compiled and loaded.",
+      "setup": "Run alone immediately after a normal domain reload, before any storage call. Public JIT/allocation recorders; only instrumentation is calibrated.",
+      "teardown": "Owned native buffers are disposed in finally. Reports only in Temp/WhimTex/StreamingStorage; no production or Editor settings changes."
+    },
+    {
+      "id": "streaming-storage-cold-scalar",
+      "file": "Tests~/Cases/Documents/StreamingStorageColdStartTests.cs",
+      "runner": "run_script",
+      "entry": "StreamingStorageColdStartTests.RunScalar",
+      "args": [],
+      "timeoutMs": 60000,
+      "category": "diagnostic",
+      "groups": [
+        "documents",
+        "streaming-storage"
+      ],
+      "supportFiles": [
+        "Tests~/Framework/TestApi.cs"
+      ],
+      "reviewFiles": [
+        "src/Experimental/StreamingStorage/StorageContract.cs",
+        "src/Experimental/StreamingStorage/StorageWire.cs",
+        "src/Experimental/StreamingStorage/BinaryStorageWire.cs",
+        "src/Experimental/StreamingStorage/JsonStorageWire.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Values.cs",
+        "src/Experimental/StreamingStorage/StorageSerializer.cs",
+        "src/Experimental/StreamingStorage/Throw.cs"
+      ],
+      "effects": [
+        "temp-files"
+      ],
+      "result": {
+        "kind": "structured"
+      },
+      "prerequisites": "Idle Test6.6 Editor with the isolated DCFApixels.WhimTex.StreamingStorage assembly compiled and loaded.",
+      "setup": "Run alone immediately after a normal domain reload, before any storage call. Public JIT/allocation recorders; only instrumentation is calibrated.",
+      "teardown": "Owned native buffers are disposed in finally. Reports only in Temp/WhimTex/StreamingStorage; no production or Editor settings changes."
+    },
+    {
+      "id": "streaming-storage-cold-empty",
+      "file": "Tests~/Cases/Documents/StreamingStorageColdStartTests.cs",
+      "runner": "run_script",
+      "entry": "StreamingStorageColdStartTests.RunEmpty",
+      "args": [],
+      "timeoutMs": 60000,
+      "category": "diagnostic",
+      "groups": [
+        "documents",
+        "streaming-storage"
+      ],
+      "supportFiles": [
+        "Tests~/Framework/TestApi.cs"
+      ],
+      "reviewFiles": [
+        "src/Experimental/StreamingStorage/StorageContract.cs",
+        "src/Experimental/StreamingStorage/StorageWire.cs",
+        "src/Experimental/StreamingStorage/BinaryStorageWire.cs",
+        "src/Experimental/StreamingStorage/JsonStorageWire.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Values.cs",
+        "src/Experimental/StreamingStorage/StorageSerializer.cs",
+        "src/Experimental/StreamingStorage/Throw.cs"
+      ],
+      "effects": [
+        "temp-files"
+      ],
+      "result": {
+        "kind": "structured"
+      },
+      "prerequisites": "Idle Test6.6 Editor with the isolated DCFApixels.WhimTex.StreamingStorage assembly compiled and loaded.",
+      "setup": "Run alone immediately after a normal domain reload, before any storage call. Public JIT/allocation recorders; only instrumentation is calibrated.",
+      "teardown": "Owned native buffers are disposed in finally. Reports only in Temp/WhimTex/StreamingStorage; no production or Editor settings changes."
+    },
+    {
+      "id": "streaming-storage-cold-buffers",
+      "file": "Tests~/Cases/Documents/StreamingStorageColdStartTests.cs",
+      "runner": "run_script",
+      "entry": "StreamingStorageColdStartTests.RunBuffers",
+      "args": [],
+      "timeoutMs": 60000,
+      "category": "diagnostic",
+      "groups": [
+        "documents",
+        "streaming-storage"
+      ],
+      "supportFiles": [
+        "Tests~/Framework/TestApi.cs"
+      ],
+      "reviewFiles": [
+        "src/Experimental/StreamingStorage/StorageContract.cs",
+        "src/Experimental/StreamingStorage/StorageWire.cs",
+        "src/Experimental/StreamingStorage/BinaryStorageWire.cs",
+        "src/Experimental/StreamingStorage/JsonStorageWire.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Values.cs",
+        "src/Experimental/StreamingStorage/StorageSerializer.cs",
+        "src/Experimental/StreamingStorage/Throw.cs"
+      ],
+      "effects": [
+        "temp-files"
+      ],
+      "result": {
+        "kind": "structured"
+      },
+      "prerequisites": "Idle Test6.6 Editor with the isolated DCFApixels.WhimTex.StreamingStorage assembly compiled and loaded.",
+      "setup": "Run alone immediately after a normal domain reload, before any storage call. Public JIT/allocation recorders; only instrumentation is calibrated.",
+      "teardown": "Owned native buffers are disposed in finally. Reports only in Temp/WhimTex/StreamingStorage; no production or Editor settings changes."
+    },
+    {
       "id": "streaming-storage-benchmark",
       "file": "Tests~/Cases/Documents/StreamingStorageTests.cs",
       "runner": "run_script",

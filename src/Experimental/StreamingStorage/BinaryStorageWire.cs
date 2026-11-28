@@ -184,6 +184,7 @@ namespace DCFApixels.WhimTex.Storage
         // Numeric payloads have an explicit little-endian layout. Chunk before casting so
         // a large element count cannot overflow the byte span's length. No struct layouts
         // or aligned addresses are assumed; matrices supply their own row-major values.
+        [MethodImpl(MethodImplOptions.NoInlining)]
         void Words<T>(Span<T> values) where T : struct
         {
             while (!values.IsEmpty)
@@ -225,13 +226,21 @@ namespace DCFApixels.WhimTex.Storage
         }
         internal override void Components(Span<float> values)
         {
-            if (BitConverter.IsLittleEndian) Words(values);
-            else for (int i = 0; i < values.Length; i++) Scalar(ref values[i]);
+            // Vectors and matrices do not need the generic block/cast machinery on
+            // their first use. Explicit words also preserve NaN payloads and byte order.
+            if (values.Length > 16 && BitConverter.IsLittleEndian) { Words(values); return; }
+            if (Stage == RWStage.Read)
+                for (int i = 0; i < values.Length; i++) values[i] = new Bits { U32 = Read32() }.F32;
+            else
+                for (int i = 0; i < values.Length; i++) Write32(new Bits { F32 = values[i] }.U32);
         }
         internal override void Components(Span<int> values)
         {
-            if (BitConverter.IsLittleEndian) Words(values);
-            else for (int i = 0; i < values.Length; i++) Scalar(ref values[i]);
+            if (values.Length > 16 && BitConverter.IsLittleEndian) { Words(values); return; }
+            if (Stage == RWStage.Read)
+                for (int i = 0; i < values.Length; i++) values[i] = (int)Read32();
+            else
+                for (int i = 0; i < values.Length; i++) Write32((uint)values[i]);
         }
         void GatherText(int count)
         {

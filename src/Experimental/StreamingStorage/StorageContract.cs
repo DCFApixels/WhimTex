@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Runtime.CompilerServices;
 
 namespace DCFApixels.WhimTex.Storage
 {
@@ -76,26 +77,26 @@ namespace DCFApixels.WhimTex.Storage
     {
         public int Version { get; }
         public int MinimumReaderVersion { get; }
-        readonly Dictionary<int, string> names = new Dictionary<int, string>();
-        readonly Dictionary<string, int> ids = new Dictionary<string, int>(StringComparer.Ordinal);
+        readonly Dictionary<int, string> names;
+        readonly Dictionary<string, int> ids;
         readonly string[] denseNames;
         public RecordLayout(int version, int minimumReaderVersion, params FieldKey[] fields)
         {
             if (version < 1 || minimumReaderVersion < 1 || minimumReaderVersion > version)
                 Throw.ArgumentOutOfRange(nameof(version));
             Version = version; MinimumReaderVersion = minimumReaderVersion;
-            foreach (var field in fields)
-            {
-                if (names.ContainsKey(field.Id) || ids.ContainsKey(field.Name))
-                    Throw.Argument("Duplicate field ID or JSON key.");
-                names.Add(field.Id, field.Name); ids.Add(field.Name, field.Id);
-            }
             int max = -1;
             foreach (var field in fields) max = Math.Max(max, field.Id);
-            if (max < 4096)
+            ids = new Dictionary<string, int>(fields.Length, StringComparer.Ordinal);
+            if (max < 4096) denseNames = max < 0 ? Array.Empty<string>() : new string[max + 1];
+            else names = new Dictionary<int, string>(fields.Length);
+            foreach (var field in fields)
             {
-                denseNames = new string[max + 1];
-                foreach (var field in fields) denseNames[field.Id] = field.Name;
+                if ((denseNames != null ? denseNames[field.Id] != null : names.ContainsKey(field.Id)) || ids.ContainsKey(field.Name))
+                    Throw.Argument("Duplicate field ID or JSON key.");
+                if (denseNames != null) denseNames[field.Id] = field.Name;
+                else names.Add(field.Id, field.Name);
+                ids.Add(field.Name, field.Id);
             }
         }
         internal string Name(int id) => denseNames != null
@@ -120,6 +121,11 @@ namespace DCFApixels.WhimTex.Storage
             RuntimeType = type; TypeId = typeId; VersionKey = versionKey;
             TypeBytes = new System.Text.UTF8Encoding(false, true).GetBytes(typeId);
             layouts = (RecordLayout[])versions.Clone();
+            if (layouts.Length > 1) SortLayouts(layouts);
+        }
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        static void SortLayouts(RecordLayout[] layouts)
+        {
             Array.Sort(layouts, (a, b) => a.Version.CompareTo(b.Version));
             for (int i = 1; i < layouts.Length; i++)
                 if (layouts[i - 1].Version == layouts[i].Version) Throw.Argument("Duplicate version.");
@@ -151,9 +157,10 @@ namespace DCFApixels.WhimTex.Storage
         }
         internal RecordLayout ForWrite(in T value)
         {
+            if (canWrite == null) return layouts[layouts.Length - 1];
             // The owner certifies losslessness, including inactive and disabled settings.
             foreach (var layout in layouts)
-                if (canWrite != null ? canWrite(in value, layout.Version) : layout.Version == CurrentVersion)
+                if (canWrite(in value, layout.Version))
                     return layout;
             return Throw.Storage<RecordLayout>("No lossless writer for " + TypeId);
         }
@@ -168,17 +175,24 @@ namespace DCFApixels.WhimTex.Storage
         readonly Dictionary<Type, RecordSchema> types = new Dictionary<Type, RecordSchema>();
         bool sealedRegistry;
         public StorageRegistry Register<T>(RecordSchema<T> schema, params string[] aliases) where T : ITransferable
+            => RegisterSchema(schema, aliases);
+        StorageRegistry RegisterSchema(RecordSchema schema, string[] aliases)
         {
             if (sealedRegistry) Throw.InvalidOperation("Registry is sealed.");
-            if (schema == null || types.ContainsKey(typeof(T)) || ids.ContainsKey(schema.TypeId))
+            if (schema == null || types.ContainsKey(schema.RuntimeType) || ids.ContainsKey(schema.TypeId))
                 Throw.Argument("Duplicate or null registration.");
-            var unique = new HashSet<string>(StringComparer.Ordinal) { schema.TypeId };
+            if (aliases.Length > 0) ValidateAliases(schema.TypeId, aliases);
+            types.Add(schema.RuntimeType, schema); ids.Add(schema.TypeId, schema);
+            foreach (string alias in aliases) ids.Add(alias, schema);
+            return this;
+        }
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        void ValidateAliases(string typeId, string[] aliases)
+        {
+            var unique = new HashSet<string>(StringComparer.Ordinal) { typeId };
             foreach (string alias in aliases)
                 if (string.IsNullOrWhiteSpace(alias) || ids.ContainsKey(alias) || !unique.Add(alias))
                     Throw.Argument("Duplicate type alias.");
-            types.Add(typeof(T), schema); ids.Add(schema.TypeId, schema);
-            foreach (string alias in aliases) ids.Add(alias, schema);
-            return this;
         }
         public StorageRegistry Seal() { sealedRegistry = true; return this; }
         internal void RequireSealed() { if (!sealedRegistry) Throw.InvalidOperation("Seal the registry before use."); }
