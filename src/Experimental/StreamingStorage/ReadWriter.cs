@@ -16,7 +16,6 @@ namespace DCFApixels.WhimTex.Storage
         internal StorageReadReport Report => new StorageReadReport(unknownFields, opaqueTypes, futureRecords);
         struct Frame
         {
-            internal RecordSchema Schema;
             internal RecordLayout Layout;
             internal ExtensionData Extensions;
             internal int Id, Version, StoredVersion, Minimum, Count, FieldsWritten;
@@ -30,7 +29,7 @@ namespace DCFApixels.WhimTex.Storage
         internal ReadWriter(StorageRegistry registry) { this.registry = registry; }
         internal void Attach(StorageWire backend) { wire = backend; depth = 0; unknownBytes = 0; unknownFields = opaqueTypes = futureRecords = 0; }
         internal void Reset() { Array.Clear(frames, 0, frames.Length); depth = 0; wire = null; }
-        public RWStage Stage => wire.Stage;
+        public RWStage Stage { get { if (wire == null) Throw.InvalidOperation("No record scope."); return wire.Stage; } }
         public bool IsReading => Stage == RWStage.Read;
         public int FieldID => Current.Id;
         public int Version => Current.Version;
@@ -41,11 +40,11 @@ namespace DCFApixels.WhimTex.Storage
         {
             get { if (depth == 0) Throw.InvalidOperation("No record scope."); return ref frames[depth - 1]; }
         }
-        void Push(RecordSchema schema, RecordLayout layout, int version, int minimum, ExtensionData extensions, bool item = false)
+        void Push(RecordLayout layout, int version, int minimum, ExtensionData extensions, bool item = false)
         {
             if (depth >= wire.Limits.MaxDepth) Throw.Storage("Storage nesting limit exceeded.");
             if (depth == frames.Length) Array.Resize(ref frames, Math.Min(frames.Length * 2, wire.Limits.MaxDepth));
-            frames[depth++] = new Frame { Schema = schema, Layout = layout, Version = layout != null ? layout.Version : version, StoredVersion = version,
+            frames[depth++] = new Frame { Layout = layout, Version = layout != null ? layout.Version : version, StoredVersion = version,
                 Minimum = minimum, Extensions = extensions, Id = -1, Item = item };
         }
         void Pop() { frames[--depth] = default; }
@@ -72,7 +71,7 @@ namespace DCFApixels.WhimTex.Storage
             if (frame.Finished) return false;
             if (IsReading) return NextRead(ref frame);
             if (frame.EndRequested) return EndRecord(ref frame);
-            if ((long)frame.Count++ > wire.Limits.MaxFields) Throw.Storage("Missing EndWrite or excessively sparse field IDs.");
+            if ((long)frame.Id + 1 > wire.Limits.MaxFields) Throw.Storage("Missing EndWrite or excessively sparse field IDs.");
             frame.Id++; frame.Name = frame.Layout.Name(frame.Id); frame.Active = true; frame.Consumed = false;
             return true;
         }
@@ -107,13 +106,13 @@ namespace DCFApixels.WhimTex.Storage
         {
             foreach (var field in frame.Extensions.Fields)
             {
-                if (field.Format != wire.Format) Throw.Storage("Unknown data cannot be converted to another encoding. Retain the original format.");
-                if (!WasWritten(ref frame, field.Id))
+                int id = field.Format == StorageFormat.Json ? frame.Layout.Id(field.Name) : field.Id;
+                if (!WasWritten(ref frame, id))
                 {
                     if (++frame.FieldsWritten > wire.Limits.MaxFields) Throw.Storage("Too many output fields.");
                     unknownBytes += field.Binary != null ? field.Binary.Length : System.Text.Encoding.UTF8.GetByteCount(field.Json);
                     if (unknownBytes > wire.Limits.MaxUnknownBytes) Throw.Storage("Total unknown data limit exceeded.");
-                    wire.Replay(field);
+                    wire.Replay(field, depth);
                 }
             }
         }
@@ -125,7 +124,6 @@ namespace DCFApixels.WhimTex.Storage
         void PreservePending()
         {
             ref var frame = ref Current;
-            if (!frame.Active || frame.Consumed) return;
             AddUnknown(wire.Capture(frame.Id, frame.Name, frame.Kind, depth)); frame.Consumed = true;
         }
         void AddUnknown(UnknownField field)
@@ -137,7 +135,7 @@ namespace DCFApixels.WhimTex.Storage
             if (frame.Extensions == null) frame.Extensions = new ExtensionData { SourceVersion = frame.StoredVersion, MinimumReader = frame.Minimum };
             frame.Extensions.Fields.Add(field);
         }
-        bool Begin(WireKind kind)
+        void Begin(WireKind kind)
         {
             ref var frame = ref Current;
             if (!frame.Active || frame.Consumed || frame.Finished) Throw.InvalidOperation("No pending field, or field transferred twice.");
@@ -146,7 +144,7 @@ namespace DCFApixels.WhimTex.Storage
                 if (!wire.Matches(frame.Kind, kind)) Throw.Storage("Wrong wire type for field " + frame.Id);
             }
             else BeginWrite(ref frame, kind);
-            frame.Consumed = true; return true;
+            frame.Consumed = true;
         }
         void BeginWrite(ref Frame frame, WireKind kind)
         {
@@ -167,15 +165,17 @@ namespace DCFApixels.WhimTex.Storage
         }
         internal T ReadRecord<T>(RecordSchema<T> schema, RecordHeader header) where T : ITransferable
         {
-            var layout = ReadLayout(schema, header);
+            CheckHeader(schema, header);
+            var layout = schema.ForRead(header.Version, header.MinimumReader);
             T value = schema.Factory(layout.Version);
             if (!typeof(T).IsValueType && value is null) Throw.Storage("Record factory returned null.");
-            BeginReadRecord(schema, layout, header);
+            var extensions = header.Version > schema.CurrentVersion ? FutureRecord(header) : null;
+            Push(layout, header.Version, header.MinimumReader, extensions);
             try
             {
                 value.Transfer(this);
                 // A consumer may exit early; still consume/preserve the rest of this scope.
-                FinishReadRecord();
+                while (Next()) { }
                 value.Storage = Current.Extensions;
                 schema.Completed?.Invoke(ref value, layout.Version);
                 if (!typeof(T).IsValueType && value is null) Throw.Storage("Migration returned null.");
@@ -185,23 +185,12 @@ namespace DCFApixels.WhimTex.Storage
             }
             finally { Pop(); }
         }
-        RecordLayout ReadLayout(RecordSchema schema, RecordHeader header)
-        {
-            CheckHeader(schema, header);
-            return schema.ForRead(header.Version, header.MinimumReader);
-        }
-        void BeginReadRecord(RecordSchema schema, RecordLayout layout, RecordHeader header)
-        {
-            var extensions = header.Version > schema.CurrentVersion ? FutureRecord(header) : null;
-            Push(schema, layout, header.Version, header.MinimumReader, extensions);
-        }
         [MethodImpl(MethodImplOptions.NoInlining)]
         ExtensionData FutureRecord(RecordHeader header)
         {
             futureRecords++;
             return new ExtensionData { SourceVersion = header.Version, MinimumReader = header.MinimumReader };
         }
-        void FinishReadRecord() { while (Next()) { } }
         void CheckHeader(RecordSchema schema, RecordHeader header)
         {
             if (!string.IsNullOrEmpty(header.TypeId) && header.TypeId != schema.TypeId && registry.Resolve(header.TypeId) != schema)
@@ -227,7 +216,7 @@ namespace DCFApixels.WhimTex.Storage
             int version = layout.Version, minimum = layout.MinimumReaderVersion;
             if (ext != null) PrepareExtensions(schema, ext, ref layout, ref version, ref minimum);
             wire.WriteHeader(schema, version, minimum, type);
-            Push(schema, layout, version, minimum, ext);
+            Push(layout, version, minimum, ext);
         }
         [MethodImpl(MethodImplOptions.NoInlining)]
         void PrepareExtensions(RecordSchema schema, ExtensionData ext, ref RecordLayout layout, ref int version, ref int minimum)
@@ -272,6 +261,7 @@ namespace DCFApixels.WhimTex.Storage
         public void Field<T>(ref T value) where T : ITransferable => Field(ref value, registry.Get<T>());
         public void Field<T>(ref T value, RecordSchema<T> schema) where T : ITransferable
         {
+            if (schema == null) Throw.ArgumentNull(nameof(schema));
             if (IsReading && typeof(T).IsValueType && Current.Kind == WireKind.Null)
                 Throw.Storage("Null cannot initialize a value record.");
             if (Null(!typeof(T).IsValueType && value is null)) { if (IsReading) value = default; return; }
@@ -314,7 +304,7 @@ namespace DCFApixels.WhimTex.Storage
             int version = Version;
             for (int i = 0; i < count; i++)
             {
-                Push(null, null, version, 1, null, true);
+                Push(null, version, 1, null, true);
                 try
                 {
                     Current.Active = true;

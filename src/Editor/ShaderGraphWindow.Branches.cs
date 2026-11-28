@@ -127,6 +127,7 @@ namespace DCFApixels.WhimTex
             {
                 if (node == null || ShaderGraphNodes.InputInactiveReason(node, port) != null) return false;
                 if (node.kind == ShaderGraphNodeKind.ForEnd && port == "Value") return true;
+                if (node.kind == ShaderGraphNodeKind.Halftone && port == "Ink" && node.halftoneFixedShape) return true;
                 if (ShaderGraphNodes.IsScatterSampledInput(node, port)) return true;
                 if (node.kind != ShaderGraphNodeKind.ParallaxMapping && ShaderGraphNodes.UsesHeightTexture(node.kind) && node.heightSource == ShaderGraphHeightSource.Value && port == "Height")
                     return true;

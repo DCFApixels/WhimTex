@@ -1770,6 +1770,12 @@ and the fixed 2D [Erosion Noise](ShaderLayer.md#erosion-noise) graph node.
 and Frame, and exposes Out (RGBA), R, G, B and A. It uses the Flipbook row order
 (`option:0` bottom to top, `option:1` top to bottom) and the standard texture sampling settings.
 
+`Halftone` uses `option` 0=Round, 1=Square, 2=Line, with Boolean node settings
+`halftoneFixedShape` and `halftoneInverted` (both default false).
+Default ports are Ink=0.5, implicit UV, CellSize=8 document pixels, Angle=0 degrees,
+CoverageRange=(0,1) and Softness=0. Mask and Coverage are Float. CellUV and CellCenterUV
+are Float2. Fixed Shape samples Ink at CellCenterUV. See the [Halftone contract](ShaderLayer.md#halftone).
+
 #### Read and preview an individual Shader Graph
 
 `whimtex_graph_probe --requestPath <absolute JSON path>` and

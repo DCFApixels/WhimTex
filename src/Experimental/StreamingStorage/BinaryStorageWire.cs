@@ -28,14 +28,17 @@ namespace DCFApixels.WhimTex.Storage
         }
         internal void Detach() { stream = null; capture = null; offset = length = 0; }
         void Account(int size)
-        { bytes += size; if (bytes > Limits.MaxBytes) Throw.Storage("Storage byte limit exceeded."); }
+        { RequireBytes(size); bytes += size; }
+        void RequireBytes(long size)
+        { if (size > Limits.MaxBytes - bytes) Throw.Storage("Storage byte limit exceeded."); }
+        void Fill()
+        {
+            length = stream.Read(buffer, 0, buffer.Length); offset = 0;
+            if (length == 0) Throw.EndOfStream("Truncated storage stream.");
+        }
         byte ReadByte()
         {
-            if (offset == length)
-            {
-                length = stream.Read(buffer, 0, buffer.Length); offset = 0;
-                if (length == 0) Throw.EndOfStream("Truncated storage stream.");
-            }
+            if (offset == length) Fill();
             Account(1);
             byte value = buffer[offset++];
             if (capture != null)
@@ -66,29 +69,8 @@ namespace DCFApixels.WhimTex.Storage
                     if (last == 0) Throw.Storage("Noncanonical varint.");
                     return (uint)(first & 127) | (uint)last << 7;
                 }
-                if (length - offset >= 5) return ReadVarBuffered();
             }
             return ReadVarSlow();
-        }
-        [MethodImpl(MethodImplOptions.NoInlining)]
-        uint ReadVarBuffered()
-        {
-            int start = offset;
-            uint result = 0;
-            for (int shift = 0; shift <= 28; shift += 7)
-            {
-                byte b = buffer[offset++];
-                if (shift == 28 && b > 15)
-                { Account(offset - start); Throw.Storage("Overflowing varint."); }
-                result |= (uint)(b & 127) << shift;
-                if ((b & 128) == 0)
-                {
-                    Account(offset - start);
-                    if (shift != 0 && b == 0) Throw.Storage("Noncanonical varint.");
-                    return result;
-                }
-            }
-            return Throw.Storage<uint>("Invalid varint.");
         }
         [MethodImpl(MethodImplOptions.NoInlining)]
         uint ReadVarSlow()
@@ -121,13 +103,6 @@ namespace DCFApixels.WhimTex.Storage
         [MethodImpl(MethodImplOptions.NoInlining)]
         void WriteVarSlow(uint value)
         {
-            if (buffer.Length - offset >= 5)
-            {
-                int start = offset;
-                while (value >= 128) { buffer[offset++] = (byte)(value | 128); value >>= 7; }
-                buffer[offset++] = (byte)value; Account(offset - start);
-                return;
-            }
             while (value >= 128) { WriteByte((byte)(value | 128)); value >>= 7; }
             WriteByte((byte)value);
         }
@@ -152,35 +127,6 @@ namespace DCFApixels.WhimTex.Storage
         }
         ulong Read64() { ulong low = Read32(); return low | (ulong)Read32() << 32; }
         void Write64(ulong value) { Write32((uint)value); Write32((uint)(value >> 32)); }
-        void Raw(byte[] data, int count, bool read)
-        {
-            int start = 0;
-            while (start < count)
-            {
-                if (read)
-                {
-                    if (offset == length)
-                    {
-                        length = stream.Read(buffer, 0, buffer.Length); offset = 0;
-                        if (length == 0) Throw.EndOfStream();
-                    }
-                    int n = Math.Min(count - start, length - offset);
-                    Buffer.BlockCopy(buffer, offset, data, start, n);
-                    if (capture != null)
-                    {
-                        if (capture.Length + n > Limits.MaxUnknownBytes) Throw.Storage("Unknown data limit exceeded.");
-                        capture.Write(buffer, offset, n);
-                    }
-                    offset += n; start += n; Account(n);
-                }
-                else
-                {
-                    if (offset == buffer.Length) Flush();
-                    int n = Math.Min(count - start, buffer.Length - offset);
-                    Buffer.BlockCopy(data, start, buffer, offset, n); offset += n; start += n; Account(n);
-                }
-            }
-        }
         // Numeric payloads have an explicit little-endian layout. Chunk before casting so
         // a large element count cannot overflow the byte span's length. No struct layouts
         // or aligned addresses are assumed; matrices supply their own row-major values.
@@ -201,11 +147,7 @@ namespace DCFApixels.WhimTex.Storage
             {
                 if (read)
                 {
-                    if (offset == length)
-                    {
-                        length = stream.Read(buffer, 0, buffer.Length); offset = 0;
-                        if (length == 0) Throw.EndOfStream("Truncated storage stream.");
-                    }
+                    if (offset == length) Fill();
                     int n = Math.Min(data.Length, length - offset);
                     Account(n);
                     if (capture != null)
@@ -271,11 +213,12 @@ namespace DCFApixels.WhimTex.Storage
             // The ordinary root already has a schema. Match its frozen UTF-8 bytes without
             // allocating the same managed type string on every read. Aliases still decode.
             int n = ReadCount(Limits.MaxStringBytes);
+            RequireBytes(n);
             string type = string.Empty;
             if (n > 0)
             {
                 byte[] data = n <= textBuffer.Length ? textBuffer : new byte[n];
-                Raw(data, n, true);
+                TransferBytes(data.AsSpan(0, n));
                 bool match = expected != null && expected.TypeBytes.Length == n;
                 if (match) for (int i = 0; i < n; i++) if (data[i] != expected.TypeBytes[i]) { match = false; break; }
                 type = match ? expected.TypeId : Utf8.GetString(data, 0, n);
@@ -287,7 +230,7 @@ namespace DCFApixels.WhimTex.Storage
         }
         internal override void WriteHeader(RecordSchema schema, int version, int minimum, bool type)
         {
-            if (type) { WriteVar((uint)schema.TypeBytes.Length); Raw(schema.TypeBytes, schema.TypeBytes.Length, false); }
+            if (type) { Count(schema.TypeBytes.Length, Limits.MaxStringBytes); WriteVar((uint)schema.TypeBytes.Length); TransferBytes(schema.TypeBytes.AsSpan()); }
             else WriteVar(0);
             WriteVar((uint)version); WriteVar((uint)minimum);
         }
@@ -325,16 +268,6 @@ namespace DCFApixels.WhimTex.Storage
         {
             if (Stage == RWStage.Write)
             {
-                // At most 42 UTF-16 code units need at most 126 UTF-8 bytes. The
-                // canonical length prefix is therefore exactly one byte: encode once,
-                // validate actual lengths, then commit the prefix and payload together.
-                if (value.Length <= 42 && buffer.Length - offset >= value.Length * 3 + 1)
-                {
-                    int count = Utf8.GetBytes(value, 0, value.Length, buffer, offset + 1);
-                    Count(count, Limits.MaxStringBytes); Account(count + 1);
-                    buffer[offset] = (byte)count; offset += count + 1;
-                    return;
-                }
                 int n = Utf8.GetByteCount(value); Count(n, Limits.MaxStringBytes); WriteVar((uint)n);
                 if (n <= buffer.Length)
                 {
@@ -342,12 +275,13 @@ namespace DCFApixels.WhimTex.Storage
                     Account(n); Utf8.GetBytes(value, 0, value.Length, buffer, offset); offset += n;
                     return;
                 }
-                byte[] data = n <= textBuffer.Length ? textBuffer : new byte[n];
-                Utf8.GetBytes(value, 0, value.Length, data, 0); Raw(data, n, false);
+                byte[] data = new byte[n];
+                Utf8.GetBytes(value, 0, value.Length, data, 0); TransferBytes(data.AsSpan());
             }
             else
             {
                 int n = ReadCount(Limits.MaxStringBytes);
+                RequireBytes(n);
                 if (n == 0) { value = string.Empty; return; }
                 if (capture == null && n <= buffer.Length)
                 {
@@ -356,36 +290,26 @@ namespace DCFApixels.WhimTex.Storage
                     return;
                 }
                 byte[] data = n <= textBuffer.Length ? textBuffer : new byte[n];
-                Raw(data, n, true); value = Utf8.GetString(data, 0, n);
+                TransferBytes(data.AsSpan(0, n)); value = Utf8.GetString(data, 0, n);
             }
         }
         internal override void Bytes(ref byte[] value)
         {
-            if (Stage == RWStage.Write) { Count(value.Length, Limits.MaxBlobBytes); WriteVar((uint)value.Length); Raw(value, value.Length, false); }
-            else { int n = ReadCount(Limits.MaxBlobBytes); value = new byte[n]; Raw(value, n, true); }
+            if (Stage == RWStage.Write) { Count(value.Length, Limits.MaxBlobBytes); WriteVar((uint)value.Length); TransferBytes(value.AsSpan(0, value.Length)); }
+            else { int n = ReadCount(Limits.MaxBlobBytes); RequireBytes(n); value = new byte[n]; TransferBytes(value.AsSpan()); }
         }
         internal override void FloatValues(ref float[] value)
         {
-            if (Stage == RWStage.Write)
-            {
-                Count(value.Length, Limits.MaxItems); WriteVar((uint)value.Length);
-            }
-            else
-            {
-                int n = ReadCount(Limits.MaxItems); value = new float[n];
-            }
+            int n = BeginSequence(Stage == RWStage.Read ? 0 : value.Length);
+            RequireBytes((long)n * 4);
+            if (Stage == RWStage.Read) value = new float[n];
             Components(value.AsSpan());
         }
         internal override void IntValues(ref int[] value)
         {
-            if (Stage == RWStage.Write)
-            {
-                Count(value.Length, Limits.MaxItems); WriteVar((uint)value.Length);
-            }
-            else
-            {
-                int n = ReadCount(Limits.MaxItems); value = new int[n];
-            }
+            int n = BeginSequence(Stage == RWStage.Read ? 0 : value.Length);
+            RequireBytes((long)n * 4);
+            if (Stage == RWStage.Read) value = new int[n];
             Components(value.AsSpan());
         }
         internal override void BeginComponents(int count) { }
@@ -393,7 +317,7 @@ namespace DCFApixels.WhimTex.Storage
         internal override int BeginSequence(int count)
         {
             if (Stage == RWStage.Write) { Count(count, Limits.MaxItems); WriteVar((uint)count); return count; }
-            return ReadCount(Limits.MaxItems);
+            count = ReadCount(Limits.MaxItems); RequireBytes(count); return count;
         }
         internal override WireKind BeginItem(WireKind kind)
         {
@@ -414,9 +338,13 @@ namespace DCFApixels.WhimTex.Storage
                 case WireKind.Int32: case WireKind.UInt32: case WireKind.Float32: count = 4; break;
                 case WireKind.Int64: case WireKind.UInt64: case WireKind.Float64: case WireKind.Float2: case WireKind.Int2: count = 8; break;
                 case WireKind.Float3: case WireKind.Int3: count = 12; break;
-                case WireKind.Float4: case WireKind.Decimal: count = 16; break;
+                case WireKind.Float4: count = 16; break;
+                case WireKind.Decimal:
+                    Read32(); Read32(); Read32(); uint flags = Read32();
+                    if ((flags & 0x7f00ffffu) != 0 || ((flags >> 16) & 255) > 28) Throw.Storage("Invalid decimal flags.");
+                    return;
                 case WireKind.Matrix4: count = 64; break;
-                case WireKind.String: count = ReadCount(Limits.MaxStringBytes); break;
+                case WireKind.String: CaptureBytes(ReadCount(Limits.MaxStringBytes), Utf8.GetDecoder()); return;
                 case WireKind.Bytes: count = ReadCount(Limits.MaxBlobBytes); break;
                 case WireKind.Float32Array: case WireKind.Int32Array: count = checked(ReadCount(Limits.MaxItems) * 4); break;
                 case WireKind.Record: ReadHeader(); SkipRecord(depth + 1); return;
@@ -428,8 +356,10 @@ namespace DCFApixels.WhimTex.Storage
             }
             CaptureBytes(count);
         }
-        void CaptureBytes(int count)
+        void CaptureBytes(int count, Decoder decoder = null)
         {
+            RequireBytes(count);
+            Span<char> chars = decoder == null ? Span<char>.Empty : stackalloc char[514];
             if (capture != null)
             {
                 long required = capture.Length + count;
@@ -439,12 +369,16 @@ namespace DCFApixels.WhimTex.Storage
             }
             while (count > 0)
             {
-                if (offset == length)
+                if (offset == length) Fill();
+                int n = Math.Min(count, length - offset);
+                // GetChars advances decoder state across fragmented UTF-8 symbols;
+                // GetCharCount only measures and must not be used for this validation.
+                if (decoder != null)
                 {
-                    length = stream.Read(buffer, 0, buffer.Length); offset = 0;
-                    if (length == 0) Throw.EndOfStream("Truncated storage stream.");
+                    n = Math.Min(n, 512);
+                    decoder.GetChars(buffer.AsSpan(offset, n), chars, count == n);
                 }
-                int n = Math.Min(count, length - offset); Account(n);
+                Account(n);
                 if (capture != null) capture.Write(buffer, offset, n);
                 offset += n; count -= n;
             }
@@ -480,11 +414,22 @@ namespace DCFApixels.WhimTex.Storage
                 capture = saved;
                 try { if (header.HasValue) SkipRecord(depth + 1); else Skip(kind, depth); }
                 finally { capture = null; }
-                return new UnknownField { Id = id, Name = name, Format = Format, Binary = saved.ToArray(), Opaque = header.HasValue };
+                return new UnknownField { Id = id, Name = name, Format = Format, Binary = saved.ToArray(), Opaque = header.HasValue,
+                    ReadLimits = Limits, ParentDepth = depth };
             }
         }
         static void WriteCapturedVar(MemoryStream target, uint value)
         { while (value >= 128) { target.WriteByte((byte)(value | 128)); value >>= 7; } target.WriteByte((byte)value); }
-        internal override void Replay(UnknownField field) => Raw(field.Binary, field.Binary.Length, false);
+        internal override void Replay(UnknownField field, int depth)
+        {
+            if (field.NeedsValidation(Limits, depth))
+            {
+                using var input = new MemoryStream(field.Binary, false);
+                var check = new BinaryStorageWire(Limits); check.Attach(input, RWStage.Read);
+                if (!check.NextField(out _, out _, out var kind)) Throw.Storage("Missing retained field.");
+                check.Skip(kind, depth); check.EndFile();
+            }
+            TransferBytes(field.Binary.AsSpan());
+        }
     }
 }

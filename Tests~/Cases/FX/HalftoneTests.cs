@@ -31,7 +31,8 @@ public static class HalftoneTests
                 new[] { typeof(WhimTexDocument), typeof(string), typeof(List<ShaderParameter>) }, null);
             var fx = Own((ShaderFX)create.Invoke(null, new object[] { doc, source, new List<ShaderParameter>() }));
             typeof(ShaderFX).GetMethod("CompileAgentDraft", Hidden).Invoke(fx, null);
-            var parameters = (List<ShaderParameter>)typeof(ShaderFX).GetField("parameters", Hidden).GetValue(fx);
+            var parameterProperty = typeof(ShaderFX).GetProperty("parameters", Hidden);
+            var parameters = (List<ShaderParameter>)parameterProperty.GetValue(fx);
             ShaderParameter P(string name) => parameters.Find(p => p.name == name);
             var shader = (Shader)typeof(ShaderFX).GetProperty("PreviewCompiledShader", Hidden).GetValue(fx);
             t.True(shader != null && !ShaderUtil.ShaderHasError(shader), "Halftone compiles");
@@ -111,7 +112,7 @@ public static class HalftoneTests
             foreach (WhimTexJsonWriteMode mode in Enum.GetValues(typeof(WhimTexJsonWriteMode)))
             {
                 using var loaded = WhimTexDocumentJson.Read(WhimTexDocumentJson.Write(doc, new WhimTexJsonWriteOptions { Mode = mode }).Json, false);
-                var restored = (List<ShaderParameter>)typeof(ShaderFX).GetField("parameters", Hidden).GetValue(loaded.Document.layers[0].fx[0]);
+                var restored = (List<ShaderParameter>)parameterProperty.GetValue(loaded.Document.layers[0].fx[0]);
                 t.Near(1, restored.Find(p => p.name == "_FixedShape").floatValue, 0, "Checkbox JSON roundtrip: " + mode);
             }
         }

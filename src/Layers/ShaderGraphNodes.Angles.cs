@@ -51,7 +51,7 @@ namespace DCFApixels.WhimTex
                 ShaderGraphNodeKind.GaborNoise when port == "PhaseOffset" => "turn",
                 ShaderGraphNodeKind.TransformUV or ShaderGraphNodeKind.Shape when port == "Rotation" => "°",
                 ShaderGraphNodeKind.Stripes or ShaderGraphNodeKind.GradientFactor or ShaderGraphNodeKind.Kaleidoscope or
-                    ShaderGraphNodeKind.DirectionalBlur or ShaderGraphNodeKind.RadialBlur or ShaderGraphNodeKind.RGBShift
+                    ShaderGraphNodeKind.DirectionalBlur or ShaderGraphNodeKind.RadialBlur or ShaderGraphNodeKind.RGBShift or ShaderGraphNodeKind.Halftone
                     when port == "Angle" => "°",
                 ShaderGraphNodeKind.Wave or ShaderGraphNodeKind.WhiteNoise or ShaderGraphNodeKind.BlueNoise
                     when port == "Direction" => "°",

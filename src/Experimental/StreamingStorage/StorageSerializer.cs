@@ -19,11 +19,15 @@ namespace DCFApixels.WhimTex.Storage
             registry.RequireSealed(); this.limits = limits ?? new StorageLimits();
             binary = new BinaryStorageWire(this.limits); rw = new ReadWriter(registry);
         }
-        void Enter() { if (Interlocked.Exchange(ref busy, 1) != 0) Throw.InvalidOperation("Serializer is already in use."); }
+        void Enter(RecordSchema schema)
+        {
+            if (schema == null) Throw.ArgumentNull(nameof(schema));
+            if (Interlocked.Exchange(ref busy, 1) != 0) Throw.InvalidOperation("Serializer is already in use.");
+        }
         void Exit() { rw.Reset(); binary.Detach(); Volatile.Write(ref busy, 0); }
         public T ReadBinary<T>(Stream input, RecordSchema<T> schema) where T : ITransferable
         {
-            Enter();
+            Enter(schema);
             try
             {
                 LastReadReport = null;
@@ -35,7 +39,7 @@ namespace DCFApixels.WhimTex.Storage
         }
         public void WriteBinary<T>(Stream output, ref T value, RecordSchema<T> schema) where T : ITransferable
         {
-            Enter();
+            Enter(schema);
             try
             {
                 binary.Attach(output, RWStage.Write); rw.Attach(binary); binary.BeginFile();
@@ -45,7 +49,7 @@ namespace DCFApixels.WhimTex.Storage
         }
         public T ReadJson<T>(TextReader input, RecordSchema<T> schema) where T : ITransferable
         {
-            Enter();
+            Enter(schema);
             try
             {
                 LastReadReport = null;
@@ -60,7 +64,7 @@ namespace DCFApixels.WhimTex.Storage
         }
         public void WriteJson<T>(TextWriter output, ref T value, RecordSchema<T> schema, bool indent = false) where T : ITransferable
         {
-            Enter();
+            Enter(schema);
             try
             {
                 using (var json = new JsonStorageWire(output, limits, indent))

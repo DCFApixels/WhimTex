@@ -118,7 +118,7 @@ namespace DCFApixels.WhimTex
         bool Fixed(ShaderGraphNode node, string port, out ShaderGraphValueType type)
         {
             if (ShaderGraphNodes.TryImageFilterOutputType(node, out type) || ShaderGraphNodes.TryUtilityOutputType(node.kind, out type, port) || ShaderGraphNodes.TryNoiseOutputType(node, port, out type) || ShaderGraphNodes.TrySurfaceOutputType(node, port, out type) ||
-                ShaderGraphNodes.TryProceduralOutputType(node.kind, out type) || ShaderGraphNodes.TryColorOutputType(node.kind, out type) ||
+                ShaderGraphNodes.TryProceduralOutputType(node.kind, port, out type) || ShaderGraphNodes.TryColorOutputType(node.kind, out type) ||
                 ShaderGraphNodes.TryExtendedOutputType(node.kind, out type, port)) return true;
             type = ShaderGraphValueType.Float;
             switch (node.kind)

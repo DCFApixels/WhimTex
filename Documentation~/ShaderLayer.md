@@ -1746,6 +1746,24 @@ to at least 2; RGB quantization spacing is `1 / (Levels - 1)`, continuing beyond
 clipping signed/HDR values. PixelSize uses its absolute value, at least one document pixel.
 Its pattern follows document dimensions, independent of preview size; alpha is not quantized.
 
+### Halftone
+
+**Procedural / Pattern / Halftone** creates a single ink mask from scalar **Ink** (0.5),
+with **Round**, **Square** or **Line** geometry. **UV** defaults to the current pixel.
+**Cell Size** is in document pixels (default 8, minimum 1), and **Angle** is in degrees.
+**Coverage Range** (0, 1) maps clamped Ink to a fraction of the cell. Each endpoint
+clamps independently to 0–1, so a descending range reverses the tone. **Softness** (0)
+adds up to one coverage unit to the automatic pixel antialiasing width.
+**Invert Pattern** grows holes from the cell center while preserving nominal coverage.
+
+**Mask** is the antialiased scalar mask, while **Coverage** is the desired ink fraction
+before rasterization. **Cell UV** (`CellUV`) gives coordinates inside the rotated cell,
+and **Cell Center UV** (`CellCenterUV`) gives its center in the input UV space, which
+can be outside 0–1. Ink normally uses the current graph coordinates. **Fixed Shape**
+evaluates a connected Ink branch with its implicit UV set to the cell center instead,
+keeping the tone constant within each cell. Use **Mask** with **Lerp** to color paper
+and ink. The node uses the same area thresholds as the Halftone FX.
+
 ### Append, Switch and numeric predicates
 
 `Append` (`kind: 196`, **Channel/Append**) concatenates numeric `A` then `B` into one

@@ -5,6 +5,16 @@ float4 VMPointOperation(Instruction t, float4 a,float4 b,float4 c,float4 d,float
     switch(t.o)
     {
         case 220: return float4(GraphTruchetDistance(a.xy,b.xy,c.x,d.x,t.i),0,0,0);
+        case 235:
+            switch (t.m)
+            {
+                case 0: return float4(GraphHalftoneScreenPosition(a.xy*_CanvasSize.xy,b.x,c.x),0,0);
+                case 1: return float4(frac(a.xy),0,0);
+                case 2: return float4(GraphHalftoneCellCenter(a.xy,b.x,c.x)*_CanvasSize.zw,0,0);
+                case 3: return float4(GraphHalftoneThreshold(a.xy,t.i),0,0,0);
+                case 4: return float4(GraphHalftoneCoverage(a.x,b.xy),0,0,0);
+                default: return float4(GraphHalftoneMask(a.x,b.x,c.x,d.x,t.j!=0),0,0,0);
+            }
         case 196:
         {
             float4 result=0;

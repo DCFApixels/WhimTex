@@ -82,6 +82,7 @@ namespace DCFApixels.WhimTex.Storage
         readonly string[] denseNames;
         public RecordLayout(int version, int minimumReaderVersion, params FieldKey[] fields)
         {
+            if (fields == null) Throw.ArgumentNull(nameof(fields));
             if (version < 1 || minimumReaderVersion < 1 || minimumReaderVersion > version)
                 Throw.ArgumentOutOfRange(nameof(version));
             Version = version; MinimumReaderVersion = minimumReaderVersion;
@@ -92,7 +93,8 @@ namespace DCFApixels.WhimTex.Storage
             else names = new Dictionary<int, string>(fields.Length);
             foreach (var field in fields)
             {
-                if ((denseNames != null ? denseNames[field.Id] != null : names.ContainsKey(field.Id)) || ids.ContainsKey(field.Name))
+                if (field.Name == null) Throw.Argument("Uninitialized field key.");
+                if (Name(field.Id) != null || ids.ContainsKey(field.Name))
                     Throw.Argument("Duplicate field ID or JSON key.");
                 if (denseNames != null) denseNames[field.Id] = field.Name;
                 else names.Add(field.Id, field.Name);
@@ -118,6 +120,7 @@ namespace DCFApixels.WhimTex.Storage
             if (string.IsNullOrWhiteSpace(typeId) || string.IsNullOrWhiteSpace(versionKey) || versionKey[0] == '$')
                 Throw.Argument("A durable type ID and version key are required.");
             if (versions == null || versions.Length == 0) Throw.Argument("No versions.");
+            foreach (var layout in versions) if (layout == null) Throw.Argument("Null record layout.");
             RuntimeType = type; TypeId = typeId; VersionKey = versionKey;
             TypeBytes = new System.Text.UTF8Encoding(false, true).GetBytes(typeId);
             layouts = (RecordLayout[])versions.Clone();
@@ -181,6 +184,7 @@ namespace DCFApixels.WhimTex.Storage
             if (sealedRegistry) Throw.InvalidOperation("Registry is sealed.");
             if (schema == null || types.ContainsKey(schema.RuntimeType) || ids.ContainsKey(schema.TypeId))
                 Throw.Argument("Duplicate or null registration.");
+            if (aliases == null) Throw.ArgumentNull(nameof(aliases));
             if (aliases.Length > 0) ValidateAliases(schema.TypeId, aliases);
             types.Add(schema.RuntimeType, schema); ids.Add(schema.TypeId, schema);
             foreach (string alias in aliases) ids.Add(alias, schema);
@@ -211,7 +215,7 @@ namespace DCFApixels.WhimTex.Storage
         {
             get { foreach (var field in Fields) if (field.Opaque) return true; return false; }
         }
-        public bool IsFullyUnderstood => Fields.Count == 0 && !HasOpaqueTypes && SourceVersion == 0;
+        public bool IsFullyUnderstood => Fields.Count == 0 && SourceVersion == 0;
         /// <summary>Explicit, potentially destructive operation; use only after deciding to replace unknown data.</summary>
         public void DiscardField(int fieldId) => Fields.RemoveAll(x => x.Id == fieldId);
         public void DiscardJsonField(string name) => Fields.RemoveAll(x => x.Name == name);
@@ -237,6 +241,14 @@ namespace DCFApixels.WhimTex.Storage
         internal byte[] Binary;
         internal string Json;
         internal bool Opaque;
+        internal StorageLimits ReadLimits;
+        internal int ParentDepth;
+        // Immutable payloads are already validated. Recheck only when the output
+        // contract is stricter or the payload moves deeper into a record.
+        internal bool NeedsValidation(StorageLimits limits, int depth) => depth > ParentDepth ||
+            limits.MaxDepth < ReadLimits.MaxDepth || limits.MaxFields < ReadLimits.MaxFields ||
+            limits.MaxItems < ReadLimits.MaxItems || limits.MaxBlobBytes < ReadLimits.MaxBlobBytes ||
+            limits.MaxStringBytes < ReadLimits.MaxStringBytes;
     }
 
     internal struct RecordHeader

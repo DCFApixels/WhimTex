@@ -337,6 +337,16 @@ namespace DCFApixels.WhimTex
                     precision.RegisterValueChangedCallback(e => Change(n => n.kuwaharaHighPrecision = e.newValue));
                     AddOption(precision);
                 }
+                if (node.kind == ShaderGraphNodeKind.Halftone)
+                {
+                    var fixedShape = new Toggle("Fixed Shape") { value = node.halftoneFixedShape };
+                    fixedShape.RegisterValueChangedCallback(e => Change(n => n.halftoneFixedShape = e.newValue));
+                    AddOption(fixedShape);
+                    var invert = new Toggle("Invert Pattern") { value = node.halftoneInverted };
+                    invert.RegisterValueChangedCallback(e => Change(n => n.halftoneInverted = e.newValue, rebuild: false));
+                    refresh.Add(() => invert.SetValueWithoutNotify(Data.halftoneInverted));
+                    AddOption(invert);
+                }
                 if (node.kind == ShaderGraphNodeKind.Sharpen)
                 {
                     var adaptive = new Toggle("Adaptive") { value = node.adaptiveSharpen };

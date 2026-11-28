@@ -45,7 +45,7 @@ namespace DCFApixels.WhimTex.Storage
         internal abstract WireKind BeginItem(WireKind kind);
         internal abstract void EndSequence();
         internal abstract UnknownField Capture(int id, string name, WireKind kind, int depth, RecordHeader? header = null);
-        internal abstract void Replay(UnknownField field);
+        internal abstract void Replay(UnknownField field, int depth);
         internal virtual bool Matches(WireKind actual, WireKind expected) => actual == expected;
         internal virtual void ReadNull() { }
         protected void Count(int count, int limit)

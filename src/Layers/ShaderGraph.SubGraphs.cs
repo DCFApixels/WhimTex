@@ -101,6 +101,9 @@ namespace DCFApixels.WhimTex
             if (!output && node.kind == ShaderGraphNodeKind.Switch) return SwitchPortLabel(node, port);
             if (node.kind == ShaderGraphNodeKind.Output && !output && port == "AlphaScale") return "Alpha Scale";
             if (output && port == "Out" && HasSampleColorOutputs(node.kind)) return "RGBA";
+            if (node.kind == ShaderGraphNodeKind.Halftone)
+                return port switch { "CellUV" => "Cell UV", "CellCenterUV" => "Cell Center UV",
+                    "CellSize" => "Cell Size (px)", "CoverageRange" => "Coverage Range", _ => port };
             if (output && node.kind == ShaderGraphNodeKind.CanvasPosition)
                 return port == "AspectX" ? "Aspect X" : port == "AspectY" ? "Aspect Y" : port;
             if (output && node.kind == ShaderGraphNodeKind.CanvasData && port == "PixelScale") return "Pixel Scale";

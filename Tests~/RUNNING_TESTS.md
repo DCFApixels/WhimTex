@@ -2,6 +2,18 @@
 
 ## Experimental streaming storage
 
+The 2026-11-29 reliability/simplification audit passed all eight groups, 1,838
+assertions. `streaming-storage-reliability` adds 110 checks for malformed unknown
+UTF-8/decimal values, byte budgets before allocation, retained-name replacement,
+tighter replay limits, relocated opaque values, scope growth/cycles, schema
+validation, migration and output exceptions, and session reuse. Seven initial
+cases failed against the original code before fixes. The new JSON tests also
+cover base64 string limits and failure cleanup without auto-completing output.
+Evidence: `Temp/WhimTex/test-runs/storage-reliability-final.json`. The final
+benchmark passed 65,552 further assertions; the
+[measurement report](Cases/Documents/StreamingStorageMeasurements.md) records the
+performance cost and timing variability instead of claiming a speedup.
+
 On 2026-11-28 the isolated module compiled successfully in Test6.6 (6000.7.0a6).
 All five `streaming-storage` groups passed, including binary root aliases and
 same-length mismatched type IDs, with 826 assertions. The final expanded benchmark

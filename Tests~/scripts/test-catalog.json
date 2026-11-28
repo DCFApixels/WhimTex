@@ -9,7 +9,8 @@
       "streaming-storage-malformed",
       "streaming-storage-layouts",
       "streaming-storage-blocks",
-      "streaming-storage-fastpaths"
+      "streaming-storage-fastpaths",
+      "streaming-storage-reliability"
     ],
     "fx-identity-v1": [
       "fx-identity-json",
@@ -4196,6 +4197,39 @@
       "teardown": "Only owned managed data and streams. Benchmark writes Temp/WhimTex/StreamingStorage/benchmark.txt. No user document, Undo state or assets changed."
     },
     {
+      "id": "streaming-storage-reliability",
+      "file": "Tests~/Cases/Documents/StreamingStorageReliabilityTests.cs",
+      "runner": "run_script",
+      "entry": "StreamingStorageReliabilityTests.Run",
+      "args": [],
+      "timeoutMs": 60000,
+      "category": "regression",
+      "groups": [
+        "documents",
+        "streaming-storage"
+      ],
+      "supportFiles": [
+        "Tests~/Framework/TestApi.cs"
+      ],
+      "reviewFiles": [
+        "src/Experimental/StreamingStorage/StorageContract.cs",
+        "src/Experimental/StreamingStorage/StorageWire.cs",
+        "src/Experimental/StreamingStorage/BinaryStorageWire.cs",
+        "src/Experimental/StreamingStorage/JsonStorageWire.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Values.cs",
+        "src/Experimental/StreamingStorage/StorageSerializer.cs",
+        "src/Experimental/StreamingStorage/Throw.cs"
+      ],
+      "effects": [],
+      "result": {
+        "kind": "structured"
+      },
+      "prerequisites": "Idle Test6.6 Editor with the isolated DCFApixels.WhimTex.StreamingStorage assembly compiled and loaded.",
+      "setup": "Synthetic malformed and future records, private streams and tighter limits; no document or assets.",
+      "teardown": "Only owned managed data. No production document or Editor settings changes."
+    },
+    {
       "id": "streaming-storage-fastpaths",
       "file": "Tests~/Cases/Documents/StreamingStorageBlockTests.cs",
       "runner": "run_script",
@@ -5537,6 +5571,7 @@
         "src/Layers/ShaderGraphNodes.Artist.cs",
         "src/Layers/ShaderGraphNodes.Procedural.cs",
         "src/Layers/ShaderGraphNodes.Sampling.cs",
+        "src/Layers/ShaderGraphCompiler.Helpers.cs",
         "src/Layers/ShaderGraphCompiler.Utility.cs",
         "src/Layers/ShaderGraphCompiler.Artist.cs",
         "src/Layers/ShaderGraphCompiler.Procedural.cs",
@@ -5544,7 +5579,9 @@
         "src/Editor/ShaderGraphPreviewVM.Artist.cs",
         "src/Editor/ShaderGraphPreviewVM.Procedural.cs",
         "src/Editor/ShaderGraphPreviewVM.Images.cs",
+        "src/Editor/ShaderGraphPreviewVM.Sampling.cs",
         "src/Shaders/GraphBasic.hlsl",
+        "src/Shaders/GraphHalftone.hlsl",
         "src/Editor/ShaderGraphTypeCache.cs",
         "src/Editor/ShaderGraphPreviewState.cs",
         "src/Shaders/GraphArtist.hlsl",
@@ -5566,7 +5603,7 @@
         "kind": "structured"
       },
       "prerequisites": "Idle graphical matching Editor with current utility/artist nodes, native HLSL and SVM, ARGBFloat targets. Review the case and support source. Normal packing is read through public PlayerSettings.GetNormalMapEncoding; no Unity internal reflection.",
-      "setup": "Small GPU cases: Append widths/truncation; Switch comparisons with connected Enum, Floor, priority/fallback; artist numeric expectations and one Custom Function hybrid helper case; All/Any and bound Divide NaN/infinity through Select; full-texture Rounded Polygon and Rounded Star roundness/AA; Star Distance against independent tessellated fillets, extreme Sides/InnerRadius, collinear notches and nonuniform Size. Verify channel selection on signed/HDR values and flipbook RGBA/channel blending, looping and row order against an in-memory atlas. Reject shader warnings/errors. Check JSON/native default/empty cases, IDs/order/connections, deep working snapshots and branch invalidation.",
+      "setup": "Small GPU cases: Append widths/truncation; Switch comparisons with connected Enum, Floor, priority/fallback; artist numeric expectations and one Custom Function hybrid helper case; All/Any and bound Divide NaN/infinity through Select; full-texture Rounded Polygon and Rounded Star roundness/AA; Star Distance against independent tessellated fillets, extreme Sides/InnerRadius, collinear notches and nonuniform Size. Verify channel selection on signed/HDR values and flipbook RGBA/channel blending, looping and row order against an in-memory atlas. Check Halftone shapes, softness, inverted pattern, rotated UV outputs, descending coverage range and continuous versus Fixed Shape sampling across the entire target. Reject shader warnings/errors. Check JSON/native default/empty cases, IDs/order/connections, deep working snapshots and branch invalidation.",
       "teardown": "Dispose requests, runtimes, VMs and owned transient documents/textures; restore RenderTexture.active and GL.sRGBWrite. No assets, windows, Undo, user documents or project settings are changed. Aggregate 50-second GPU budget. Native Undo and sampled-coordinate nesting remain outside this case."
     },
     {
@@ -21529,7 +21566,10 @@
       "supportFiles": [
         "Tests~/Framework/TestApi.cs"
       ],
-      "reviewFiles": []
+      "reviewFiles": [
+        "src/FXPresets/Halftone.hlsl",
+        "src/Shaders/GraphHalftone.hlsl"
+      ]
     },
     {
       "id": "text-horizontal-scale",

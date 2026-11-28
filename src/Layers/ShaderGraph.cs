@@ -217,7 +217,7 @@ namespace DCFApixels.WhimTex
         SoftSign = 221, InverseSoftSign = 222, ConvertAngle = 223, ErosionNoise = 224,
         EulerToQuaternion = 225, QuaternionToEuler = 226, RotateByQuaternion = 227,
         QuaternionMultiply = 228, QuaternionInverse = 229, QuaternionSlerp = 230,
-        ChannelMask = 231, Flip = 232, InvertColors = 233, SampleFlipbookBlending = 234,
+        ChannelMask = 231, Flip = 232, InvertColors = 233, SampleFlipbookBlending = 234, Halftone = 235,
     }
 
     [Serializable]
@@ -273,6 +273,8 @@ namespace DCFApixels.WhimTex
         public bool noiseFiltering;
         public bool noisePeriodic;
         public bool scatterPeriodic;
+        public bool halftoneFixedShape;
+        public bool halftoneInverted;
         public bool noiseInverted;
         public bool causticsWhiteBalance = true;
         public ShaderGraphAngleUnit inputAngleUnit = ShaderGraphAngleUnit.Degrees;
@@ -496,11 +498,13 @@ namespace DCFApixels.WhimTex
             repeatOutputs = { "Out", "Cell" }, shapeOutputs = { "Out", "Distance" },
             distanceOutputs = { "Out", "Mask" }, heightBlendOutputs = { "Height", "Mask" },
             tileOutputs = { "UV", "Cell", "Center", "Random", "Mask" }, perspectiveOutputs = { "UV", "Mask" },
-            refractOutputs = { "Refracted", "Intensity" };
+            refractOutputs = { "Refracted", "Intensity" },
+            halftoneOutputs = { "Mask", "Coverage", "CellUV", "CellCenterUV" };
         internal static string[] Outputs(ShaderGraphNode node) => NoiseOutputs(node) ?? node.kind switch
         {
             ShaderGraphNodeKind.Output => Array.Empty<string>(),
             ShaderGraphNodeKind.Refract => refractOutputs,
+            ShaderGraphNodeKind.Halftone => halftoneOutputs,
             ShaderGraphNodeKind.ForBegin => loopBeginOutputs,
             ShaderGraphNodeKind.ForEnd => loopEndOutputs,
             ShaderGraphNodeKind.ScatterInstance => scatterInstanceOutputs,
@@ -562,7 +566,8 @@ namespace DCFApixels.WhimTex
             ShaderGraphNodeKind.Step or ShaderGraphNodeKind.Truncate => "Math/Round",
             ShaderGraphNodeKind.NoiseSineWave or ShaderGraphNodeKind.SawtoothWave or
             ShaderGraphNodeKind.SquareWave or ShaderGraphNodeKind.TriangleWave => "Math/Wave",
-            ShaderGraphNodeKind.Checkerboard or ShaderGraphNodeKind.Stripes or ShaderGraphNodeKind.Grid or ShaderGraphNodeKind.Rings or ShaderGraphNodeKind.GradientFactor => "Procedural/Pattern",
+            ShaderGraphNodeKind.Checkerboard or ShaderGraphNodeKind.Stripes or ShaderGraphNodeKind.Grid or ShaderGraphNodeKind.Rings or
+                ShaderGraphNodeKind.GradientFactor or ShaderGraphNodeKind.Halftone => "Procedural/Pattern",
             ShaderGraphNodeKind.Shape or ShaderGraphNodeKind.CombineDistance => "Procedural/Shape",
             ShaderGraphNodeKind.Fractal => "Procedural",
             ShaderGraphNodeKind.Scatter or ShaderGraphNodeKind.ScatterInstance => "Procedural/Scatter",

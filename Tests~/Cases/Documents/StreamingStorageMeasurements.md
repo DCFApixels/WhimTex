@@ -1,5 +1,101 @@
 # Streaming storage verification and measurements
 
+## Reliability and simplification — 2026-11-29
+
+The audit kept Binary v1, JSON v1, the public transfer contract and migration
+rules. The module remains isolated from document IO. Seven added reliability
+cases failed against the original implementation before the fixes:
+
+- Unknown binary strings and decimals were retained without validating UTF-8
+  or decimal flags. Validation now also handles fragmented Unicode symbols.
+- A newly understood JSON name could be emitted twice when an older reader's
+  retained field still had numeric ID -1.
+- Known strings/blobs/arrays could allocate from a declared length before
+  checking the remaining binary byte budget.
+- Binary type IDs bypassed the write-side string limit.
+- Replaying retained payloads bypassed stricter write limits. Captured limits
+  and depth now determine whether a fresh validation is needed. Relocation to
+  deeper scopes is covered for both encodings.
+- Invalid schema inputs lacked early diagnostics; a null layout could survive
+  schema construction. Registration remains atomic on invalid aliases.
+
+Additional fixes make JSON writers enforce metadata/base64 string limits and
+disable automatic completion during disposal after a transfer or IO exception.
+The original exception is preserved and the session remains reusable.
+
+Removed the duplicate byte-array copy loop, duplicate buffer-refill code,
+separate long-varint implementation, short-string prefix patching, unused frame
+schema reference/counter work and trivial record wrappers. The binary backend
+is 55 physical lines shorter; all production C# changes total 142 added / 164
+removed, **22 fewer lines including the additional validation**. Shared block
+IO, cached schemas, small numeric transfers and zero-allocation known structs
+remain. The README describes the four responsibilities without adding new layers.
+
+### Verification
+
+Final Test6.6 compilation succeeded. All eight regression groups passed with
+1,838 assertions, including 110 new reliability assertions. Coverage includes
+independent wire oracles, old/new layouts, unknown subtypes, stricter limits,
+16-level scope growth, cycles bounded by the depth limit, output/migration
+exceptions, every truncated prefix of a small binary record and session reuse.
+The broad benchmark passed 65,552 further numerical/allocation assertions.
+No user documents, assets or settings were changed.
+
+The first version of the new UTF-8 validation used Decoder.GetCharCount, which
+does not advance decoding state across chunks. The existing compatibility test
+caught this; the final implementation uses GetChars with bounded stack storage.
+
+### Performance tradeoff
+
+Same Unity 6000.7.0a6 / Ryzen 9 8945HX, synthetic 138-byte numeric record. Saved
+original source was temporarily restored for a control, followed by restoration
+and compilation of the exact final source. Each cold numbers run followed a
+domain reload before any serializer call. Measurements exclude compilation,
+CLI, assembly loading, disk IO and schema/session construction unless stated.
+
+| Numeric phase | Original control | Final |
+| --- | ---: | ---: |
+| First WriteBinary, ms | 2.654 | 3.566 |
+| Constructor + first write, ms | 3.175 | 4.300 |
+| First read after that write, ms (partly warm) | 1.776 | 1.910 |
+| Five batches of 20,000 writes: median (range), ms | 34.938 (34.902–45.608) | 37.606 (37.163–70.540) |
+| Five batches of 20,000 reads: median (range), ms | 50.483 (50.285–55.829) | 55.326 (52.192–99.166) |
+| Reused numeric write/read allocation events | 0 / 0 | 0 / 0 |
+| Subsequent session allocation, bytes / events | 18,480 / 7 | 18,416 / 7 |
+| First write allocation, bytes / events | 1,490 / 20 | 1,658 / 23 |
+
+The medians cost about 0.13 microseconds/write and 0.24 microseconds/read
+(8%/10%). This is a reliability/clarity change, not a speed improvement. First
+call is a single final/control pair; the final run also has slower schema and
+constructor phases, so the entire difference cannot be attributed to the edits.
+An earlier intermediate build measured 3.178 ms for its first write; it is not
+used as the final result. No independent cold-read comparison was repeated here.
+
+Broad benchmark timings also varied substantially, including unchanged paths.
+Original/control numeric writes were 59.922/39.000 ms; final-source runs were
+70.836/67.024 ms. Packed float reads varied 18.698/1.608 ms in the original and
+16.788/1.238 ms in the final source. Do not infer throughput gains from selected
+samples. Short-string specialization was deliberately removed; the final short
+ASCII/Unicode write medians were 26.698/46.677 ms per 20,000 versus the control's
+18.065/20.735 ms. Their read times also changed (25.555/30.210 to 34.926/54.521),
+so the measurements do not isolate the cost of that removed write-only branch.
+
+Known-path allocation counts are unchanged: no numeric/write allocations, one
+destination per packed-array/string read. A retained unknown field now costs
+8 additional bytes for validation provenance on this runtime (32-field test:
+1,562,100 to 1,587,700 bytes per 100 reads, unchanged 13,400 events). Unknown
+UTF-8 additionally needs a stateful decoder; stricter-limit/deeper replay pays
+for revalidation, while ordinary replay does not. Counter bytes are Editor-wide;
+event counts are main-thread only, and background-only byte deltas are not
+attributed to serialization.
+
+Receipts: `Temp/WhimTex/test-runs/storage-reliability-before.json`,
+`storage-reliability-final.json`, `storage-reliability-control-cold.json`,
+`storage-reliability-cold-final.json`, `storage-reliability-benchmark-before.json`,
+`storage-reliability-control-benchmark.json`, `storage-reliability-benchmark-after.json`
+and `storage-reliability-benchmark-final.json`. Raw reports:
+`Temp/WhimTex/StreamingStorage/reliability-{benchmark-before,control-benchmark,benchmark-after,benchmark-final,control-cold,cold-final}.txt`.
+
 ## Cold binary path optimization — 2026-11-29
 
 Implemented the three candidates from the audit below. Binary v1, JSON v1,

@@ -37,7 +37,8 @@ public static class ShaderGraphUtilityNodesTests
         internal string label, port = "Out";
         internal ShaderGraphNode root;
         internal Color expected;
-        internal bool fullTexture, hybrid, image;
+        internal bool fullTexture, hybrid, image, canvas;
+        internal Func<int, int, Color> expectedPixel;
         internal float tolerance = .0005f;
         internal ShaderGraphNode Node(ShaderGraphNodeKind kind)
         {
@@ -378,6 +379,9 @@ public static class ShaderGraphUtilityNodesTests
                 {
                     var restored = roundtrip.FindNode(node.id);
                     t.True(restored != null && restored.kind == node.kind && restored.option == node.option, "JSON node kind/mode: " + cases[i].label);
+                    if (node.kind == ShaderGraphNodeKind.Halftone)
+                        t.True(restored.halftoneFixedShape == node.halftoneFixedShape && restored.halftoneInverted == node.halftoneInverted,
+                            "JSON Halftone settings: " + cases[i].label);
                 }
                 CheckEdges(t, original, roundtrip);
             }
@@ -470,6 +474,88 @@ public static class ShaderGraphUtilityNodesTests
         }
     }
 
+    static IEnumerable<GpuCase> HalftoneCases(TestContext t)
+    {
+        foreach (var (label, shape, ink, softness, invert, expected) in new[]
+        {
+            ("round", 0, .3f, 0f, false, 0f),
+            ("square", 1, .3f, 0f, false, 1f),
+            ("line", 2, .3f, 0f, false, 0f),
+            ("line softness", 2, .25f, .5f, false, .15625f),
+            ("square reverse", 1, .3f, 0f, true, 0f),
+            ("empty", 0, 0f, 1f, true, 0f),
+            ("solid", 0, 1f, 1f, true, 1f),
+        })
+        {
+            var c = new GpuCase { label = "Halftone/" + label, canvas = true };
+            var node = c.Node(ShaderGraphNodeKind.Halftone);
+            node.option = shape;
+            node.halftoneInverted = invert;
+            Scalar(node, "Ink", ink);
+            Scalar(node, "Softness", softness);
+            Set(node, "UV", new Vector4(2f / Size, 2f / Size, 0, 0), ShaderGraphValueType.Float2);
+            c.Finish(node, Gray(expected), "Mask");
+            yield return c;
+        }
+
+        foreach (var (port, expected) in new[]
+        {
+            ("CellUV", new Color(.375f, .625f, 0, 1)),
+            ("CellCenterUV", new Color(-.125f, .375f, 0, 1)),
+        })
+        {
+            var c = new GpuCase { label = "Halftone/rotated " + port, canvas = true };
+            var node = c.Node(ShaderGraphNodeKind.Halftone);
+            Scalar(node, "Angle", 90);
+            Set(node, "UV", new Vector4(-3f / Size, 13f / Size, 0, 0), ShaderGraphValueType.Float2);
+            c.Finish(node, expected, port);
+            var cache = Activator.CreateInstance(Find("ShaderGraphTypeCache"), true);
+            Call(cache.GetType(), cache, "Prepare", c.graph);
+            t.Equal(ShaderGraphValueType.Float2, (ShaderGraphValueType)Call(cache.GetType(), cache, "Output", node, port),
+                c.label + " output type");
+            yield return c;
+        }
+
+        foreach (bool fixedShape in new[] { false, true })
+        {
+            float CoverageAt(int x) => .75f - .5f * (fixedShape ? x / 8 * 8 + 4 : x + .5f) / Size;
+            var c = new GpuCase { label = "Halftone/coverage fixed=" + fixedShape, canvas = true };
+            var node = c.Node(ShaderGraphNodeKind.Halftone);
+            var split = c.Node(ShaderGraphNodeKind.Split);
+            c.Connect(c.Node(ShaderGraphNodeKind.UV), split, "In");
+            c.Connect(split, node, "Ink", "X");
+            var range = c.Node(ShaderGraphNodeKind.Combine);
+            range.valueType = ShaderGraphValueType.Float2;
+            Scalar(range, "X", .75f);
+            Scalar(range, "Y", .25f);
+            c.Connect(range, node, "CoverageRange");
+            node.halftoneFixedShape = fixedShape;
+            c.Finish(node, default, "Coverage");
+            c.expectedPixel = (x, _) => Gray(CoverageAt(x));
+            yield return c;
+
+            var mask = new GpuCase { label = "Halftone/spatial mask fixed=" + fixedShape, canvas = true };
+            node = mask.Node(ShaderGraphNodeKind.Halftone);
+            node.option = 2;
+            node.halftoneFixedShape = fixedShape;
+            Scalar(node, "Softness", .125f);
+            Set(node, "CoverageRange", new Vector4(.75f, .25f, 0, 0));
+            split = mask.Node(ShaderGraphNodeKind.Split);
+            mask.Connect(mask.Node(ShaderGraphNodeKind.UV), split, "In");
+            mask.Connect(split, node, "Ink", "X");
+            mask.Finish(node, default, "Mask");
+            mask.expectedPixel = (x, y) =>
+            {
+                float threshold = 2 * Mathf.Abs((y % 8 + .5f) / 8 - .5f);
+                // The line threshold changes by 0.25 per pixel within each 2x2 quad.
+                const float edge = .25f + .125f;
+                float weight = (threshold - CoverageAt(x) + edge) / (2 * edge);
+                return Gray(1 - Mathf.SmoothStep(0, 1, weight));
+            };
+            yield return mask;
+        }
+    }
+
     public static async Task<object> Run()
     {
         var t = new TestContext();
@@ -487,6 +573,7 @@ public static class ShaderGraphUtilityNodesTests
         {
             atlas = new Texture2D(2, 2, TextureFormat.RGBAFloat, false, true) { hideFlags = HideFlags.HideAndDontSave };
             cases.AddRange(ChannelAndFlipbookCases(t, atlas));
+            cases.AddRange(HalftoneCases(t));
             ModelChecks(t, cases);
             foreach (var c in cases.Where(c => c.image))
                 c.root.FindInput("Texture").resource.textureValue = atlas;
@@ -538,7 +625,8 @@ public static class ShaderGraphUtilityNodesTests
                 using (svm)
                 {
                     t.True(svm != null, c.label + " preview VM");
-                    if (c.hybrid || c.image) Call(vmType, svm, "ConfigureHybrid", document, layer, false, true);
+                    bool useRenderContext = c.hybrid || c.image || c.canvas;
+                    if (useRenderContext) Call(vmType, svm, "ConfigureHybrid", document, layer, false, true);
                     await Until(() => {
                         bool ready = (bool)Call(vmType, svm, "UpdatePreparation");
                         if ((bool)Get(svm, "Failed"))
@@ -548,7 +636,7 @@ public static class ShaderGraphUtilityNodesTests
                         }
                         return ready;
                     }, c.label + " SVM preparation");
-                    t.True(c.hybrid || c.image ? (bool)Call(vmType, svm, "RenderBoundaries", target, context) :
+                    t.True(useRenderContext ? (bool)Call(vmType, svm, "RenderBoundaries", target, context) :
                         (bool)Call(vmType, svm, "Render", target, 0f), c.label + " SVM render");
                     var material = (Material)Get(svm, "material");
                     t.True(material != null, c.label + " SVM material");
@@ -556,15 +644,19 @@ public static class ShaderGraphUtilityNodesTests
                     if (c.hybrid) CleanDiagnostics(t, (IEnumerable)Get(Get(svm, "hybridRuntime"), "DiagnosticMessages"), c.label + " hybrid producer");
                     Color[] vm = Read();
                     if (c.fullTexture) CheckShape(t, c, native, vm, ref maxDifference);
-                    else for (int channel = 0; channel < 4; channel++)
+                    else for (int sample = c.expectedPixel == null ? 3 * Size + 3 : 0;
+                        sample < (c.expectedPixel == null ? 3 * Size + 4 : native.Length); sample++)
                     {
-                        int sample = 3 * Size + 3;
-                        float error = Mathf.Max(Mathf.Abs(native[sample][channel] - c.expected[channel]), Mathf.Abs(vm[sample][channel] - c.expected[channel]));
-                        float difference = Mathf.Abs(native[sample][channel] - vm[sample][channel]);
-                        t.True(float.IsFinite(error) && error <= c.tolerance,
-                            $"{c.label}[{channel}]: expected {c.expected[channel]:R}, HLSL {native[sample][channel]:R}, SVM {vm[sample][channel]:R}");
-                        t.True(float.IsFinite(difference) && difference <= c.tolerance, c.label + " HLSL/SVM difference " + difference);
-                        maxError = Mathf.Max(maxError, error); maxDifference = Mathf.Max(maxDifference, difference);
+                        Color expected = c.expectedPixel?.Invoke(sample % Size, sample / Size) ?? c.expected;
+                        for (int channel = 0; channel < 4; channel++)
+                        {
+                            float error = Mathf.Max(Mathf.Abs(native[sample][channel] - expected[channel]), Mathf.Abs(vm[sample][channel] - expected[channel]));
+                            float difference = Mathf.Abs(native[sample][channel] - vm[sample][channel]);
+                            t.True(float.IsFinite(error) && error <= c.tolerance,
+                                $"{c.label} pixel {sample}[{channel}]: expected {expected[channel]:R}, HLSL {native[sample][channel]:R}, SVM {vm[sample][channel]:R}");
+                            t.True(float.IsFinite(difference) && difference <= c.tolerance, c.label + " HLSL/SVM difference " + difference);
+                            maxError = Mathf.Max(maxError, error); maxDifference = Mathf.Max(maxDifference, difference);
+                        }
                     }
                 }
             }
@@ -578,7 +670,7 @@ public static class ShaderGraphUtilityNodesTests
             if (document != null) Object.DestroyImmediate(document);
         }
         return new TestResult { status = "passed", checks = t.Checks, failures = Array.Empty<string>(),
-            message = $"{cases.Count} GPU cases; independent numeric expectations, pure SVM plus one Custom Function hybrid case; channel selection and flipbook color/alpha, full-texture Rounded Polygon/Star AA, Star distance against independent tessellated fillets; clean compiler diagnostics; JSON/native roundtrips, deep snapshots and branch invalidation. Normal encoding {encoding}. Max error {maxError:R}, max HLSL/SVM difference {maxDifference:R}." };
+            message = $"{cases.Count} GPU cases; independent numeric expectations, pure SVM plus one Custom Function hybrid case; channel selection, flipbook color/alpha, Halftone coverage and sampling, full-texture Rounded Polygon/Star AA, Star distance against independent tessellated fillets; clean compiler diagnostics; JSON/native roundtrips, deep snapshots and branch invalidation. Normal encoding {encoding}. Max error {maxError:R}, max HLSL/SVM difference {maxDifference:R}." };
     }
 
     static void CheckShape(TestContext t, GpuCase c, Color[] native, Color[] svm, ref float maxDifference)

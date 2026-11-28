@@ -3427,7 +3427,8 @@
             "ChannelMask",
             "Flip",
             "InvertColors",
-            "SampleFlipbookBlending"
+            "SampleFlipbookBlending",
+            "Halftone"
           ]
         },
         "position": {
@@ -3666,6 +3667,16 @@
           "type": "boolean",
           "default": false,
           "description": "Scatter periodic placement; independent of noisePeriodic. Count=(8,8) defines the grid per UV unit when false, or per Period when true. Period is a Float2 input defaulting to (1,1), with each component evaluated as max(abs(value),0.0001). Period hides when disabled; connected inactive ports retain their edge and value. Density, Mask, ScaleMap and RotationMap sample the canonical instance center, wrapped into Period when periodic. Source is reevaluated within instance-local 0..1; other settings use Scatter evaluation UV. ScatterInstance provides local UV, stable hash-derived 24-bit Index, Random in 0..1 and canonical Center to Source and center-sampled controls. Nested Scatter uses the innermost context; live instance-dependent buffer producers are invalid. Mode uses option: 0 Max (default), 1 Add, 2 Alpha Over. Max/Add preserve Source type; Alpha Over returns straight-alpha Color. No generated instance data is serialized."
+        },
+        "halftoneFixedShape": {
+          "type": "boolean",
+          "default": false,
+          "description": "Halftone Fixed Shape. Evaluate the connected Ink branch at its rotated cell center."
+        },
+        "halftoneInverted": {
+          "type": "boolean",
+          "default": false,
+          "description": "Halftone Invert Pattern. Grow holes from the cell center while preserving nominal ink coverage."
         },
         "noiseInverted": {
           "type": "boolean",

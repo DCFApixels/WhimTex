@@ -13,6 +13,13 @@ paths, preserving exception types, messages and argument names.
 
 ## One transfer contract, two encodings
 
+The implementation has four responsibilities. `StorageSerializer` owns one IO
+operation and its cleanup; `ReadWriter` owns record scopes, field traversal and
+unknown-data merging; `RecordSchema`/`StorageRegistry` describe versions and type
+factories; `BinaryStorageWire` and `JsonStorageWire` encode values. Domain objects
+only implement `Transfer`. Binary buffers are refilled in one place and byte,
+text and packed-array copies share one block-transfer path.
+
 ```csharp
 sealed class BlurData : StorageObject
 {
@@ -238,13 +245,24 @@ and unknown-field retention are unchanged. JSON keeps its component arrays and
 value validation through the shared wire contract.
 
 Buffered one/two-byte tags and counts have direct paths; longer varints and buffer
-boundaries retain canonical/overflow checks. Short strings of at most 42 UTF-16
-code units encode once when the buffer has room, then fill their one-byte length
-prefix with the actual UTF-8 count. Other strings use the existing checked path.
+boundaries share one byte-wise loop with canonical/overflow checks. All strings
+use the same UTF-8 byte-count/length/payload sequence, without a separate short
+string prefix-patching path.
 Unknown-field retention reconstructs the consumed prefix without creating a
 second serializer/buffer pair, then copies raw payload in bounded chunks while
 the reader continues validating nested tags, counts and limits. Retained bytes
 are still independently owned; allocation grows only as input actually arrives.
+Unknown strings validate strict UTF-8 incrementally across buffer boundaries;
+unknown decimals validate their flags. Retained fields remember their immutable
+read limits and parent depth. Replaying under tighter limits or at greater depth
+validates the payload again; ordinary same-limit saves copy it directly. JSON
+merging resolves retained names against the current layout so a newly understood
+and explicitly written field replaces the retained value instead of duplicating it.
+
+Known binary strings, blobs and arrays check their minimum byte requirements
+before allocating the destination. JSON writing checks metadata names and base64
+length against its string limit. On failure it does not auto-complete an unfinished
+document or continue writing closing tokens during disposal.
 
 Record wrappers share nongeneric scope bookkeeping. JSON name lookup, large-ID
 duplicate sets, future-version handling and unknown-field replay are separate
@@ -279,7 +297,8 @@ file is opened or replaced by this module.
 Registered test profile: `streaming-storage`. Separate diagnostic:
 `streaming-storage-benchmark`. Sources are in
 `Tests~/Cases/Documents/StreamingStorageTests.cs` and
-`Tests~/Cases/Documents/StreamingStorageBlockTests.cs`; reports belong under project
+`Tests~/Cases/Documents/StreamingStorageBlockTests.cs`, plus
+`Tests~/Cases/Documents/StreamingStorageReliabilityTests.cs`; reports belong under project
 `Temp/WhimTex`. Run through the existing test runner and the explicitly selected
 Test6.6 Editor. Tests use synthetic data only; they do not access user documents.
 
@@ -299,3 +318,10 @@ The benchmark's first-use run followed a domain reload and preceded functional
 tests. It excludes disk IO, Pipeline overhead and schema construction. Byte
 counts are editor-wide deltas within synchronous intervals; allocation event
 counts are collected only on the main thread.
+
+The 2026-11-29 reliability/simplification pass compiled and passed all eight
+groups (1,838 assertions) plus 65,552 benchmark assertions. It covers retained
+UTF-8/decimal validation, tighter limits, deeper relocation, schema errors,
+JSON replacement by name, deep scope growth and recovery from failed output
+and migration callbacks. The measurement report records the speed/complexity
+tradeoff; this refactor is not claimed as another performance optimization.

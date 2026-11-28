@@ -6,6 +6,71 @@ namespace DCFApixels.WhimTex
     {
         sealed partial class Builder
         {
+            Value Halftone(ShaderGraphNode node, string port)
+            {
+                int R(string name) => Input(node, name).register;
+                var op = new Instruction { op = 40, o = (int)ShaderGraphNodeKind.Halftone, i = node.option };
+                Value Screen()
+                {
+                    string key = node.id + ":$halftoneScreen";
+                    if (values.TryGetValue(key, out var cached)) return cached;
+                    var point = op;
+                    point.a = R("UV"); point.b = R("CellSize"); point.c = R("Angle");
+                    var screen = Add(point, ShaderGraphValueType.Float2);
+                    values.Add(key, screen);
+                    return screen;
+                }
+                Value Center()
+                {
+                    string key = node.id + ":$halftoneCenter";
+                    if (values.TryGetValue(key, out var cached)) return cached;
+                    var center = op;
+                    center.m = 2; center.a = Screen().register; center.b = R("CellSize"); center.c = R("Angle");
+                    var result = Add(center, ShaderGraphValueType.Float2);
+                    values.Add(key, result);
+                    return result;
+                }
+                if (port == "CellUV")
+                {
+                    var cell = op;
+                    cell.m = 1; cell.a = Screen().register;
+                    return Add(cell, ShaderGraphValueType.Float2);
+                }
+                if (port == "CellCenterUV") return Center();
+
+                string coverageKey = node.id + ":$halftoneCoverage";
+                if (!values.TryGetValue(coverageKey, out var coverage))
+                {
+                    var map = op;
+                    map.m = 4;
+                    map.a = node.halftoneFixedShape && incoming.ContainsKey(node.id + ":Ink")
+                        ? SampleSpan(node, "Ink", new Instruction { op = 32, i = 3, a = Center().register }, 1).register : R("Ink");
+                    map.b = R("CoverageRange");
+                    coverage = Add(map, ShaderGraphValueType.Float);
+                    values.Add(coverageKey, coverage);
+                }
+                if (port == "Coverage") return coverage;
+
+                Value Threshold()
+                {
+                    string key = node.id + ":$halftoneThreshold";
+                    if (values.TryGetValue(key, out var cached)) return cached;
+                    var point = op;
+                    point.m = 3; point.a = Screen().register;
+                    var threshold = Add(point, ShaderGraphValueType.Float);
+                    values.Add(key, threshold);
+                    return threshold;
+                }
+                var mask = op;
+                mask.m = 5; mask.j = node.halftoneInverted ? 1 : 0;
+                mask.a = Threshold().register; mask.b = coverage.register;
+                // Fixed Shape can replay Ink in the same program. Use the captured
+                // pixel footprint so derivatives never run inside that varying loop.
+                mask.c = Add(SpatialDerivative(Threshold, out _, forceSampled: true), ShaderGraphValueType.Float).register;
+                mask.d = R("Softness");
+                return Add(mask, ShaderGraphValueType.Float);
+            }
+
             Value Procedural(ShaderGraphNode node, string port)
             {
                 bool periodic = node.kind is ShaderGraphNodeKind.Checkerboard or ShaderGraphNodeKind.Grid or

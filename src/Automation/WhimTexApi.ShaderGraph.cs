@@ -359,6 +359,12 @@ namespace DCFApixels.WhimTex
                     if (kind != ShaderGraphNodeKind.HeightShadow) entry["radiusUnits"] = "DocumentPixels";
                 }
                 if (kind == ShaderGraphNodeKind.FlowWarp) entry["sampledInputs"] = new JArray("Flow");
+                if (kind == ShaderGraphNodeKind.Halftone)
+                {
+                    entry["defaultOutput"] = "Mask";
+                    entry["outputLabels"] = new JObject { ["CellUV"] = "Cell UV", ["CellCenterUV"] = "Cell Center UV" };
+                    entry["cellSizeUnits"] = "DocumentPixels";
+                }
                 if (kind == ShaderGraphNodeKind.NormalCurvature) entry["sampledInputs"] = new JArray("Normal");
                 if (kind is ShaderGraphNodeKind.Median or ShaderGraphNodeKind.Kuwahara) entry["sampledInputs"] = new JArray("In");
                 if (settings.Count > 0) entry["settings"] = settings;
@@ -449,7 +455,7 @@ namespace DCFApixels.WhimTex
                 if (ShaderGraphNodes.TryImageFilterOutputType(node, out var type) || ShaderGraphNodes.TryUtilityOutputType(node.kind, out type) ||
                     ShaderGraphNodes.TryNoiseOutputType(node, port, out type) ||
                     ShaderGraphNodes.TrySurfaceOutputType(node, port, out type) ||
-                    ShaderGraphNodes.TryProceduralOutputType(node.kind, out type) ||
+                    ShaderGraphNodes.TryProceduralOutputType(node.kind, port, out type) ||
                     ShaderGraphNodes.TryColorOutputType(node.kind, out type) ||
                     ShaderGraphNodes.TryExtendedOutputType(node.kind, out type, port))
                     result[port] = ShaderGraphNodes.NumericType(type).ToString();
@@ -588,6 +594,13 @@ namespace DCFApixels.WhimTex
             }
             if (node.kind == ShaderGraphNodeKind.Scatter)
                 settings["scatterPeriodic"] = new JObject { ["type"] = "boolean", ["default"] = node.scatterPeriodic };
+            if (node.kind == ShaderGraphNodeKind.Halftone)
+            {
+                settings["halftoneFixedShape"] = new JObject { ["type"] = "boolean", ["default"] = node.halftoneFixedShape,
+                    ["sampledInputs"] = new JArray("Ink"), ["description"] = "Evaluate Ink at the center of its screen cell." };
+                settings["halftoneInverted"] = new JObject { ["type"] = "boolean", ["default"] = node.halftoneInverted,
+                    ["description"] = "Grow holes from the cell center while preserving nominal ink coverage." };
+            }
             if (ShaderGraphNodes.HasNoisePeriod(node.kind))
                 settings["noisePeriodic"] = new JObject { ["type"] = "boolean", ["default"] = node.noisePeriodic };
             if (node.kind is ShaderGraphNodeKind.CausticsNoise or ShaderGraphNodeKind.Caustics)
@@ -806,6 +819,7 @@ namespace DCFApixels.WhimTex
             ShaderGraphNodeKind.SlopeBlur => "Reevaluate numeric/Color In along the negative, unnormalized gradient of scalar Slope=0, using central differences one document pixel apart on each side. Strength=8 scales document-pixel travel per unit UV-height slope; negative Strength reverses the path. Steps (port key Samples)=16 rounds/clamps to 1..64 integration steps, plus the starting sample. option 0=Average, 1=Min, 2=Max. Out retains In's numeric width; Average, Min and Max process every active component independently, including signed HDR, hidden RGB and alpha, without implicit premultiplication. Constant Slope or zero Strength preserves In; a path with no movement returns the original evaluation, including its antialiasing and transparent RGB. No Radius input or radiusUnits; both In and Slope are sampled branches. Repeated slope and input evaluations can be expensive, especially with nested filters or noise.",
             ShaderGraphNodeKind.BilateralBlur => "Soft edge-aware Gaussian filtering of numeric/Color In. Radius=2 uses document pixels; Tolerance=0.1 is nonnegative, with zero accepting exact guide matches only. option 0=Source guides by In; option 1=Custom adds dynamic numeric/Color Guide, default scalar 0, reevaluated with In. Both guide modes compare all active components directly, including hidden RGB and alpha. Out retains In's numeric width independently of Guide; all components filter independently, including signed HDR and alpha. filterQuality Standard (default) uses extent=max(1,ceil(abs(Radius))); High doubles extent, retaining Standard positions and halving spacing in the same area. The square grid uses (2*extent+1)^2 samples without a fixed cap; High approaches four times the source evaluations at large radii. Zero Radius preserves In; results are not clamped. Larger radii and nested sampled branches increase cost.",
             ShaderGraphNodeKind.PixelateUV => "Float2 Out snaps UV to cell centers in document pixels: (floor((UV*CanvasSize-Offset)/size)+0.5)*size+Offset, divided by CanvasSize. CellSize defaults to (8,8), uses absolute values with a 1-pixel minimum; Offset defaults to (0,0) pixels. Coordinates remain unclamped. Connect before a texture or procedural UV input.",
+            ShaderGraphNodeKind.Halftone => "Single ink screen. Float Ink=0.5 maps from 0..1 into CoverageRange=(0,1); endpoints are clamped independently, so descending ranges reverse the tone. UV defaults to current-pixel UV. CellSize=8 document pixels (minimum 1), Angle=0 degrees, Softness=0 adds no width to pixel antialiasing. Softness adds 0..1 width in coverage units. option 0=Round, 1=Square, 2=Line. Mask is Float raster coverage; Coverage is Float nominal ink coverage before rasterization. CellUV is Float2 local to the rotated cell, CellCenterUV is Float2 center in the input UV space, without clamping. halftoneFixedShape reevaluates a connected Ink branch at that center; halftoneInverted makes holes instead of dots at the same nominal coverage. Both settings default false. Native HLSL and SVM.",
             ShaderGraphNodeKind.ChannelMixer => "Color Out uses dot(Color.rgb, Red/Green/Blue) for each RGB channel and retains alpha. Float3 coefficient rows default to the identity matrix. Values are weights (1 means 100%), may be negative, and are not normalized or clamped; HDR is retained.",
             ShaderGraphNodeKind.WhiteBalance => "Bradford chromatic adaptation of linear RGB with neutral Temperature=0 and Tint=0. Both inputs clamp to -1..1; positive Temperature warms, negative cools; positive Tint adds magenta, negative green. Output remains Color with original alpha, signed RGB and HDR; no output clamp.",
             ShaderGraphNodeKind.DirectionalBlur => "Gaussian-weighted sampling of numeric In along a line at Angle degrees over +/- Radius document pixels. Defaults Radius=8, Angle=0. filterQuality Standard (default) sets extent=max(1,ceil(abs(Radius))); High doubles extent. Both sample 2*extent+1 evenly spaced points including center and endpoints. No Samples port or fixed cap. Out retains component count; RGBA including signed HDR and alpha filters independently. Radius=0 is identity; no result clamp or implicit Buffer. High halves spacing; expensive upstream branches are reevaluated at every sample.",

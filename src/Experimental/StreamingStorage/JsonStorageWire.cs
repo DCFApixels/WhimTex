@@ -10,18 +10,23 @@ namespace DCFApixels.WhimTex.Storage
     {
         readonly JsonTextReader reader;
         readonly JsonTextWriter writer;
+        int writeDepth;
+        int MaxTokenDepth => (int)Math.Min(int.MaxValue, (long)Limits.MaxDepth * 4 + 8);
         internal override StorageFormat Format => StorageFormat.Json;
         internal JsonStorageWire(TextReader input, StorageLimits limits) : base(limits)
         {
+            if (input == null) Throw.ArgumentNull(nameof(input));
             Stage = RWStage.Read;
             reader = new JsonTextReader(new LimitedReader(input, limits.MaxBytes))
-            { CloseInput = false, DateParseHandling = DateParseHandling.None, MaxDepth = limits.MaxDepth * 4 + 8 };
+            { CloseInput = false, DateParseHandling = DateParseHandling.None, MaxDepth = MaxTokenDepth };
         }
         internal JsonStorageWire(TextWriter output, StorageLimits limits, bool indent) : base(limits)
         {
+            if (output == null) Throw.ArgumentNull(nameof(output));
             Stage = RWStage.Write;
             writer = new JsonTextWriter(new LimitedWriter(output, limits.MaxBytes))
-            { CloseOutput = false, Formatting = indent ? Formatting.Indented : Formatting.None, Culture = CultureInfo.InvariantCulture };
+            { CloseOutput = false, AutoCompleteOnClose = false,
+                Formatting = indent ? Formatting.Indented : Formatting.None, Culture = CultureInfo.InvariantCulture };
         }
         void Advance()
         {
@@ -40,7 +45,7 @@ namespace DCFApixels.WhimTex.Storage
         internal override void BeginFile()
         {
             if (Stage == RWStage.Write)
-            { writer.WriteStartObject(); writer.WritePropertyName("$storage"); writer.WriteValue(1); writer.WritePropertyName("$root"); }
+            { writeDepth++; writer.WriteStartObject(); WriteProperty("$storage"); writer.WriteValue(1); WriteProperty("$root"); }
             else
             {
                 Advance(); Expect(JsonToken.StartObject); Advance(); Property("$storage");
@@ -50,7 +55,7 @@ namespace DCFApixels.WhimTex.Storage
         }
         internal override void EndFile()
         {
-            if (Stage == RWStage.Write) { writer.WriteEndObject(); writer.Flush(); }
+            if (Stage == RWStage.Write) { writeDepth--; writer.WriteEndObject(); writer.Flush(); }
             else { Expect(JsonToken.EndObject); Advance(); if (reader.TokenType != JsonToken.None) Throw.Storage("Trailing JSON data."); }
         }
         internal override RecordHeader ReadHeader(RecordSchema expected = null)
@@ -76,12 +81,15 @@ namespace DCFApixels.WhimTex.Storage
         }
         internal override void WriteHeader(RecordSchema schema, int version, int minimum, bool type)
         {
+            writeDepth += 2;
             writer.WriteStartObject();
-            if (type) { writer.WritePropertyName("$type"); writer.WriteValue(schema.TypeId); }
-            writer.WritePropertyName(schema.VersionKey); writer.WriteValue(version);
-            writer.WritePropertyName("$minimumReaderVersion"); writer.WriteValue(minimum);
-            writer.WritePropertyName("$fields"); writer.WriteStartObject();
+            if (type) { WriteProperty("$type"); Count(schema.TypeBytes.Length, Limits.MaxStringBytes); writer.WriteValue(schema.TypeId); }
+            WriteProperty(schema.VersionKey); writer.WriteValue(version);
+            WriteProperty("$minimumReaderVersion"); writer.WriteValue(minimum);
+            WriteProperty("$fields"); writer.WriteStartObject();
         }
+        void WriteProperty(string name)
+        { Count(System.Text.Encoding.UTF8.GetByteCount(name), Limits.MaxStringBytes); writer.WritePropertyName(name); }
         WireKind CurrentKind()
         {
             switch (reader.TokenType)
@@ -106,10 +114,10 @@ namespace DCFApixels.WhimTex.Storage
         internal override void WriteField(int id, string name, WireKind kind)
         {
             if (name == null) Throw.Storage("No JSON key for field " + id);
-            writer.WritePropertyName(name);
+            WriteProperty(name);
             if (kind == WireKind.Null) writer.WriteNull();
         }
-        internal override void EndRecord() { writer.WriteEndObject(); writer.WriteEndObject(); }
+        internal override void EndRecord() { writeDepth -= 2; writer.WriteEndObject(); writer.WriteEndObject(); }
         internal override bool Matches(WireKind actual, WireKind expected)
         {
             if (actual == expected) return true;
@@ -179,7 +187,12 @@ namespace DCFApixels.WhimTex.Storage
         }
         internal override void Bytes(ref byte[] value)
         {
-            if (Stage == RWStage.Write) { Count(value.Length, Limits.MaxBlobBytes); writer.WriteValue(value); }
+            if (Stage == RWStage.Write)
+            {
+                Count(value.Length, Limits.MaxBlobBytes);
+                if (((long)value.Length + 2) / 3 * 4 > Limits.MaxStringBytes) Throw.Storage("Base64 string limit.");
+                writer.WriteValue(value);
+            }
             else
             {
                 Expect(JsonToken.String); string text = (string)reader.Value;
@@ -202,24 +215,25 @@ namespace DCFApixels.WhimTex.Storage
             EndSequence();
         }
         internal override void BeginComponents(int count)
-        { if (Stage == RWStage.Write) writer.WriteStartArray(); else { Expect(JsonToken.StartArray); Advance(); } }
+        { if (Stage == RWStage.Write) { writeDepth++; writer.WriteStartArray(); } else { Expect(JsonToken.StartArray); Advance(); } }
         internal override void EndComponents()
-        { if (Stage == RWStage.Write) writer.WriteEndArray(); else { Expect(JsonToken.EndArray); Advance(); } }
+        { if (Stage == RWStage.Write) { writeDepth--; writer.WriteEndArray(); } else { Expect(JsonToken.EndArray); Advance(); } }
         internal override int BeginSequence(int count)
         {
             if (Stage == RWStage.Write)
             {
-                Count(count, Limits.MaxItems); writer.WriteStartObject(); writer.WritePropertyName("$count"); writer.WriteValue(count);
-                writer.WritePropertyName("$items"); writer.WriteStartArray(); return count;
+                Count(count, Limits.MaxItems); writeDepth += 2; writer.WriteStartObject(); WriteProperty("$count"); writer.WriteValue(count);
+                WriteProperty("$items"); writer.WriteStartArray(); return count;
             }
             Expect(JsonToken.StartObject); Advance(); Property("$count"); count = Integer(); Count(count, Limits.MaxItems);
+            if ((long)count * 2 > Limits.MaxBytes) Throw.Storage("Array exceeds JSON character budget.");
             Property("$items"); Expect(JsonToken.StartArray); Advance(); return count;
         }
         internal override WireKind BeginItem(WireKind kind)
         { if (Stage == RWStage.Read) return CurrentKind(); if (kind == WireKind.Null) writer.WriteNull(); return kind; }
         internal override void EndSequence()
         {
-            if (Stage == RWStage.Write) { writer.WriteEndArray(); writer.WriteEndObject(); }
+            if (Stage == RWStage.Write) { writeDepth -= 2; writer.WriteEndArray(); writer.WriteEndObject(); }
             else { Expect(JsonToken.EndArray); Advance(); Expect(JsonToken.EndObject); Advance(); }
         }
         void CaptureToken(JsonWriter target)
@@ -250,6 +264,7 @@ namespace DCFApixels.WhimTex.Storage
         }
         internal override UnknownField Capture(int id, string name, WireKind kind, int depth, RecordHeader? header = null)
         {
+            int parentDepth = reader.Depth - (header.HasValue ? 2 : 0);
             string json;
             using (var text = new StringWriter(CultureInfo.InvariantCulture))
             using (var target = new JsonTextWriter(new LimitedWriter(text, Limits.MaxUnknownBytes)) { CloseOutput = false })
@@ -275,9 +290,21 @@ namespace DCFApixels.WhimTex.Storage
                 target.Flush(); json = text.ToString();
             }
             Count(System.Text.Encoding.UTF8.GetByteCount(json), Limits.MaxUnknownBytes);
-            return new UnknownField { Id = id, Name = name, Json = json, Format = Format, Opaque = header.HasValue };
+            return new UnknownField { Id = id, Name = name, Json = json, Format = Format, Opaque = header.HasValue,
+                ReadLimits = Limits, ParentDepth = parentDepth };
         }
-        internal override void Replay(UnknownField field) { writer.WritePropertyName(field.Name); writer.WriteRawValue(field.Json); }
+        internal override void Replay(UnknownField field, int depth)
+        {
+            if (field.NeedsValidation(Limits, writeDepth))
+            {
+                using var check = new JsonStorageWire(new StringReader(field.Json), Limits);
+                check.reader.MaxDepth = MaxTokenDepth - writeDepth;
+                using var discard = new JsonTextWriter(TextWriter.Null);
+                check.Advance(); check.CaptureToken(discard);
+                if (check.reader.TokenType != JsonToken.None) Throw.Storage("Trailing retained JSON data.");
+            }
+            WriteProperty(field.Name); writer.WriteRawValue(field.Json);
+        }
         public void Dispose() { reader?.Close(); writer?.Close(); }
 
         sealed class LimitedReader : TextReader

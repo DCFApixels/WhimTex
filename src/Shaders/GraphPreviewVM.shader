@@ -85,6 +85,7 @@ Shader "Hidden/WhimTex/GraphPreviewVM"
             float _PixelScale;
             #include "GraphBasic.hlsl"
             #include "GraphProcedural.hlsl"
+            #include "GraphHalftone.hlsl"
             #include "GraphColor.hlsl"
             #include "GraphExtended.hlsl"
             #include "GraphSurface.hlsl"

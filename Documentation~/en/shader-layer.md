@@ -637,10 +637,17 @@ when creating a node from a dragged connection:
 | **Sampling** | Buffer. |
 | **Procedural** | Fractal. |
 | **Procedural/Scatter** | Scatter, Scatter Instance. |
-| **Procedural/Pattern** | Checkerboard, Stripes, Grid, Rings, Gradient Factor. |
+| **Procedural/Pattern** | Checkerboard, Stripes, Grid, Rings, Gradient Factor, Halftone. |
 | **Procedural/Shape** | Shape, Combine Distance. |
 | **UV** | Transform UV, Apply Transform 2D, Polar Coordinates, Repeat, Mirror, Kaleidoscope. |
 | **UV/Distortion** | Vector Displacement, Twirl, Bulge / Pinch, Wave, Ripple. |
+
+**Halftone** turns a scalar **Ink** input into a mask of round dots, square dots or
+lines. Set the grid spacing with **Cell Size** in document pixels, rotate it with
+**Angle**, and adjust the ink range and edge with **Coverage Range** and **Softness**.
+**Fixed Shape** samples Ink at each cell center to keep the shape intact across
+sharp transitions. **Invert Pattern** puts the holes at the cell centers.
+Connect **Mask** to **Lerp** to choose the paper and ink colors.
 
 Noise nodes use the shared WT library. Choose **Dimensions**: **1D** for a line,
 **2D** (default) for a plane, or **3D** for a volume. Unconnected **Position** uses the

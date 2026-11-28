@@ -43,6 +43,7 @@ namespace DCFApixels.WhimTex
                     case ShaderGraphNodeKind.Shape: case ShaderGraphNodeKind.CombineDistance:
                     case ShaderGraphNodeKind.Checkerboard: case ShaderGraphNodeKind.Stripes:
                     case ShaderGraphNodeKind.Grid: case ShaderGraphNodeKind.Rings: return Procedural(node,port);
+                    case ShaderGraphNodeKind.Halftone: return Halftone(node, port);
                     case ShaderGraphNodeKind.PixelateUV: return Map(ShaderGraphValueType.Float2,"UV","CellSize","Offset");
                     case ShaderGraphNodeKind.Blackbody: return Map(ShaderGraphValueType.Color,"Temperature");
                     case ShaderGraphNodeKind.Dither: return Map(ShaderGraphValueType.Color,"Color","UV","Levels","PixelSize");

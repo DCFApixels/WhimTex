@@ -6,6 +6,10 @@ All notable changes to WhimTex are documented in this file.
 
 ### Added
 
+- **Halftone** in Shader Graph creates an ink mask with round dots, square dots or
+  lines, adjustable coverage and soft edges. Fixed Shape evaluates Ink at each
+  rotated cell's center. The node and Halftone FX share the screen calculation.
+
 - Added an isolated experimental streaming storage module with one explicit
   ReadWriter contract for JSON and binary data, stable field/type IDs, versioned
   layouts, minimum compatible export versions and preservation of unknown fields.
@@ -1087,13 +1091,16 @@ All notable changes to WhimTex are documented in this file.
 
 - Optimized the experimental binary storage path with block transfer of numeric
   arrays and value components, and direct UTF-8 IO for strings fitting its buffer.
-  Buffered tags and short strings use faster paths; retaining unknown fields
+  Buffered tags use faster paths; retaining unknown fields
   copies payload in chunks without allocating a second serializer per field.
   Binary bytes, version contracts, JSON behavior and validation remain unchanged.
   Explicit serialization failures use shared non-inlined exception helpers.
   First-use work is reduced by separating record traversal from JSON and unknown
   data handling, using direct word transfer for small vectors and matrices, and
   avoiding redundant schema lookup tables and single-version sorting.
+  Binary IO now shares its buffer-refill and block-copy paths; longer varints
+  and all string lengths use straightforward common paths instead of duplicated
+  special cases. Redundant record bookkeeping and wrapper methods were removed.
 
 - FX document records now use stable `id`, `name`, `active` and `program` fields,
   with `{ref:id}` for shared instances. Their storage evolves through `layerVersion`;
@@ -1692,6 +1699,14 @@ All notable changes to WhimTex are documented in this file.
 - Agent APIs, JSON schemas and authoring references cover the new layer/tool settings, comments and profiling. Shared FX parameter edits validate declared values and source dependencies; render probes support TIFF/JSON and return explicit image paths and linear-channel diagnostics.
 
 ### Fixed
+
+- Experimental streaming storage validates malformed UTF-8 and decimal flags in
+  unknown binary fields, checks byte budgets before allocating known payloads,
+  and enforces type-ID/base64 string limits while writing. Retained unknown data
+  is revalidated when saved under stricter limits or moved deeper; newly written
+  JSON fields replace retained values with the same name. Invalid schemas fail
+  explicitly. Failed JSON writes no longer auto-complete partial documents or
+  continue writing closing tokens after the original exception.
 
 - Reopening embedded FX from JSON restores the saved Working program without applying pending Code edits. Independent FX copies preserve the source's authored fields, and preset refresh retains remapped parameter references in graph groups and headers.
 

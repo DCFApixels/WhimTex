@@ -313,6 +313,10 @@ const string RbfContract = " Rbf (ID 14, UI RBF Your SDF) is an experimental 2D 
                             type == typeof(ShaderGraphNode) && fieldName == "adaptiveSharpen"
                             ? D(("type", "boolean"), ("default", false),
                                 ("description", "Sharpen bottom Adaptive setting. False uses ordinary Gaussian sharpening with Quality option 0=Standard (default), 1=High. Standard half-extent max(1,ceil(abs(Radius))) doubles in High, halving spacing over the same area. True hides and ignores Quality, selects a fixed 3x3 local-contrast path with Radius/Strength and bounds the correction to local component min/max. Every component, including alpha, is processed independently. Stored on the node, not in inputs.")) :
+                            type == typeof(ShaderGraphNode) && fieldName == "halftoneFixedShape"
+                            ? D(("type", "boolean"), ("default", false), ("description", "Halftone Fixed Shape. Evaluate the connected Ink branch at its rotated cell center.")) :
+                            type == typeof(ShaderGraphNode) && fieldName == "halftoneInverted"
+                            ? D(("type", "boolean"), ("default", false), ("description", "Halftone Invert Pattern. Grow holes from the cell center while preserving nominal ink coverage.")) :
                             type == typeof(ShaderGraphNode) && fieldName == "kuwaharaHighPrecision"
                             ? D(("type", "boolean"), ("default", false),
                                 ("description", "Kuwahara High Precision. True forces direct dense-quadrant evaluation. False permits summed-area tables when max(0,floor(Radius))>5, Radius is unconnected, UV uses the standard current-pixel source (unconnected, not Value) and evaluation is outside sampled/For/Fractal/Scatter scopes. Both settings then use the same document-resolution source grid with a real radius-sized halo; prepared output interpolates between pixel centers and clamps outside the canvas. Other contexts already use direct input-branch evaluation. Stored on the node, not in inputs; In, UV and Radius are unchanged.")) :

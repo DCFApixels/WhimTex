@@ -755,6 +755,7 @@ namespace DCFApixels.WhimTex
                     string compare = new[] { "<", "<=", ">", ">=", "==", "!=" }[n.option];
                     resultValue = new Value(ShaderGraphValueType.Boolean, $"({V("A").text} {compare} {V("B").text})"); break;
                 case ShaderGraphNodeKind.TransformUV: resultValue = new Value(ShaderGraphValueType.Float2, $"GraphTransform({V("UV").text},{V("Offset").text},{V("Scale").text},{V("Rotation").text},{V("Center").text})"); break;
+                case ShaderGraphNodeKind.Halftone: resultValue = EmitHalftone(n, port); break;
                 case ShaderGraphNodeKind.Shape:
                 case ShaderGraphNodeKind.Random: case ShaderGraphNodeKind.RandomRange:
                 case ShaderGraphNodeKind.NoiseSineWave: case ShaderGraphNodeKind.SawtoothWave:
@@ -828,6 +829,11 @@ namespace DCFApixels.WhimTex
                 Number((int)n.wrap); Number((int)n.filter);
                 if (ShaderGraphNodes.HasNoisePeriod(n.kind)) Number(n.noisePeriodic ? 1 : 0);
                 if (n.kind == ShaderGraphNodeKind.Scatter) Number(n.scatterPeriodic ? 1 : 0);
+                if (n.kind == ShaderGraphNodeKind.Halftone)
+                {
+                    Number(n.halftoneFixedShape ? 1 : 0);
+                    Number(n.halftoneInverted ? 1 : 0);
+                }
                 if (n.kind == ShaderGraphNodeKind.CausticsNoise) Number(n.noiseFiltering ? 1 : 0);
                 if (ShaderGraphNodes.HasCausticsSpectrum(n.kind))
                 {

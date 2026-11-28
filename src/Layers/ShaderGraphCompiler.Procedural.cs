@@ -4,7 +4,37 @@ namespace DCFApixels.WhimTex
 {
     internal sealed partial class ShaderGraphCompiler
     {
-        bool usesProcedural;
+        bool usesProcedural, usesHalftone;
+        Value EmitHalftone(ShaderGraphNode node, string port)
+        {
+            usesHalftone = true;
+            string V(string name) => Input(node, name).text;
+            string ScreenExpression() => $"GraphHalftoneScreenPosition({V("UV")}*_CanvasSize.xy,{V("CellSize")},{V("Angle")})";
+            string Threshold(string screen) => $"GraphHalftoneThreshold({screen},{node.option})";
+            string Screen() => ProceduralShared(node, ShaderGraphValueType.Float2, ScreenExpression).text;
+            string Center() => $"(GraphHalftoneCellCenter({Screen()},{V("CellSize")},{V("Angle")})*_CanvasSize.zw)";
+            if (port == "CellUV") return new Value(ShaderGraphValueType.Float2, $"frac({Screen()})");
+            if (port == "CellCenterUV") return new Value(ShaderGraphValueType.Float2, Center());
+
+            if (!values.TryGetValue(node.id + ":$halftoneCoverage", out var coverage))
+            {
+                string ink = node.halftoneFixedShape && incoming.ContainsKey(node.id + ":Ink")
+                    ? Call(SamplingFunction(node, "Ink"), Center()) : V("Ink");
+                string range = V("CoverageRange");
+                string name = "ghc" + values.Count;
+                body.Append("float ").Append(name).Append(" = GraphHalftoneCoverage(").Append(ink).Append(',').Append(range).AppendLine(");");
+                coverage = new Value(ShaderGraphValueType.Float, name);
+                values.Add(node.id + ":$halftoneCoverage", coverage);
+            }
+            if (port == "Coverage") return coverage;
+
+            string screen = Screen(), threshold = "ght" + values.Count;
+            body.Append("float ").Append(threshold).Append(" = ").Append(Threshold(screen)).AppendLine(";");
+            string footprint = SampledWidth(node, ShaderGraphValueType.Float, () => Threshold(ScreenExpression()));
+            return new Value(ShaderGraphValueType.Float,
+                $"GraphHalftoneMask({threshold},{coverage.text},{footprint},{V("Softness")},{(node.halftoneInverted ? "true" : "false")})");
+        }
+
         Value ProceduralShared(ShaderGraphNode n, ShaderGraphValueType type, Func<string> expression)
         {
             string key = n.id + ":$procedural";
@@ -110,5 +140,6 @@ namespace DCFApixels.WhimTex
             };
         }
         static string ProceduralHelpers => ShaderGraphSharedSource.Read("Procedural");
+        static string HalftoneHelpers => ShaderGraphSharedSource.Read("Halftone");
     }
 }

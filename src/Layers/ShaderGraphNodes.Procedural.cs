@@ -19,6 +19,7 @@ namespace DCFApixels.WhimTex
             [ShaderGraphNodeKind.CausticsNoise] = new[] { "OpenSimplex2S", "Simplex" },
             [ShaderGraphNodeKind.Shape] = new[] { "Ellipse", "Rectangle", "Rounded Rectangle", "Polygon", "Star", "Capsule", "Line Segment", "Rounded Polygon", "Rounded Star" },
             [ShaderGraphNodeKind.Stripes] = new[] { "Square", "Triangle", "Sine" },
+            [ShaderGraphNodeKind.Halftone] = new[] { "Round", "Square", "Line" },
             [ShaderGraphNodeKind.GaborNoise] = new[] { "Sine", "Triangle", "Pulse" },
             [ShaderGraphNodeKind.RangeMask] = new[] { "Linear", "Smooth" },
             [ShaderGraphNodeKind.GradientFactor] = new[] { "Linear", "Radial", "Angular" },
@@ -35,7 +36,7 @@ namespace DCFApixels.WhimTex
         {
             ShaderGraphNodeKind.Supersample or ShaderGraphNodeKind.Blur or ShaderGraphNodeKind.Sharpen or ShaderGraphNodeKind.Dilate or ShaderGraphNodeKind.Erode => "Quality",
             ShaderGraphNodeKind.PaletteQuantize => "Distance", ShaderGraphNodeKind.Truchet => "Shape",
-            ShaderGraphNodeKind.Shape => "Shape",
+            ShaderGraphNodeKind.Shape or ShaderGraphNodeKind.Halftone => "Shape",
             ShaderGraphNodeKind.Exponential or ShaderGraphNodeKind.Log => "Base",
             ShaderGraphNodeKind.Reciprocal => "Method",
             ShaderGraphNodeKind.MatrixConstruction or ShaderGraphNodeKind.MatrixSplit => "Axis",
@@ -89,6 +90,8 @@ namespace DCFApixels.WhimTex
                 map[ShaderGraphNodeKind.TriangleWave] = new[] { P("In") };
             map[ShaderGraphNodeKind.Checkerboard] = new[] { UV(), P("Scale", ShaderGraphValueType.Float2, 8), P("Offset", ShaderGraphValueType.Float2) };
             map[ShaderGraphNodeKind.Stripes] = new[] { UV(), N("Frequency", 8), N("Width", .5f), N("Angle"), N("Phase") };
+            map[ShaderGraphNodeKind.Halftone] = new[] { N("Ink", .5f), UV(), N("CellSize", 8), N("Angle"),
+                P2("CoverageRange", 0, 1), N("Softness") };
             map[ShaderGraphNodeKind.Grid] = new[] { UV(), P("Scale", ShaderGraphValueType.Float2, 8), P("Width", ShaderGraphValueType.Float2, .1f), P("Offset", ShaderGraphValueType.Float2) };
             map[ShaderGraphNodeKind.Rings] = new[] { UV(), Center(), N("Frequency", 8), N("Width", .5f), N("Phase") };
             map[ShaderGraphNodeKind.GradientFactor] = new[] { UV(), Center(), P("Scale", ShaderGraphValueType.Float2, 1), N("Angle") };
@@ -103,11 +106,14 @@ namespace DCFApixels.WhimTex
             map[ShaderGraphNodeKind.Wave] = new[] { UV(), N("Strength", .03f), N("Frequency", 4), N("Direction"), N("Phase") };
             map[ShaderGraphNodeKind.Ripple] = new[] { UV(), Center(), N("Strength", .03f), N("Frequency", 8), N("Radius", .5f), N("Phase") };
         }
-        internal static bool TryProceduralOutputType(ShaderGraphNodeKind kind, out ShaderGraphValueType type)
+        internal static bool TryProceduralOutputType(ShaderGraphNodeKind kind, string port, out ShaderGraphValueType type)
         {
             type = ShaderGraphValueType.Float;
             switch (kind)
             {
+                case ShaderGraphNodeKind.Halftone:
+                    if (port is "CellUV" or "CellCenterUV") type = ShaderGraphValueType.Float2;
+                    return true;
                 case ShaderGraphNodeKind.Shape:
                 case ShaderGraphNodeKind.Random: case ShaderGraphNodeKind.RandomRange:
                 case ShaderGraphNodeKind.Checkerboard: case ShaderGraphNodeKind.Stripes: case ShaderGraphNodeKind.Grid:

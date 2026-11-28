@@ -559,10 +559,16 @@ Scatter 在 SVM 预览中回退到 HLSL。范围与类型见 [Scatter 技术说�
 | **Sampling** | Buffer. |
 | **Procedural** | Fractal. |
 | **Procedural/Scatter** | Scatter, Scatter Instance. |
-| **Procedural/Pattern** | Checkerboard、Stripes、Grid、Rings、Gradient Factor。 |
+| **Procedural/Pattern** | Checkerboard、Stripes、Grid、Rings、Gradient Factor、Halftone。 |
 | **Procedural/Shape** | Shape、Combine Distance。 |
 | **UV** | Transform UV、Apply Transform 2D、Polar Coordinates、Repeat、Mirror、Kaleidoscope。 |
 | **UV/Distortion** | Vector Displacement、Twirl、Bulge / Pinch、Wave、Ripple。 |
+
+**Halftone** 将标量 **Ink** 转换为圆点、方点或线条遮罩。**Cell Size** 以文档像素为
+单位设置网格间距，**Angle** 设置角度，**Coverage Range** 设置覆盖范围，**Softness**
+设置边缘柔和度。**Fixed Shape** 在每个网格单元的中心采样 Ink，使网点在突变处保持
+形状。**Invert Pattern** 将留白放在单元中心。将 **Mask** 接到 **Lerp** 可设置纸张
+和油墨的颜色。
 
 噪声节点使用共享的 WT 库。**Dimensions** 选择线状 **1D**、平面 **2D**（默认）或体积 **3D**。
 未连接的 **Position** 使用像素 UV；1D 使用 X，3D 使用 UV 加可单独编辑的 **Z**（默认 0）。

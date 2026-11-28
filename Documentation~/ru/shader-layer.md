@@ -655,10 +655,17 @@ Buffer перед Source повторяет готовое изображени�
 | **Sampling** | Buffer. |
 | **Procedural** | Fractal. |
 | **Procedural/Scatter** | Scatter, Scatter Instance. |
-| **Procedural/Pattern** | Checkerboard, Stripes, Grid, Rings, Gradient Factor. |
+| **Procedural/Pattern** | Checkerboard, Stripes, Grid, Rings, Gradient Factor, Halftone. |
 | **Procedural/Shape** | Shape, Combine Distance. |
 | **UV** | Transform UV, Apply Transform 2D, Polar Coordinates, Repeat, Mirror, Kaleidoscope. |
 | **UV/Distortion** | Vector Displacement, Twirl, Bulge / Pinch, Wave, Ripple. |
+
+**Halftone** превращает скалярный **Ink** в маску из круглых или квадратных точек
+либо линий. **Cell Size** задаёт шаг сетки в пикселях документа, **Angle** — угол,
+**Coverage Range** — диапазон заполнения, **Softness** — мягкость края.
+**Fixed Shape** берёт Ink в центре ячейки, чтобы точки сохраняли форму на резких
+переходах. **Invert Pattern** размещает просветы в центрах ячеек.
+Подключи **Mask** к **Lerp**, чтобы задать цвета бумаги и чернил.
 
 Ноды шума используют общую библиотеку WT. **Dimensions** выбирает **1D** для линии,
 **2D** (по умолчанию) для плоскости или **3D** для объёма. Неподключённый **Position**

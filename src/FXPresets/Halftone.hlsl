@@ -71,45 +71,7 @@
 // @endif
 // @endgroup
 
-float HalftoneCircleCoverage(float radius)
-{
-    float radiusSq = radius * radius;
-    float cornerReach = sqrt(max(radiusSq - 0.25, 0.0));
-    float cornerAngle = atan2(cornerReach, 0.5);
-    return radiusSq * (3.14159265 - 4.0 * cornerAngle) + 2.0 * cornerReach;
-}
-
-float2 HalftoneRotate(float2 pixel, float angleDegrees)
-{
-    float angle = radians(angleDegrees);
-    float sine, cosine;
-    sincos(angle, sine, cosine);
-    return float2(cosine * pixel.x - sine * pixel.y,
-                  sine * pixel.x + cosine * pixel.y);
-}
-
-float2 HalftoneCellCenter(float2 pixel, float angleDegrees)
-{
-    float size = max(_DotSize, 1.0);
-    float2 screen = HalftoneRotate(pixel, angleDegrees) / size;
-    float2 center = (floor(screen) + 0.5) * size;
-    return HalftoneRotate(center, -angleDegrees);
-}
-
-float HalftonePatternThreshold(float2 pixel, float angleDegrees)
-{
-    float2 screen = HalftoneRotate(pixel, angleDegrees) / max(_DotSize, 1.0);
-    float2 cell = frac(screen) - 0.5;
-
-    if (_DotShape < 0.5)
-        return HalftoneCircleCoverage(length(cell));
-    if (_DotShape < 1.5)
-    {
-        float squareRadius = max(abs(cell.x), abs(cell.y));
-        return 4.0 * squareRadius * squareRadius;
-    }
-    return 2.0 * abs(cell.y);
-}
+#include "Packages/com.dcfapixels.whimtex/src/Shaders/GraphHalftone.hlsl"
 
 float HalftoneScreen(float2 pixel, float angleDegrees, float inkAmount)
 {
@@ -117,9 +79,10 @@ float HalftoneScreen(float2 pixel, float angleDegrees, float inkAmount)
     if (inkAmount <= 0.0) return 0.0;
     if (inkAmount >= 1.0) return 1.0;
 
-    float threshold = HalftonePatternThreshold(pixel, angleDegrees);
+    float2 screen = GraphHalftoneScreenPosition(pixel, _DotSize, angleDegrees);
+    float threshold = GraphHalftoneThreshold(screen, _DotShape);
     float edge = max(fwidth(threshold), 1e-4);
-    return 1.0 - smoothstep(inkAmount - edge, inkAmount + edge, threshold);
+    return GraphHalftoneScreenMask(threshold, inkAmount, edge);
 }
 
 float3 SampleRegisteredPlate(float2 uv, float2 offsetPixels, float angleDegrees, float4 fallbackColor, out float2 patternPixel)
@@ -134,7 +97,8 @@ float3 SampleRegisteredPlate(float2 uv, float2 offsetPixels, float angleDegrees,
         {
             // Register the whole plate, then quantize in its rotated screen space.
             patternPixel -= offsetPixels;
-            sampleUV = HalftoneCellCenter(patternPixel, angleDegrees) * _CanvasSize.zw;
+            float2 screen = GraphHalftoneScreenPosition(patternPixel, _DotSize, angleDegrees);
+            sampleUV = GraphHalftoneCellCenter(screen, _DotSize, angleDegrees) * _CanvasSize.zw;
         }
         sampleUV = clamp(sampleUV, halfTexel, 1.0 - halfTexel);
         sampledColor = SampleInput(sampleUV).rgb;

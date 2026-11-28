@@ -28,11 +28,11 @@ namespace DCFApixels.WhimTex
                 return result;
             }
 
-            Instruction SpatialDerivative(Func<Value> expression, out ShaderGraphValueType type, int axis = 0)
+            Instruction SpatialDerivative(Func<Value> expression, out ShaderGraphValueType type, int axis = 0, bool forceSampled = false)
             {
                 extended = true;
                 var op = new Instruction { op = 44, k = axis };
-                if (depth + sampledEvaluationDepth == 0)
+                if (!forceSampled && depth + sampledEvaluationDepth == 0)
                 {
                     if (varyingIterations) Unsupported("Root derivatives after varying iteration counts");
                     rootDerivatives = true; executionFeatures |= 32;
