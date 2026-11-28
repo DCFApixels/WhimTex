@@ -5,11 +5,13 @@ namespace DCFApixels.WhimTex
 {
     internal static partial class ShaderGraphNodes
     {
+        static readonly string[] flipbookRowOrders = { "Bottom to Top", "Top to Bottom" };
         static readonly Dictionary<ShaderGraphNodeKind, string[]> extendedModes = new Dictionary<ShaderGraphNodeKind, string[]>
         {
             [ShaderGraphNodeKind.NormalLighting] = new[] { "Local", "Global" },
             [ShaderGraphNodeKind.NormalUnpack] = new[] { "Tangent", "Object" },
-            [ShaderGraphNodeKind.Flipbook] = new[] { "Bottom to Top", "Top to Bottom" },
+            [ShaderGraphNodeKind.Flipbook] = flipbookRowOrders,
+            [ShaderGraphNodeKind.SampleFlipbookBlending] = flipbookRowOrders,
             [ShaderGraphNodeKind.Dither] = new[] { "Bayer 4x4", "Bayer 2x2", "Bayer 8x8" },
             [ShaderGraphNodeKind.Exponential] = new[] { "Base E", "Base 2" },
             [ShaderGraphNodeKind.Log] = new[] { "Base E", "Base 2", "Base 10" },

@@ -575,6 +575,8 @@ namespace DCFApixels.WhimTex
                     DrawGradient(context);
                 else if (tool == CanvasTool.Zoom)
                     DrawMagnifier(painter);
+                else if (tool == CanvasTool.Measure)
+                    DrawRuler(painter);
                 else if (tool == CanvasTool.Pencil)
                     DrawPencil(painter);
                 else if (tool == CanvasTool.BlurBrush)
@@ -857,6 +859,22 @@ namespace DCFApixels.WhimTex
                 painter.BeginPath();
                 painter.MoveTo(P(14.5f, 14.5f));
                 painter.LineTo(P(21f, 21f));
+                painter.Stroke();
+            }
+
+            private void DrawRuler(Painter2D painter)
+            {
+                painter.BeginPath();
+                painter.MoveTo(P(3.5f, 16.5f)); painter.LineTo(P(16.5f, 3.5f));
+                painter.LineTo(P(20.5f, 7.5f)); painter.LineTo(P(7.5f, 20.5f));
+                painter.ClosePath();
+                painter.Stroke();
+
+                painter.lineCap = LineCap.Butt;
+                painter.BeginPath();
+                painter.MoveTo(P(7.5f, 12.5f)); painter.LineTo(P(9f, 14f));
+                painter.MoveTo(P(10.5f, 9.5f)); painter.LineTo(P(12.8f, 11.8f));
+                painter.MoveTo(P(13.5f, 6.5f)); painter.LineTo(P(15f, 8f));
                 painter.Stroke();
             }
 

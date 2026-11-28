@@ -66,18 +66,6 @@ float4 GraphUnpremultiply(float4 color)
     float divisor=color.a==0 ? 1.0 : color.a;
     return float4(color.a==0 ? float3(0,0,0) : color.rgb/divisor,color.a);
 }
-float2 GraphFlipbook(float2 uv,float columns,float rows,float frame,int rowOrder)
-{
-    // Integer dimensions in [1,4096]; the product remains exactly representable.
-    float2 grid=clamp(floor(float2(columns,rows)),1,4096);
-    float count=grid.x*grid.y;
-    frame=floor(frame); frame-=floor(frame/count)*count;
-    float row=floor(frame/grid.x), column=frame-row*grid.x;
-    if(rowOrder==1) row=grid.y-1-row;
-    // Frame 0 is bottom-left by default. Top-to-bottom changes row order only,
-    // keeping the local UV orientation. Negative frames wrap around the grid.
-    return (uv+float2(column,row))/grid;
-}
 float GraphBayerThreshold(float2 pixel,int mode)
 {
     int bits=mode==1 ? 1 : mode==2 ? 3 : 2;

@@ -90,7 +90,29 @@ namespace DCFApixels.WhimTex
             {
                 if (port != "Out") return Component(Emit(node.id,"Out"),"RGBA".IndexOf(port,StringComparison.Ordinal));
                 int slot=node.kind==ShaderGraphNodeKind.SampleInput?Image(null,true).register:Input(node,"Texture").register;
-                return Add(new Instruction {op=41,a=slot,b=Input(node,"UV").register,c=(int)node.wrap,d=(int)node.filter},ShaderGraphValueType.Color);
+                int uv = Input(node, "UV").register;
+                Value Sample(int coordinates) => Add(new Instruction
+                    { op = 41, a = slot, b = coordinates, c = (int)node.wrap, d = (int)node.filter }, ShaderGraphValueType.Color);
+                if (node.kind != ShaderGraphNodeKind.SampleFlipbookBlending) return Sample(uv);
+
+                int columns = Input(node, "Columns").register, rows = Input(node, "Rows").register;
+                int frame = Input(node, "Frame").register;
+                int Unary(ShaderGraphNodeKind kind) => Add(new Instruction
+                    { op = 11, a = frame, c = (int)kind, d = 1 }, ShaderGraphValueType.Float).register;
+                int nextFrame = Add(new Instruction
+                    { op = 10, a = Unary(ShaderGraphNodeKind.Floor), b = Number(1).register, c = (int)ShaderGraphNodeKind.Add, d = 1 },
+                    ShaderGraphValueType.Float).register;
+                Value SampleFrame(int index)
+                {
+                    int coordinates = Add(new Instruction { op = 40, o = (int)ShaderGraphNodeKind.Flipbook, i = node.option,
+                        a = uv, b = columns, c = rows, d = index }, ShaderGraphValueType.Float2).register;
+                    return Sample(coordinates);
+                }
+                var first = SampleFrame(frame);
+                var second = SampleFrame(nextFrame);
+                var fraction = new Value(Unary(ShaderGraphNodeKind.Fraction), ShaderGraphValueType.Float);
+                return Add(new Instruction { op = 12, a = first.register, b = second.register,
+                    c = Cast(fraction, ShaderGraphValueType.Float4).register, d = (int)ShaderGraphNodeKind.Lerp }, ShaderGraphValueType.Float4);
             }
         }
     }

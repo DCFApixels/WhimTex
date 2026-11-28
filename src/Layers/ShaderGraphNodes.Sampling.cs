@@ -7,6 +7,12 @@ namespace DCFApixels.WhimTex
 
     internal static partial class ShaderGraphNodes
     {
+        internal static bool HasSampleColorOutputs(ShaderGraphNodeKind kind) => kind is ShaderGraphNodeKind.SampleTexture or
+            ShaderGraphNodeKind.SampleInput or ShaderGraphNodeKind.SampleGradient or ShaderGraphNodeKind.SampleFlipbookBlending;
+
+        internal static bool UsesChannelMask(ShaderGraphNodeKind kind) =>
+            kind is ShaderGraphNodeKind.ChannelMask or ShaderGraphNodeKind.Flip or ShaderGraphNodeKind.InvertColors;
+
         internal static ShaderGraphPort InactiveHeightInput(ShaderGraphNode node) =>
             node.heightSource == ShaderGraphHeightSource.Value ? P("HeightTexture", ShaderGraphValueType.Texture) :
             N("HeightValue", IsParallax(node.kind) ? .5f : 0);
@@ -51,6 +57,10 @@ namespace DCFApixels.WhimTex
         };
         static void BuildSamplingPorts(Dictionary<ShaderGraphNodeKind, ShaderGraphPort[]> map)
         {
+            foreach (ShaderGraphNodeKind kind in Kinds)
+                if (UsesChannelMask(kind)) map[kind] = new[] { P("In") };
+            map[ShaderGraphNodeKind.SampleFlipbookBlending] = new[]
+                { P("Texture", ShaderGraphValueType.Texture), UV(), N("Columns", 4), N("Rows", 4), N("Frame") };
             foreach (var kind in new[] { ShaderGraphNodeKind.Blur, ShaderGraphNodeKind.Dilate, ShaderGraphNodeKind.Erode })
                 map[kind] = new[] { P("In"), UV(), N("Radius", 1) };
             map[ShaderGraphNodeKind.Sharpen] = new[] { P("In"), UV(), N("Radius", 1), N("Strength", 1) };

@@ -16,7 +16,7 @@ namespace DCFApixels.WhimTex
         private VisualElement contextToolSeparator;
         private Button gradientToolButton, uvIslandToolButton, temporaryToolButton;
 
-        private static bool IsBaseCanvasTool(CanvasTool tool) => tool <= CanvasTool.Shape || tool == CanvasTool.HealingBrush || tool == CanvasTool.SmudgeBrush || tool == CanvasTool.Text || tool == CanvasTool.Gradient || tool == CanvasTool.Crop || tool == CanvasTool.Comment || tool == CanvasTool.QuickSelection || IsVectorTool(tool);
+        private static bool IsBaseCanvasTool(CanvasTool tool) => tool <= CanvasTool.Shape || tool == CanvasTool.HealingBrush || tool == CanvasTool.SmudgeBrush || tool == CanvasTool.Text || tool == CanvasTool.Gradient || tool == CanvasTool.Crop || tool == CanvasTool.Comment || tool == CanvasTool.QuickSelection || tool == CanvasTool.Measure || IsVectorTool(tool);
         private static bool IsTemporaryCanvasTool(CanvasTool tool) =>
             tool == CanvasTool.FXTransform || tool == CanvasTool.FXPoint || tool == CanvasTool.FXNormal;
         private bool IsUvToolAvailable => activeDocument != null && uvEnabled;
@@ -100,7 +100,9 @@ namespace DCFApixels.WhimTex
                 bool gradientLayer = layer?.Behaviour is GradientLayerBehaviour;
                 if (!gradientLayer && canvasTool == CanvasTool.GradientHandles && !gradientHandlesSelectedManually)
                     ChangeCanvasTool(lastBaseCanvasTool);
-                else if (gradientLayer && IsGradientCanvasAvailable && !IsTemporaryCanvasTool(canvasTool) && canvasTool != CanvasTool.Gradient && canvasTool != CanvasTool.Crop && canvasTool != CanvasTool.Comment && canvasTool != CanvasTool.Lights)
+                else if (gradientLayer && IsGradientCanvasAvailable && !IsTemporaryCanvasTool(canvasTool) &&
+                    canvasTool != CanvasTool.Gradient && canvasTool != CanvasTool.Crop && canvasTool != CanvasTool.Comment &&
+                    canvasTool != CanvasTool.Lights && canvasTool != CanvasTool.Measure)
                     ChangeCanvasTool(CanvasTool.GradientHandles);
             }
             return changedContext || before != canvasTool;
@@ -240,6 +242,7 @@ namespace DCFApixels.WhimTex
                 lastBaseCanvasTool = tool;
             }
             canvasTool = tool;
+            RefreshCanvasMeasureTool();
             SaveToolPreferences();
             selectedCanvasGuide = -1;
             lineAnchorLayer = null;
@@ -260,7 +263,8 @@ namespace DCFApixels.WhimTex
                 canvasGuideManipulator?.IsDragging == true || gradientCanvasManipulator?.IsDragging == true ||
                 pointManipulator?.IsDragging == true || normalManipulator?.IsDragging == true ||
                 vectorManipulator?.IsDragging == true || shapeManipulator?.IsDragging == true || cropManipulator?.IsDragging == true || textManipulator?.IsDragging == true ||
-                gradientCreationManipulator?.IsDragging == true || areaSelectionManipulator?.HasGesture == true)
+                gradientCreationManipulator?.IsDragging == true || areaSelectionManipulator?.HasGesture == true ||
+                measureManipulator?.IsDragging == true)
                 return true;
             ReconcileCanvasToolContext();
             if (IsTemporaryCanvasTool(canvasTool))

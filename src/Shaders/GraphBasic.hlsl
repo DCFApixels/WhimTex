@@ -32,3 +32,25 @@ float GraphSphereMask(float4 coords, float4 center, float radius, float hardness
     float width = 1.0 - saturate(hardness);
     return width > 0.0 ? 1.0 - saturate((distanceToCenter - radius) / width) : step(distanceToCenter, radius);
 }
+float2 GraphFlipbook(float2 uv,float columns,float rows,float frame,int rowOrder)
+{
+    // Integer dimensions in [1,4096]; the product remains exactly representable.
+    float2 grid=clamp(floor(float2(columns,rows)),1,4096);
+    float count=grid.x*grid.y;
+    frame=floor(frame); frame-=floor(frame/count)*count;
+    float row=floor(frame/grid.x), column=frame-row*grid.x;
+    if(rowOrder==1) row=grid.y-1-row;
+    // Row order changes the frame numbering; local UV orientation is preserved.
+    return (uv+float2(column,row))/grid;
+}
+
+float4 GraphEditChannels(float4 value,int mask,int operation)
+{
+    [unroll] for(int lane=0;lane<4;lane++)
+    {
+        bool selected=(mask&(1<<lane))!=0;
+        if(operation==0) value[lane]=selected ? value[lane] : 0;
+        else if(selected) value[lane]=operation==1 ? -value[lane] : 1-value[lane];
+    }
+    return value;
+}

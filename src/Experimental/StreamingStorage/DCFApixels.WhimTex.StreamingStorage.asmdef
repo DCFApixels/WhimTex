@@ -1,0 +1,7 @@
+{
+  "name": "DCFApixels.WhimTex.StreamingStorage",
+  "rootNamespace": "DCFApixels.WhimTex.Storage",
+  "references": [],
+  "autoReferenced": false,
+  "allowUnsafeCode": false
+}

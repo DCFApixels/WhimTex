@@ -274,8 +274,15 @@ namespace DCFApixels.WhimTex
                 };
                 var outputTypes = ShaderNodeOutputTypes(node);
                 if (outputTypes.Count > 0) entry["outputTypes"] = outputTypes;
-                if (kind is ShaderGraphNodeKind.SampleTexture or ShaderGraphNodeKind.SampleInput or ShaderGraphNodeKind.SampleGradient)
+                if (ShaderGraphNodes.HasSampleColorOutputs(kind))
                     entry["outputLabels"] = new JObject { ["Out"] = "RGBA" };
+                if (ShaderGraphNodes.UsesChannelMask(kind))
+                {
+                    entry["dynamicOutputs"] = true;
+                    entry["outputTypeFromInput"] = "In";
+                    entry["channelMask"] = new JObject { ["field"] = "option", ["default"] = node.option,
+                        ["values"] = new JObject { ["R"] = 1, ["G"] = 2, ["B"] = 4, ["A"] = 8 } };
+                }
                 var modeNames = ShaderGraphNodes.ModeNames(kind);
                 if (modeNames != null)
                 {
@@ -461,7 +468,7 @@ namespace DCFApixels.WhimTex
                 else if (node.kind == ShaderGraphNodeKind.ForBegin && port == "Index") result[port] = "Float";
                 else if (node.kind is ShaderGraphNodeKind.Caustics or ShaderGraphNodeKind.CausticsNoise)
                     result[port] = (port == "Color" ? ShaderGraphValueType.Float4 : ShaderGraphValueType.Float).ToString();
-                else if (node.kind is ShaderGraphNodeKind.SampleTexture or ShaderGraphNodeKind.SampleInput or ShaderGraphNodeKind.SampleGradient)
+                else if (ShaderGraphNodes.HasSampleColorOutputs(node.kind))
                     result[port] = (port == "Out" ? ShaderGraphValueType.Float4 : ShaderGraphValueType.Float).ToString();
                 else if (node.kind == ShaderGraphNodeKind.CanvasPosition || node.kind == ShaderGraphNodeKind.CanvasData)
                     result[port] = (port == "PixelScale" ? ShaderGraphValueType.Float : ShaderGraphValueType.Float2).ToString();
@@ -655,7 +662,8 @@ namespace DCFApixels.WhimTex
                     ["activeWhen"] = new JObject { ["bufferResolution"] = "Custom" }
                 };
             }
-            if (node.kind is ShaderGraphNodeKind.SampleInput or ShaderGraphNodeKind.SampleTexture or ShaderGraphNodeKind.Buffer)
+            if (node.kind is ShaderGraphNodeKind.SampleInput or ShaderGraphNodeKind.SampleTexture or
+                ShaderGraphNodeKind.SampleFlipbookBlending or ShaderGraphNodeKind.Buffer)
             {
                 settings["wrap"] = ShaderNodeEnumSetting(node.wrap);
                 settings["filter"] = ShaderNodeEnumSetting(node.filter);
@@ -840,6 +848,10 @@ namespace DCFApixels.WhimTex
             ShaderGraphNodeKind.Premultiply => "Color Out.rgb = Color.rgb*Color.a; alpha is unchanged. No implicit clamp. Output.RGBA expects straight color, so unpremultiply before Output when necessary.",
             ShaderGraphNodeKind.Unpremultiply => "Color Out.rgb = Color.rgb/Color.a for every nonzero alpha, including small or negative alpha. Exactly zero alpha returns zero RGB. Alpha is unchanged; no epsilon cutoff or implicit clamp.",
             ShaderGraphNodeKind.Flipbook => "Float2 atlas UV from UV, Columns=4, Rows=4 and Frame=0. Dimensions floor/clamp to 1..4096; floored Frame wraps, including negative values. option 0 is Bottom to Top (frame 0 bottom-left), 1 Top to Bottom. Local UV orientation is unchanged; no implicit clamp or sampling.",
+            ShaderGraphNodeKind.SampleFlipbookBlending => "Sample a Texture2D atlas at floor(Frame) and the next frame, then blend all RGBA components by frac(Frame). UV defaults to current-pixel UV, Columns=4, Rows=4, Frame=0. Grid sizing, negative frames, looping and row order match Flipbook. Wrap and Filter match Sample Texture. Out is Float4 labelled RGBA, with R/G/B/A outputs from the same blend.",
+            ShaderGraphNodeKind.ChannelMask => "Keep the selected numeric components and zero the rest. Out has the same width as In, including Float4 color. option is a bit mask R=1, G=2, B=4, A=8 (default 15). Bits outside the current input width are ignored.",
+            ShaderGraphNodeKind.Flip => "Negate selected numeric components and preserve the others. Out has the same width as In. option is a bit mask R=1, G=2, B=4, A=8 (default 0).",
+            ShaderGraphNodeKind.InvertColors => "Apply 1-In to selected numeric components and preserve the others. Out has the same width as In. option is a bit mask R=1, G=2, B=4, A=8 (default 7, RGB). No clamp; signed and HDR values remain valid.",
             ShaderGraphNodeKind.Dither => "Color Out quantizes RGB with an ordered Bayer pattern; alpha is unchanged and signed/HDR RGB is not clipped. Levels=8 rounds to at least 2; PixelSize=1 uses abs with minimum 1 document pixel. UV defaults to current-pixel UV. option 0/1/2 selects Bayer 4x4/2x2/8x8. Pattern size follows document dimensions, independently of preview size.",
             ShaderGraphNodeKind.InverseLerp => "Component-wise (T-A)/(B-A), without clamping to 0..1. Defaults A=0, B=1, T=0. Out uses the widest numeric input width; Color participates as Float4. Equal bounds are undefined.",
             ShaderGraphNodeKind.DDX => "Signed horizontal derivative of In over one render pixel. Out follows the numeric width; Color is treated as Float4.",

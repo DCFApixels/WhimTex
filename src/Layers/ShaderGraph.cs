@@ -217,6 +217,7 @@ namespace DCFApixels.WhimTex
         SoftSign = 221, InverseSoftSign = 222, ConvertAngle = 223, ErosionNoise = 224,
         EulerToQuaternion = 225, QuaternionToEuler = 226, RotateByQuaternion = 227,
         QuaternionMultiply = 228, QuaternionInverse = 229, QuaternionSlerp = 230,
+        ChannelMask = 231, Flip = 232, InvertColors = 233, SampleFlipbookBlending = 234,
     }
 
     [Serializable]
@@ -511,7 +512,7 @@ namespace DCFApixels.WhimTex
             ShaderGraphNodeKind.Split => componentOutputs,
             ShaderGraphNodeKind.MatrixConstruction => matrixOutputs,
             ShaderGraphNodeKind.MatrixSplit => matrixSplitOutputs,
-            ShaderGraphNodeKind.SampleTexture or ShaderGraphNodeKind.SampleInput or ShaderGraphNodeKind.SampleGradient => sampleColorOutputs,
+            _ when HasSampleColorOutputs(node.kind) => sampleColorOutputs,
             ShaderGraphNodeKind.CanvasPosition => canvasPositionOutputs,
             ShaderGraphNodeKind.CanvasData => canvasDataOutputs,
             ShaderGraphNodeKind.TextureSize => textureSizeOutputs,
@@ -540,8 +541,10 @@ namespace DCFApixels.WhimTex
         {
             ShaderGraphNodeKind.Parameter or ShaderGraphNodeKind.Value or ShaderGraphNodeKind.Constant or ShaderGraphNodeKind.UV or ShaderGraphNodeKind.CanvasData or
             ShaderGraphNodeKind.CanvasPosition or ShaderGraphNodeKind.InstanceIndex or ShaderGraphNodeKind.Time => "Input",
-            ShaderGraphNodeKind.TextureSize or ShaderGraphNodeKind.SampleTexture or ShaderGraphNodeKind.SampleInput or ShaderGraphNodeKind.SampleGradient or ShaderGraphNodeKind.SampleCurve or ShaderGraphNodeKind.Buffer => "Sampling",
-            ShaderGraphNodeKind.Split or ShaderGraphNodeKind.Combine or ShaderGraphNodeKind.Swizzle => "Channel",
+            ShaderGraphNodeKind.TextureSize or ShaderGraphNodeKind.SampleTexture or ShaderGraphNodeKind.SampleInput or ShaderGraphNodeKind.SampleGradient or
+                ShaderGraphNodeKind.SampleCurve or ShaderGraphNodeKind.SampleFlipbookBlending or ShaderGraphNodeKind.Buffer => "Sampling",
+            ShaderGraphNodeKind.Split or ShaderGraphNodeKind.Combine or ShaderGraphNodeKind.Swizzle or
+                ShaderGraphNodeKind.ChannelMask or ShaderGraphNodeKind.Flip => "Channel",
             ShaderGraphNodeKind.Distance or ShaderGraphNodeKind.DotProduct => "Math/Vector",
             ShaderGraphNodeKind.Absolute or ShaderGraphNodeKind.Length or ShaderGraphNodeKind.Negate or
             ShaderGraphNodeKind.Normalize or ShaderGraphNodeKind.Posterize => "Math/Advanced",
@@ -568,7 +571,8 @@ namespace DCFApixels.WhimTex
             ShaderGraphNodeKind.ApplyTransform2D or ShaderGraphNodeKind.TransformUV or ShaderGraphNodeKind.PixelateUV or ShaderGraphNodeKind.PolarCoordinates or ShaderGraphNodeKind.Repeat or ShaderGraphNodeKind.Mirror or ShaderGraphNodeKind.Kaleidoscope => "UV",
             ShaderGraphNodeKind.VectorDisplacement or ShaderGraphNodeKind.Twirl or ShaderGraphNodeKind.BulgePinch or ShaderGraphNodeKind.Wave or ShaderGraphNodeKind.Ripple => "UV/Distortion",
             ShaderGraphNodeKind.Hue or ShaderGraphNodeKind.Saturation or ShaderGraphNodeKind.Exposure or ShaderGraphNodeKind.Lightness or
-            ShaderGraphNodeKind.Levels or ShaderGraphNodeKind.ColorBalance or ShaderGraphNodeKind.ChannelMixer or ShaderGraphNodeKind.WhiteBalance => "Color/Adjustments",
+            ShaderGraphNodeKind.Levels or ShaderGraphNodeKind.ColorBalance or ShaderGraphNodeKind.ChannelMixer or
+                ShaderGraphNodeKind.WhiteBalance or ShaderGraphNodeKind.InvertColors => "Color/Adjustments",
             ShaderGraphNodeKind.ConvertColor or ShaderGraphNodeKind.Luminance => "Color/Conversion",
             ShaderGraphNodeKind.GradientMap or ShaderGraphNodeKind.ColorCurves => "Color/Mapping",
             ShaderGraphNodeKind.ColorMask or ShaderGraphNodeKind.HueRange => "Color/Selection",
@@ -605,6 +609,8 @@ namespace DCFApixels.WhimTex
             if (option && node.kind is ShaderGraphNodeKind.CausticsNoise or ShaderGraphNodeKind.Refract or
                 ShaderGraphNodeKind.ColorMask or ShaderGraphNodeKind.ReplaceColor or ShaderGraphNodeKind.PaletteQuantize or
                 ShaderGraphNodeKind.EulerToQuaternion or ShaderGraphNodeKind.QuaternionToEuler) node.option = 1;
+            if (option && node.kind == ShaderGraphNodeKind.ChannelMask) node.option = 15;
+            if (option && node.kind == ShaderGraphNodeKind.InvertColors) node.option = 7;
             if (node.kind == ShaderGraphNodeKind.Fractal)
             {
                 if (fractal) node.fractal = ShaderGraphFractal.FBm;

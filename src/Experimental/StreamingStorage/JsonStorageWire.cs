@@ -1,0 +1,298 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using Newtonsoft.Json;
+
+namespace DCFApixels.WhimTex.Storage
+{
+    internal sealed class JsonStorageWire : StorageWire, IDisposable
+    {
+        readonly JsonTextReader reader;
+        readonly JsonTextWriter writer;
+        internal override StorageFormat Format => StorageFormat.Json;
+        internal JsonStorageWire(TextReader input, StorageLimits limits) : base(limits)
+        {
+            Stage = RWStage.Read;
+            reader = new JsonTextReader(new LimitedReader(input, limits.MaxBytes))
+            { CloseInput = false, DateParseHandling = DateParseHandling.None, MaxDepth = limits.MaxDepth * 4 + 8 };
+        }
+        internal JsonStorageWire(TextWriter output, StorageLimits limits, bool indent) : base(limits)
+        {
+            Stage = RWStage.Write;
+            writer = new JsonTextWriter(new LimitedWriter(output, limits.MaxBytes))
+            { CloseOutput = false, Formatting = indent ? Formatting.Indented : Formatting.None, Culture = CultureInfo.InvariantCulture };
+        }
+        void Advance()
+        {
+            if (!reader.Read()) return;
+            if (reader.TokenType == JsonToken.Comment || reader.TokenType == JsonToken.Undefined || reader.TokenType == JsonToken.StartConstructor)
+                throw new StorageException("Unsupported JSON token.");
+            if (reader.Value is string text && System.Text.Encoding.UTF8.GetByteCount(text) > Limits.MaxStringBytes)
+                throw new StorageException("JSON string limit exceeded.");
+        }
+        void Expect(JsonToken token)
+        { if (reader.TokenType != token) throw new StorageException("Expected JSON " + token + ", got " + reader.TokenType); }
+        void Property(string name)
+        { Expect(JsonToken.PropertyName); if ((string)reader.Value != name) throw new StorageException("Expected " + name); Advance(); }
+        int Integer()
+        { Expect(JsonToken.Integer); int value = checked(Convert.ToInt32(reader.Value, CultureInfo.InvariantCulture)); Advance(); return value; }
+        internal override void BeginFile()
+        {
+            if (Stage == RWStage.Write)
+            { writer.WriteStartObject(); writer.WritePropertyName("$storage"); writer.WriteValue(1); writer.WritePropertyName("$root"); }
+            else
+            {
+                Advance(); Expect(JsonToken.StartObject); Advance(); Property("$storage");
+                if (Integer() != 1) throw new StorageException("Unknown JSON storage encoding.");
+                Property("$root");
+            }
+        }
+        internal override void EndFile()
+        {
+            if (Stage == RWStage.Write) { writer.WriteEndObject(); writer.Flush(); }
+            else { Expect(JsonToken.EndObject); Advance(); if (reader.TokenType != JsonToken.None) throw new StorageException("Trailing JSON data."); }
+        }
+        internal override RecordHeader ReadHeader(RecordSchema expected = null)
+        {
+            Expect(JsonToken.StartObject); Advance();
+            var result = new RecordHeader(); bool type = false, version = false, minimum = false;
+            while (true)
+            {
+                Expect(JsonToken.PropertyName); string key = (string)reader.Value; Advance();
+                if (key == "$fields")
+                {
+                    if (!version || !minimum) throw new StorageException("Record metadata must precede $fields.");
+                    if (result.Version < 1 || result.MinimumReader < 1 || result.MinimumReader > result.Version)
+                        throw new StorageException("Invalid record version.");
+                    Expect(JsonToken.StartObject); Advance(); return result;
+                }
+                if (key == "$type" && !type)
+                { Expect(JsonToken.String); result.TypeId = (string)reader.Value; type = true; Advance(); }
+                else if (key == "$minimumReaderVersion" && !minimum) { result.MinimumReader = Integer(); minimum = true; }
+                else if (key.Length > 0 && key[0] != '$' && !version) { result.VersionKey = key; result.Version = Integer(); version = true; }
+                else throw new StorageException("Duplicate or unsupported record metadata: " + key);
+            }
+        }
+        internal override void WriteHeader(RecordSchema schema, int version, int minimum, bool type)
+        {
+            writer.WriteStartObject();
+            if (type) { writer.WritePropertyName("$type"); writer.WriteValue(schema.TypeId); }
+            writer.WritePropertyName(schema.VersionKey); writer.WriteValue(version);
+            writer.WritePropertyName("$minimumReaderVersion"); writer.WriteValue(minimum);
+            writer.WritePropertyName("$fields"); writer.WriteStartObject();
+        }
+        WireKind CurrentKind()
+        {
+            switch (reader.TokenType)
+            {
+                case JsonToken.Null: return WireKind.Null;
+                case JsonToken.Boolean: return WireKind.Bool;
+                case JsonToken.Integer: return WireKind.Int64;
+                case JsonToken.Float: return WireKind.Float64;
+                case JsonToken.String: return WireKind.String;
+                case JsonToken.StartArray: return WireKind.Float4;
+                case JsonToken.StartObject: return WireKind.Record;
+                default: throw new StorageException("Invalid JSON field value.");
+            }
+        }
+        internal override bool NextField(out int id, out string name, out WireKind kind)
+        {
+            id = -1; name = null; kind = 0;
+            if (reader.TokenType == JsonToken.EndObject)
+            { Advance(); Expect(JsonToken.EndObject); Advance(); return false; }
+            Expect(JsonToken.PropertyName); name = (string)reader.Value; Advance(); kind = CurrentKind(); return true;
+        }
+        internal override void WriteField(int id, string name, WireKind kind)
+        {
+            writer.WritePropertyName(name ?? throw new StorageException("No JSON key for field " + id));
+            if (kind == WireKind.Null) writer.WriteNull();
+        }
+        internal override void EndRecord() { writer.WriteEndObject(); writer.WriteEndObject(); }
+        internal override bool Matches(WireKind actual, WireKind expected)
+        {
+            if (actual == expected) return true;
+            if (expected >= WireKind.Int32 && expected <= WireKind.Float64)
+                return actual == WireKind.Int64 || actual == WireKind.Float64 || actual == WireKind.String && expected >= WireKind.Float32;
+            if (expected == WireKind.Bytes) return actual == WireKind.String;
+            if (expected >= WireKind.Float2 && expected <= WireKind.Decimal) return actual == WireKind.Float4;
+            return (expected == WireKind.Sequence || expected == WireKind.Float32Array || expected == WireKind.Int32Array) && actual == WireKind.Record;
+        }
+        internal override void ReadNull() { Expect(JsonToken.Null); Advance(); }
+        internal override void Scalar(ref bool value)
+        { if (Stage == RWStage.Write) writer.WriteValue(value); else { Expect(JsonToken.Boolean); value = (bool)reader.Value; Advance(); } }
+        internal override void Scalar(ref int value)
+        { if (Stage == RWStage.Write) writer.WriteValue(value); else { value = Integer(); } }
+        internal override void Scalar(ref uint value)
+        { if (Stage == RWStage.Write) writer.WriteValue(value); else { Expect(JsonToken.Integer); value = uint.Parse(reader.Value.ToString(), CultureInfo.InvariantCulture); Advance(); } }
+        internal override void Scalar(ref long value)
+        { if (Stage == RWStage.Write) writer.WriteValue(value); else { Expect(JsonToken.Integer); value = long.Parse(reader.Value.ToString(), CultureInfo.InvariantCulture); Advance(); } }
+        internal override void Scalar(ref ulong value)
+        { if (Stage == RWStage.Write) writer.WriteValue(value); else { Expect(JsonToken.Integer); value = ulong.Parse(reader.Value.ToString(), CultureInfo.InvariantCulture); Advance(); } }
+        double Number()
+        {
+            if (reader.TokenType != JsonToken.Float && reader.TokenType != JsonToken.Integer)
+                throw new StorageException("Expected a number.");
+            double value = Convert.ToDouble(reader.Value, CultureInfo.InvariantCulture); Advance(); return value;
+        }
+        internal override void Scalar(ref float value)
+        {
+            if (Stage == RWStage.Write)
+            {
+                if (float.IsNaN(value) || float.IsInfinity(value) || value == 0 && BitConverter.SingleToInt32Bits(value) < 0)
+                    writer.WriteValue("f32:" + unchecked((uint)BitConverter.SingleToInt32Bits(value)).ToString("X8"));
+                else writer.WriteValue(value);
+            }
+            else if (reader.TokenType == JsonToken.String)
+            {
+                string text = (string)reader.Value;
+                if (!text.StartsWith("f32:", StringComparison.Ordinal) || text.Length != 12) throw new StorageException("Invalid float bits.");
+                value = BitConverter.Int32BitsToSingle(unchecked((int)uint.Parse(text.Substring(4), NumberStyles.HexNumber))); Advance();
+            }
+            else
+            {
+                double number = Number(); value = (float)number;
+                if (float.IsInfinity(value) || float.IsNaN(value)) throw new StorageException("Float overflow; use bit notation.");
+            }
+        }
+        internal override void Scalar(ref double value)
+        {
+            if (Stage == RWStage.Write)
+            {
+                if (double.IsNaN(value) || double.IsInfinity(value) || value == 0 && BitConverter.DoubleToInt64Bits(value) < 0)
+                    writer.WriteValue("f64:" + unchecked((ulong)BitConverter.DoubleToInt64Bits(value)).ToString("X16"));
+                else writer.WriteValue(value);
+            }
+            else if (reader.TokenType == JsonToken.String)
+            {
+                string text = (string)reader.Value;
+                if (!text.StartsWith("f64:", StringComparison.Ordinal) || text.Length != 20) throw new StorageException("Invalid double bits.");
+                value = BitConverter.Int64BitsToDouble(unchecked((long)ulong.Parse(text.Substring(4), NumberStyles.HexNumber))); Advance();
+            }
+            else { value = Number(); if (double.IsInfinity(value) || double.IsNaN(value)) throw new StorageException("Double overflow."); }
+        }
+        internal override void Text(ref string value)
+        {
+            if (Stage == RWStage.Write) { Count(System.Text.Encoding.UTF8.GetByteCount(value), Limits.MaxStringBytes); writer.WriteValue(value); }
+            else { Expect(JsonToken.String); value = (string)reader.Value; Advance(); }
+        }
+        internal override void Bytes(ref byte[] value)
+        {
+            if (Stage == RWStage.Write) { Count(value.Length, Limits.MaxBlobBytes); writer.WriteValue(value); }
+            else
+            {
+                Expect(JsonToken.String); string text = (string)reader.Value;
+                if ((long)text.Length > ((long)Limits.MaxBlobBytes + 2) / 3 * 4) throw new StorageException("Blob limit.");
+                value = Convert.FromBase64String(text); Count(value.Length, Limits.MaxBlobBytes); Advance();
+            }
+        }
+        internal override void FloatValues(ref float[] value)
+        {
+            int count = BeginSequence(Stage == RWStage.Read ? 0 : value.Length);
+            if (Stage == RWStage.Read) value = new float[count];
+            for (int i = 0; i < count; i++) Scalar(ref value[i]);
+            EndSequence();
+        }
+        internal override void IntValues(ref int[] value)
+        {
+            int count = BeginSequence(Stage == RWStage.Read ? 0 : value.Length);
+            if (Stage == RWStage.Read) value = new int[count];
+            for (int i = 0; i < count; i++) Scalar(ref value[i]);
+            EndSequence();
+        }
+        internal override void BeginComponents(int count)
+        { if (Stage == RWStage.Write) writer.WriteStartArray(); else { Expect(JsonToken.StartArray); Advance(); } }
+        internal override void EndComponents()
+        { if (Stage == RWStage.Write) writer.WriteEndArray(); else { Expect(JsonToken.EndArray); Advance(); } }
+        internal override int BeginSequence(int count)
+        {
+            if (Stage == RWStage.Write)
+            {
+                Count(count, Limits.MaxItems); writer.WriteStartObject(); writer.WritePropertyName("$count"); writer.WriteValue(count);
+                writer.WritePropertyName("$items"); writer.WriteStartArray(); return count;
+            }
+            Expect(JsonToken.StartObject); Advance(); Property("$count"); count = Integer(); Count(count, Limits.MaxItems);
+            Property("$items"); Expect(JsonToken.StartArray); Advance(); return count;
+        }
+        internal override WireKind BeginItem(WireKind kind)
+        { if (Stage == RWStage.Read) return CurrentKind(); if (kind == WireKind.Null) writer.WriteNull(); return kind; }
+        internal override void EndSequence()
+        {
+            if (Stage == RWStage.Write) { writer.WriteEndArray(); writer.WriteEndObject(); }
+            else { Expect(JsonToken.EndArray); Advance(); Expect(JsonToken.EndObject); Advance(); }
+        }
+        void CaptureToken(JsonWriter target)
+        {
+            if (reader.TokenType == JsonToken.StartObject)
+            {
+                target.WriteStartObject(); Advance(); var names = new HashSet<string>(StringComparer.Ordinal);
+                while (reader.TokenType != JsonToken.EndObject)
+                {
+                    Expect(JsonToken.PropertyName); string key = (string)reader.Value;
+                    if (names.Count >= Limits.MaxFields || !names.Add(key)) throw new StorageException("Duplicate JSON key or field limit.");
+                    target.WritePropertyName(key); Advance(); CaptureToken(target);
+                }
+                target.WriteEndObject(); Advance(); return;
+            }
+            if (reader.TokenType == JsonToken.StartArray)
+            {
+                target.WriteStartArray(); Advance(); int count = 0;
+                while (reader.TokenType != JsonToken.EndArray)
+                {
+                    if (++count > Limits.MaxItems) throw new StorageException("JSON array limit.");
+                    CaptureToken(target);
+                }
+                target.WriteEndArray(); Advance(); return;
+            }
+            CurrentKind(); // Reject end tokens, constructors, undefined and premature EOF.
+            target.WriteToken(reader, false); Advance();
+        }
+        internal override UnknownField Capture(int id, string name, WireKind kind, int depth, RecordHeader? header = null)
+        {
+            string json;
+            using (var text = new StringWriter(CultureInfo.InvariantCulture))
+            using (var target = new JsonTextWriter(new LimitedWriter(text, Limits.MaxUnknownBytes)) { CloseOutput = false })
+            {
+                if (header.HasValue)
+                {
+                    var h = header.Value;
+                    target.WriteStartObject(); target.WritePropertyName("$type"); target.WriteValue(h.TypeId);
+                    target.WritePropertyName(h.VersionKey); target.WriteValue(h.Version);
+                    target.WritePropertyName("$minimumReaderVersion"); target.WriteValue(h.MinimumReader);
+                    target.WritePropertyName("$fields"); target.WriteStartObject();
+                    var names = new HashSet<string>(StringComparer.Ordinal);
+                    while (reader.TokenType == JsonToken.PropertyName)
+                    {
+                        string key = (string)reader.Value; Advance();
+                        if (names.Count >= Limits.MaxFields || !names.Add(key)) throw new StorageException("Duplicate field or field limit.");
+                        target.WritePropertyName(key); CaptureToken(target);
+                    }
+                    Expect(JsonToken.EndObject); Advance(); Expect(JsonToken.EndObject); Advance();
+                    target.WriteEndObject(); target.WriteEndObject();
+                }
+                else CaptureToken(target);
+                target.Flush(); json = text.ToString();
+            }
+            Count(System.Text.Encoding.UTF8.GetByteCount(json), Limits.MaxUnknownBytes);
+            return new UnknownField { Id = id, Name = name, Json = json, Format = Format, Opaque = header.HasValue };
+        }
+        internal override void Replay(UnknownField field) { writer.WritePropertyName(field.Name); writer.WriteRawValue(field.Json); }
+        public void Dispose() { reader?.Close(); writer?.Close(); }
+
+        sealed class LimitedReader : TextReader
+        {
+            readonly TextReader inner; readonly long limit; long total;
+            internal LimitedReader(TextReader inner, long limit) { this.inner = inner; this.limit = limit; }
+            public override int Read(char[] buffer, int index, int count)
+            { int n = inner.Read(buffer, index, count); total += n; if (total > limit) throw new StorageException("JSON character limit."); return n; }
+        }
+        sealed class LimitedWriter : TextWriter
+        {
+            readonly TextWriter inner; readonly long limit; long total;
+            internal LimitedWriter(TextWriter inner, long limit) { this.inner = inner; this.limit = limit; }
+            public override System.Text.Encoding Encoding => inner.Encoding;
+            public override void Write(char value) { if (++total > limit) throw new StorageException("JSON character limit."); inner.Write(value); }
+            public override void Flush() => inner.Flush();
+        }
+    }
+}

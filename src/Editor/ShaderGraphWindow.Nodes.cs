@@ -310,6 +310,14 @@ namespace DCFApixels.WhimTex
                         value => Change(n => n.paletteKeys = value == 1));
                 if (node.kind == ShaderGraphNodeKind.Value) BuildValueEditor(node);
                 if (node.kind == ShaderGraphNodeKind.Switch) BuildSwitchEditor(node);
+                if (ShaderGraphNodes.UsesChannelMask(node.kind))
+                {
+                    var channels = new MaskField("Channels", new List<string> { "R", "G", "B", "A" }, node.option)
+                        { name = "graph-channel-mask" };
+                    channels.RegisterValueChangedCallback(e => Change(n => n.option = e.newValue & 15, rebuild: false));
+                    refresh.Add(() => channels.SetValueWithoutNotify(Data.option));
+                    AddOption(channels);
+                }
                 if (node.kind == ShaderGraphNodeKind.CustomFunction && node.function?.ports != null)
                     foreach (var port in node.function.ports)
                         if (port.option) BuildInputToggle(port.name, port.label ?? port.name, true);
@@ -429,6 +437,7 @@ namespace DCFApixels.WhimTex
                     case ShaderGraphNodeKind.HeightToNormal:
                     case ShaderGraphNodeKind.HeightToDistortion:
                     case ShaderGraphNodeKind.SampleTexture:
+                    case ShaderGraphNodeKind.SampleFlipbookBlending:
                     case ShaderGraphNodeKind.SampleInput:
                     case ShaderGraphNodeKind.Buffer:
                     case ShaderGraphNodeKind.Caustics:

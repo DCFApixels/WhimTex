@@ -42,6 +42,7 @@ namespace DCFApixels.WhimTex
             ShaderGraphNodeKind.Transform => "Direction",
             ShaderGraphNodeKind.CausticsNoise => "Algorithm",
             ShaderGraphNodeKind.RangeMask => "Falloff",
+            ShaderGraphNodeKind.SampleFlipbookBlending => "Row Order",
             ShaderGraphNodeKind.RotateAboutAxis or ShaderGraphNodeKind.EulerToQuaternion or
                 ShaderGraphNodeKind.QuaternionToEuler => "Unit", ShaderGraphNodeKind.BilateralBlur => "Guide",
             ShaderGraphNodeKind.Stripes or ShaderGraphNodeKind.GaborNoise => "Profile", ShaderGraphNodeKind.CombineDistance => "Operation",

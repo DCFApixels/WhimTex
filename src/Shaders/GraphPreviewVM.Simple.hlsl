@@ -55,6 +55,7 @@ float4 VMPointOperation(Instruction t, float4 a,float4 b,float4 c,float4 d,float
             [unroll] for(int lane=0;lane<4;lane++) if(t.value[lane]>=0) result[lane]=a[(int)t.value[lane]];
             return result;
         }
+        case 231: case 232: case 233: return GraphEditChannels(a,t.i,t.o-231);
         case 93: return float4(cross(a.xyz,b.xyz),0);
         case 94: return reflect(ActiveLanes(a,t.m),ActiveLanes(b,t.m));
         case 95: return GraphRefract(a.xyz,b.xyz,c.x,d.x,t.i);

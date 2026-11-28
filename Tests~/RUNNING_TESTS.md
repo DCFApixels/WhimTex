@@ -1,5 +1,24 @@
 # Running WhimTex tests
 
+## Experimental streaming storage
+
+On 2026-11-28 the isolated module compiled successfully in Test6.6 (6000.7.0a6).
+All five `streaming-storage` groups passed, including binary root aliases and
+same-length mismatched type IDs, with 826 assertions. The final expanded benchmark
+passed 65545 assertions, including packed/generic array parity, zero-allocation
+numeric reads/writes and exactly one destination-array allocation per packed read.
+See [method, results and limits](Cases/Documents/StreamingStorageMeasurements.md).
+
+Run `streaming-storage-benchmark` before any serialization calls following a
+domain reload to measure first use. Use `--allow-effects temp-files`; it writes
+only under `Temp/WhimTex/StreamingStorage`. Repeated runs characterize warm calls,
+not another cold domain. Production document serialization remains unchanged.
+
+The initial Safe Mode was caused by a missing generic-collection import in the
+new module, now fixed. The initial managed-thread allocation counter returned
+zero even for deliberate allocations; those allocation results were rejected.
+The final benchmark calibrates public Unity allocation recorders before measuring.
+
 ## FX identity and explicit shader storage
 
 On 2026-11-21, all eight `fx-identity-v1` groups passed in Test6.6

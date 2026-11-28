@@ -2,6 +2,13 @@
   "version": 2,
   "scope": "Structured product scenarios and runner contracts. All required sources and frozen reference inputs are in the package; no Legacy archive or Git object dependency.",
   "profiles": {
+    "streaming-storage": [
+      "streaming-storage-roundtrip",
+      "streaming-storage-compatibility",
+      "streaming-storage-migrations",
+      "streaming-storage-malformed",
+      "streaming-storage-layouts"
+    ],
     "fx-identity-v1": [
       "fx-identity-json",
       "fx-identity-validation",
@@ -3989,6 +3996,200 @@
   },
   "scenarios": [
     {
+      "id": "streaming-storage-roundtrip",
+      "file": "Tests~/Cases/Documents/StreamingStorageTests.cs",
+      "runner": "run_script",
+      "entry": "StreamingStorageTests.RunRoundTrip",
+      "args": [],
+      "timeoutMs": 60000,
+      "category": "regression",
+      "groups": [
+        "documents",
+        "streaming-storage"
+      ],
+      "supportFiles": [
+        "Tests~/Framework/TestApi.cs"
+      ],
+      "reviewFiles": [
+        "src/Experimental/StreamingStorage/StorageContract.cs",
+        "src/Experimental/StreamingStorage/StorageWire.cs",
+        "src/Experimental/StreamingStorage/BinaryStorageWire.cs",
+        "src/Experimental/StreamingStorage/JsonStorageWire.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Values.cs",
+        "src/Experimental/StreamingStorage/StorageSerializer.cs"
+      ],
+      "effects": [],
+      "result": {
+        "kind": "structured"
+      },
+      "prerequisites": "Idle Test6.6 Editor with the isolated DCFApixels.WhimTex.StreamingStorage assembly compiled and loaded.",
+      "setup": "Private records and registries, in-memory non-seekable streams. No document serializers are replaced.",
+      "teardown": "Only owned managed data and streams. Benchmark writes Temp/WhimTex/StreamingStorage/benchmark.txt. No user document, Undo state or assets changed."
+    },
+    {
+      "id": "streaming-storage-compatibility",
+      "file": "Tests~/Cases/Documents/StreamingStorageTests.cs",
+      "runner": "run_script",
+      "entry": "StreamingStorageTests.RunCompatibility",
+      "args": [],
+      "timeoutMs": 60000,
+      "category": "regression",
+      "groups": [
+        "documents",
+        "streaming-storage"
+      ],
+      "supportFiles": [
+        "Tests~/Framework/TestApi.cs"
+      ],
+      "reviewFiles": [
+        "src/Experimental/StreamingStorage/StorageContract.cs",
+        "src/Experimental/StreamingStorage/StorageWire.cs",
+        "src/Experimental/StreamingStorage/BinaryStorageWire.cs",
+        "src/Experimental/StreamingStorage/JsonStorageWire.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Values.cs",
+        "src/Experimental/StreamingStorage/StorageSerializer.cs"
+      ],
+      "effects": [],
+      "result": {
+        "kind": "structured"
+      },
+      "prerequisites": "Idle Test6.6 Editor with the isolated DCFApixels.WhimTex.StreamingStorage assembly compiled and loaded.",
+      "setup": "Private records and registries, in-memory non-seekable streams. No document serializers are replaced.",
+      "teardown": "Only owned managed data and streams. Benchmark writes Temp/WhimTex/StreamingStorage/benchmark.txt. No user document, Undo state or assets changed."
+    },
+    {
+      "id": "streaming-storage-migrations",
+      "file": "Tests~/Cases/Documents/StreamingStorageTests.cs",
+      "runner": "run_script",
+      "entry": "StreamingStorageTests.RunMigrations",
+      "args": [],
+      "timeoutMs": 60000,
+      "category": "regression",
+      "groups": [
+        "documents",
+        "streaming-storage"
+      ],
+      "supportFiles": [
+        "Tests~/Framework/TestApi.cs"
+      ],
+      "reviewFiles": [
+        "src/Experimental/StreamingStorage/StorageContract.cs",
+        "src/Experimental/StreamingStorage/StorageWire.cs",
+        "src/Experimental/StreamingStorage/BinaryStorageWire.cs",
+        "src/Experimental/StreamingStorage/JsonStorageWire.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Values.cs",
+        "src/Experimental/StreamingStorage/StorageSerializer.cs"
+      ],
+      "effects": [],
+      "result": {
+        "kind": "structured"
+      },
+      "prerequisites": "Idle Test6.6 Editor with the isolated DCFApixels.WhimTex.StreamingStorage assembly compiled and loaded.",
+      "setup": "Private records and registries, in-memory non-seekable streams. No document serializers are replaced.",
+      "teardown": "Only owned managed data and streams. Benchmark writes Temp/WhimTex/StreamingStorage/benchmark.txt. No user document, Undo state or assets changed."
+    },
+    {
+      "id": "streaming-storage-malformed",
+      "file": "Tests~/Cases/Documents/StreamingStorageTests.cs",
+      "runner": "run_script",
+      "entry": "StreamingStorageTests.RunMalformed",
+      "args": [],
+      "timeoutMs": 60000,
+      "category": "regression",
+      "groups": [
+        "documents",
+        "streaming-storage"
+      ],
+      "supportFiles": [
+        "Tests~/Framework/TestApi.cs"
+      ],
+      "reviewFiles": [
+        "src/Experimental/StreamingStorage/StorageContract.cs",
+        "src/Experimental/StreamingStorage/StorageWire.cs",
+        "src/Experimental/StreamingStorage/BinaryStorageWire.cs",
+        "src/Experimental/StreamingStorage/JsonStorageWire.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Values.cs",
+        "src/Experimental/StreamingStorage/StorageSerializer.cs"
+      ],
+      "effects": [],
+      "result": {
+        "kind": "structured"
+      },
+      "prerequisites": "Idle Test6.6 Editor with the isolated DCFApixels.WhimTex.StreamingStorage assembly compiled and loaded.",
+      "setup": "Private records and registries, in-memory non-seekable streams. No document serializers are replaced.",
+      "teardown": "Only owned managed data and streams. Benchmark writes Temp/WhimTex/StreamingStorage/benchmark.txt. No user document, Undo state or assets changed."
+    },
+    {
+      "id": "streaming-storage-layouts",
+      "file": "Tests~/Cases/Documents/StreamingStorageTests.cs",
+      "runner": "run_script",
+      "entry": "StreamingStorageTests.RunLayouts",
+      "args": [],
+      "timeoutMs": 60000,
+      "category": "regression",
+      "groups": [
+        "documents",
+        "streaming-storage"
+      ],
+      "supportFiles": [
+        "Tests~/Framework/TestApi.cs"
+      ],
+      "reviewFiles": [
+        "src/Experimental/StreamingStorage/StorageContract.cs",
+        "src/Experimental/StreamingStorage/StorageWire.cs",
+        "src/Experimental/StreamingStorage/BinaryStorageWire.cs",
+        "src/Experimental/StreamingStorage/JsonStorageWire.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Values.cs",
+        "src/Experimental/StreamingStorage/StorageSerializer.cs"
+      ],
+      "effects": [],
+      "result": {
+        "kind": "structured"
+      },
+      "prerequisites": "Idle Test6.6 Editor with the isolated DCFApixels.WhimTex.StreamingStorage assembly compiled and loaded.",
+      "setup": "Private records and registries, in-memory non-seekable streams. No document serializers are replaced.",
+      "teardown": "Only owned managed data and streams. Benchmark writes Temp/WhimTex/StreamingStorage/benchmark.txt. No user document, Undo state or assets changed."
+    },
+    {
+      "id": "streaming-storage-benchmark",
+      "file": "Tests~/Cases/Documents/StreamingStorageTests.cs",
+      "runner": "run_script",
+      "entry": "StreamingStorageTests.RunBenchmark",
+      "args": [],
+      "timeoutMs": 60000,
+      "category": "diagnostic",
+      "groups": [
+        "documents",
+        "streaming-storage"
+      ],
+      "supportFiles": [
+        "Tests~/Framework/TestApi.cs"
+      ],
+      "reviewFiles": [
+        "src/Experimental/StreamingStorage/StorageContract.cs",
+        "src/Experimental/StreamingStorage/StorageWire.cs",
+        "src/Experimental/StreamingStorage/BinaryStorageWire.cs",
+        "src/Experimental/StreamingStorage/JsonStorageWire.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Values.cs",
+        "src/Experimental/StreamingStorage/StorageSerializer.cs"
+      ],
+      "effects": [
+        "temp-files"
+      ],
+      "result": {
+        "kind": "structured"
+      },
+      "prerequisites": "Idle Test6.6 Editor with the isolated DCFApixels.WhimTex.StreamingStorage assembly compiled and loaded.",
+      "setup": "Private records and registries, in-memory non-seekable streams. No document serializers are replaced.",
+      "teardown": "Only owned managed data and streams. Benchmark writes Temp/WhimTex/StreamingStorage/benchmark.txt. No user document, Undo state or assets changed."
+    },
+    {
       "id": "shader-node-replacement-reroute",
       "file": "Tests~/Cases/FX/ShaderNodeReplacementTests.cs",
       "runner": "run_script",
@@ -5086,12 +5287,15 @@
         "src/Layers/ShaderGraphNodes.Utility.cs",
         "src/Layers/ShaderGraphNodes.Artist.cs",
         "src/Layers/ShaderGraphNodes.Procedural.cs",
+        "src/Layers/ShaderGraphNodes.Sampling.cs",
         "src/Layers/ShaderGraphCompiler.Utility.cs",
         "src/Layers/ShaderGraphCompiler.Artist.cs",
         "src/Layers/ShaderGraphCompiler.Procedural.cs",
         "src/Editor/ShaderGraphPreviewVM.Utility.cs",
         "src/Editor/ShaderGraphPreviewVM.Artist.cs",
         "src/Editor/ShaderGraphPreviewVM.Procedural.cs",
+        "src/Editor/ShaderGraphPreviewVM.Images.cs",
+        "src/Shaders/GraphBasic.hlsl",
         "src/Editor/ShaderGraphTypeCache.cs",
         "src/Editor/ShaderGraphPreviewState.cs",
         "src/Shaders/GraphArtist.hlsl",
@@ -5113,7 +5317,7 @@
         "kind": "structured"
       },
       "prerequisites": "Idle graphical matching Editor with current utility/artist nodes, native HLSL and SVM, ARGBFloat targets. Review the case and support source. Normal packing is read through public PlayerSettings.GetNormalMapEncoding; no Unity internal reflection.",
-      "setup": "57 small GPU cases: Append widths/truncation; Switch comparisons with connected Enum, Floor, priority/fallback; artist numeric expectations and one Custom Function hybrid helper case; All/Any and bound Divide NaN/infinity through Select; full-texture Rounded Polygon and Rounded Star roundness/AA; Star Distance against independent tessellated fillets, extreme Sides/InnerRadius, collinear notches and nonuniform Size. Reject shader warnings/errors. Check JSON/native default/empty cases, IDs/order/connections, deep working snapshots and branch invalidation.",
+      "setup": "Small GPU cases: Append widths/truncation; Switch comparisons with connected Enum, Floor, priority/fallback; artist numeric expectations and one Custom Function hybrid helper case; All/Any and bound Divide NaN/infinity through Select; full-texture Rounded Polygon and Rounded Star roundness/AA; Star Distance against independent tessellated fillets, extreme Sides/InnerRadius, collinear notches and nonuniform Size. Verify channel selection on signed/HDR values and flipbook RGBA/channel blending, looping and row order against an in-memory atlas. Reject shader warnings/errors. Check JSON/native default/empty cases, IDs/order/connections, deep working snapshots and branch invalidation.",
       "teardown": "Dispose requests, runtimes, VMs and owned transient documents/textures; restore RenderTexture.active and GL.sRGBWrite. No assets, windows, Undo, user documents or project settings are changed. Aggregate 50-second GPU budget. Native Undo and sampled-coordinate nesting remain outside this case."
     },
     {
@@ -21558,6 +21762,33 @@
           "$runId"
         ]
       }
+    },
+    {
+      "id": "canvas-measure-v1",
+      "file": "Tests~/Cases/Canvas/MeasureToolTests.cs",
+      "runner": "run_script",
+      "entry": "MeasureToolTests.Run",
+      "args": [],
+      "category": "regression",
+      "timeoutMs": 60000,
+      "effects": [
+        "windows",
+        "user-state"
+      ],
+      "groups": [
+        "canvas"
+      ],
+      "prerequisites": "Idle Unity Editor with the current WhimTex assembly.",
+      "setup": "Owned unsaved window and document. Verify Measure gestures in a transformed view, guide conversion, and brush snapping.",
+      "teardown": "UnityAScope closes the owned window and restores its state.",
+      "result": {
+        "kind": "structured"
+      },
+      "supportFiles": [
+        "Tests~/Framework/TestApi.cs",
+        "Tests~/Framework/Unity/UnityAScope.cs"
+      ],
+      "reviewFiles": []
     },
     {
       "id": "guide-interaction",

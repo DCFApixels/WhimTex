@@ -288,6 +288,9 @@ namespace DCFApixels.WhimTex
                 case ShaderGraphNodeKind.Combine:
                 case ShaderGraphNodeKind.Split:
                 case ShaderGraphNodeKind.Swizzle:
+                case ShaderGraphNodeKind.ChannelMask:
+                case ShaderGraphNodeKind.Flip:
+                case ShaderGraphNodeKind.InvertColors:
                 case ShaderGraphNodeKind.Add:
                 case ShaderGraphNodeKind.Subtract:
                 case ShaderGraphNodeKind.Multiply:

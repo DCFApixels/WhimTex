@@ -1401,6 +1401,7 @@ namespace DCFApixels.WhimTex
             ReleaseEffectCache();
             ResetAreaSelection();
             DisposeCanvasChangeSelectionUndo();
+            ClearCanvasMeasurement();
             ClearCanvasGuides();
             canvasGuidesDocument = next;
             ClearDocumentFile();

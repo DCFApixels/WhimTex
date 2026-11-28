@@ -1722,6 +1722,22 @@ the frame count, including negative frames. `option: 0` is Bottom to Top (frame 
 `option: 1` is Top to Bottom. Row order does not flip local UV orientation. Flipbook returns UV,
 without sampling or clipping it; connect Out to SampleTexture.UV.
 
+**Sampling / Sample Flipbook Blending** takes a Texture2D atlas alongside the same
+UV, Columns, Rows and Frame inputs. It samples frames `floor(Frame)` and
+`floor(Frame)+1` and interpolates their straight RGBA components with
+`frac(Frame)`. Both indices wrap, including at the last frame and for negative
+frames. **Row Order** follows Flipbook. **Wrap** and **Filter** apply to the atlas,
+so use padded frames if bilinear sampling must stay within each cell at its edges.
+It exposes **RGBA** (`Out`) and **R/G/B/A** from one calculation.
+
+**Channel / Channel Mask** keeps the selected channels and zeros the others.
+**Channel / Flip** negates the selected channels, including signed normal components.
+**Color / Adjustments / Invert Colors** applies `1-x` to the selected channels
+without clamping. Flip and Invert Colors pass the other channels through. All
+three preserve the input width from Float to Float4. The **Channels** selector
+defaults to all channels for Channel Mask, none for Flip and RGB for Invert Colors.
+It retains choices for channels outside the current input width.
+
 Set positive per-axis Period on a [WT noise node](#wt-noise-nodes) to repeat it.
 Cellular Noise → Distance to Edge returns normalized boundary distance; threshold Value for border lines.
 

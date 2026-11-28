@@ -1765,6 +1765,11 @@ component, including alpha, follows the same filtering contract.
 Shader Graph discovery exposes [16 WT noise kinds](ShaderLayer.md#wt-noise-nodes)
 and the fixed 2D [Erosion Noise](ShaderLayer.md#erosion-noise) graph node.
 
+`ChannelMask`, `Flip` and `InvertColors` store the selected channels in node `option`
+(R=1, G=2, B=4, A=8). `SampleFlipbookBlending` takes Texture, UV, Columns, Rows
+and Frame, and exposes Out (RGBA), R, G, B and A. It uses the Flipbook row order
+(`option:0` bottom to top, `option:1` top to bottom) and the standard texture sampling settings.
+
 #### Read and preview an individual Shader Graph
 
 `whimtex_graph_probe --requestPath <absolute JSON path>` and

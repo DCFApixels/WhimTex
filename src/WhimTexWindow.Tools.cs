@@ -11,7 +11,7 @@ namespace DCFApixels.WhimTex
         {
             None, Brush, BlurBrush, Transform, Fill, Zoom, Pencil, RectangleSelect, PolygonSelect, Shape,
             GradientHandles, UvIslandSelect, FXTransform, FXPoint, FXNormal, HealingBrush, SmudgeBrush, Text, Gradient, Crop, Comment,
-            VectorPen, VectorNodes, VectorBrush, QuickSelection, Lights
+            VectorPen, VectorNodes, VectorBrush, QuickSelection, Lights, Measure
         }
 
         [NonSerialized] private CanvasTool canvasTool = CanvasTool.None;
@@ -32,6 +32,7 @@ namespace DCFApixels.WhimTex
         [NonSerialized] private Button canvasFillButton;
         [NonSerialized] private Button canvasGradientButton;
         [NonSerialized] private Button canvasZoomButton;
+        [NonSerialized] private Button canvasMeasureButton;
         [NonSerialized] private Button canvasRectangleSelectButton;
         [NonSerialized] private Button canvasPolygonSelectButton;
         private ScrollView canvasToolScroll;
@@ -179,6 +180,7 @@ namespace DCFApixels.WhimTex
                 case CanvasTool.HealingBrush: return layer?.Behaviour != null;
                 case CanvasTool.Transform: return layer?.Behaviour != null;
                 case CanvasTool.Zoom:
+                case CanvasTool.Measure:
                 case CanvasTool.Shape:
                 case CanvasTool.Text:
                 case CanvasTool.Gradient:
@@ -283,6 +285,8 @@ namespace DCFApixels.WhimTex
             canvasZoomButton = CreateCanvasToolButton("zoomTool", CanvasTool.Zoom,
                 "Zoom (Z). Click to zoom in, drag a rectangle to frame an area, or Alt-click to zoom out. MMB-drag pans the canvas.");
             toolbar.Add(canvasZoomButton);
+            canvasMeasureButton = CreateCanvasToolButton("measureTool", CanvasTool.Measure, "Measure");
+            toolbar.Add(canvasMeasureButton);
             BuildContextToolButtons(toolbar);
             canvasToolScroll = new ScrollView(ScrollViewMode.Vertical)
             {
@@ -406,6 +410,8 @@ namespace DCFApixels.WhimTex
             canvasQuickSelectionButton?.EnableInClassList("whimtex-tool-button--selected", displayedTool == CanvasTool.QuickSelection);
             canvasZoomButton?.EnableInClassList("whimtex-tool-button--unavailable", !hasLayers);
             canvasZoomButton?.EnableInClassList("whimtex-tool-button--selected", displayedTool == CanvasTool.Zoom);
+            canvasMeasureButton?.EnableInClassList("whimtex-tool-button--unavailable", activeDocument == null);
+            canvasMeasureButton?.EnableInClassList("whimtex-tool-button--selected", displayedTool == CanvasTool.Measure);
             canvasNoneButton?.EnableInClassList("whimtex-tool-button--selected", displayedTool == CanvasTool.None);
             if (canvasBrushButton != null)
             {

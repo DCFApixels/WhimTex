@@ -37,7 +37,7 @@ public static class ShaderGraphUtilityNodesTests
         internal string label, port = "Out";
         internal ShaderGraphNode root;
         internal Color expected;
-        internal bool fullTexture, hybrid;
+        internal bool fullTexture, hybrid, image;
         internal float tolerance = .0005f;
         internal ShaderGraphNode Node(ShaderGraphNodeKind kind)
         {
@@ -409,6 +409,67 @@ public static class ShaderGraphUtilityNodesTests
         t.True(messages.Count == 0, label + ": " + string.Join("\n", messages));
     }
 
+    static IEnumerable<GpuCase> ChannelAndFlipbookCases(TestContext t, Texture2D atlas)
+    {
+        var input = new Vector4(-.25f, 1.5f, .25f, .4f);
+        foreach (var test in new[]
+        {
+            (ShaderGraphNodeKind.ChannelMask, 15, 5, ShaderGraphValueType.Float4, new Color(-.25f, 0, .25f, 0)),
+            (ShaderGraphNodeKind.ChannelMask, 15, 2, ShaderGraphValueType.Float, Gray(0)),
+            (ShaderGraphNodeKind.Flip, 0, 10, ShaderGraphValueType.Float4, new Color(-.25f, -1.5f, .25f, -.4f)),
+            (ShaderGraphNodeKind.Flip, 0, 1, ShaderGraphValueType.Float2, new Color(.25f, 1.5f, 0, 1)),
+            (ShaderGraphNodeKind.InvertColors, 7, 7, ShaderGraphValueType.Float4, new Color(1.25f, -.5f, .75f, .4f)),
+            (ShaderGraphNodeKind.InvertColors, 7, 8, ShaderGraphValueType.Float4, new Color(-.25f, 1.5f, .25f, .6f))
+        })
+        {
+            var (kind, defaultMask, mask, type, expected) = test;
+            var c = new GpuCase { label = $"{kind}/{type}/{mask}" };
+            var node = c.Node(kind);
+            t.Equal(defaultMask, node.option, c.label + " default mask");
+            node.option = mask;
+            Set(node, "In", input, type);
+            c.Finish(node, expected);
+            yield return c;
+        }
+
+        // A separate color and alpha at each physical texel. The centers of the
+        // four atlas cells land exactly on these texels when local UV is (0.5, 0.5).
+        var colors = new[]
+        {
+            new Color(.125f, .25f, .375f, .5f), new Color(.875f, .75f, .625f, .25f),
+            new Color(.5f, .875f, .125f, 1), new Color(1, .125f, .75f, .75f),
+        };
+        atlas.SetPixels(colors);
+        atlas.Apply();
+        foreach (var test in new[]
+        {
+            (0, 0f, "Out", colors[0]),
+            (0, .25f, "Out", Color.LerpUnclamped(colors[0], colors[1], .25f)),
+            (0, 3.75f, "Out", Color.LerpUnclamped(colors[3], colors[0], .75f)),
+            (0, -.25f, "Out", Color.LerpUnclamped(colors[3], colors[0], .75f)),
+            (1, .25f, "Out", Color.LerpUnclamped(colors[2], colors[3], .25f)),
+            (1, .25f, "R", Gray(.625f)),
+            (1, .25f, "G", Gray(.6875f)),
+            (1, .25f, "B", Gray(.28125f)),
+            (1, .25f, "A", Gray(.9375f)),
+        })
+        {
+            var (rowOrder, frame, port, expected) = test;
+            var c = new GpuCase { label = $"Sample Flipbook Blending/{rowOrder}/{frame}/{port}", image = true };
+            var node = c.Node(ShaderGraphNodeKind.SampleFlipbookBlending);
+            node.option = rowOrder;
+            node.wrap = ShaderGraphWrap.Clamp;
+            node.filter = ShaderGraphFilter.Point;
+            node.inputs.Add(new ShaderGraphInput { port = "Texture", type = ShaderGraphValueType.Texture,
+                resource = new ShaderParameter { type = ShaderParameterType.Texture2D } });
+            Scalar(node, "Columns", 2); Scalar(node, "Rows", 2); Scalar(node, "Frame", frame);
+            Set(node, "UV", new Vector4(.5f, .5f, 0, 0), ShaderGraphValueType.Float2);
+            node.FindInput("UV").source = ShaderGraphInputSource.Value;
+            c.Finish(node, expected, port);
+            yield return c;
+        }
+    }
+
     public static async Task<object> Run()
     {
         var t = new TestContext();
@@ -418,13 +479,17 @@ public static class ShaderGraphUtilityNodesTests
         var encoding = PlayerSettings.GetNormalMapEncoding(namedTarget);
         t.True(encoding == NormalMapEncoding.XYZ || encoding == NormalMapEncoding.DXT5nm, "Known normal-map encoding");
         var cases = Cases(t, encoding);
-        ModelChecks(t, cases);
         var timer = Stopwatch.StartNew();
         var previousActive = RenderTexture.active; bool previousSrgb = GL.sRGBWrite;
-        WhimTexDocument document = null; RenderTexture target = null; Texture2D pixels = null;
+        WhimTexDocument document = null; RenderTexture target = null; Texture2D pixels = null, atlas = null;
         float maxError = 0, maxDifference = 0;
         try
         {
+            atlas = new Texture2D(2, 2, TextureFormat.RGBAFloat, false, true) { hideFlags = HideFlags.HideAndDontSave };
+            cases.AddRange(ChannelAndFlipbookCases(t, atlas));
+            ModelChecks(t, cases);
+            foreach (var c in cases.Where(c => c.image))
+                c.root.FindInput("Texture").resource.textureValue = atlas;
             document = ScriptableObject.CreateInstance<WhimTexDocument>(); document.hideFlags = HideFlags.HideAndDontSave;
             document.width = document.height = Size;
             Layer layer = AddLayer(document, cases[0].graph);
@@ -473,7 +538,7 @@ public static class ShaderGraphUtilityNodesTests
                 using (svm)
                 {
                     t.True(svm != null, c.label + " preview VM");
-                    if (c.hybrid) Call(vmType, svm, "ConfigureHybrid", document, layer, false, true);
+                    if (c.hybrid || c.image) Call(vmType, svm, "ConfigureHybrid", document, layer, false, true);
                     await Until(() => {
                         bool ready = (bool)Call(vmType, svm, "UpdatePreparation");
                         if ((bool)Get(svm, "Failed"))
@@ -483,7 +548,7 @@ public static class ShaderGraphUtilityNodesTests
                         }
                         return ready;
                     }, c.label + " SVM preparation");
-                    t.True(c.hybrid ? (bool)Call(vmType, svm, "RenderBoundaries", target, context) :
+                    t.True(c.hybrid || c.image ? (bool)Call(vmType, svm, "RenderBoundaries", target, context) :
                         (bool)Call(vmType, svm, "Render", target, 0f), c.label + " SVM render");
                     var material = (Material)Get(svm, "material");
                     t.True(material != null, c.label + " SVM material");
@@ -508,11 +573,12 @@ public static class ShaderGraphUtilityNodesTests
         {
             RenderTexture.active = previousActive; GL.sRGBWrite = previousSrgb;
             if (pixels != null) Object.DestroyImmediate(pixels);
+            if (atlas != null) Object.DestroyImmediate(atlas);
             if (target != null) { target.Release(); Object.DestroyImmediate(target); }
             if (document != null) Object.DestroyImmediate(document);
         }
         return new TestResult { status = "passed", checks = t.Checks, failures = Array.Empty<string>(),
-            message = $"57 GPU cases; independent numeric expectations, pure SVM plus one Custom Function hybrid case; full-texture Rounded Polygon/Star AA, Star distance against independent tessellated fillets; clean compiler diagnostics; JSON/native roundtrips, deep snapshots and branch invalidation. Normal encoding {encoding}. Max error {maxError:R}, max HLSL/SVM difference {maxDifference:R}." };
+            message = $"{cases.Count} GPU cases; independent numeric expectations, pure SVM plus one Custom Function hybrid case; channel selection and flipbook color/alpha, full-texture Rounded Polygon/Star AA, Star distance against independent tessellated fillets; clean compiler diagnostics; JSON/native roundtrips, deep snapshots and branch invalidation. Normal encoding {encoding}. Max error {maxError:R}, max HLSL/SVM difference {maxDifference:R}." };
     }
 
     static void CheckShape(TestContext t, GpuCase c, Color[] native, Color[] svm, ref float maxDifference)

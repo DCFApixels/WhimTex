@@ -139,6 +139,7 @@ namespace DCFApixels.WhimTex
             marqueePicker?.Cancel();
             cropPicker?.Cancel();
             shapeManipulator?.Cancel();
+            measureManipulator?.End(cancel: true);
             canvasZoomManipulator?.Cancel();
         }
 

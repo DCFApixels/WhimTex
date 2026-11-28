@@ -3423,7 +3423,11 @@
             "RotateByQuaternion",
             "QuaternionMultiply",
             "QuaternionInverse",
-            "QuaternionSlerp"
+            "QuaternionSlerp",
+            "ChannelMask",
+            "Flip",
+            "InvertColors",
+            "SampleFlipbookBlending"
           ]
         },
         "position": {

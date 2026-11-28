@@ -395,6 +395,7 @@ namespace DCFApixels.WhimTex
                     Error(n, "Expression requires Float–Float4 and at most 4096 characters.");
                 var modes = ShaderGraphNodes.ModeNames(n.kind);
                 if (modes != null && (n.option < 0 || n.option >= modes.Length) || n.kind == ShaderGraphNodeKind.Compare && (n.option < 0 || n.option > 5)) Error(n, "Unknown node mode.");
+                if (ShaderGraphNodes.UsesChannelMask(n.kind) && (uint)n.option > 15) Error(n, "Channel selection must be 0 through 15.");
                 if (!Enum.IsDefined(typeof(ShaderGraphFractal), n.fractal) ||
                     ShaderGraphNodes.IsNoise(n.kind) && !ShaderGraphNodes.IsWarpNoise(n.kind) && n.fractal > ShaderGraphFractal.PingPong ||
                     ShaderGraphNodes.IsWarpNoise(n.kind) && n.fractal is not (ShaderGraphFractal.None or ShaderGraphFractal.Progressive or ShaderGraphFractal.Independent)) Error(n, "Unknown fractal mode.");
@@ -664,6 +665,17 @@ namespace DCFApixels.WhimTex
                 case ShaderGraphNodeKind.TextureSize: resultValue = new Value(ShaderGraphValueType.Float2, V("Texture").text + "_TexelSize" + (port == "Size" ? ".zw" : ".xy")); break;
                 case ShaderGraphNodeKind.SampleTexture:
                     resultValue = port == "Out" ? new Value(ShaderGraphValueType.Float4, $"GraphSample({V("Texture").text}, {V("UV").text}, {(int)n.wrap}, {(int)n.filter})") : SampleChannel(); break;
+                case ShaderGraphNodeKind.SampleFlipbookBlending:
+                {
+                    if (port != "Out") { resultValue = SampleChannel(); break; }
+                    string texture = V("Texture").text, uv = V("UV").text, columns = V("Columns").text,
+                        rows = V("Rows").text, frame = V("Frame").text;
+                    string Sample(string index) =>
+                        $"GraphSample({texture},GraphFlipbook({uv},{columns},{rows},{index},{n.option}),{(int)n.wrap},{(int)n.filter})";
+                    string nextFrame = $"(floor({frame})+1.0)";
+                    resultValue = new Value(ShaderGraphValueType.Float4, $"lerp({Sample(frame)},{Sample(nextFrame)},frac({frame}))");
+                    break;
+                }
                 case ShaderGraphNodeKind.SampleInput:
                     resultValue = port == "Out" ? new Value(ShaderGraphValueType.Float4, $"GraphSample(_MainTex, {V("UV").text}, {(int)n.wrap}, {(int)n.filter})") : SampleChannel(); break;
                 case ShaderGraphNodeKind.SampleGradient:
@@ -671,6 +683,15 @@ namespace DCFApixels.WhimTex
                 case ShaderGraphNodeKind.SampleCurve: resultValue = new Value(ShaderGraphValueType.Float, V("Curve").text + "_Sample(" + V("T").text + ")"); break;
                 case ShaderGraphNodeKind.Split: resultValue = EmitOptimizedSplit(n, port); break;
                 case ShaderGraphNodeKind.Combine: resultValue = EmitOptimizedCombine(n); break;
+                case ShaderGraphNodeKind.ChannelMask: case ShaderGraphNodeKind.Flip: case ShaderGraphNodeKind.InvertColors:
+                {
+                    var input = V("In");
+                    var type = Common(n, input);
+                    resultValue = Cast(new Value(ShaderGraphValueType.Float4,
+                        $"GraphEditChannels({Cast(input, ShaderGraphValueType.Float4, n).text},{n.option},{(int)n.kind - (int)ShaderGraphNodeKind.ChannelMask})"),
+                        type, n);
+                    break;
+                }
                 case ShaderGraphNodeKind.Add: resultValue = Op("+", infix: true); break;
                 case ShaderGraphNodeKind.Subtract: resultValue = Op("-", infix: true); break;
                 case ShaderGraphNodeKind.Multiply: resultValue = EmitMultiply(n, V("A"), V("B")); break;
@@ -799,7 +820,8 @@ namespace DCFApixels.WhimTex
                 if (n.kind is ShaderGraphNodeKind.Parameter or ShaderGraphNodeKind.SubGraphInput) Add(n.parameterId);
                 if (n.kind == ShaderGraphNodeKind.CustomFunction) Add(n.functionId);
                 if (n.kind == ShaderGraphNodeKind.SubGraph) Add(n.subGraphId);
-                if (ShaderGraphNodes.ModeNames(n.kind) != null || n.kind is ShaderGraphNodeKind.Blend or ShaderGraphNodeKind.Compare) Number(n.option);
+                if (ShaderGraphNodes.ModeNames(n.kind) != null || ShaderGraphNodes.UsesChannelMask(n.kind) ||
+                    n.kind is ShaderGraphNodeKind.Blend or ShaderGraphNodeKind.Compare) Number(n.option);
                 if (n.kind == ShaderGraphNodeKind.Blend) Number(n.hdr ? 1 : 0);
                 // Keep enum validation and buffer runtime descriptors in this stamp as well
                 // as HLSL: it decides whether the owner's working snapshot is refreshed.

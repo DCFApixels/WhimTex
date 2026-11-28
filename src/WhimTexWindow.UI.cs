@@ -280,6 +280,7 @@ namespace DCFApixels.WhimTex
             BuildGradientCanvasTool();
             BuildCanvasGuides();
             BuildCanvasZoomTool();
+            BuildCanvasMeasureTool();
             BuildCanvasTransformTool();
             canvasEyedropper = new CanvasEyedropperManipulator(this);
             toolkitCanvas.AddManipulator(canvasEyedropper);
@@ -1548,6 +1549,7 @@ namespace DCFApixels.WhimTex
             toolkitCanvasActions.Add(WhimTexUI.CreateToolbarButton("Refresh", () => RequestCanvasRender(true)));
             AddCanvasTransformSettings();
             AddCanvasZoomSettings();
+            AddCanvasMeasureSettings();
             AddCanvasCropSettings();
             AddCanvasCommentSettings();
             AddShapeSettings();
@@ -1746,7 +1748,8 @@ namespace DCFApixels.WhimTex
                 return;
 
             bool hasLayers = HasCanvasLayers;
-            toolkitCanvas.SetCanvasVisible(hasLayers || canvasTool == CanvasTool.Crop || canvasTool == CanvasTool.Lights || CanvasCommentsVisible || IsVectorTool(canvasTool));
+            toolkitCanvas.SetCanvasVisible(hasLayers || canvasTool == CanvasTool.Crop || canvasTool == CanvasTool.Lights ||
+                canvasTool == CanvasTool.Measure || CanvasCommentsVisible || IsVectorTool(canvasTool));
             DrawingLayerBehaviour drawing = GetSelectedLayer()?.Behaviour as DrawingLayerBehaviour;
             ApplyCanvasTextureFilter();
             RefreshCanvasQualityControl();
@@ -1794,6 +1797,8 @@ namespace DCFApixels.WhimTex
                 {
                     toolkitCanvasViewFooter.text = "Click zoom in • Alt-click zoom out • Drag frame • MMB pan • Shift+MMB rotate • Wheel zoom";
                 }
+                else if (canvasTool == CanvasTool.Measure)
+                    toolkitCanvasViewFooter.text = "Drag to measure • Drag an endpoint or the line to edit • Shift 45° • Ctrl no snapping • Esc clear";
                 else if (IsCanvasFillEnabled)
                 {
                     toolkitCanvasViewFooter.text = "LMB fill • Alt pick color • X colors • All Layers / Contiguous / Tolerance / Antialias / Expand";
@@ -2184,6 +2189,8 @@ namespace DCFApixels.WhimTex
                 : MouseCursor.Pan;
             if (!panning && canvasTool == CanvasTool.Crop)
                 transformCursor = cropManipulator?.GetCursor(localPosition) ?? MouseCursor.Arrow;
+            if (!panning && canvasPointerInside && canvasTool == CanvasTool.Measure)
+                transformCursor = measureManipulator?.GetCursor(localPosition) ?? MouseCursor.Arrow;
             if (!panning && !alt && canvasPointerInside && IsGradientCanvasEnabled)
                 transformCursor = gradientCanvasManipulator?.GetCursor(localPosition) ?? MouseCursor.Arrow;
             if (!panning && !alt && canvasPointerInside && canvasTool == CanvasTool.Text &&
@@ -2264,6 +2271,11 @@ namespace DCFApixels.WhimTex
             if (evt.keyCode == KeyCode.Escape && canvasGuideManipulator?.IsDragging == true)
             {
                 canvasGuideManipulator.Cancel();
+                WhimTexUI.ConsumeEvent(evt);
+                return;
+            }
+            if (evt.keyCode == KeyCode.Escape && HandleMeasureEscape())
+            {
                 WhimTexUI.ConsumeEvent(evt);
                 return;
             }
@@ -2686,12 +2698,13 @@ namespace DCFApixels.WhimTex
             public void SetToolCursor(CanvasTool tool, bool hide, bool panning, MouseCursor transformCursor = MouseCursor.Pan, bool rotating = false, CanvasCursorIcon icon = CanvasCursorIcon.None)
             {
                 bool transforming = !panning && (tool == CanvasTool.Transform || tool == CanvasTool.Crop || tool == CanvasTool.GradientHandles || IsTemporaryCanvasTool(tool));
+                bool measuring = !panning && tool == CanvasTool.Measure;
                 EnableInClassList("whimtex-canvas-cursor--pan", (panning && !rotating) || (transforming && transformCursor == MouseCursor.Pan));
                 EnableInClassList("whimtex-canvas-cursor--zoom", !panning && tool == CanvasTool.Zoom);
                 EnableInClassList("whimtex-canvas-cursor--scale", transforming && transformCursor == MouseCursor.ScaleArrow);
                 EnableInClassList("whimtex-canvas-cursor--rotate", rotating || (transforming && transformCursor == MouseCursor.RotateArrow));
-                EnableInClassList("whimtex-canvas-cursor--move", transforming && transformCursor == MouseCursor.MoveArrow);
-                EnableInClassList("whimtex-canvas-cursor--add", transforming && transformCursor == MouseCursor.ArrowPlus);
+                EnableInClassList("whimtex-canvas-cursor--move", (transforming || measuring) && transformCursor == MouseCursor.MoveArrow);
+                EnableInClassList("whimtex-canvas-cursor--add", (transforming || measuring) && transformCursor == MouseCursor.ArrowPlus);
                 Texture2D nextCursorTexture = null;
                 if (hide)
                 {

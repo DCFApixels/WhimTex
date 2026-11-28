@@ -14,6 +14,7 @@ namespace DCFApixels.WhimTex
             [ShaderGraphNodeKind.Select] = ("False", "Out"),
             [ShaderGraphNodeKind.Switch] = ("Fallback", "Out"),
             [ShaderGraphNodeKind.SampleTexture] = ("UV", "Out"),
+            [ShaderGraphNodeKind.SampleFlipbookBlending] = ("UV", "Out"),
             [ShaderGraphNodeKind.SampleGradient] = ("T", "Out"),
             [ShaderGraphNodeKind.SampleCurve] = ("T", "Out"),
             [ShaderGraphNodeKind.ApplyTransform2D] = ("UV", "Local"),

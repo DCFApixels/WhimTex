@@ -139,6 +139,7 @@ namespace DCFApixels.WhimTex
             private bool CanGrab(bool control, bool alt) => Ready && !control && !alt &&
                 owner.paintingLayer == null && !(owner.canvasZoomManipulator?.IsDragging ?? false) &&
                 !(owner.canvasTransformManipulator?.IsDragging ?? false) &&
+                !(owner.measureManipulator?.IsDragging ?? false) &&
                 !(owner.pointManipulator?.IsDragging ?? false) &&
                 !(owner.normalManipulator?.IsDragging ?? false) &&
                 !(owner.shapeManipulator?.IsDragging ?? false) &&

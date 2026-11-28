@@ -1,5 +1,11 @@
 # Карта тестов WhimTex
 
+`streaming-storage` checks the isolated streaming ReadWriter module: JSON/binary
+roundtrips, unknown data, polymorphism, migrations, frozen wire bytes and malformed
+input. `streaming-storage-benchmark` separately measures first-call cost and the
+known binary numeric path, including allocation checks. These scenarios use only
+synthetic records and do not exercise or replace the current document serializer.
+
 `shader-axis-jitter` checks Cellular 1D/2D/3D and Triangle Voronoi axis amplitudes,
 native/SVM parity, authenticated scalar references, periodic translations, Evolution,
 Filtering and sampled Fractal. `shader-axis-jitter-ui` checks ports and dimension Undo/Redo.

@@ -62,6 +62,29 @@ namespace DCFApixels.WhimTex
             RefreshCanvasPointerCursor();
         }
 
+        private bool AddCanvasGuideFromMeasurement(Vector2 start, Vector2 end)
+        {
+            if (activeDocument == null || canvasGuidesDocument != activeDocument) return false;
+            Vector2 delta = end - start;
+            // The segment is in document pixels (Y up), while guide coordinates are Y down.
+            Vector2 normal = new Vector2(delta.y, delta.x).normalized;
+            float position = Vector2.Dot(new Vector2(start.x, activeDocument.height - start.y), normal);
+            if (normal == Vector2.zero || !float.IsFinite(position)) return false;
+            if (canvasGuides.Count >= MaxCanvasGuides)
+            {
+                ShowNotification(new GUIContent("Guide limit reached (256)."));
+                return false;
+            }
+
+            canvasGuideManipulator?.Cancel();
+            SetCanvasGuidesHidden(false);
+            RememberCanvasGuides();
+            selectedCanvasGuide = canvasGuides.Count;
+            canvasGuides.Add(new CanvasGuide { normal = normal, position = position });
+            RefreshCanvasGuides();
+            return true;
+        }
+
         private void RestoreCanvasGuides(bool redo)
         {
             if (canvasGuidesLocked) return;

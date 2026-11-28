@@ -27,7 +27,8 @@ namespace DCFApixels.WhimTex
                 {
                     case ShaderGraphNodeKind.TextureSize:
                         return Add(new Instruction {op=48,a=Input(node,"Texture").register,i=port=="Size"?0:1},ShaderGraphValueType.Float2);
-                    case ShaderGraphNodeKind.SampleTexture: case ShaderGraphNodeKind.SampleInput: return SampleImage(node,port);
+                    case ShaderGraphNodeKind.SampleTexture: case ShaderGraphNodeKind.SampleInput:
+                    case ShaderGraphNodeKind.SampleFlipbookBlending: return SampleImage(node,port);
                     case ShaderGraphNodeKind.CausticsNoise: return CausticsNoise(node, port);
                     case ShaderGraphNodeKind.SpotsNoise: case ShaderGraphNodeKind.TriangleVoronoiNoise:
                     case ShaderGraphNodeKind.WhiteNoise: case ShaderGraphNodeKind.BlueNoise:
@@ -93,6 +94,14 @@ namespace DCFApixels.WhimTex
                             op.value[lane] = component;
                         }
                         return Add(op, ShaderGraphNodes.SwizzleType(mask));
+                    }
+                    case ShaderGraphNodeKind.ChannelMask: case ShaderGraphNodeKind.Flip: case ShaderGraphNodeKind.InvertColors:
+                    {
+                        var input = Input(node, "In");
+                        var type = ShaderGraphNodes.NumericType(input.type);
+                        if (!ShaderGraphNodes.IsNumeric(type)) Unsupported("Channel operation requires a numeric input");
+                        op.a = input.register;
+                        return Add(op, type);
                     }
                     case ShaderGraphNodeKind.Refract:
                     {

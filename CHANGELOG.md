@@ -6,6 +6,18 @@ All notable changes to WhimTex are documented in this file.
 
 ### Added
 
+- Added an isolated experimental streaming storage module with one explicit
+  ReadWriter contract for JSON and binary data, stable field/type IDs, versioned
+  layouts, minimum compatible export versions and preservation of unknown fields.
+  The buffered binary path supports packed numeric arrays and avoids per-field
+  allocations for known numeric records. It is not connected to document saving,
+  presets, clipboard or Undo.
+
+- **Measure** displays length at the midpoint of an editable canvas segment and the angle beside an arc at the first endpoint. The Canvas View header shows the horizontal and vertical offsets. Create a guide from the segment to paint along it with Brush or Pencil.
+
+- **Sample Flipbook Blending** samples neighboring atlas frames and blends their RGBA channels by the fractional frame. It shares Flipbook's row order and Sample Texture's wrap and filter controls.
+- **Channel Mask**, **Flip** and **Invert Colors** keep, negate or invert selected channels. The output retains the numeric input width. Invert Colors starts with RGB selected and leaves alpha unchanged by default. All four nodes support HLSL and SVM previews.
+
 - Added a Shader Graph probe for agents. Read a Shader layer or FX as compact JSON that can be reused directly as `draftGraph`, or render an individual node output to PNG.
 
 - Edit Morph can bake a Raster pair’s Linear or Automatic Curve motion into a signed EXR in frame A coordinates. The new **WhimTex/Sprites/Baked Morph** shader plays the transition on a SpriteRenderer using the two frames and one map.

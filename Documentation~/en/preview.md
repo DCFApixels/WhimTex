@@ -395,6 +395,24 @@ The frame snaps to canvas edges and center, guides and guide intersections, and 
 
 In **Scale**, **Auto** is enabled by default. It multiplies the applied Pixel Scale by the smaller width or height scale factor, for proportional and nonproportional changes alike: doubling the width and tripling the height doubles pixel sizes. Repeated draft edits always start from the applied document. Turn Auto off to enter a multiplier manually; **Resize** also allows manual entry. Pixel Scale and frame changes stay pending until **Apply**. **Reset** or idle `Escape` restores both to the applied document without changing Auto; after Apply, that result becomes the new reset point.
 
+## Measure
+
+Select **Measure** in the toolbar and drag between two points. The midpoint shows
+the length in document pixels. The label beside the arc at the first endpoint
+shows the angle from the document's horizontal axis. The Canvas View header also shows **ΔX**
+and **ΔY**. Positive ΔX points right, positive ΔY points
+down, and angles increase clockwise from the positive X axis. Zooming, panning, and
+rotating the view preserve the reading.
+
+Drag either endpoint to adjust it or drag the line to move both endpoints. Drag
+elsewhere to start a new measurement. Hold `Shift` while placing an endpoint to
+lock the angle to 45° increments. Hold `Ctrl` (`Cmd` on macOS) to bypass guide snapping.
+Press `Esc` to cancel the current drag or clear the measurement.
+
+Click **Create Guide from Measurement** to place a guide through the two endpoints.
+With **Snap to Guides** enabled, switch to **Brush** or **Pencil**, start the stroke
+snapped to the guide, and hold `Shift` to keep drawing along it.
+
 ## Guides
 
 ### Create and edit guides
