@@ -289,6 +289,25 @@ public static class StreamingStorageTests
     public static string RunMalformed() => TestContext.Run("Corruption, limits and recovery",c=>
     {
         var serializer=new StorageSerializer(Registry()); var bytes=Binary(serializer,Sample(),DocumentSchema);
+        void SameFailure(Action action, Exception expected)
+        {
+            Exception actual=null;
+            try { action(); } catch(Exception error) { actual=error; }
+            c.True(actual!=null,"invalid operation still throws");
+            c.Equal(expected.GetType(),actual.GetType(),"exception type preserved");
+            c.Equal(expected.Message,actual.Message,"exception message preserved");
+            if(expected is ArgumentException argument)
+                c.Equal(argument.ParamName,((ArgumentException)actual).ParamName,"argument name preserved");
+        }
+        SameFailure(()=>new StorageSerializer(null),new ArgumentNullException("registry"));
+        SameFailure(()=>new StorageSerializer(new StorageRegistry()),new InvalidOperationException("Seal the registry before use."));
+        SameFailure(()=>new FieldKey(-1,"invalid"),new ArgumentOutOfRangeException("id"));
+        SameFailure(()=>new FieldKey(0,"$reserved"),new ArgumentException("Invalid field key."));
+        SameFailure(()=>serializer.ReadBinary(null,NumbersSchema),new ArgumentNullException("target"));
+        SameFailure(()=>Read(serializer,Array.Empty<byte>(),NumbersSchema),new EndOfStreamException("Truncated storage stream."));
+        SameFailure(()=>Read(serializer,new byte[]{0},NumbersSchema),new StorageException("Unknown storage encoding."));
+        SameFailure(()=>ReadJson(serializer,"[]",DocumentSchema),new StorageException("Expected JSON StartObject, got StartArray"));
+        SameFailure(()=>Registry().Get<ColorRecord>(),new StorageException("Unregistered type: "+typeof(ColorRecord)));
         for(int length=0;length<bytes.Length;length++)
         {
             var truncated=new byte[length]; Array.Copy(bytes,truncated,length);
@@ -366,6 +385,23 @@ public static class StreamingStorageTests
         public ExtensionData Storage{get;set;} public float[] Values;
         static readonly TransferItem<float> Item=(ReadWriter rw,ref float value)=>rw.Field(ref value);
         public void Transfer(ReadWriter rw){while(rw.Next())switch(rw.FieldID){case 0:rw.Items(ref Values,Item);break;default:rw.EndWrite();break;}}
+    }
+
+    public struct IntSamples : ITransferable
+    {
+        public ExtensionData Storage{get;set;} public int[] Values;
+        public void Transfer(ReadWriter rw){while(rw.Next())switch(rw.FieldID){case 0:rw.Field(ref Values);break;default:rw.EndWrite();break;}}
+    }
+    public struct TextSample : ITransferable
+    {
+        public ExtensionData Storage{get;set;} public string Value;
+        public void Transfer(ReadWriter rw){while(rw.Next())switch(rw.FieldID){case 0:rw.Field(ref Value);break;default:rw.EndWrite();break;}}
+    }
+
+    public struct UnknownSample : ITransferable
+    {
+        public ExtensionData Storage { get; set; }
+        public void Transfer(ReadWriter rw) { while (rw.Next()) rw.EndWrite(); }
     }
 
     // Read one to three bytes at a time; no Length, Position or Seek is available.
@@ -487,9 +523,78 @@ public static class StreamingStorageTests
             " packedReadAllocated="+packedReadAllocation.Bytes+" packedReadAllocationEvents="+packedReadAllocation.Events+
             "\nunityVersion="+Application.unityVersion+" processor="+SystemInfo.processorType+
             "\nAllocation bytes are editor-wide deltas; event counts are main-thread only. Timings exclude CLI, compilation, disk IO and prebuilt schema construction.";
+        var intSchema=new RecordSchema<IntSamples>("test.ints",v=>default,new[]{L(1,1,K(0,"values"))});
+        var ints=new IntSamples{Values=new int[32768]};for(int i=0;i<ints.Values.Length;i++)ints.Values[i]=unchecked(i*1234567);
+        report+=MeasurePayload("intArray",ref ints,intSchema,registry,100,c);
+        var textSchema=new RecordSchema<TextSample>("test.text",v=>default,new[]{L(1,1,K(0,"value"))});
+        var shortText=new TextSample{Value=new string('a',128)};
+        var longText=new TextSample{Value=string.Concat(System.Linq.Enumerable.Repeat("текст🌊",512))};
+        report+=MeasurePayload("text128",ref shortText,textSchema,registry,2000,c);
+        report+=MeasurePayload("text7168",ref longText,textSchema,registry,1000,c);
+        var tinyAscii=new TextSample{Value="a short title"};
+        var tinyUnicode=new TextSample{Value="текст 🌊 例"};
+        report+=MeasurePayload("shortAscii",ref tinyAscii,textSchema,registry,20000,c);
+        report+=MeasurePayload("shortUnicode",ref tinyUnicode,textSchema,registry,20000,c);
+        report+=MeasureUnknown("unknown32",UnknownBytes(32,8),1000,c);
+        report+=MeasureUnknown("unknown128KiB",UnknownBytes(1,131072),100,c);
         Directory.CreateDirectory("Temp/WhimTex/StreamingStorage"); File.WriteAllText("Temp/WhimTex/StreamingStorage/benchmark.txt",report);
         output.Dispose(); input.Dispose();
     });
+
+    static string MeasurePayload<T>(string name,ref T source,RecordSchema<T> schema,StorageRegistry registry,int count,TestContext c) where T:ITransferable
+    {
+        using var output=new MemoryStream(262144);
+        using var meter=new AllocationMeter();var watch=new Stopwatch();
+        meter.Start();watch.Start();var session=new StorageSerializer(registry);session.WriteBinary(output,ref source,schema);
+        watch.Stop();double firstWrite=watch.Elapsed.TotalMilliseconds;var firstWriteAlloc=meter.Stop();
+        byte[] encoded=output.ToArray();using var input=new MemoryStream(encoded,false);
+        meter.Start();watch.Restart();var readSession=new StorageSerializer(registry);T result=readSession.ReadBinary(input,schema);
+        watch.Stop();double firstRead=watch.Elapsed.TotalMilliseconds;var firstReadAlloc=meter.Stop();
+        c.Equal(Convert.ToBase64String(encoded),Convert.ToBase64String(Binary(session,result,schema)),name+" exact roundtrip");
+        for(int i=0;i<20;i++){output.Position=0;session.WriteBinary(output,ref source,schema);input.Position=0;result=readSession.ReadBinary(input,schema);}
+        var writes=new double[5];var reads=new double[5];
+        for(int round=0;round<5;round++)
+        {
+            watch.Restart();for(int i=0;i<count;i++){output.Position=0;session.WriteBinary(output,ref source,schema);}watch.Stop();writes[round]=watch.Elapsed.TotalMilliseconds;
+            watch.Restart();for(int i=0;i<count;i++){input.Position=0;result=readSession.ReadBinary(input,schema);}watch.Stop();reads[round]=watch.Elapsed.TotalMilliseconds;
+        }
+        meter.Start();for(int i=0;i<count;i++){output.Position=0;session.WriteBinary(output,ref source,schema);}var wa=meter.Stop();
+        meter.Start();for(int i=0;i<count;i++){input.Position=0;result=readSession.ReadBinary(input,schema);}var ra=meter.Stop();
+        GC.KeepAlive(result);Array.Sort(writes);Array.Sort(reads);
+        return "\n"+name+" count="+count+" bytes="+encoded.Length+" firstWriteMs="+firstWrite+" firstWriteAlloc="+firstWriteAlloc.Bytes+
+            " firstReadMs="+firstRead+" firstReadAlloc="+firstReadAlloc.Bytes+" writeMedianMs="+writes[2]+" readMedianMs="+reads[2]+
+            " writeAlloc="+wa.Bytes+" writeEvents="+wa.Events+" readAlloc="+ra.Bytes+" readEvents="+ra.Events;
+    }
+
+    // Independent canonical WTRW1 input: every field is an unknown byte blob.
+    static byte[] UnknownBytes(int fields,int size)
+    {
+        using var stream=new MemoryStream();
+        void Var(uint n){while(n>=128){stream.WriteByte((byte)(n|128));n>>=7;}stream.WriteByte((byte)n);}
+        stream.Write(new byte[]{87,84,82,87,1},0,5);
+        byte[] type=Encoding.UTF8.GetBytes("test.unknown.bench");Var((uint)type.Length);stream.Write(type,0,type.Length);Var(1);Var(1);
+        byte[] blob=new byte[size];for(int i=0;i<size;i++)blob[i]=(byte)i;
+        for(int i=0;i<fields;i++){Var(((uint)i+1)<<5|10);Var((uint)size);stream.Write(blob,0,blob.Length);}
+        Var(0);return stream.ToArray();
+    }
+    static string MeasureUnknown(string name,byte[] encoded,int count,TestContext c)
+    {
+        var schema=new RecordSchema<UnknownSample>("test.unknown.bench",v=>default,new[]{L(1,1)});
+        var registry=new StorageRegistry().Seal();using var input=new MemoryStream(encoded,false);
+        using var output=new MemoryStream(encoded.Length+16);using var meter=new AllocationMeter();var watch=new Stopwatch();
+        meter.Start();watch.Start();var session=new StorageSerializer(registry);var value=session.ReadBinary(input,schema);
+        watch.Stop();var first=meter.Stop();double firstMs=watch.Elapsed.TotalMilliseconds;
+        session.WriteBinary(output,ref value,schema);c.Equal(Convert.ToBase64String(encoded),Convert.ToBase64String(output.ToArray()),name+" unknown bytes preserved");
+        for(int i=0;i<10;i++){input.Position=0;value=session.ReadBinary(input,schema);}
+        var times=new double[5];for(int round=0;round<5;round++)
+        {watch.Restart();for(int i=0;i<count;i++){input.Position=0;value=session.ReadBinary(input,schema);}watch.Stop();times[round]=watch.Elapsed.TotalMilliseconds;}
+        // Bound event batches: unknown-field capture deliberately creates several objects per field.
+        int allocationCount=Math.Min(count,100);meter.Start();
+        for(int i=0;i<allocationCount;i++){input.Position=0;value=session.ReadBinary(input,schema);}var allocation=meter.Stop();
+        GC.KeepAlive(value);Array.Sort(times);
+        return "\n"+name+" count="+count+" bytes="+encoded.Length+" firstReadMs="+firstMs+" firstReadAlloc="+first.Bytes+
+            " readMedianMs="+times[2]+" allocationCount="+allocationCount+" readAlloc="+allocation.Bytes+" readEvents="+allocation.Events;
+    }
 
     // Unity's Mono runtime may return a constant zero from GC.GetAllocatedBytesForCurrentThread.
     // GC.Alloc samples count events; their Value is a timing, never an allocation size.

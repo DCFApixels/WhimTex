@@ -9,6 +9,31 @@ passed 65545 assertions, including packed/generic array parity, zero-allocation
 numeric reads/writes and exactly one destination-array allocation per packed read.
 See [method, results and limits](Cases/Documents/StreamingStorageMeasurements.md).
 
+The subsequent `Throw` refactor also compiled successfully and passed all five
+groups with 857 assertions. Added cases preserve exception types, messages and
+argument names for invalid calls, binary input and JSON input. All 95 explicit
+throw sites now call the module's shared non-inlined helpers. Evidence:
+`Temp/WhimTex/test-runs/streaming-storage-throw-regressions.json`.
+
+The subsequent block-transfer optimization passed all six groups with 1,241
+assertions. `streaming-storage-blocks` independently checks wire bytes, every
+changed vector/Color/Quaternion layout, row-major matrices, 16 KiB boundaries,
+fragmented streams, strict UTF-8, truncation, limits and recovery. Evidence:
+`Temp/WhimTex/test-runs/storage-blocks-regressions-final.json`.
+The benchmark now also covers packed int arrays and short/long UTF-8 strings.
+Its per-payload first-session measurements occur after the shared runtime is warm;
+only the initial numeric-record pair after a domain reload represents first use.
+
+The tag/opaque-field/short-string update passed all seven groups with 1,626
+assertions. `streaming-storage-fastpaths` adds 385 checks for canonical 1–5 byte
+varints, exact invalid-varint diagnostics, fragmented IO, short UTF-8 thresholds,
+unknown-data preservation, byte/depth/count limits and recovery. Evidence:
+`Temp/WhimTex/test-runs/storage-tags-regressions.json` plus the strengthened
+`storage-tags-fast-final.json`. All use the same final production fingerprint.
+The expanded benchmark passed 65,552 assertions and now measures short ASCII,
+short Unicode, 32 unknown fields and one 128 KiB unknown blob. The latest report
+separates the large opaque-data gains from unchanged small-record/first-use costs.
+
 Run `streaming-storage-benchmark` before any serialization calls following a
 domain reload to measure first use. Use `--allow-effects temp-files`; it writes
 only under `Temp/WhimTex/StreamingStorage`. Repeated runs characterize warm calls,

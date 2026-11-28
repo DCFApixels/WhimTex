@@ -1085,6 +1085,13 @@ All notable changes to WhimTex are documented in this file.
 
 ### Changed
 
+- Optimized the experimental binary storage path with block transfer of numeric
+  arrays and value components, and direct UTF-8 IO for strings fitting its buffer.
+  Buffered tags and short strings use faster paths; retaining unknown fields
+  copies payload in chunks without allocating a second serializer per field.
+  Binary bytes, version contracts, JSON behavior and validation remain unchanged.
+  Explicit serialization failures use shared non-inlined exception helpers.
+
 - FX document records now use stable `id`, `name`, `active` and `program` fields,
   with `{ref:id}` for shared instances. Their storage evolves through `layerVersion`;
   no `fxVersion` is added. Shader programs and parameter metadata use explicit

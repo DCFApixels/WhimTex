@@ -29,6 +29,18 @@ namespace DCFApixels.WhimTex.Storage
         internal abstract void IntValues(ref int[] value);
         internal abstract void BeginComponents(int count);
         internal abstract void EndComponents();
+        internal virtual void Components(Span<float> values)
+        {
+            BeginComponents(values.Length);
+            for (int i = 0; i < values.Length; i++) Scalar(ref values[i]);
+            EndComponents();
+        }
+        internal virtual void Components(Span<int> values)
+        {
+            BeginComponents(values.Length);
+            for (int i = 0; i < values.Length; i++) Scalar(ref values[i]);
+            EndComponents();
+        }
         internal abstract int BeginSequence(int count);
         internal abstract WireKind BeginItem(WireKind kind);
         internal abstract void EndSequence();
@@ -37,6 +49,6 @@ namespace DCFApixels.WhimTex.Storage
         internal virtual bool Matches(WireKind actual, WireKind expected) => actual == expected;
         internal virtual void ReadNull() { }
         protected void Count(int count, int limit)
-        { if (count < 0 || count > limit) throw new StorageException("Storage length exceeds limit."); }
+        { if (count < 0 || count > limit) Throw.Storage("Storage length exceeds limit."); }
     }
 }

@@ -1,5 +1,173 @@
 # Streaming storage verification and measurements
 
+## Tags, opaque fields and short strings — 2026-11-28
+
+This update builds on the block-transfer implementation below. It adds buffered
+canonical-varint paths, retains unknown data without constructing another binary
+wire and its buffers for every field, and encodes short UTF-8 strings once before
+backfilling their one-byte length. The file format, public contract, JSON path and
+validation rules are unchanged. No dependency or hardware-specific path was added.
+
+Same Editor/CPU and measurement boundaries as below. Two before runs and three
+after runs use identical workloads. Unknown-field and string rows show the range
+of five-batch medians across runs, normalized to one operation. Numeric-record
+rows use one 20,000-operation batch per run. These are in-memory serialization
+tests, not document saving or filesystem timings.
+
+| Workload | Before | After |
+| --- | ---: | ---: |
+| Numeric record, write | 2.17–2.21 µs | 2.11–2.20 µs |
+| Numeric record, read | 3.02–3.06 µs | 2.88–3.19 µs |
+| 13-character ASCII string, write | 1.026–1.057 µs | 0.918–0.984 µs |
+| Short mixed Unicode string, write | 1.314–1.345 µs | 1.106–1.134 µs |
+| 32 unknown fields, 376-byte file, read and retain | 0.327–0.359 ms | 0.0455–0.0522 ms |
+| One unknown 128 KiB blob, read and retain | 4.855–4.930 ms | 0.229–0.361 ms |
+
+Unknown-field workloads improve about 6–8× and 13–22× respectively. This does not
+mean an ordinary known record or an entire document improves by those factors.
+Numeric records have no demonstrated overall speedup. Short-string writing is
+consistently faster, while read times overlap: ASCII 1.37–1.46 → 1.38–1.61 µs,
+Unicode 1.63–1.73 → 1.61–1.65 µs. Larger arrays and strings keep their previous
+paths; their read timings remain sensitive to destination allocation/GC.
+
+| Managed allocation per reused-session operation | Before | After |
+| --- | ---: | ---: |
+| Numeric record, read or write | 0 B / 0 events | 0 B / 0 events |
+| Short string write | 0 B / 0 events | 0 B / 0 events |
+| Short ASCII / Unicode string read | 48 / 42 B, one string | 48 / 42 B, one string |
+| 32 unknown fields | 577,285 B / 230 events | 15,621 B / 134 events |
+| Unknown 128 KiB blob | approximately 673.4 kB / 20 events | approximately 639.3 kB / 12 events |
+
+For 32 small unknown fields, allocation falls by 97.3%. Large unknown payloads
+still require owned retention storage, MemoryStream growth and a final array;
+this change removes the extra wire buffers, not those ownership costs. Its byte
+reduction is only about 5%. Before large-blob byte samples contain approximately
+10 kB of editor background allocation per 100 operations, so that row is rounded.
+Other occasional editor-wide byte deltas without main-thread events are not
+attributed to serialization. All numeric zero-allocation checks passed.
+
+First use follows a normal domain reload with no serialization call beforehand.
+Timers include a new session and JIT/static work reached by that operation, but
+exclude schema construction, test compilation, CLI, disk IO and Editor startup.
+Read follows write in the same domain. There is one before cold-domain run and
+two after cold-domain runs:
+
+| First numeric-record operation | Before | After |
+| --- | ---: | ---: |
+| New session + write | 4.1856 ms / 21,539 B / 49 events | 3.6161–4.5062 ms / 21,539 B / 49 events |
+| New session + read | 1.3756 ms / 19,650 B / 26 events | 1.3844–1.7610 ms / 19,538 B / 24 events |
+
+There is no demonstrated cold-start speedup; the final first-read sample is
+0.3854 ms slower. These few samples cannot establish a startup latency guarantee.
+The additional per-workload first reads use fresh sessions after the common
+runtime is warm: 32 unknown fields 1.05–1.48 → 0.61–1.86 ms and approximately
+596 → 35 kB; unknown 128 KiB blob 5.24–7.63 → 0.050–0.077 ms and 691,796 →
+657,796 B. Those figures are not independent cold-domain tests.
+
+Unity compilation and all seven regression groups passed: **1,626 assertions**.
+The original six groups contribute 1,241 checks; the new group contributes 385.
+Coverage includes byte-for-byte golden output, every varint width, noncanonical
+and overflowing varints with exact diagnostics, buffer boundaries, 1–5 byte
+non-seekable reads, invalid UTF-8/surrogates, opaque nested syntax, duplicate IDs,
+depth/count/byte/unknown-data limits, truncation and session recovery. Benchmark
+runs passed **65,552 assertions**. No user document or asset was modified.
+
+Evidence under project `Temp/WhimTex`:
+
+- `test-runs/storage-tags-before-cold.json`, `storage-tags-before-repeat.json`
+- `test-runs/storage-tags-after-cold.json`, `storage-tags-after-repeat.json`, `storage-tags-after-final-cold.json`
+- `test-runs/storage-tags-regressions.json`, `storage-tags-fast-final.json`
+- `StreamingStorage/tags-before-cold.txt`, `tags-before-repeat.txt`
+- `StreamingStorage/tags-after-cold.txt`, `tags-after-repeat.txt`, `tags-after-final-cold.txt`
+
+The full profile ran before the last test-only strengthening; the final new-group
+run adds exact diagnostic/accounting assertions. Production source was identical
+throughout those runs. This module is still isolated from current document IO.
+
+## Block-transfer update — 2026-11-28
+
+Implemented bounded block transfer for packed float/int arrays, grouped components
+for vectors/Color/Quaternion/matrices, and direct UTF-8 IO for strings up to the
+16 KiB buffer size. No encoding/version change and no new package dependency.
+Matrix order remains explicitly row-major. Bigger strings keep the prior path.
+There is no hardware intrinsic or unsafe struct memory dump.
+
+The before measurement includes the existing non-inlined `Throw` helpers. Before
+and after use the same workloads, counters and timing boundaries. Each array/string
+result below is the range of the run medians (five batches per run), normalized to
+one operation. There were two before runs and three after runs. The small-record
+test uses one batch of 20,000 operations per run. These are synchronous MemoryStream
+measurements in the Editor, not end-to-end file or document saving timings.
+
+| Workload | Before write | After write | Before read | After read |
+| --- | ---: | ---: | ---: | ---: |
+| Numeric record, 138 bytes | 2.13–2.31 µs | 2.26–2.37 µs | 3.17–3.33 µs | 3.13–3.36 µs |
+| 32,768 floats, 128 KiB payload | 0.404–0.408 ms | 0.0066–0.0118 ms | 0.527–0.543 ms | 0.016–0.160 ms |
+| 32,768 ints, 128 KiB payload | 0.394–0.418 ms | 0.0069–0.0082 ms | 0.422–0.426 ms | 0.015–0.101 ms |
+| ASCII string, 128 bytes | 1.31–1.39 µs | 1.19–1.22 µs | 1.66–3.46 µs | 1.58–1.62 µs |
+| Mixed Unicode string, 7,168 UTF-8 bytes | 36.1–49.5 µs | 33.8–35.7 µs | 44.5–57.7 µs | 42.9–52.7 µs |
+
+Array writes improve substantially in all runs. Array reads still allocate the
+destination array; GC timing varies widely, so the fastest read is not presented
+as a general speedup. Small records have no demonstrated overall improvement;
+JSON read times overlap (53.7–57.8 ms before and 47.4–68.5 ms after per 1,000 reads).
+This change is primarily a large-payload optimization, not a blanket reduction
+in latency for every record.
+
+Allocation bytes per operation, from clean counter samples:
+
+| Workload | Before write → after | Before read → after |
+| --- | ---: | ---: |
+| Numeric record | 0 → 0 B | 0 → 0 B |
+| Packed float/int array | 0 → 0 B | 131,104 → 131,104 B, one destination array |
+| ASCII string | 0 → 0 B | 278 → 278 B, one string |
+| 7,168-byte Unicode string | 7,200 → 0 B | 14,390 → 7,190 B, two allocations → one |
+
+Some editor-wide byte deltas included 192 or 9,558 B of background allocations
+without corresponding main-thread events. They are retained in the raw reports,
+not attributed to the serializer. Other repetitions confirmed the expected zero
+or exact destination-object sizes. No managed thread counter was used.
+
+First use follows an explicit normal domain reload; it includes creating the
+session and JIT/static initialization reached by that call, but excludes schema
+construction, test compilation and Editor startup. The first read follows the
+first write in that domain, matching the before protocol. One before cold run
+and two after cold runs were recorded:
+
+| First operation on the numeric record | Before | After |
+| --- | ---: | ---: |
+| New session + first write | 4.2034 ms / 21,389 B / 47 events | 4.4333–4.6924 ms / 21,539 B / 49 events |
+| New session + first read | 1.9627 ms / 19,650 B / 26 events | 1.4693–1.7088 ms / 19,650 B / 26 events |
+
+First write is 0.23–0.49 ms slower in these samples and has two additional small
+runtime allocations. It has not been optimized away or disguised as a warm call.
+First-use timings are few samples, not a statistical startup guarantee. Additional
+per-payload `firstWrite`/`firstRead` values in the reports use fresh sessions after
+the common runtime is already warm; they are not independent cold-domain tests.
+
+Unity compilation passed. All six regression groups passed, **1,241 assertions**:
+the existing 857 plus 384 block/layout boundary checks. These include independent
+little-endian encoding, every affected vector overload and JSON parity, exact NaN
+payload and signed-zero bits, non-symmetric row-major matrices, 1–3 byte reads,
+strings around 1 KiB and 16 KiB, unknown-field preservation, truncation, malformed
+UTF-8/surrogates, limits and recovery. The benchmark passed 65,548 assertions.
+The big-endian scalar fallback is retained but was not executed on this host.
+
+Evidence under project `Temp/WhimTex`:
+
+- `test-runs/storage-blocks-before-cold.json`, `storage-blocks-before-repeat.json`
+- `test-runs/storage-blocks-after-initial.json`, `storage-blocks-after-repeat.json`, `storage-blocks-after-final-cold.json`
+- `test-runs/storage-blocks-regressions-final.json`
+- `StreamingStorage/blocks-before-cold.txt`, `blocks-before-repeat.txt`
+- `StreamingStorage/blocks-after-initial.txt`, `blocks-after-repeat.txt`, `blocks-after-final-cold.txt`
+
+The first four text reports label the long-string workload `text6144`; this was
+a label error, corrected to `text7168` in the final run. The actual input was
+unchanged in all runs: 512 repetitions of five Cyrillic letters and one emoji,
+7,168 UTF-8 bytes, 7,189 bytes including the record envelope.
+
+## Original baseline
+
 Measured 2026-11-28 in the connected Test6.6 Editor, Unity 6000.7.0a6,
 AMD Ryzen 9 8945HX. The module remains isolated: no document/preset/Undo code
 references its assembly. User documents, assets and settings were not edited.

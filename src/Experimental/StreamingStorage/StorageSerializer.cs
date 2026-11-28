@@ -15,11 +15,11 @@ namespace DCFApixels.WhimTex.Storage
         public StorageReadReport? LastReadReport { get; private set; }
         public StorageSerializer(StorageRegistry registry, StorageLimits limits = null)
         {
-            if (registry == null) throw new ArgumentNullException(nameof(registry));
+            if (registry == null) Throw.ArgumentNull(nameof(registry));
             registry.RequireSealed(); this.limits = limits ?? new StorageLimits();
             binary = new BinaryStorageWire(this.limits); rw = new ReadWriter(registry);
         }
-        void Enter() { if (Interlocked.Exchange(ref busy, 1) != 0) throw new InvalidOperationException("Serializer is already in use."); }
+        void Enter() { if (Interlocked.Exchange(ref busy, 1) != 0) Throw.InvalidOperation("Serializer is already in use."); }
         void Exit() { rw.Reset(); binary.Detach(); Volatile.Write(ref busy, 0); }
         public T ReadBinary<T>(Stream input, RecordSchema<T> schema) where T : ITransferable
         {
@@ -69,6 +69,6 @@ namespace DCFApixels.WhimTex.Storage
             finally { Exit(); }
         }
         static void RequireRootType(RecordHeader header)
-        { if (string.IsNullOrEmpty(header.TypeId)) throw new StorageException("Root record requires a stable type ID."); }
+        { if (string.IsNullOrEmpty(header.TypeId)) Throw.Storage("Root record requires a stable type ID."); }
     }
 }

@@ -52,7 +52,7 @@ namespace DCFApixels.WhimTex.Storage
         {
             if (maxDepth < 1 || maxFields < 1 || maxItems < 1 || maxBlobBytes < 1 ||
                 maxStringBytes < 1 || maxBytes < 1 || maxUnknownBytes < 1)
-                throw new ArgumentOutOfRangeException(nameof(maxDepth));
+                Throw.ArgumentOutOfRange(nameof(maxDepth));
             MaxDepth = maxDepth; MaxFields = maxFields; MaxItems = maxItems;
             MaxBlobBytes = maxBlobBytes; MaxStringBytes = maxStringBytes;
             MaxBytes = maxBytes; MaxUnknownBytes = maxUnknownBytes;
@@ -65,8 +65,8 @@ namespace DCFApixels.WhimTex.Storage
         public string Name { get; }
         public FieldKey(int id, string name)
         {
-            if (id < 0 || id > 0x3fffffe) throw new ArgumentOutOfRangeException(nameof(id));
-            if (string.IsNullOrEmpty(name) || name[0] == '$') throw new ArgumentException("Invalid field key.");
+            if (id < 0 || id > 0x3fffffe) Throw.ArgumentOutOfRange(nameof(id));
+            if (string.IsNullOrEmpty(name) || name[0] == '$') Throw.Argument("Invalid field key.");
             Id = id; Name = name;
         }
     }
@@ -82,12 +82,12 @@ namespace DCFApixels.WhimTex.Storage
         public RecordLayout(int version, int minimumReaderVersion, params FieldKey[] fields)
         {
             if (version < 1 || minimumReaderVersion < 1 || minimumReaderVersion > version)
-                throw new ArgumentOutOfRangeException(nameof(version));
+                Throw.ArgumentOutOfRange(nameof(version));
             Version = version; MinimumReaderVersion = minimumReaderVersion;
             foreach (var field in fields)
             {
                 if (names.ContainsKey(field.Id) || ids.ContainsKey(field.Name))
-                    throw new ArgumentException("Duplicate field ID or JSON key.");
+                    Throw.Argument("Duplicate field ID or JSON key.");
                 names.Add(field.Id, field.Name); ids.Add(field.Name, field.Id);
             }
             int max = -1;
@@ -115,22 +115,22 @@ namespace DCFApixels.WhimTex.Storage
         protected RecordSchema(Type type, string typeId, string versionKey, RecordLayout[] versions)
         {
             if (string.IsNullOrWhiteSpace(typeId) || string.IsNullOrWhiteSpace(versionKey) || versionKey[0] == '$')
-                throw new ArgumentException("A durable type ID and version key are required.");
-            if (versions == null || versions.Length == 0) throw new ArgumentException("No versions.");
+                Throw.Argument("A durable type ID and version key are required.");
+            if (versions == null || versions.Length == 0) Throw.Argument("No versions.");
             RuntimeType = type; TypeId = typeId; VersionKey = versionKey;
             TypeBytes = new System.Text.UTF8Encoding(false, true).GetBytes(typeId);
             layouts = (RecordLayout[])versions.Clone();
             Array.Sort(layouts, (a, b) => a.Version.CompareTo(b.Version));
             for (int i = 1; i < layouts.Length; i++)
-                if (layouts[i - 1].Version == layouts[i].Version) throw new ArgumentException("Duplicate version.");
+                if (layouts[i - 1].Version == layouts[i].Version) Throw.Argument("Duplicate version.");
         }
         internal RecordLayout ForRead(int version, int minimum)
         {
             if (version < 1 || minimum < 1 || minimum > version || minimum > CurrentVersion)
-                throw new StorageException("Unsupported reader version for " + TypeId + ": " + version + "/" + minimum);
+                Throw.Storage("Unsupported reader version for " + TypeId + ": " + version + "/" + minimum);
             foreach (var layout in layouts) if (layout.Version == version) return layout;
             if (version > CurrentVersion) return layouts[layouts.Length - 1];
-            throw new StorageException("No reader for " + TypeId + " version " + version);
+            return Throw.Storage<RecordLayout>("No reader for " + TypeId + " version " + version);
         }
         internal abstract object ReadObject(ReadWriter rw, RecordHeader header);
         internal abstract void WriteObject(ReadWriter rw, object value);
@@ -145,7 +145,8 @@ namespace DCFApixels.WhimTex.Storage
             CanWriteVersion<T> canWrite = null, CompleteRead<T> afterRead = null, string versionKey = "recordVersion")
             : base(typeof(T), typeId, versionKey, versions)
         {
-            Factory = factory ?? throw new ArgumentNullException(nameof(factory));
+            if (factory == null) Throw.ArgumentNull(nameof(factory));
+            Factory = factory;
             this.canWrite = canWrite; Completed = afterRead;
         }
         internal RecordLayout ForWrite(in T value)
@@ -154,7 +155,7 @@ namespace DCFApixels.WhimTex.Storage
             foreach (var layout in layouts)
                 if (canWrite != null ? canWrite(in value, layout.Version) : layout.Version == CurrentVersion)
                     return layout;
-            throw new StorageException("No lossless writer for " + TypeId);
+            return Throw.Storage<RecordLayout>("No lossless writer for " + TypeId);
         }
         internal override object ReadObject(ReadWriter rw, RecordHeader header) => rw.ReadRecord(this, header);
         internal override void WriteObject(ReadWriter rw, object value) { var typed = (T)value; rw.WriteRecord(ref typed, this, true); }
@@ -168,21 +169,21 @@ namespace DCFApixels.WhimTex.Storage
         bool sealedRegistry;
         public StorageRegistry Register<T>(RecordSchema<T> schema, params string[] aliases) where T : ITransferable
         {
-            if (sealedRegistry) throw new InvalidOperationException("Registry is sealed.");
+            if (sealedRegistry) Throw.InvalidOperation("Registry is sealed.");
             if (schema == null || types.ContainsKey(typeof(T)) || ids.ContainsKey(schema.TypeId))
-                throw new ArgumentException("Duplicate or null registration.");
+                Throw.Argument("Duplicate or null registration.");
             var unique = new HashSet<string>(StringComparer.Ordinal) { schema.TypeId };
             foreach (string alias in aliases)
                 if (string.IsNullOrWhiteSpace(alias) || ids.ContainsKey(alias) || !unique.Add(alias))
-                    throw new ArgumentException("Duplicate type alias.");
+                    Throw.Argument("Duplicate type alias.");
             types.Add(typeof(T), schema); ids.Add(schema.TypeId, schema);
             foreach (string alias in aliases) ids.Add(alias, schema);
             return this;
         }
         public StorageRegistry Seal() { sealedRegistry = true; return this; }
-        internal void RequireSealed() { if (!sealedRegistry) throw new InvalidOperationException("Seal the registry before use."); }
+        internal void RequireSealed() { if (!sealedRegistry) Throw.InvalidOperation("Seal the registry before use."); }
         internal RecordSchema Resolve(string id) => ids.TryGetValue(id, out var schema) ? schema : null;
-        internal RecordSchema Get(Type type) => types.TryGetValue(type, out var schema) ? schema : throw new StorageException("Unregistered type: " + type);
+        internal RecordSchema Get(Type type) => types.TryGetValue(type, out var schema) ? schema : Throw.Storage<RecordSchema>("Unregistered type: " + type);
         public RecordSchema<T> Get<T>() where T : ITransferable => (RecordSchema<T>)Get(typeof(T));
     }
 

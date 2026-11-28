@@ -7,6 +7,10 @@ Unity value types and the JSON reader/writer already available in the project.
 It does not use reflection to discover fields, CLR type names in files, native
 memory dumps, unsafe code, global object caches or runtime code generation.
 
+Explicit exception throws are centralized in the internal `Throw` class. Its
+methods use `NoInlining` to keep exception construction outside normal execution
+paths, preserving exception types, messages and argument names.
+
 ## One transfer contract, two encodings
 
 ```csharp
@@ -218,8 +222,27 @@ path. Bigger field IDs use a lazily allocated set. UTF-8 type IDs are cached in
 schemas for writing. A known binary root matches those UTF-8 bytes directly,
 avoiding a new type-ID string on each read. Aliases and polymorphic identities
 still decode normally. Concrete nested records do not repeat their type identity.
-Float/int arrays use direct packed loops: one field tag and count for the whole
-array, without delegates, scopes or type tags for individual elements.
+Float/int arrays use bounded block copies: one field tag and count for the whole
+array, without delegates, scopes or type tags for individual elements. Small
+vectors, Color, Quaternion and matrices transfer components in one group using
+stack storage. Component order is explicit, including row-major matrix order;
+no Unity struct is dumped from memory. The binary encoding remains little-endian,
+with scalar conversion on hosts whose native order differs.
+
+Strings up to 16 KiB of UTF-8 encode/decode directly in the IO buffer; fragmented
+input is gathered there before decoding. Larger strings retain the previous
+temporary-buffer path. Strict UTF-8 validation, byte/item limits, duplicate checks
+and unknown-field retention are unchanged. JSON keeps its component arrays and
+value validation through the shared wire contract.
+
+Buffered one/two-byte tags and counts have direct paths; longer varints and buffer
+boundaries retain canonical/overflow checks. Short strings of at most 42 UTF-16
+code units encode once when the buffer has room, then fill their one-byte length
+prefix with the actual UTF-8 count. Other strings use the existing checked path.
+Unknown-field retention reconstructs the consumed prefix without creating a
+second serializer/buffer pair, then copies raw payload in bounded chunks while
+the reader continues validating nested tags, counts and limits. Retained bytes
+are still independently owned; allocation grows only as input actually arrives.
 
 Reading necessarily allocates new class instances, strings, blobs and destination
 arrays. Decimal/Guid convenience overloads also allocate small bit arrays. The
@@ -245,7 +268,8 @@ file is opened or replaced by this module.
 
 Registered test profile: `streaming-storage`. Separate diagnostic:
 `streaming-storage-benchmark`. Sources are in
-`Tests~/Cases/Documents/StreamingStorageTests.cs`; reports belong under project
+`Tests~/Cases/Documents/StreamingStorageTests.cs` and
+`Tests~/Cases/Documents/StreamingStorageBlockTests.cs`; reports belong under project
 `Temp/WhimTex`. Run through the existing test runner and the explicitly selected
 Test6.6 Editor. Tests use synthetic data only; they do not access user documents.
 
@@ -253,8 +277,13 @@ The fixtures include a manually specified little-endian binary golden, a fixed
 old JSON hierarchy, non-seekable streams, every truncated prefix of a valid file,
 roundtrips, arbitrary float bits, null/default/empty, aliases, unknown subtype
 retention, independent instances, optional extensions and required-version refusal.
-On 2026-11-28 Unity compilation and all five groups passed (826 assertions), and
-two benchmark runs passed their numerical/allocation assertions. See the
+After the binary optimizations on 2026-11-28, Unity compilation and all seven groups
+passed (1,626 assertions). The added tests use independent binary encoders for
+packed arrays and every component layout, buffer-boundary UTF-8 cases, fragmented
+non-seekable input, truncation, limits and recovery. They also cover every varint
+width, exact invalid-varint diagnostics, short-string thresholds and opaque data
+across IO boundaries. Benchmark runs passed 65,552 numerical/allocation assertions.
+See the
 [measurements and scope](../../../Tests~/Cases/Documents/StreamingStorageMeasurements.md).
 The benchmark's first-use run followed a domain reload and preceded functional
 tests. It excludes disk IO, Pipeline overhead and schema construction. Byte

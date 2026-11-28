@@ -27,14 +27,14 @@ namespace DCFApixels.WhimTex.Storage
         {
             if (!reader.Read()) return;
             if (reader.TokenType == JsonToken.Comment || reader.TokenType == JsonToken.Undefined || reader.TokenType == JsonToken.StartConstructor)
-                throw new StorageException("Unsupported JSON token.");
+                Throw.Storage("Unsupported JSON token.");
             if (reader.Value is string text && System.Text.Encoding.UTF8.GetByteCount(text) > Limits.MaxStringBytes)
-                throw new StorageException("JSON string limit exceeded.");
+                Throw.Storage("JSON string limit exceeded.");
         }
         void Expect(JsonToken token)
-        { if (reader.TokenType != token) throw new StorageException("Expected JSON " + token + ", got " + reader.TokenType); }
+        { if (reader.TokenType != token) Throw.Storage("Expected JSON " + token + ", got " + reader.TokenType); }
         void Property(string name)
-        { Expect(JsonToken.PropertyName); if ((string)reader.Value != name) throw new StorageException("Expected " + name); Advance(); }
+        { Expect(JsonToken.PropertyName); if ((string)reader.Value != name) Throw.Storage("Expected " + name); Advance(); }
         int Integer()
         { Expect(JsonToken.Integer); int value = checked(Convert.ToInt32(reader.Value, CultureInfo.InvariantCulture)); Advance(); return value; }
         internal override void BeginFile()
@@ -44,14 +44,14 @@ namespace DCFApixels.WhimTex.Storage
             else
             {
                 Advance(); Expect(JsonToken.StartObject); Advance(); Property("$storage");
-                if (Integer() != 1) throw new StorageException("Unknown JSON storage encoding.");
+                if (Integer() != 1) Throw.Storage("Unknown JSON storage encoding.");
                 Property("$root");
             }
         }
         internal override void EndFile()
         {
             if (Stage == RWStage.Write) { writer.WriteEndObject(); writer.Flush(); }
-            else { Expect(JsonToken.EndObject); Advance(); if (reader.TokenType != JsonToken.None) throw new StorageException("Trailing JSON data."); }
+            else { Expect(JsonToken.EndObject); Advance(); if (reader.TokenType != JsonToken.None) Throw.Storage("Trailing JSON data."); }
         }
         internal override RecordHeader ReadHeader(RecordSchema expected = null)
         {
@@ -62,16 +62,16 @@ namespace DCFApixels.WhimTex.Storage
                 Expect(JsonToken.PropertyName); string key = (string)reader.Value; Advance();
                 if (key == "$fields")
                 {
-                    if (!version || !minimum) throw new StorageException("Record metadata must precede $fields.");
+                    if (!version || !minimum) Throw.Storage("Record metadata must precede $fields.");
                     if (result.Version < 1 || result.MinimumReader < 1 || result.MinimumReader > result.Version)
-                        throw new StorageException("Invalid record version.");
+                        Throw.Storage("Invalid record version.");
                     Expect(JsonToken.StartObject); Advance(); return result;
                 }
                 if (key == "$type" && !type)
                 { Expect(JsonToken.String); result.TypeId = (string)reader.Value; type = true; Advance(); }
                 else if (key == "$minimumReaderVersion" && !minimum) { result.MinimumReader = Integer(); minimum = true; }
                 else if (key.Length > 0 && key[0] != '$' && !version) { result.VersionKey = key; result.Version = Integer(); version = true; }
-                else throw new StorageException("Duplicate or unsupported record metadata: " + key);
+                else Throw.Storage("Duplicate or unsupported record metadata: " + key);
             }
         }
         internal override void WriteHeader(RecordSchema schema, int version, int minimum, bool type)
@@ -93,7 +93,7 @@ namespace DCFApixels.WhimTex.Storage
                 case JsonToken.String: return WireKind.String;
                 case JsonToken.StartArray: return WireKind.Float4;
                 case JsonToken.StartObject: return WireKind.Record;
-                default: throw new StorageException("Invalid JSON field value.");
+                default: return Throw.Storage<WireKind>("Invalid JSON field value.");
             }
         }
         internal override bool NextField(out int id, out string name, out WireKind kind)
@@ -105,7 +105,8 @@ namespace DCFApixels.WhimTex.Storage
         }
         internal override void WriteField(int id, string name, WireKind kind)
         {
-            writer.WritePropertyName(name ?? throw new StorageException("No JSON key for field " + id));
+            if (name == null) Throw.Storage("No JSON key for field " + id);
+            writer.WritePropertyName(name);
             if (kind == WireKind.Null) writer.WriteNull();
         }
         internal override void EndRecord() { writer.WriteEndObject(); writer.WriteEndObject(); }
@@ -132,7 +133,7 @@ namespace DCFApixels.WhimTex.Storage
         double Number()
         {
             if (reader.TokenType != JsonToken.Float && reader.TokenType != JsonToken.Integer)
-                throw new StorageException("Expected a number.");
+                Throw.Storage("Expected a number.");
             double value = Convert.ToDouble(reader.Value, CultureInfo.InvariantCulture); Advance(); return value;
         }
         internal override void Scalar(ref float value)
@@ -146,13 +147,13 @@ namespace DCFApixels.WhimTex.Storage
             else if (reader.TokenType == JsonToken.String)
             {
                 string text = (string)reader.Value;
-                if (!text.StartsWith("f32:", StringComparison.Ordinal) || text.Length != 12) throw new StorageException("Invalid float bits.");
+                if (!text.StartsWith("f32:", StringComparison.Ordinal) || text.Length != 12) Throw.Storage("Invalid float bits.");
                 value = BitConverter.Int32BitsToSingle(unchecked((int)uint.Parse(text.Substring(4), NumberStyles.HexNumber))); Advance();
             }
             else
             {
                 double number = Number(); value = (float)number;
-                if (float.IsInfinity(value) || float.IsNaN(value)) throw new StorageException("Float overflow; use bit notation.");
+                if (float.IsInfinity(value) || float.IsNaN(value)) Throw.Storage("Float overflow; use bit notation.");
             }
         }
         internal override void Scalar(ref double value)
@@ -166,10 +167,10 @@ namespace DCFApixels.WhimTex.Storage
             else if (reader.TokenType == JsonToken.String)
             {
                 string text = (string)reader.Value;
-                if (!text.StartsWith("f64:", StringComparison.Ordinal) || text.Length != 20) throw new StorageException("Invalid double bits.");
+                if (!text.StartsWith("f64:", StringComparison.Ordinal) || text.Length != 20) Throw.Storage("Invalid double bits.");
                 value = BitConverter.Int64BitsToDouble(unchecked((long)ulong.Parse(text.Substring(4), NumberStyles.HexNumber))); Advance();
             }
-            else { value = Number(); if (double.IsInfinity(value) || double.IsNaN(value)) throw new StorageException("Double overflow."); }
+            else { value = Number(); if (double.IsInfinity(value) || double.IsNaN(value)) Throw.Storage("Double overflow."); }
         }
         internal override void Text(ref string value)
         {
@@ -182,7 +183,7 @@ namespace DCFApixels.WhimTex.Storage
             else
             {
                 Expect(JsonToken.String); string text = (string)reader.Value;
-                if ((long)text.Length > ((long)Limits.MaxBlobBytes + 2) / 3 * 4) throw new StorageException("Blob limit.");
+                if ((long)text.Length > ((long)Limits.MaxBlobBytes + 2) / 3 * 4) Throw.Storage("Blob limit.");
                 value = Convert.FromBase64String(text); Count(value.Length, Limits.MaxBlobBytes); Advance();
             }
         }
@@ -229,7 +230,7 @@ namespace DCFApixels.WhimTex.Storage
                 while (reader.TokenType != JsonToken.EndObject)
                 {
                     Expect(JsonToken.PropertyName); string key = (string)reader.Value;
-                    if (names.Count >= Limits.MaxFields || !names.Add(key)) throw new StorageException("Duplicate JSON key or field limit.");
+                    if (names.Count >= Limits.MaxFields || !names.Add(key)) Throw.Storage("Duplicate JSON key or field limit.");
                     target.WritePropertyName(key); Advance(); CaptureToken(target);
                 }
                 target.WriteEndObject(); Advance(); return;
@@ -239,7 +240,7 @@ namespace DCFApixels.WhimTex.Storage
                 target.WriteStartArray(); Advance(); int count = 0;
                 while (reader.TokenType != JsonToken.EndArray)
                 {
-                    if (++count > Limits.MaxItems) throw new StorageException("JSON array limit.");
+                    if (++count > Limits.MaxItems) Throw.Storage("JSON array limit.");
                     CaptureToken(target);
                 }
                 target.WriteEndArray(); Advance(); return;
@@ -264,7 +265,7 @@ namespace DCFApixels.WhimTex.Storage
                     while (reader.TokenType == JsonToken.PropertyName)
                     {
                         string key = (string)reader.Value; Advance();
-                        if (names.Count >= Limits.MaxFields || !names.Add(key)) throw new StorageException("Duplicate field or field limit.");
+                        if (names.Count >= Limits.MaxFields || !names.Add(key)) Throw.Storage("Duplicate field or field limit.");
                         target.WritePropertyName(key); CaptureToken(target);
                     }
                     Expect(JsonToken.EndObject); Advance(); Expect(JsonToken.EndObject); Advance();
@@ -284,14 +285,14 @@ namespace DCFApixels.WhimTex.Storage
             readonly TextReader inner; readonly long limit; long total;
             internal LimitedReader(TextReader inner, long limit) { this.inner = inner; this.limit = limit; }
             public override int Read(char[] buffer, int index, int count)
-            { int n = inner.Read(buffer, index, count); total += n; if (total > limit) throw new StorageException("JSON character limit."); return n; }
+            { int n = inner.Read(buffer, index, count); total += n; if (total > limit) Throw.Storage("JSON character limit."); return n; }
         }
         sealed class LimitedWriter : TextWriter
         {
             readonly TextWriter inner; readonly long limit; long total;
             internal LimitedWriter(TextWriter inner, long limit) { this.inner = inner; this.limit = limit; }
             public override System.Text.Encoding Encoding => inner.Encoding;
-            public override void Write(char value) { if (++total > limit) throw new StorageException("JSON character limit."); inner.Write(value); }
+            public override void Write(char value) { if (++total > limit) Throw.Storage("JSON character limit."); inner.Write(value); }
             public override void Flush() => inner.Flush();
         }
     }

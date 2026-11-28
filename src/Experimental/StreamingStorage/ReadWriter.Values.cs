@@ -8,32 +8,81 @@ namespace DCFApixels.WhimTex.Storage
         // Shared physical layouts are explicit: Color/Quaternion/Vector4 are four float32 values.
         // No normalization, clamping, channel padding or color-space conversion is performed.
         public void Field(ref Vector2 value)
-        { Begin(WireKind.Float2); wire.BeginComponents(2); wire.Scalar(ref value.x); wire.Scalar(ref value.y); wire.EndComponents(); }
+        {
+            Begin(WireKind.Float2);
+            Span<float> values = stackalloc float[2] { value.x, value.y };
+            wire.Components(values);
+            if (IsReading) { value.x = values[0]; value.y = values[1]; }
+        }
         public void Field(ref Vector3 value)
-        { Begin(WireKind.Float3); wire.BeginComponents(3); wire.Scalar(ref value.x); wire.Scalar(ref value.y); wire.Scalar(ref value.z); wire.EndComponents(); }
+        {
+            Begin(WireKind.Float3);
+            Span<float> values = stackalloc float[3] { value.x, value.y, value.z };
+            wire.Components(values);
+            if (IsReading) { value.x = values[0]; value.y = values[1]; value.z = values[2]; }
+        }
         public void Field(ref Vector4 value)
-        { Begin(WireKind.Float4); wire.BeginComponents(4); wire.Scalar(ref value.x); wire.Scalar(ref value.y); wire.Scalar(ref value.z); wire.Scalar(ref value.w); wire.EndComponents(); }
+        {
+            Begin(WireKind.Float4);
+            Span<float> values = stackalloc float[4] { value.x, value.y, value.z, value.w };
+            wire.Components(values);
+            if (IsReading) { value.x = values[0]; value.y = values[1]; value.z = values[2]; value.w = values[3]; }
+        }
         public void Field(ref Color value)
-        { Begin(WireKind.Float4); wire.BeginComponents(4); wire.Scalar(ref value.r); wire.Scalar(ref value.g); wire.Scalar(ref value.b); wire.Scalar(ref value.a); wire.EndComponents(); }
+        {
+            Begin(WireKind.Float4);
+            Span<float> values = stackalloc float[4] { value.r, value.g, value.b, value.a };
+            wire.Components(values);
+            if (IsReading) { value.r = values[0]; value.g = values[1]; value.b = values[2]; value.a = values[3]; }
+        }
         public void Field(ref Quaternion value)
-        { Begin(WireKind.Float4); wire.BeginComponents(4); wire.Scalar(ref value.x); wire.Scalar(ref value.y); wire.Scalar(ref value.z); wire.Scalar(ref value.w); wire.EndComponents(); }
+        {
+            Begin(WireKind.Float4);
+            Span<float> values = stackalloc float[4] { value.x, value.y, value.z, value.w };
+            wire.Components(values);
+            if (IsReading) { value.x = values[0]; value.y = values[1]; value.z = values[2]; value.w = values[3]; }
+        }
         public void Field(ref System.Numerics.Vector2 value)
-        { Begin(WireKind.Float2); wire.BeginComponents(2); wire.Scalar(ref value.X); wire.Scalar(ref value.Y); wire.EndComponents(); }
+        {
+            Begin(WireKind.Float2);
+            Span<float> values = stackalloc float[2] { value.X, value.Y };
+            wire.Components(values);
+            if (IsReading) { value.X = values[0]; value.Y = values[1]; }
+        }
         public void Field(ref System.Numerics.Vector3 value)
-        { Begin(WireKind.Float3); wire.BeginComponents(3); wire.Scalar(ref value.X); wire.Scalar(ref value.Y); wire.Scalar(ref value.Z); wire.EndComponents(); }
+        {
+            Begin(WireKind.Float3);
+            Span<float> values = stackalloc float[3] { value.X, value.Y, value.Z };
+            wire.Components(values);
+            if (IsReading) { value.X = values[0]; value.Y = values[1]; value.Z = values[2]; }
+        }
         public void Field(ref System.Numerics.Vector4 value)
-        { Begin(WireKind.Float4); wire.BeginComponents(4); wire.Scalar(ref value.X); wire.Scalar(ref value.Y); wire.Scalar(ref value.Z); wire.Scalar(ref value.W); wire.EndComponents(); }
+        {
+            Begin(WireKind.Float4);
+            Span<float> values = stackalloc float[4] { value.X, value.Y, value.Z, value.W };
+            wire.Components(values);
+            if (IsReading) { value.X = values[0]; value.Y = values[1]; value.Z = values[2]; value.W = values[3]; }
+        }
         public void Field(ref System.Numerics.Quaternion value)
-        { Begin(WireKind.Float4); wire.BeginComponents(4); wire.Scalar(ref value.X); wire.Scalar(ref value.Y); wire.Scalar(ref value.Z); wire.Scalar(ref value.W); wire.EndComponents(); }
+        {
+            Begin(WireKind.Float4);
+            Span<float> values = stackalloc float[4] { value.X, value.Y, value.Z, value.W };
+            wire.Components(values);
+            if (IsReading) { value.X = values[0]; value.Y = values[1]; value.Z = values[2]; value.W = values[3]; }
+        }
         public void Field(ref Vector2Int value)
         {
-            Begin(WireKind.Int2); wire.BeginComponents(2); int x = value.x, y = value.y;
-            wire.Scalar(ref x); wire.Scalar(ref y); wire.EndComponents(); if (IsReading) value = new Vector2Int(x, y);
+            Begin(WireKind.Int2);
+            Span<int> values = stackalloc int[2] { value.x, value.y };
+            wire.Components(values);
+            if (IsReading) { value = new Vector2Int(values[0], values[1]); }
         }
         public void Field(ref Vector3Int value)
         {
-            Begin(WireKind.Int3); wire.BeginComponents(3); int x = value.x, y = value.y, z = value.z;
-            wire.Scalar(ref x); wire.Scalar(ref y); wire.Scalar(ref z); wire.EndComponents(); if (IsReading) value = new Vector3Int(x, y, z);
+            Begin(WireKind.Int3);
+            Span<int> values = stackalloc int[3] { value.x, value.y, value.z };
+            wire.Components(values);
+            if (IsReading) { value = new Vector3Int(values[0], values[1], values[2]); }
         }
         public void Field(ref Color32 value)
         {
@@ -43,10 +92,23 @@ namespace DCFApixels.WhimTex.Storage
         }
         public void Field(ref Matrix4x4 value)
         {
-            Begin(WireKind.Matrix4); wire.BeginComponents(16);
-            for (int row = 0; row < 4; row++) for (int column = 0; column < 4; column++)
-            { float component = value[row, column]; wire.Scalar(ref component); if (IsReading) value[row, column] = component; }
-            wire.EndComponents();
+            Begin(WireKind.Matrix4);
+            // File order is row-major, independent of Unity's in-memory matrix layout.
+            Span<float> values = stackalloc float[16]
+            {
+                value.m00, value.m01, value.m02, value.m03,
+                value.m10, value.m11, value.m12, value.m13,
+                value.m20, value.m21, value.m22, value.m23,
+                value.m30, value.m31, value.m32, value.m33
+            };
+            wire.Components(values);
+            if (IsReading)
+            {
+                value.m00 = values[0]; value.m01 = values[1]; value.m02 = values[2]; value.m03 = values[3];
+                value.m10 = values[4]; value.m11 = values[5]; value.m12 = values[6]; value.m13 = values[7];
+                value.m20 = values[8]; value.m21 = values[9]; value.m22 = values[10]; value.m23 = values[11];
+                value.m30 = values[12]; value.m31 = values[13]; value.m32 = values[14]; value.m33 = values[15];
+            }
         }
         public void Field(ref decimal value)
         {
@@ -60,7 +122,7 @@ namespace DCFApixels.WhimTex.Storage
         {
             // Canonical byte order is Guid.ToByteArray, never a platform memory dump.
             byte[] bytes = IsReading ? null : value.ToByteArray(); Field(ref bytes);
-            if (IsReading) { if (bytes == null || bytes.Length != 16) throw new StorageException("Invalid GUID."); value = new Guid(bytes); }
+            if (IsReading) { if (bytes == null || bytes.Length != 16) Throw.Storage("Invalid GUID."); value = new Guid(bytes); }
         }
         static readonly TransferItem<string> StringItem = (ReadWriter rw, ref string value) => rw.Field(ref value);
         public void Field(ref float[] values)
