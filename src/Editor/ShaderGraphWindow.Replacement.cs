@@ -47,7 +47,7 @@ namespace DCFApixels.WhimTex
             {
                 switch (choice)
                 {
-                    case ShaderGraphNodeKind kind when CanReplace(new ShaderGraphNode { kind = kind }) &&
+                    case ShaderGraphNodeKind kind when ShaderGraphNodes.CanPlaceInGraph(kind, graph) && CanReplace(new ShaderGraphNode { kind = kind }) &&
                         kind is not (ShaderGraphNodeKind.Parameter or ShaderGraphNodeKind.SubGraph):
                         next = ShaderGraphNodes.Create(kind, previous.position); break;
                     case string parameter when graph.FindParameter(parameter) != null:

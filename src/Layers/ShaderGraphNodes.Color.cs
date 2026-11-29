@@ -52,7 +52,8 @@ namespace DCFApixels.WhimTex
             ShaderGraphNodeKind.Blend => blendChannelInputs,
             _ => System.Array.Empty<string>()
         };
-        internal static bool UsesChannel(ShaderGraphNodeKind kind) => ChannelInputs(kind).Length != 0 || kind == ShaderGraphNodeKind.GradientMap;
+        internal static bool UsesChannel(ShaderGraphNodeKind kind) => ChannelInputs(kind).Length != 0 ||
+            kind is ShaderGraphNodeKind.GradientMap or ShaderGraphNodeKind.GatherTexture2D;
         internal static bool InputChannel(ShaderGraphNode node, string port, out ShaderGraphChannel channel)
         {
             channel = node.channel;

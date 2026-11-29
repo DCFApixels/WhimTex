@@ -28,7 +28,8 @@ namespace DCFApixels.WhimTex
                     case ShaderGraphNodeKind.TextureSize:
                         return Add(new Instruction {op=48,a=Input(node,"Texture").register,i=port=="Size"?0:1},ShaderGraphValueType.Float2);
                     case ShaderGraphNodeKind.SampleTexture: case ShaderGraphNodeKind.SampleInput:
-                    case ShaderGraphNodeKind.SampleFlipbookBlending: return SampleImage(node,port);
+                    case ShaderGraphNodeKind.SampleFlipbookBlending: case ShaderGraphNodeKind.SampleFlowMap: return SampleImage(node,port);
+                    case ShaderGraphNodeKind.GatherTexture2D: return GatherImage(node, port);
                     case ShaderGraphNodeKind.CausticsNoise: return CausticsNoise(node, port);
                     case ShaderGraphNodeKind.SpotsNoise: case ShaderGraphNodeKind.TriangleVoronoiNoise:
                     case ShaderGraphNodeKind.WhiteNoise: case ShaderGraphNodeKind.BlueNoise:
@@ -45,6 +46,9 @@ namespace DCFApixels.WhimTex
                     case ShaderGraphNodeKind.Grid: case ShaderGraphNodeKind.Rings: return Procedural(node,port);
                     case ShaderGraphNodeKind.Halftone: return Halftone(node, port);
                     case ShaderGraphNodeKind.PixelateUV: return Map(ShaderGraphValueType.Float2,"UV","CellSize","Offset");
+                    case ShaderGraphNodeKind.FlowMap: return EmitFlowMap(node, port);
+                    case ShaderGraphNodeKind.Spherize: return port == "Mask" ? Procedural(node, port)
+                        : Map(ShaderGraphValueType.Float2, "UV", "Center", "Radius", "Strength");
                     case ShaderGraphNodeKind.Blackbody: return Map(ShaderGraphValueType.Color,"Temperature");
                     case ShaderGraphNodeKind.Dither: return Map(ShaderGraphValueType.Color,"Color","UV","Levels","PixelSize");
                     case ShaderGraphNodeKind.TileUV:

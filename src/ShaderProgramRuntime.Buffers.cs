@@ -237,6 +237,8 @@ namespace DCFApixels.WhimTex
                         if (texture != null)
                         {
                             hash = RenderFingerprint.Mix(hash, texture.updateCount);
+                            if (texture is Texture2DArray or Texture3D)
+                                hash = RenderFingerprint.Mix(hash, unchecked((ulong)UnityEditor.EditorUtility.GetDirtyCount(texture)));
                             // A GPU writer need not increment Texture.updateCount. Reuse
                             // its result only within this render, never assume it is static.
                             volatileTexture |= property.dependency != null ? property.dependency.volatileInput : texture is RenderTexture;

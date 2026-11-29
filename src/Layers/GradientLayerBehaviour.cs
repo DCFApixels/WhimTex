@@ -4,7 +4,7 @@ using UnityEngine;
 namespace DCFApixels.WhimTex
 {
     [Serializable]
-    public sealed class GradientLayerBehaviour : LayerBehaviour
+    public sealed partial class GradientLayerBehaviour : LayerBehaviour
     {
         public override TransformTilingMode SourceTiling => gradientType == GradientType.Mesh ? TransformTilingMode.Clip : TransformTilingMode.Unbounded;
         public GradientType gradientType = GradientType.Linear;

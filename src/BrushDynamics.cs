@@ -11,7 +11,7 @@ namespace DCFApixels.WhimTex
     internal enum BrushBlendApplication { Stroke, Stamp }
 
     [Serializable]
-    internal sealed class BrushPressureBinding
+    internal sealed partial class BrushPressureBinding
     {
         public bool enabled;
         public AnimationCurve curve = AnimationCurve.Linear(0, 0, 1, 1);
@@ -35,7 +35,7 @@ namespace DCFApixels.WhimTex
     }
 
     [Serializable]
-    internal sealed class BrushDynamics
+    internal sealed partial class BrushDynamics
     {
         public float opacity = 1f;
         public float flow = 1f;

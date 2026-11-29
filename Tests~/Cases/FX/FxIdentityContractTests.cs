@@ -239,8 +239,10 @@ public static class FxIdentityContractTests
         Call(document, "NormalizeModel");
         if (prepare)
         {
-            if (!(bool)Call(fixture.Code, "PrepareWorkingProgram") || !(bool)Call(fixture.Graph, "PrepareWorkingProgram"))
-                throw new InvalidOperationException("Owned FX programs did not prepare for persistence.");
+            foreach (var layer in document.layers)
+                foreach (var fx in layer.fx)
+                    if (fx != null && !(bool)Call(fx, "PrepareWorkingProgram"))
+                        throw new InvalidOperationException("Owned FX programs did not prepare for persistence.");
             var shader = (ShaderLayerBehaviour)fixture.ShaderLayer.Behaviour;
             if (!(bool)Call(shader, "PrepareWorkingProgram", document)) throw new InvalidOperationException("Owned Shader program did not prepare.");
         }
@@ -281,7 +283,7 @@ public static class FxIdentityContractTests
                         t.Equal(1, fx.Count, "Repeated FX is exactly {ref:id}");
                         refs.Add((string)fx["ref"]); continue;
                     }
-                    t.Equal(4, fx.Count, "FX record contains exactly id/name/active/program");
+                    t.Equal(fx["formerIds"] == null ? 4 : 5, fx.Count, "FX record contains owner data and optional identity aliases");
                     t.True(fx["id"]?.Type == "String" && fx["name"]?.Type == "String" &&
                         fx["active"]?.Type == "Boolean" && fx["program"]?.Type == "Object", "Canonical FX field types");
                     t.True(fx["fxVersion"] == null && fx["$type"] == null && fx["$id"] == null &&
@@ -295,7 +297,7 @@ public static class FxIdentityContractTests
         }
         Visit(root["layers"]);
         foreach (string id in refs) t.True(records.ContainsKey(id), "Every reference resolves to a document FX: " + id);
-        t.Equal(2, records.Count, "Fixture has two FX definitions"); t.Equal(2, refs.Count, "Fixture has two shared references");
+        t.Equal(4, records.Count, "Fixture has four independent FX definitions"); t.Equal(0, refs.Count, "Writer never emits shared references");
         return records;
     }
 
@@ -317,8 +319,8 @@ public static class FxIdentityContractTests
             string json = WhimTexDocumentJson.Write(fixture.Document, new WhimTexJsonWriteOptions { Mode = mode }).Json;
             using var read = WhimTexDocumentJson.Read(json, false);
             SameJson(t, original, Full(read.Document), "Lossless FX and parameter identity across " + mode);
-            t.True(ReferenceEquals(read.Document.layers[0].fx[0], read.Document.layers[1].fx[1]), "Shared Code identity after " + mode);
-            t.True(ReferenceEquals(read.Document.layers[0].fx[1], read.Document.layers[1].fx[0]), "Shared Graph identity after " + mode);
+            t.True(!ReferenceEquals(read.Document.layers[0].fx[0], read.Document.layers[1].fx[1]), "Independent Code identity after " + mode);
+            t.True(!ReferenceEquals(read.Document.layers[0].fx[1], read.Document.layers[1].fx[0]), "Independent Graph identity after " + mode);
         }
         fixture.Document.layers.Reverse(); fixture.First.fx.Reverse(); fixture.Second.fx.Reverse();
         fixture.Code.name = "Renamed Code FX";
@@ -340,6 +342,78 @@ public static class FxIdentityContractTests
         t.True(!string.IsNullOrWhiteSpace(caught.Message), label + " supplies a diagnostic");
     }
 
+    public static string RunMigration() => TestContext.Run("Shared v1 FX migrate to independent owners with stable parameter addresses", t =>
+    {
+        using var owned = new Owned(); var fixture = Create(owned);
+        var legacy = Full(fixture.Document);
+        legacy["layers"][1]["layerVersion"] = 1;
+        legacy["layers"][1]["fx"][0] = Json.Parse("{\"ref\":\"" + fixture.Graph.Id + "\"}");
+        legacy["layers"][1]["fx"][1] = Json.Parse("{\"ref\":\"" + fixture.Code.Id + "\"}");
+        string original = legacy.ToString();
+        using var first = WhimTexDocumentJson.Read(original, false);
+        using var second = WhimTexDocumentJson.Read(original, false);
+        var document = first.Document;
+        var code = document.layers[1].fx[1]; var graph = document.layers[1].fx[0];
+        t.True(code.Id != fixture.Code.Id && graph.Id != fixture.Graph.Id, "Repeated references acquire distinct permanent IDs");
+        t.Equal(code.Id, second.Document.layers[1].fx[1].Id, "Migration ID is deterministic across reads");
+        t.Equal(graph.Id, second.Document.layers[1].fx[0].Id, "Graph migration ID is deterministic");
+        t.True(!ReferenceEquals(code, document.layers[0].fx[0]) && !ReferenceEquals(Program(code), Program(document.layers[0].fx[0])), "Program and FX objects belong to one owner");
+        SameJson(t, ProgramJson(fixture.Code), ProgramJson(code), "All Code values, dormant Graph and links survive migration");
+        SameJson(t, ProgramJson(fixture.Graph), ProgramJson(graph), "Disabled Graph, groups, references and dormant Code survive migration");
+        t.True(!graph.Active, "Disabled state survives");
+        string parameterId = Program(code).draftCodeParameters[0].id;
+        var address = new ShaderParameterAddress(fixture.Second.Id, fixture.Code.Id, parameterId);
+        Resolve(t, address, document, Program(code).draftCodeParameters[0], "Old owner-scoped address resolves independent instance");
+        var graphId = Program(graph).draftGraph.parameters[0].id;
+        Resolve(t, new ShaderParameterAddress(fixture.Second.Id, fixture.Graph.Id, graphId), document,
+            Program(graph).draftGraph.parameters[0], "Graph parameter identity remains linked");
+        var canonical = Full(document); Records(t, canonical);
+        t.Equal(1, (int)canonical["documentVersion"], "Root stays at its minimum version");
+        t.Equal(1, (int)canonical["layers"][0]["layerVersion"], "Plain independent FX retains layer v1");
+        t.Equal(2, (int)canonical["layers"][1]["layerVersion"], "Identity aliases require layer v2");
+        t.Equal(original, legacy.ToString(), "Migration never modifies original input");
+        Call(document, "NormalizeModel"); Call(document, "NormalizeModel");
+        t.True(ReferenceEquals(code, document.layers[1].fx[1]), "Repeated normalization does not clone independent FX again");
+        SameJson(t, canonical, Full(document), "Normalization preserves IDs, aliases and values");
+
+        using var container = new WhimTexDocumentContainer();
+        // Independent old model framing: do not obtain the legacy bytes from the new writer.
+        var legacyBytes = System.Text.Encoding.UTF8.GetBytes("WTDocument\0" + original);
+        var legacyRead = Call(Model("WhimTexDocumentSerializer"), "Deserialize", legacyBytes, container, typeof(WhimTexDocument), null, false);
+        var legacyDocument = owned.Track((WhimTexDocument)legacyRead.GetType().GetProperty("Model", F).GetValue(legacyRead));
+        SameJson(t, canonical, Full(legacyDocument), "Old TIFF model framing runs the same ownership migration");
+        t.True(address.TryResolve(legacyDocument, out var legacyParameter) && legacyParameter.id == parameterId,
+            "Legacy model migration retains the old parameter address");
+        var bytes = (byte[])Call(Model("WhimTexDocumentSerializer"), "Serialize", document, container);
+        var loadedResult = Call(Model("WhimTexDocumentSerializer"), "Deserialize", bytes, container, typeof(WhimTexDocument), null, false);
+        var loaded = owned.Track((WhimTexDocument)loadedResult.GetType().GetProperty("Model", F).GetValue(loadedResult));
+        SameJson(t, canonical, Full(loaded), "Binary persistence retains v2 aliases and all snapshots");
+        t.True(address.TryResolve(loaded, out var parameter) && parameter.id == parameterId, "Old address survives binary reopen");
+
+        var loadedFx = owned.Track(loaded.layers[1].fx[1]);
+        Undo.IncrementCurrentGroup();
+        Undo.RegisterCompleteObjectUndo(new Object[] { loaded, loadedFx }, "Owned migrated FX value");
+        parameter.floatValue = .123f; loadedFx.name = "Independent edit";
+        Undo.FlushUndoRecordObjects();
+        t.True(Program(loaded.layers[0].fx[0]).draftCodeParameters[0].floatValue != .123f, "Edit cannot change another owner's value");
+        Undo.PerformUndo();
+        t.True(address.TryResolve(loaded, out var undone) && undone.floatValue == .8125f, "Undo preserves old address and restores value");
+        Undo.PerformRedo();
+        t.True(address.TryResolve(loaded, out var redone) && redone.floatValue == .123f, "Redo preserves old address and edited value");
+        Undo.IncrementCurrentGroup();
+        using var jsonRead = WhimTexDocumentJson.Read(Full(loaded).ToString(), false);
+        t.True(address.TryResolve(jsonRead.Document, out var reopened) && reopened.floatValue == .123f, "Redo then JSON reopen retains alias and edited value");
+
+        var malformed = canonical.DeepClone(); malformed["layers"][1]["layerVersion"] = 1;
+        Reject(t, malformed, "Aliases cannot be mislabeled as layer v1");
+        malformed = canonical.DeepClone(); malformed["layers"][1]["fx"][1] = Json.Parse("{\"ref\":\"" + fixture.Code.Id + "\"}");
+        Reject(t, malformed, "New v2 cannot encode shared references");
+        malformed = canonical.DeepClone(); malformed["layers"][1]["fx"][1]["formerIds"] = Json.Parse("{\"bad\":1}");
+        Reject(t, malformed, "Alias shape must be a bounded list");
+        malformed = canonical.DeepClone(); malformed["layers"][1]["fx"][1]["formerIds"] = Json.Parse("{\"ids\":[\"" + code.Id + "\"]}")["ids"];
+        Reject(t, malformed, "Alias cannot equal canonical ID");
+    });
+
     public static string RunValidation() => TestContext.Run("FX forward references and malformed identities", t =>
     {
         using var owned = new Owned(); var fixture = Create(owned); var baseline = Full(fixture.Document);
@@ -348,15 +422,15 @@ public static class FxIdentityContractTests
         forward["layers"][1]["fx"][1] = definition;
         using (var read = WhimTexDocumentJson.Read(forward.ToString(), false))
         {
-            t.True(ReferenceEquals(read.Document.layers[0].fx[0], read.Document.layers[1].fx[1]), "Reference resolves a later definition");
-            SameJson(t, baseline, Full(read.Document), "Forward reference canonicalizes without changing identity or program");
+            t.True(!ReferenceEquals(read.Document.layers[0].fx[0], read.Document.layers[1].fx[1]), "Forward reference migrates to an independent instance");
+            SameJson(t, ProgramJson(fixture.Code), ProgramJson(read.Document.layers[0].fx[0]), "Forward migration preserves all program state");
         }
         var cases = new List<(string, Action<Json>)> {
             ("Duplicate conflicting FX ID", root => root["layers"][0]["fx"][1]["id"] = fixture.Code.Id),
             ("Duplicate identical FX definition", root => root["layers"][1]["fx"][1] = root["layers"][0]["fx"][0].DeepClone()),
             ("Unknown FX reference", root => root["layers"][1]["fx"][1]["ref"] = Guid.NewGuid().ToString("N")),
             ("Layer ID is not an FX reference", root => root["layers"][1]["fx"][1]["ref"] = fixture.First.Id),
-            ("Reference cannot carry editable fields", root => root["layers"][1]["fx"][1]["active"] = false),
+            ("Reference cannot carry editable fields", root => root["layers"][1]["fx"][1] = Json.Parse("{\"ref\":\"" + fixture.Code.Id + "\",\"active\":false}")),
             ("Reference cannot also define identity", root => root["layers"][1]["fx"][1]["id"] = fixture.Code.Id),
             ("Unknown FX field", root => root["layers"][0]["fx"][0]["unknown"] = 1),
             ("No FX version field", root => root["layers"][0]["fx"][0]["fxVersion"] = 1),
@@ -403,7 +477,7 @@ public static class FxIdentityContractTests
         t.Equal(fixture.Code.Id, address.FxId, "Address stores FX identity");
         t.Equal(parameter.id, address.ParameterId, "Address stores parameter identity");
         Resolve(t, address, fixture.Document, parameter, "Active Code draft resolves by identity");
-        Resolve(t, new ShaderParameterAddress(fixture.Second.Id, fixture.Code.Id, parameter.id), fixture.Document, parameter, "Shared FX resolves within either owning layer");
+        Resolve(t, new ShaderParameterAddress(fixture.Second.Id, fixture.Code.Id, parameter.id), fixture.Document, Program(fixture.Second.fx[1]).draftCodeParameters[0], "Legacy address resolves to independent owner");
         fixture.Document.layers.Reverse(); fixture.First.fx.Reverse(); program.draftCodeParameters.Reverse();
         fixture.Code.name = "Renamed"; fixture.First.layerName = "Renamed"; parameter.name = "_Renamed";
         Resolve(t, address, fixture.Document, parameter, "Reorder and display-name edits do not change the address");
@@ -641,10 +715,9 @@ public static class FxIdentityContractTests
         }
     }
 
-    public static string RunApi() => TestContext.Run("Stable FX selectors and parameter keys through ordinary set and shared copy-on-write", t =>
+    public static string RunApi() => TestContext.Run("Independent FX selectors, legacy aliases and parameter keys", t =>
     {
         using var owned = new Owned(); var fixture = Create(owned, true);
-        fixture.Second.fx.Remove(fixture.Code); // This first edit owns a unique FX.
         string fxId = fixture.Code.Id; string parameterId = Program(fixture.Code).draftCodeParameters[0].id;
         string identities = ParameterIdentities(Program(fixture.Code));
         var address = new ShaderParameterAddress(fixture.First.Id, fxId, parameterId);
@@ -659,29 +732,38 @@ public static class FxIdentityContractTests
         t.Equal(.25f, resolved.floatValue, "Parameter ID key updates the intended declaration after reorder");
         t.True(!edited.Active, "Stable selector updates requested FX enabled state");
 
-        var shared = Create(owned, true);
-        string sharedId = shared.Code.Id; var sourceParameter = Program(shared.Code).draftCodeParameters[0];
-        var sourceBefore = ProgramJson(shared.Code);
-        Edit(owned, shared, shared.First, "[{\"op\":\"set\",\"fxId\":\"" + sharedId +
-            "\",\"compile\":false,\"parameters\":{\"" + sourceParameter.id + "\":0.3125}}]");
-        var separated = shared.First.fx[0];
-        t.True(separated.Id != sharedId && !ReferenceEquals(separated, shared.Code), "Setting a shared FX creates an independent identity");
-        t.True(ReferenceEquals(shared.Second.fx[1], shared.Code), "Other layer keeps the original shared FX");
-        SameJson(t, sourceBefore, ProgramJson(shared.Code), "Shared set cannot mutate the other owner");
-        var map = CheckRenewedParameters(t, Program(shared.Code), Program(separated));
-        var newAddress = new ShaderParameterAddress(shared.First.Id, separated.Id, map[sourceParameter.id]);
-        t.True(newAddress.TryResolve(shared.Document, out var changed), "Separated parameter resolves at its new address");
-        t.Equal(.3125f, changed.floatValue, "Original parameter ID key maps into the separated clone");
-        NotResolved(t, new ShaderParameterAddress(shared.First.Id, sharedId, sourceParameter.id), shared.Document, "Old FX address no longer points into the separated layer");
-        Resolve(t, new ShaderParameterAddress(shared.Second.Id, sharedId, sourceParameter.id), shared.Document, sourceParameter, "Other owner's original address is unchanged");
-        int insertion = shared.First.fx.Count;
-        Edit(owned, shared, shared.First, "[{\"op\":\"copy\",\"sourceLayer\":\"" + shared.Second.Id +
-            "\",\"sourceFxId\":\"" + sharedId + "\",\"index\":" + insertion + ",\"compile\":false}]");
-        var explicitCopy = shared.First.fx[insertion];
-        t.True(explicitCopy.Id != sharedId && explicitCopy.Id != separated.Id, "sourceFxId copy creates another unique FX");
-        CheckRenewedParameters(t, Program(shared.Code), Program(explicitCopy));
-        SameJson(t, sourceBefore, ProgramJson(shared.Code), "Explicit copy leaves the source unchanged");
-        CheckParameterKeyConflicts(t, owned);
+        var migrated = Create(owned, true);
+        var otherOwner = migrated.Second.fx[1];
+        string oldId = migrated.Code.Id;
+        string stableParameters = ParameterIdentities(Program(migrated.Code));
+        string sourceParameterId = Program(migrated.Code).draftCodeParameters[0].id;
+        var sourceBefore = ProgramJson(otherOwner);
+        Edit(owned, migrated, migrated.First, "[{\"op\":\"set\",\"fxId\":\"" + oldId +
+            "\",\"compile\":false,\"parameters\":{\"" + sourceParameterId + "\":0.375}}]");
+        var editedOwner = migrated.First.fx[0];
+        t.Equal(oldId, editedOwner.Id, "Set preserves independent owner identity");
+        t.Equal(stableParameters, ParameterIdentities(Program(editedOwner)), "Set preserves every parameter ID");
+        SameJson(t, sourceBefore, ProgramJson(otherOwner), "Set cannot change the formerly shared owner");
+        Resolve(t, new ShaderParameterAddress(migrated.Second.Id, oldId, sourceParameterId), migrated.Document,
+            Program(otherOwner).draftCodeParameters[0], "Old address retains the second owner through its alias");
+        int insertion = migrated.First.fx.Count;
+        Edit(owned, migrated, migrated.First, "[{\"op\":\"copy\",\"sourceLayer\":\"" + migrated.Second.Id +
+            "\",\"sourceFxId\":\"" + oldId + "\",\"index\":" + insertion + ",\"compile\":false}]");
+        var explicitCopy = migrated.First.fx[insertion];
+        t.True(explicitCopy.Id != oldId && explicitCopy.Id != otherOwner.Id, "Copy by legacy alias creates a fresh FX");
+        CheckRenewedParameters(t, Program(otherOwner), Program(explicitCopy));
+        SameJson(t, sourceBefore, ProgramJson(otherOwner), "Copy leaves the source unchanged");
+        // Two migrated occurrences may carry one old ID after its canonical owner is removed.
+        var aliasCopy = owned.Track((ShaderFX)Call(otherOwner, "CloneForOwnership", migrated.Document, Guid.NewGuid().ToString("N")));
+        migrated.Second.fx.Add(aliasCopy); Call(migrated.Document, "NormalizeModel");
+        t.True(!new ShaderParameterAddress(migrated.Second.Id, oldId, sourceParameterId).TryResolve(migrated.Document, out _),
+            "Ambiguous old address never chooses an arbitrary occurrence");
+        int aliasIndex = migrated.Second.fx.Count - 1;
+        Edit(owned, migrated, migrated.Second, "[{\"op\":\"set\",\"fxId\":\"" + oldId +
+            "\",\"index\":" + aliasIndex + ",\"compile\":false,\"parameters\":{\"" + sourceParameterId + "\":0.625}}]");
+        t.Equal(.625f, Program(migrated.Second.fx[aliasIndex]).draftCodeParameters[0].floatValue,
+            "Explicit index disambiguates a legacy identity alias");
+        SameJson(t, sourceBefore, ProgramJson(otherOwner), "Disambiguated edit leaves the other occurrence unchanged");
     });
 
     public static string RunUndo() => TestContext.Run("Native complete-object Undo and Redo preserve durable FX addresses", t =>
@@ -815,8 +897,8 @@ public static class FxIdentityContractTests
         t.True(AssetImporter.GetAtPath(path) is TextureImporter, "TIFF uses the ordinary texture importer");
         var reopened = owned.Track(WhimTexDocumentFile.Load(path));
         SameJson(t, before, Full(reopened), "TIFF preserves Code/Graph, draft/working, inactive and disabled FX state");
-        t.True(ReferenceEquals(reopened.layers[0].fx[0], reopened.layers[1].fx[1]) &&
-            ReferenceEquals(reopened.layers[0].fx[1], reopened.layers[1].fx[0]), "TIFF preserves shared FX instances");
+        t.True(!ReferenceEquals(reopened.layers[0].fx[0], reopened.layers[1].fx[1]) &&
+            !ReferenceEquals(reopened.layers[0].fx[1], reopened.layers[1].fx[0]), "TIFF preserves independent FX instances");
         t.Equal(codeId, reopened.layers[0].fx[0].Id, "Code FX ID survives TIFF");
         t.Equal(graphId, reopened.layers[0].fx[1].Id, "Graph FX ID survives TIFF");
         t.True(address.TryResolve(reopened, out var restored) && restored.id == parameter.id, "Persistent parameter address resolves after TIFF reopen");

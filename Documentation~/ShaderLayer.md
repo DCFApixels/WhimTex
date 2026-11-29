@@ -1046,6 +1046,26 @@ SVM branch work/nesting budget; exceeding it uses native HLSL fallback. Neither 
 implicitly creates a Buffer. An explicit Buffer can reuse a costly source when baking
 it at the chosen resolution is acceptable.
 
+## Flow Map
+
+**UV / Distortion / Flow Map** produces two sampling positions for looping motion.
+**UV** defaults to the current pixel, **Flow** is a signed Float2 vector (default
+zero), and **Strength** sets the signed travel in document pixels (default 16).
+**Phase** starts at 0 and uses turns. Feed it from **Time** to animate the effect.
+
+Sample the same image or procedural field at **UV A** (`UVA`) and **UV B** (`UVB`).
+Feed those samples into **Lerp** in that order and use **Blend** as T. The sample
+positions are half a turn apart. At each reset the eased blend gives the
+resetting sample zero weight. The UVs are unclamped so the downstream sampler
+can choose how to wrap them. Positive Flow moves the sampled image along the
+vector. Zero Flow or Strength preserves both sampling positions. HLSL and SVM
+evaluate the same calculation.
+
+**Sampling / Sample Flow Map** takes a **Texture** and the same **UV**, **Flow**,
+**Strength** and **Phase** inputs. It samples the texture at both coordinates and
+blends straight RGBA. **Wrap** and **Filter** work like Sample Texture and apply
+to both reads. Outputs are **RGBA** (`Out`) and separate **R**, **G**, **B**, **A**.
+
 ## Flow Warp and Truchet
 
 | `kind` | Inputs and defaults | Output |
@@ -1288,6 +1308,14 @@ Deeply nested sampled branches can also take minutes during the first shader com
 
 `graph.subGraphs` is an embedded `List<ShaderGraphSubGraph>`, empty by default. Each definition
 stores `id`, `name`, `inputs`, `outputs`, `nodes`, `edges`, `notes` and `groups`.
+**Logic / Branch On Input Connection** is available inside a Sub Graph. Choose
+an input of the definition under **Input**, then wire **Connected** and
+**Not Connected** to alternate numeric values. A connected zero uses Connected.
+An omitted input, an open Reroute, or an isolated Sub Graph preview uses
+Not Connected. **Out** takes the widest numeric type of the two branches, and
+only the chosen branch is evaluated in HLSL and SVM. The stored `parameterId`
+references the selected input ID in the definition and can be omitted.
+
 Each interface port stores `id`, `name`, `type`, `value` and `uvDefault`. `value` is the
 unconnected default; `uvDefault` is valid only for Float2 and supplies the evaluation UV.
 Resource ports require resource connections. Input and output IDs must be unique across
@@ -1721,6 +1749,31 @@ Flipbook floors Columns/Rows and clamps them to `1..4096`; Frame is floored and 
 the frame count, including negative frames. `option: 0` is Bottom to Top (frame 0 at bottom-left),
 `option: 1` is Top to Bottom. Row order does not flip local UV orientation. Flipbook returns UV,
 without sampling or clipping it; connect Out to SampleTexture.UV.
+
+**Sampling / Gather Texture 2D** reads the four texels around UV in one
+**Channel** (Red by default). **Offset** moves the read in source texels and
+truncates each component toward zero. **Out** packs **Top Left**, **Top Right**,
+**Bottom Right**, and **Bottom Left** in x, y, z, w. Each value is also available
+on its own output. **Wrap** applies separately to each tap, so Transparent
+returns zero for each neighbor outside the texture.
+
+**Sampling / Sample Texture 3D** reads a Unity `Texture3D` asset assigned on
+**Texture** or connected through a **Parameter** or **Value** of type Texture3D.
+**UVW** uses normalized coordinates. Its default maps XY to the current pixel
+UV and leaves Z editable at 0. **Wrap** applies to all three axes. **Point**
+reads one voxel, and **Trilinear** interpolates across neighboring voxels,
+including between slices. Outputs are **RGBA** (`Out`) and **R/G/B/A**.
+The node uses HLSL. A missing volume returns transparent black. The document
+stores the asset reference.
+
+**Sampling / Sample Texture 2D Array** reads a slice of a saved Unity
+`Texture2DArray`. Assign the asset on the **Texture** input, or connect a
+**Parameter** or **Value** of type Texture2DArray. **UV** is local to the selected
+slice. **Index** starts at zero, rounds to the nearest integer (ties up), and
+clamps to the available slices. Wrap and Filter operate within the selected
+slice. The node outputs **RGBA** (`Out`) and **R/G/B/A**. An empty or missing
+reference returns transparent black. The graph uses the native HLSL path for
+array sampling. The document stores the asset reference.
 
 **Sampling / Sample Flipbook Blending** takes a Texture2D atlas alongside the same
 UV, Columns, Rows and Frame inputs. It samples frames `floor(Frame)` and
@@ -2166,6 +2219,7 @@ outputs are listed [above](#wt-noise-nodes).
 | UV | `ApplyTransform2D` | `Local`, `Input`: Float2 | Apply a Transform2D resource's input-to-local or local-to-input mapping to UV. |
 | UV | `Repeat` | `Out`, `Cell`: Float2 | Repeated coordinates and the corresponding cell coordinates. |
 | UV/Distortion | `VectorDisplacement`, `Twirl`, `BulgePinch`, `Wave`, `Ripple`, `RadialShear` | `Out`: Float2 | Offset or deform coordinates. |
+| UV/Distortion | `Spherize` | `UV`: Float2, `Mask`: Float | Spherical coordinate warp and antialiased circular mask. |
 
 Categories are nested branches in Create Node and the connection search. Discovery represents
 each path with `/` separators. Noise Value, warp Displacement/Position and grain Value/Color
@@ -2239,6 +2293,7 @@ their types and defaults; a mode's controls are not additional node-level JSON f
 | `Kaleidoscope` | UV, Center (Float2), Sectors, Angle |
 | `VectorDisplacement` | UV, Displacement (Float2), Strength (Float2) |
 | `Twirl`, `BulgePinch` | UV, Center (Float2), Strength, Radius |
+| `Spherize` | UV, Center (Float2), Radius (0.5 UV units), Strength (0.5) |
 | `Wave` | UV, Strength, Frequency, Direction, Phase |
 | `Ripple` | UV, Center (Float2), Strength, Frequency, Radius, Phase |
 | `RadialShear` | UV, Center (Float2) = (0.5,0.5), Strength (Float2) = (10,10), Offset (Float2) = (0,0) |
@@ -2289,6 +2344,11 @@ remain visible but dimmed; newly introduced inputs receive their defaults.
   Both Strength components must be zero for identity. No vector normalization is performed.
 - Twirl, Bulge / Pinch and Ripple have smooth radial falloff and preserve UV when Radius is
   nonpositive. Twirl's Strength defaults to 0.25 turns and is not wrapped before applying falloff.
+- Spherize bends UV using the Sphere mapping shared with the Spherize FX.
+  Positive Strength bulges and negative Strength pinches. The circular Mask
+  stays in place at Strength 0 while UV passes through. A nonpositive Radius
+  passes through UV and returns an empty mask. Connect Mask separately to apply
+  the silhouette to a sampled image or use it for blending.
   Positive Bulge / Pinch Strength magnifies the sampled image; negative values pinch
   it. Wave displaces along Direction while its phase varies along the perpendicular axis.
 - `RadialShear` (`kind: 203`) computes `d = UV - Center`, then

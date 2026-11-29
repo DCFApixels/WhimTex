@@ -100,7 +100,16 @@ float4 VMPointOperation(Instruction t, float4 a,float4 b,float4 c,float4 d,float
         case 61: return float4(a.xy+(t.i==1?b.xy*2-1:b.xy)*c.xy,0,0);
         case 62: return float4(GraphRadialWarp(a.xy,b.xy,c.x,d.x,0),0,0);
         case 63: return float4(GraphRadialWarp(a.xy,b.xy,c.x,d.x,1),0,0);
+        case 242:
+            if (t.m != 0) return float4(GraphSpherizeRadius(a.xy, b.xy, c.x), 0, 0, 0);
+            return float4(GraphSpherizeUV(a.xy, b.xy, c.x, d.x), 0, 0);
         case 64: return float4(GraphWaveWarp(a.xy,b.x,c.x,d.x,e.x),0,0);
+        case 236:
+        {
+            if (t.m == 2) return float4(GraphFlowMapBlend(a.x),0,0,0);
+            float4 coords = GraphFlowMapUV(a.xy,b.xy,c.x*_CanvasSize.zw,d.x);
+            return float4(t.m == 0 ? coords.xy : coords.zw,0,0);
+        }
         case 65: return float4(GraphRipple(a.xy,b.xy,c.x,d.x,e.x,f.x),0,0);
         case 105: return float4(GraphFlipbook(a.xy,b.x,c.x,d.x,t.i),0,0);
         case 125: return float4(GraphPerspectiveUV(a.xy,b.xy,c.xy,d.xy,e.xy),0);

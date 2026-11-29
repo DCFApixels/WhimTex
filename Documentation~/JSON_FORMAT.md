@@ -43,12 +43,15 @@ Native TIFF carrier encoding flags are honored; other 8-bit images are decoded a
 Missing files retain their link and report a source error. Relocate links explicitly when sharing documents.
 
 TIFF remains the image-backed format. Its `WHIMTXV1` container stores the same v1
-document/layer/behaviour records, with separate pixel and shader-source blocks.
+document/layer/behaviour contracts, with separate pixel and shader-source blocks.
+New model writes use streaming ReadWriter records, including typed Draft/Working Shader Graphs;
+the prior v1 JSON model remains readable. This storage layout does not change the graph
+objects, port keys or parameter layout in public authoring JSON.
 Drawing sources retain their original frame plus signed, sparse 256 × 256 linear
 RGBAHalf tiles. JSON omits both the original pixels and these tile payloads under
 the same explicit `AllowDrawingOmission` rule; it never substitutes asset links.
 New saves and exports use `.json`; existing `.whimtex.json` names remain readable without renaming.
-Previous JSON, layer clipboard and TIFF document versions are unsupported by this checkout.
+Formats predating the explicit v1 contracts are unsupported by this checkout.
 They are rejected explicitly, not silently interpreted as the current encoding. No migration or old
 `swizzle` alias is provided. Work with a matching older checkout if those files need editing.
 New exports and Copy as JSON use this format. Brush and gradient preset formats remain separate.
@@ -69,7 +72,12 @@ In stored document JSON, `"rendering":{"channelMapping":{"packed":49152}}` prese
 
 ## Versions and persistent identities
 
-A document writes `documentVersion:1`; each layer writes `layerVersion:1`; each
+The current layer reader also accepts v3/v4. Authoring JSON still selects v1, or v2
+when FX aliases require it. TIFF's typed layer representation requires v3, or v4
+for Shader layers and layers with FX. This does not change the public JSON field
+layout. See [typed storage](TIFF_FORMAT.md#streaming-model-records).
+
+A document currently writes `documentVersion:1`; layers select `layerVersion:1` or `2`; each
 behaviour writes `{"type":"whimtex.gradient","behaviourVersion":1,"data":{...}}`.
 These versions describe three separate contracts. Layer/behaviour upgrades run before any
 runtime objects are created. Document upgrades receive the entire envelope, without its own
@@ -92,9 +100,11 @@ extension-only alias is rejected. Use namespaced IDs in files intended for shari
 Register extension behaviours with `Register(type, id, currentVersion)`, add sequential
 `UpgradeFrom(version, action)` steps, and optionally `ExportTo(version, exporter)` predicates.
 Writers inspect the complete persisted data, including inactive settings, and select the lowest
-registered layer/behaviour version whose export upgrades back losslessly. Root documents always
-write the current document version. A failed losslessness check rejects the export. All built-in
-contracts currently use version 1. Extension storage is shared by JSON and TIFF.
+registered version whose export upgrades back losslessly. `SelectVersions` applies that same rule
+to behaviours, child/parent layers, and finally the root document. Each owner is selected independently
+after its nested records. A failed losslessness check rejects the export. Ordinary layers export v1;
+FX identity aliases require layer v2. The document and built-in behaviours remain v1.
+Extension storage is shared by JSON and TIFF.
 
 A missing layer `id` is assigned a fresh GUID on import. Explicit null, empty or duplicate IDs
 are invalid. Give referenced layers explicit stable IDs in generated recipes; omission does not
@@ -807,11 +817,16 @@ filling added components with zero. TIFF document records use the same value rea
 tagged payloads still require exact field types.
 Scalars, integer-vector conversions, narrowing and shortened colors/quaternions remain invalid.
 `Layer.fx` is a `List<ShaderFX>`. Its persisted entries are explicit FX records,
-`null`, or repeated references of the form `{"ref":"persistent-fx-id"}`. A full FX record
+`null`, with one independent mutable instance per layer entry. A full FX record
 contains `id`, `name`, `active` and `program`. `id` stores the existing FX instance identity
 (`ShaderFX.Id`, backed by the existing `ShaderKey`); it survives saving and reopening and does not depend on
-list order or display name. `name` stores the Unity object's display name. A repeated `ref`
-resolves to the same document-owned FX instance, not a preset or external asset.
+list order or display name. `name` stores the Unity object's display name.
+Legacy `{ref:id}` input requires explicit `layerVersion:1`. Before creating Unity objects,
+the reader expands every reference into an independent copy with a deterministic new FX ID.
+The definition keeps its original ID. Values, parameter IDs, graph edges and inactive/working
+program snapshots remain intact. New saves never emit shared FX references.
+Migrated copies retain `formerIds` (1–128 unique IDs) under layer v2. Resolution checks canonical
+IDs first, then a unique alias within the addressed layer; ambiguous aliases do not resolve.
 Each independent FX has its own ID and mutable parameter values, even when it uses the same preset.
 On input, omitting `id` assigns a new identity; `name` defaults to `Shader FX` and `active` to
 `true`. An explicit `id` or `ref` must be a nonblank string of at most 128 characters without
@@ -834,8 +849,8 @@ parameters of an explicit mode, including an inactive mode. This address does no
 working snapshot. Names, labels, HLSL names and list indices are not durable identities.
 
 Persistence and normal parameter edits preserve IDs. An independent copy remaps FX and parameter
-IDs with their internal references. A set operation keeps identity unless it actually detaches
-a shared FX instance. Code/Graph and draft/working collections remain separate; ID preservation
+IDs with their internal references and clears migration aliases. Ownership migration instead
+retains parameter IDs and records the old FX ID as a layer-scoped alias. A normal set keeps identity. Code/Graph and draft/working collections remain separate; ID preservation
 does not merge them. Retain values, control declarations and inactive settings in snapshots.
 Reopening an embedded FX restores its saved Working program without applying pending Code edits.
 A code-only recipe without a Working snapshot compiles its Draft; linked presets keep their

@@ -224,15 +224,16 @@ namespace DCFApixels.WhimTex
             Require(layer.fx.Count > 0 && (spec[indexKey] != null || spec[idKey] != null), "An existing FX index or persistent fxId is required.");
             if (spec[idKey] == null) return Int(spec, indexKey, -1, 0, layer.fx.Count - 1);
             string id = Text(spec, idKey);
-            int at = layer.fx.FindIndex(fx => fx != null && fx.Id == id);
-            Require(at >= 0, "FX id not found: " + id, "fx_not_found");
             if (spec[indexKey] != null)
             {
                 int index = Int(spec, indexKey, -1, 0, layer.fx.Count - 1);
-                Require(layer.fx[index]?.Id == id, "FX index and id select different effects.");
+                Require(layer.fx[index] != null &&
+                    (layer.fx[index].Id == id || layer.fx[index].HasFormerId(id)), "FX index and id select different effects.");
                 return index;
             }
-            Require(layer.fx.FindLastIndex(fx => fx != null && fx.Id == id) == at,
+            int at = ShaderFX.FindInLayer(layer, id);
+            Require(at >= 0, "FX id not found or ambiguous: " + id, "fx_not_found");
+            Require(layer.fx.FindLastIndex(fx => fx != null && fx.Id == layer.fx[at].Id) == at,
                 "The same FX occurs more than once in this stack; also specify index to select its occurrence.");
             return at;
         }
@@ -321,6 +322,29 @@ namespace DCFApixels.WhimTex
                         value.SetTextureValue(AssetDatabase.LoadAssetAtPath<Texture2D>(path));
                         Require(value.textureValue != null, "Texture parameter asset not found.");
                         Require(!string.Equals(path, DocumentAssetPath(owner), StringComparison.OrdinalIgnoreCase), "An FX cannot sample its own document output.", "invalid_target");
+                        break;
+                    case ShaderParameterType.Texture2DArray:
+                    case ShaderParameterType.Texture3D:
+                        if (token.Type == JTokenType.Null)
+                        {
+                            if (value.type == ShaderParameterType.Texture3D) value.SetTexture3DValue(null);
+                            else value.SetTextureArrayValue(null);
+                            break;
+                        }
+                        string texturePath = Text(spec, "value");
+                        Require(texturePath.StartsWith("Assets/", StringComparison.Ordinal) || texturePath.StartsWith("Packages/", StringComparison.Ordinal),
+                            value.type + " value must be a project asset path or null.");
+                        ValidateSegments(texturePath);
+                        if (value.type == ShaderParameterType.Texture3D)
+                        {
+                            value.SetTexture3DValue(AssetDatabase.LoadAssetAtPath<Texture3D>(texturePath));
+                            Require(value.texture3DValue != null, "Texture3D parameter asset not found.");
+                        }
+                        else
+                        {
+                            value.SetTextureArrayValue(AssetDatabase.LoadAssetAtPath<Texture2DArray>(texturePath));
+                            Require(value.textureArrayValue != null, "Texture2DArray parameter asset not found.");
+                        }
                         break;
                     case ShaderParameterType.Transform2D:
                         JObject area = Obj(spec["value"], "Transform2D value");

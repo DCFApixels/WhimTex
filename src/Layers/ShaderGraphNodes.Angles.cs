@@ -47,7 +47,8 @@ namespace DCFApixels.WhimTex
                 ShaderGraphNodeKind.NoiseSineWave or ShaderGraphNodeKind.SawtoothWave or
                     ShaderGraphNodeKind.SquareWave or ShaderGraphNodeKind.TriangleWave when port == "In" => "turn",
                 ShaderGraphNodeKind.Stripes or ShaderGraphNodeKind.Rings or ShaderGraphNodeKind.Wave or
-                    ShaderGraphNodeKind.Ripple or ShaderGraphNodeKind.FlowNoise when port == "Phase" => "turn",
+                    ShaderGraphNodeKind.Ripple or ShaderGraphNodeKind.FlowNoise or ShaderGraphNodeKind.FlowMap or ShaderGraphNodeKind.SampleFlowMap
+                    when port == "Phase" => "turn",
                 ShaderGraphNodeKind.GaborNoise when port == "PhaseOffset" => "turn",
                 ShaderGraphNodeKind.TransformUV or ShaderGraphNodeKind.Shape when port == "Rotation" => "°",
                 ShaderGraphNodeKind.Stripes or ShaderGraphNodeKind.GradientFactor or ShaderGraphNodeKind.Kaleidoscope or

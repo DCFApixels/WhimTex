@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace DCFApixels.WhimTex
 {
-    public enum ShaderGraphValueType { Float, Float2, Float3, Float4, Boolean, Texture, Gradient, Curve, Color, Transform2D, Matrix2x2, Matrix3x3, Matrix4x4 }
+    public enum ShaderGraphValueType { Float, Float2, Float3, Float4, Boolean, Texture, Gradient, Curve, Color, Transform2D, Matrix2x2, Matrix3x3, Matrix4x4, Texture2DArray, Texture3D }
     public enum ShaderGraphInputSource { Value, UVX, UVY }
     public enum ShaderGraphWrap { Clamp, Repeat, Mirror, Transparent }
     public enum ShaderGraphFilter { Point, Bilinear }
@@ -218,6 +218,10 @@ namespace DCFApixels.WhimTex
         EulerToQuaternion = 225, QuaternionToEuler = 226, RotateByQuaternion = 227,
         QuaternionMultiply = 228, QuaternionInverse = 229, QuaternionSlerp = 230,
         ChannelMask = 231, Flip = 232, InvertColors = 233, SampleFlipbookBlending = 234, Halftone = 235,
+        FlowMap = 236, SampleFlowMap = 237, SampleTexture2DArray = 238, BranchOnInputConnection = 239,
+        GatherTexture2D = 240,
+        SampleTexture3D = 241,
+        Spherize = 242,
     }
 
     [Serializable]
@@ -231,12 +235,15 @@ namespace DCFApixels.WhimTex
         [SerializeReference] public ShaderParameter resource;
 
         internal static bool IsResource(ShaderGraphValueType type) => type is
-            ShaderGraphValueType.Texture or ShaderGraphValueType.Gradient or ShaderGraphValueType.Curve or ShaderGraphValueType.Transform2D;
+            ShaderGraphValueType.Texture or ShaderGraphValueType.Texture2DArray or ShaderGraphValueType.Texture3D or
+                ShaderGraphValueType.Gradient or ShaderGraphValueType.Curve or ShaderGraphValueType.Transform2D;
 
         internal static ShaderParameter DefaultResource(ShaderGraphValueType type) => type switch
         {
             ShaderGraphValueType.Transform2D => new ShaderParameter { type = ShaderParameterType.Transform2D },
             ShaderGraphValueType.Texture => new ShaderParameter { type = ShaderParameterType.Texture2D },
+            ShaderGraphValueType.Texture2DArray => new ShaderParameter { type = ShaderParameterType.Texture2DArray },
+            ShaderGraphValueType.Texture3D => new ShaderParameter { type = ShaderParameterType.Texture3D },
             ShaderGraphValueType.Gradient => new ShaderParameter { type = ShaderParameterType.Gradient, gradientValue = new WhimTexGradient() },
             ShaderGraphValueType.Curve => new ShaderParameter { type = ShaderParameterType.Curve, curveValue = WhimTexCurveTexture.Default() },
             _ => throw new ArgumentException("A resource input type is required.", nameof(type))
@@ -306,6 +313,7 @@ namespace DCFApixels.WhimTex
         [NonSerialized] internal ShaderGraphInterfacePort interfacePort;
         [NonSerialized] internal string uniformNodeId, uniformPort;
         [NonSerialized] internal bool expandedInterface;
+        [NonSerialized] internal bool branchInputConnected;
         internal ShaderGraphNode CopyForCompilation() => (ShaderGraphNode)MemberwiseClone();
 
         public ShaderGraphInput FindInput(string port)
@@ -453,6 +461,7 @@ namespace DCFApixels.WhimTex
             map[ShaderGraphNodeKind.RangeMask] = new[] { P("In"), P("Center", ShaderGraphValueType.Float, .5f), P("Width", ShaderGraphValueType.Float, .2f), P("Feather", ShaderGraphValueType.Float) };
             map[ShaderGraphNodeKind.Compare] = new[] { P("A", ShaderGraphValueType.Float), P("B", ShaderGraphValueType.Float) };
             map[ShaderGraphNodeKind.Select] = new[] { P("Condition", ShaderGraphValueType.Boolean), P("True", null, 1), P("False") };
+            map[ShaderGraphNodeKind.BranchOnInputConnection] = new[] { P("Connected", null, 1), P("NotConnected") };
             map[ShaderGraphNodeKind.ApplyTransform2D] = new[] { P("Transform", ShaderGraphValueType.Transform2D), UV() };
             map[ShaderGraphNodeKind.TextureSize] = new[] { P("Texture", ShaderGraphValueType.Texture) };
             map[ShaderGraphNodeKind.SampleTexture] = new[] { P("Texture", ShaderGraphValueType.Texture), UV() };
@@ -497,14 +506,18 @@ namespace DCFApixels.WhimTex
             canvasDataOutputs = { "Size", "Texel", "PixelScale" }, textureSizeOutputs = { "Size", "Texel" },
             repeatOutputs = { "Out", "Cell" }, shapeOutputs = { "Out", "Distance" },
             distanceOutputs = { "Out", "Mask" }, heightBlendOutputs = { "Height", "Mask" },
-            tileOutputs = { "UV", "Cell", "Center", "Random", "Mask" }, perspectiveOutputs = { "UV", "Mask" },
+            tileOutputs = { "UV", "Cell", "Center", "Random", "Mask" }, uvMaskOutputs = { "UV", "Mask" },
             refractOutputs = { "Refracted", "Intensity" },
-            halftoneOutputs = { "Mask", "Coverage", "CellUV", "CellCenterUV" };
+            halftoneOutputs = { "Mask", "Coverage", "CellUV", "CellCenterUV" },
+            flowMapOutputs = { "UVA", "UVB", "Blend" };
         internal static string[] Outputs(ShaderGraphNode node) => NoiseOutputs(node) ?? node.kind switch
         {
             ShaderGraphNodeKind.Output => Array.Empty<string>(),
             ShaderGraphNodeKind.Refract => refractOutputs,
             ShaderGraphNodeKind.Halftone => halftoneOutputs,
+            ShaderGraphNodeKind.FlowMap => flowMapOutputs,
+            ShaderGraphNodeKind.Spherize => uvMaskOutputs,
+            ShaderGraphNodeKind.GatherTexture2D => gatherTextureOutputs,
             ShaderGraphNodeKind.ForBegin => loopBeginOutputs,
             ShaderGraphNodeKind.ForEnd => loopEndOutputs,
             ShaderGraphNodeKind.ScatterInstance => scatterInstanceOutputs,
@@ -526,7 +539,7 @@ namespace DCFApixels.WhimTex
             ShaderGraphNodeKind.HeightCurvature or ShaderGraphNodeKind.NormalCurvature => curvatureOutputs,
             ShaderGraphNodeKind.HeightBlend => heightBlendOutputs,
             ShaderGraphNodeKind.TileUV => tileOutputs,
-            ShaderGraphNodeKind.PerspectiveUV => perspectiveOutputs,
+            ShaderGraphNodeKind.PerspectiveUV => uvMaskOutputs,
             _ => standardOutput
         };
         internal static string Name(ShaderGraphNodeKind kind) => ShaderPreparationEnvironment.Current?.Name(kind) ?? (kind switch
@@ -539,14 +552,20 @@ namespace DCFApixels.WhimTex
             ShaderGraphNodeKind.EulerToQuaternion => "Euler to Quaternion",
             ShaderGraphNodeKind.QuaternionToEuler => "Quaternion to Euler",
             ShaderGraphNodeKind.RotateByQuaternion => "Rotate by Quaternion",
+            ShaderGraphNodeKind.SampleTexture2DArray => "Sample Texture 2D Array",
+            ShaderGraphNodeKind.SampleTexture3D => "Sample Texture 3D",
+            ShaderGraphNodeKind.GatherTexture2D => "Gather Texture 2D",
+            ShaderGraphNodeKind.BranchOnInputConnection => "Branch On Input Connection",
             _ => UnityEditor.ObjectNames.NicifyVariableName(kind.ToString())
         });
         internal static string Category(ShaderGraphNodeKind kind) => ImageFilterCategory(kind) ?? UtilityCategory(kind) ?? NoiseCategory(kind) ?? SurfaceCategory(kind) ?? ExtendedCategory(kind) ?? kind switch
         {
             ShaderGraphNodeKind.Parameter or ShaderGraphNodeKind.Value or ShaderGraphNodeKind.Constant or ShaderGraphNodeKind.UV or ShaderGraphNodeKind.CanvasData or
             ShaderGraphNodeKind.CanvasPosition or ShaderGraphNodeKind.InstanceIndex or ShaderGraphNodeKind.Time => "Input",
-            ShaderGraphNodeKind.TextureSize or ShaderGraphNodeKind.SampleTexture or ShaderGraphNodeKind.SampleInput or ShaderGraphNodeKind.SampleGradient or
-                ShaderGraphNodeKind.SampleCurve or ShaderGraphNodeKind.SampleFlipbookBlending or ShaderGraphNodeKind.Buffer => "Sampling",
+            ShaderGraphNodeKind.TextureSize or ShaderGraphNodeKind.SampleTexture or ShaderGraphNodeKind.SampleTexture2DArray or
+                ShaderGraphNodeKind.SampleTexture3D or ShaderGraphNodeKind.GatherTexture2D or ShaderGraphNodeKind.SampleInput or ShaderGraphNodeKind.SampleGradient or
+                ShaderGraphNodeKind.SampleCurve or ShaderGraphNodeKind.SampleFlipbookBlending or ShaderGraphNodeKind.SampleFlowMap or
+                ShaderGraphNodeKind.Buffer => "Sampling",
             ShaderGraphNodeKind.Split or ShaderGraphNodeKind.Combine or ShaderGraphNodeKind.Swizzle or
                 ShaderGraphNodeKind.ChannelMask or ShaderGraphNodeKind.Flip => "Channel",
             ShaderGraphNodeKind.Distance or ShaderGraphNodeKind.DotProduct => "Math/Vector",
@@ -574,7 +593,8 @@ namespace DCFApixels.WhimTex
             ShaderGraphNodeKind.CausticsNoise => "Procedural/Noise",
             ShaderGraphNodeKind.Caustics or ShaderGraphNodeKind.RGBShift => "Filter",
             ShaderGraphNodeKind.ApplyTransform2D or ShaderGraphNodeKind.TransformUV or ShaderGraphNodeKind.PixelateUV or ShaderGraphNodeKind.PolarCoordinates or ShaderGraphNodeKind.Repeat or ShaderGraphNodeKind.Mirror or ShaderGraphNodeKind.Kaleidoscope => "UV",
-            ShaderGraphNodeKind.VectorDisplacement or ShaderGraphNodeKind.Twirl or ShaderGraphNodeKind.BulgePinch or ShaderGraphNodeKind.Wave or ShaderGraphNodeKind.Ripple => "UV/Distortion",
+            ShaderGraphNodeKind.VectorDisplacement or ShaderGraphNodeKind.Twirl or ShaderGraphNodeKind.BulgePinch or
+            ShaderGraphNodeKind.Wave or ShaderGraphNodeKind.Ripple or ShaderGraphNodeKind.FlowMap or ShaderGraphNodeKind.Spherize => "UV/Distortion",
             ShaderGraphNodeKind.Hue or ShaderGraphNodeKind.Saturation or ShaderGraphNodeKind.Exposure or ShaderGraphNodeKind.Lightness or
             ShaderGraphNodeKind.Levels or ShaderGraphNodeKind.ColorBalance or ShaderGraphNodeKind.ChannelMixer or
                 ShaderGraphNodeKind.WhiteBalance or ShaderGraphNodeKind.InvertColors => "Color/Adjustments",
@@ -639,6 +659,8 @@ namespace DCFApixels.WhimTex
         {
             ShaderParameterType.Transform2D => ShaderGraphValueType.Transform2D,
             ShaderParameterType.Texture2D => ShaderGraphValueType.Texture,
+            ShaderParameterType.Texture2DArray => ShaderGraphValueType.Texture2DArray,
+            ShaderParameterType.Texture3D => ShaderGraphValueType.Texture3D,
             ShaderParameterType.Gradient => ShaderGraphValueType.Gradient,
             ShaderParameterType.Curve => ShaderGraphValueType.Curve,
             ShaderParameterType.Toggle => ShaderGraphValueType.Boolean,

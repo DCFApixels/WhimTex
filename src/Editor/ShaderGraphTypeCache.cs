@@ -30,6 +30,7 @@ namespace DCFApixels.WhimTex
         }
         internal ShaderGraphNode Node(string id) => id != null && nodes.TryGetValue(id, out var node) ? node : null;
         internal bool HasInput(string id, string port) => incoming.ContainsKey((id, port));
+        internal bool HasBoundInput(string id, string port) => Node(id) is ShaderGraphNode node && Source(node, port) != null;
         internal bool HasOutput(string id, string port) => connectedOutputs.Contains((id, port));
         ShaderGraphEdge Source(ShaderGraphNode node, string port) =>
             incoming.TryGetValue((node.id, port), out var edge) && !connections.IsUnbound(edge.outputNode) &&
@@ -142,7 +143,7 @@ namespace DCFApixels.WhimTex
                 case ShaderGraphNodeKind.CanvasData: type = port == "PixelScale" ? type : ShaderGraphValueType.Float2; return true;
                 case ShaderGraphNodeKind.UV: case ShaderGraphNodeKind.CanvasPosition: case ShaderGraphNodeKind.TextureSize:
                 case ShaderGraphNodeKind.TransformUV: case ShaderGraphNodeKind.ApplyTransform2D: type = ShaderGraphValueType.Float2; return true;
-                case var sampledKind when ShaderGraphNodes.HasSampleColorOutputs(sampledKind):
+                case var sampledKind when sampledKind == ShaderGraphNodeKind.GatherTexture2D || ShaderGraphNodes.HasSampleColorOutputs(sampledKind):
                     type = port == "Out" ? ShaderGraphValueType.Float4 : type; return true;
                 case ShaderGraphNodeKind.Blend: case ShaderGraphNodeKind.Output: type = ShaderGraphValueType.Float4; return true;
                 case ShaderGraphNodeKind.Split: case ShaderGraphNodeKind.Length: case ShaderGraphNodeKind.Distance: case ShaderGraphNodeKind.DotProduct:

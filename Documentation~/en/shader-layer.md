@@ -438,6 +438,9 @@ from the Frame tool. Graph zoom and preview resolution do not change these value
 | **Parameter**, **Constant** | Adjustable layer values or mathematical constants: PI, TAU, PHI, E, SQRT2. |
 | **UV**, **Canvas Position**, **Canvas Data**, **Texture Size** | Local or canvas position, document dimensions/pixel scale, or an input texture's dimensions. |
 | **Sample Texture** | Read an image at chosen UV coordinates. Change the coordinates to distort it. |
+| **Gather Texture 2D** | Read four texels from one channel. Offset is in source texels. Out packs Top Left, Top Right, Bottom Right, Bottom Left, also available as separate outputs. Wrap applies per texel. |
+| **Sample Texture 2D Array** | Select a slice of a Unity Texture2DArray asset. Assign it directly or connect a Texture2DArray parameter. Index starts at 0, rounds to the nearest slice, and clamps to the array. Wrap and Filter work within that slice. |
+| **Sample Texture 3D** | Sample a Unity Texture3D asset at normalized UVW. XY can use the current UV while Z stays editable. Trilinear filtering blends between slices. Wrap applies along all three axes. |
 | **Sample Gradient**, **Sample Curve** | Turn a number into a gradient color or reshape it with a curve. |
 | **Split**, **Combine**, **Swizzle** | Separate, assemble or reorder vector/color channels. |
 | **Add**, **Subtract**, **Multiply**, **Divide** | Offset, scale and combine values. |
@@ -640,7 +643,15 @@ when creating a node from a dragged connection:
 | **Procedural/Pattern** | Checkerboard, Stripes, Grid, Rings, Gradient Factor, Halftone. |
 | **Procedural/Shape** | Shape, Combine Distance. |
 | **UV** | Transform UV, Apply Transform 2D, Polar Coordinates, Repeat, Mirror, Kaleidoscope. |
-| **UV/Distortion** | Vector Displacement, Twirl, Bulge / Pinch, Wave, Ripple. |
+| **UV/Distortion** | Vector Displacement, Twirl, Bulge / Pinch, Wave, Ripple, Flow Map. |
+| **Spherize** | Bend UV over a spherical bulge or pinch. Use Mask for a separate antialiased circular silhouette, for example on a lens or droplet. |
+
+**Flow Map** animates looping motion along a signed 2D vector field. Connect **Time**
+to **Phase**, sample the same source at **UV A** and **UV B**, then mix the results
+with **Lerp** using **Blend** as T. **Strength** sets the travel in document pixels.
+For a texture, **Sampling / Sample Flow Map** performs both reads and the blend.
+It uses the same **Wrap** and **Filter** settings as **Sample Texture** and outputs
+**RGBA** plus the individual channels.
 
 **Halftone** turns a scalar **Ink** input into a mask of round dots, square dots or
 lines. Set the grid spacing with **Cell Size** in document pixels, rotate it with
@@ -1233,6 +1244,12 @@ Nested sampling multiplies the work. Both support HLSL and SVM previews, with HL
 when the branch exceeds SVM's evaluation limits.
 
 ## Reuse a Sub Graph
+
+Use **Logic / Branch On Input Connection** inside a Sub Graph to make an input
+optional. Choose the input under **Input**. For a mask, connect its value to
+**Connected** and use 1 on **Not Connected** to affect the whole image.
+The Sub Graph preview uses **Not Connected**. Each instance uses the branch
+that matches its wiring.
 
 Select a calculation and choose **Convert Selection to Sub Graph** from the context menu.
 Its external connections become the new node's inputs and outputs. Double-click the node to

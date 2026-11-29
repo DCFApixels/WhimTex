@@ -1,0 +1,21 @@
+{
+  "description": "Pre-transfer settings and tagged comments including selection masks. Never regenerate from the new writer.",
+  "productionFingerprint": "f7fc0c41b61f53608248d5fa44367f11bf455f63218301964aa9b02b44714e49",
+  "files": [
+    {
+      "file": "before-document.bin",
+      "bytes": 20297,
+      "sha256": "083ddfc66d86895eb63ab4566c91a9429dc5a4e2b517c784e2c4971ecea80b46"
+    },
+    {
+      "file": "before-document.container",
+      "bytes": 9198,
+      "sha256": "c463266b4ac44656d22a465b98d5f263a8e95de926c9508e39c17def8d06b5d3"
+    },
+    {
+      "file": "before-document-state.json",
+      "bytes": 437766,
+      "sha256": "fd88793bb38941a12c5e5d8696c88669584ebb6833e3582540b029c94cc18524"
+    }
+  ]
+}

@@ -77,15 +77,19 @@ context.case('Sphere mode maps a circular texture over a sphere and clips its ed
     };
     const near = (a, b, message = '') => assert.ok(Math.abs(a - b) < 1e-9, message || `${a} != ${b}`);
     {
-        const code = source('Spherize');
+        const fx = source('Spherize');
+        assert.match(fx, /#include "Packages\/com\.dcfapixels\.whimtex\/src\/Shaders\/GraphSpherize\.hlsl"/);
+        assert.match(fx, /GraphSpherizeWarp\(p, radius, _Strength\)/);
+        assert.match(fx, /result\.a \*= GraphSpherizeMask\(radius, fwidth\(radius\)\)/);
+        const code = readFileSync(new URL('../../../src/Shaders/GraphSpherize.hlsl', import.meta.url), 'utf8');
         assert.match(code, /asin\(clampedRadius\) \* 0\.6366197723675814/);
         assert.match(code, /sin\(clampedRadius \* 1\.5707963267948966\)/);
-        assert.match(code, /min\(strength, 1\.0\)/);
-        assert.match(code, /float excessStrength = max\(strength - 1\.0, 0\.0\)/);
+        assert.match(code, /min\(magnitude, 1\.0\)/);
+        assert.match(code, /float excessStrength = max\(magnitude - 1\.0, 0\.0\)/);
         assert.match(code, /exp2\(-excessStrength \* \(1\.0 - sampleRadius\)\)/);
         assert.match(code, /exp2\(-excessStrength \* sampleRadius\)/);
-        assert.match(code, /float edgeWidth = max\(fwidth\(radius\), 1e-4\)/);
-        assert.match(code, /result\.a \*= 1\.0 - smoothstep\(1\.0 - edgeWidth, 1\.0 \+ edgeWidth, radius\)/);
+        assert.match(code, /float edge = max\(footprint, 1e-4\)/);
+        assert.match(code, /return 1\.0 - smoothstep\(1\.0 - edge, 1\.0 \+ edge, radius\)/);
     
         for (const strength of [-8, -2, -1, -.5, 0, .5, 1, 2, 8]) {
             let previous = -1;
@@ -229,7 +233,7 @@ context.case('displacement map supports a single map with an optional strength m
         assert.match(code, /tex2Dgrad\(_DisplacementMap, mapUV, mapDDX, mapDDY\)/);
         assert.match(code, /float2 mapDDX = ddx\(mapUV\)/);
         assert.match(code, /for \(int i = 0; i < 32; i\+\+\)/);
-        assert.match(code, /^\/\/ \/\/ @param toggle(float) _SelfShadow = false/m, 'Self-shadow settings remain commented out');
+        assert.match(code, /^\/\/ \/\/ @param toggle\(float\) _SelfShadow = false/m, 'Self-shadow settings remain commented out');
         assert.match(code, /^\/\/ float TraceParallaxSelfShadow\(/m, 'Self-shadow tracing remains commented out');
         assert.match(code, /^    \/\/ if \(_Mode > 1\.5 && _SelfShadow > 0\.5\)/m, 'Self-shadow application remains disabled');
         assert.doesNotMatch(code, /^\s*if \(_Mode > 1\.5 && _SelfShadow > 0\.5\)/m);
@@ -256,10 +260,10 @@ context.case('displacement map supports a single map with an optional strength m
 
 context.case('every distortion exposes a coordinate-strength control, not a result crossfade', async () => {
     const bindings = { Spherize: '_Strength', Twirl: '_Angle', RadialShear: '_Strength',
-        PolarCoordinates: '_Amount', DisplacementMap: '_Amount' };
+        PolarCoordinates: '_Amount', DisplacementMap: '_Amount', DomainWarp: '_Strength' };
     for (const [name, parameter] of Object.entries(bindings)) {
         const code = readFileSync(new URL(`../../../src/FXPresets/${name}.hlsl`, import.meta.url), 'utf8');
-        assert.equal(code.split(/\r?\n/)[1], `// @control(${parameter})`);
+        assert.equal(code.split(/\r?\n/)[2], `// @control(${parameter})`);
         assert.equal((code.match(/^\/\/ @control\(/gm) ?? []).length, 1, 'One FX header binding');
     }
     const displacement = readFileSync(new URL('../../../src/FXPresets/DisplacementMap.hlsl', import.meta.url), 'utf8');

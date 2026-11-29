@@ -2,6 +2,7 @@
     "name": "DCFApixels.WhimTex",
     "rootNamespace": "DCFApixels",
     "references": [
+        "DCFApixels.WhimTex.StreamingStorage",
         "DCFApixels.WhimTex.Typography.OpenFont",
         "Unity.Burst",
         "Unity.Collections",

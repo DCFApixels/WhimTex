@@ -12,7 +12,7 @@ using UnityEngine;
 using WhimTex.Tests;
 using Object = UnityEngine.Object;
 
-public static class DocumentVersioningTests
+public static partial class DocumentVersioningTests
 {
     const BindingFlags Instance = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
 
@@ -81,6 +81,7 @@ public static class DocumentVersioningTests
             => Wrap(registry.Register(type, id, currentVersion, builtIn));
         internal VersionContract Resolve(string id) => Wrap(registry.Resolve(id));
         internal VersionContract ForType(Type type) => Wrap(registry.ForType(type));
+        internal Json SelectVersions(Json root) => new Json(Invoke(typeof(WhimTexDocumentTypes).GetMethod("SelectVersions"), registry, root.Raw));
     }
 
     sealed class VersionContract
@@ -124,6 +125,21 @@ public static class DocumentVersioningTests
     {
         bool equal = Json.DeepEquals(expected, actual);
         t.True(equal, equal ? label : label + "\n" + JsonDifferences(expected, actual));
+    }
+
+    // Compare historical snapshots with the current full writer's new optional field.
+    static void AddFrozenTextureArrayDefaults(Json snapshot)
+    {
+        if (snapshot.Type == "Array")
+        {
+            for (int i = 0; i < snapshot.Count; i++) AddFrozenTextureArrayDefaults(snapshot[i]);
+        }
+        else if (snapshot.Type == "Object")
+        {
+            foreach (string property in snapshot.PropertyNames()) AddFrozenTextureArrayDefaults(snapshot[property]);
+            if (snapshot["textureValue"] != null && snapshot["controls"] != null && snapshot["textureArrayValue"] == null)
+                snapshot["textureArrayValue"] = Json.Scalar(null);
+        }
     }
 
     static string JsonDifferences(Json expected, Json actual)
@@ -209,7 +225,7 @@ public static class DocumentVersioningTests
         t.Equal(typeof(Layer), defaults.Layer.Type, "Default layer type");
         t.Equal("whimtex.layer", defaults.Layer.Id, "Default layer permanent ID");
         t.Equal(1, defaults.Document.CurrentVersion, "Document starts at v1");
-        t.Equal(1, defaults.Layer.CurrentVersion, "Layer starts at v1");
+        t.Equal(4, defaults.Layer.CurrentVersion, "Layer v4 stores typed shader records");
         t.True(SameReference(defaults.Document, defaults.ForType(typeof(WhimTexDocument))), "Document contract identity");
         t.True(SameReference(defaults.Layer, defaults.Resolve("layer")), "Built-in layer alias");
         foreach (Type type in new[] { typeof(GroupLayerBehaviour), typeof(DrawingLayerBehaviour),
@@ -429,6 +445,52 @@ public static class DocumentVersioningTests
     static Json Full(WhimTexDocument document, bool omitDrawing = false) => Json.Parse(WhimTexDocumentJson.Write(document,
         new WhimTexJsonWriteOptions { Mode = WhimTexJsonWriteMode.Full, AllowDrawingOmission = omitDrawing }).Json);
 
+    public static string RunVersionSelection() => TestContext.Run("Minimum lossless versions selected independently for every owner", t =>
+    {
+        var types = new Types();
+        var document = types.Register(typeof(WhimTexDocument), "tests.document", 3)
+            .UpgradeFrom(1, data => data["document"]["quality"] = 0)
+            .UpgradeFrom(2, data => data["document"]["mode"] = 0)
+            .ExportTo(1, data =>
+            {
+                if ((int)data["document"]["quality"] != 0 || (int)data["document"]["mode"] != 0) return false;
+                data["document"].Remove("quality"); data["document"].Remove("mode"); return true;
+            })
+            .ExportTo(2, data => { if ((int)data["document"]["mode"] != 0) return false; data["document"].Remove("mode"); return true; });
+        var layer = types.Register(typeof(Layer), "tests.layer", 2).UpgradeFrom(1, data => data["layerSetting"] = 0)
+            .ExportTo(1, data => { if ((int)data["layerSetting"] != 0) return false; data.Remove("layerSetting"); return true; });
+        var behaviour = types.Register(typeof(NoiseLayerBehaviour), "tests.noise", 2).UpgradeFrom(1, data => data["inactiveSetting"] = 0)
+            .ExportTo(1, data => { if ((int)data["inactiveSetting"] != 0) return false; data.Remove("inactiveSetting"); return true; });
+        var baseline = Json.Parse("{\"format\":\"whimtex.document\",\"documentVersion\":3,\"document\":{\"width\":16,\"quality\":0,\"mode\":0},\"layers\":[{\"layerVersion\":2,\"id\":\"one\",\"layerSetting\":0,\"behaviour\":{\"type\":\"tests.noise\",\"behaviourVersion\":2,\"data\":{\"value\":7,\"inactiveSetting\":0}}}]}");
+        foreach (int mask in new[] { 0, 1, 2, 4, 8, 15 })
+        {
+            var source = baseline.DeepClone();
+            source["document"]["quality"] = (mask & 1) == 0 ? 0 : 5;
+            source["document"]["mode"] = (mask & 2) == 0 ? 0 : 2;
+            source["layers"][0]["layerSetting"] = (mask & 4) == 0 ? 0 : 9;
+            source["layers"][0]["behaviour"]["data"]["inactiveSetting"] = (mask & 8) == 0 ? 0 : 13;
+            var snapshot = source.DeepClone(); var selected = types.SelectVersions(source);
+            t.Equal((mask & 2) != 0 ? 3 : (mask & 1) != 0 ? 2 : 1, (int)selected["documentVersion"], "Minimum document version " + mask);
+            t.Equal((mask & 4) != 0 ? 2 : 1, (int)selected["layers"][0]["layerVersion"], "Minimum layer version " + mask);
+            t.Equal((mask & 8) != 0 ? 2 : 1, (int)selected["layers"][0]["behaviour"]["behaviourVersion"], "Inactive behaviour state constrains version " + mask);
+            SameJson(t, snapshot, source, "Version selection never mutates caller data " + mask);
+            int dv = (int)selected["documentVersion"]; selected.Remove("documentVersion");
+            var restored = document.Upgrade(selected, dv); restored["documentVersion"] = 3;
+            var selectedLayer = restored["layers"][0]; int lv = (int)selectedLayer["layerVersion"]; selectedLayer.Remove("layerVersion");
+            selectedLayer = layer.Upgrade(selectedLayer, lv); selectedLayer["layerVersion"] = 2; restored["layers"][0] = selectedLayer;
+            var owner = selectedLayer["behaviour"]; owner["data"] = behaviour.Upgrade(owner["data"], (int)owner["behaviourVersion"]); owner["behaviourVersion"] = 2;
+            SameJson(t, snapshot, restored, "Selected tree reconstructs every current field " + mask);
+        }
+        var lossy = new Types();
+        lossy.Register(typeof(WhimTexDocument), "tests.document", 2).UpgradeFrom(1, data => data["document"]["quality"] = 0)
+            .ExportTo(1, data => { data["document"].Remove("quality"); return true; });
+        lossy.Register(typeof(Layer), "tests.layer"); lossy.Register(typeof(NoiseLayerBehaviour), "tests.noise");
+        var invalid = baseline.DeepClone(); invalid["document"]["quality"] = 99;
+        var before = invalid.DeepClone();
+        Throws<WhimTexDocumentException>(t, () => lossy.SelectVersions(invalid), "Successful but lossy root exporter is rejected");
+        SameJson(t, before, invalid, "Root export failure does not damage caller");
+    });
+
     static void ReadRejected(TestContext t, Json root, string label)
         => Throws<WhimTexDocumentException>(t, () => { using var read = WhimTexDocumentJson.Read(root.ToString(), false); }, label);
 
@@ -442,7 +504,7 @@ public static class DocumentVersioningTests
             for (int i = 0; i < layers.Count; i++)
             {
                 var layer = layers[i]; var behaviour = layer["behaviour"];
-                t.Equal(1, (int)layer["layerVersion"], "Layer v1 " + i);
+                t.True((int)layer["layerVersion"] >= 1 && (int)layer["layerVersion"] <= 4, "Supported layer version " + i);
                 t.Equal(1, (int)behaviour["behaviourVersion"], "Behaviour v1 " + i);
                 t.True(behaviour.Count == 3 && behaviour["data"]?.Type == "Object" && behaviour["$type"] == null,
                     "Behaviour has exactly type/behaviourVersion/data");
@@ -480,7 +542,7 @@ public static class DocumentVersioningTests
             using var read = WhimTexDocumentJson.Read(missing.ToString(), false);
             SameJson(t, canonical, Full(read.Document), "Every missing-version combination defaults independently: " + mask);
         }
-        var badValues = new[] { Json.Scalar(0), Json.Scalar(-1), Json.Scalar(2), Json.Scalar(int.MaxValue),
+        var badValues = new[] { Json.Scalar(0), Json.Scalar(-1), Json.Scalar(5), Json.Scalar(int.MaxValue),
             Json.Scalar(1.5), Json.Scalar("1"), Json.Scalar(null), Json.Scalar(true) };
         foreach (var bad in badValues)
         {
@@ -554,10 +616,18 @@ public static class DocumentVersioningTests
         readonly RenderTexture previous = RenderTexture.active;
         readonly bool srgb = GL.sRGBWrite;
         string folder;
+        bool temporary;
         internal T Track<T>(T value) where T : Object { objects.Add(value); return value; }
-        internal string Folder()
+        internal string Folder(bool asset = true)
         {
             if (folder != null) return folder;
+            if (!asset)
+            {
+                temporary = true;
+                folder = Path.Combine("Temp/WhimTex", "DocumentRecords_" + Guid.NewGuid().ToString("N"));
+                Directory.CreateDirectory(folder);
+                return folder;
+            }
             string name = "__WhimTexDocumentV1_" + Guid.NewGuid().ToString("N");
             string candidate = "Assets/" + name;
             if (Directory.Exists(candidate) || File.Exists(candidate + ".meta")) throw new IOException("Owned fixture path already exists.");
@@ -578,7 +648,12 @@ public static class DocumentVersioningTests
             finally
             {
                 RenderTexture.active = previous; GL.sRGBWrite = srgb;
-                if (folder != null && !AssetDatabase.DeleteAsset(folder) && Directory.Exists(folder))
+                if (temporary && folder != null)
+                {
+                    foreach (string file in Directory.GetFiles(folder)) File.Delete(file);
+                    Directory.Delete(folder);
+                }
+                else if (folder != null && !AssetDatabase.DeleteAsset(folder) && Directory.Exists(folder))
                     throw new IOException("Failed to remove owned TIFF fixture: " + folder);
             }
         }
@@ -614,7 +689,169 @@ public static class DocumentVersioningTests
     static bool Deferred(DrawingLayerBehaviour drawing)
         => (bool)typeof(DrawingLayerBehaviour).GetProperty("HasDeferredTexture", Instance).GetValue(drawing);
 
-    public static string RunTiff() => TestContext.Run("Document v1 normal TIFF save, deferred reopen and graph/code persistence", t =>
+    public static string RunStorageRecords() => TestContext.Run("Document streaming records: frozen fields, encodings, legacy read and safe rejection", t =>
+    {
+        using var owned = new Owned();
+        var document = owned.Track(ScriptableObject.CreateInstance<WhimTexDocument>());
+        document.hideFlags = HideFlags.HideAndDontSave;
+        document.width = 16; document.height = 12; document.pixelScale = 1.25f;
+        var group = Add(document.layers, new GroupLayerBehaviour(), "Group / 组");
+        group.children = new List<Layer>(); group.enabled = false;
+        var child = Add(group.children, new ColorFillLayerBehaviour(), "Color / цвет");
+        child.opacity = .3125f; child.clippingMask = true;
+        child.transform.position = new Double2(.12345678901234566, -.9876543210987654);
+        Call(document, "NormalizeModel");
+        var model = Full(document); model["writeMode"] = "FullOptimized";
+        var snapshot = model.DeepClone();
+        var binary = (byte[])Storage("Encode", model.Raw);
+        var decoded = new Json(Storage("Decode", binary));
+        SameJson(t, snapshot, decoded, "Explicit binary records preserve every canonical field");
+        SameJson(t, snapshot, model, "Capture leaves source tokens unchanged");
+        t.Equal("WTRW", System.Text.Encoding.ASCII.GetString(binary, 0, 4), "Binary codec marker");
+        t.Equal((byte)1, binary[4], "Binary encoding v1");
+        var recordJson = (string)Storage("EncodeJson", model.Raw);
+        SameJson(t, snapshot, new Json(Storage("DecodeJson", recordJson)), "Same records in stream JSON");
+        var wire = Json.Parse(recordJson);
+        t.Equal("whimtex.document", (string)wire["$root"]["$type"], "Canonical permanent document ID");
+        t.Equal(1, (int)wire["$root"]["documentVersion"], "Document v1");
+        t.Equal(1, (int)wire["$root"]["$fields"]["layers"]["$items"][0]["layerVersion"], "Nested layer v1");
+        var alias = wire.DeepClone(); alias["$root"]["$type"] = "document";
+        SameJson(t, snapshot, new Json(Storage("DecodeJson", alias.ToString())), "Registered alias reads canonically");
+
+        // Defaults belong to v1 record factories, not mutable tool preferences.
+        var defaults = wire.DeepClone(); defaults["$root"]["$fields"].Remove("pixelScale");
+        var defaultModel = new Json(Storage("DecodeJson", defaults.ToString()));
+        t.Equal(1.0, (double)defaultModel["document"]["pixelScale"], "Missing v1 pixelScale has frozen default");
+        defaults = wire.DeepClone(); defaults["$root"]["$fields"]["layers"]["$items"][0]["$fields"].Remove("enabled");
+        defaultModel = new Json(Storage("DecodeJson", defaults.ToString()));
+        t.Equal("True", defaultModel["layers"][0]["enabled"].ToString(), "Missing layer enabled defaults true");
+
+        void Reject(Json invalid, string label) => Throws<Exception>(t, () => Storage("DecodeJson", invalid.ToString()), label);
+        var changed = wire.DeepClone(); changed["$root"]["$fields"]["future"] = 15;
+        Reject(changed, "Unknown document field refuses lossy materialization");
+        changed = wire.DeepClone(); changed["$root"]["documentVersion"] = 2;
+        Reject(changed, "Future compatible root refuses until live opaque retention is implemented");
+        changed = wire.DeepClone(); changed["$root"]["$minimumReaderVersion"] = 2;
+        Reject(changed, "Incompatible root fails");
+        changed = wire.DeepClone(); changed["$root"]["$type"] = "unregistered.document";
+        Reject(changed, "No arbitrary type activation");
+        changed = wire.DeepClone(); changed["$root"]["$fields"]["layers"]["$items"][0]["$fields"]["future"] = 9;
+        Reject(changed, "Unknown nested layer field is detected");
+        changed = wire.DeepClone(); changed["$root"]["$fields"]["layers"]["$items"][0]["layerVersion"] = 5;
+        Reject(changed, "Future layer version detected independently");
+        changed = wire.DeepClone(); changed["$root"]["$fields"]["settingsV1"] = "{\"width\":9}";
+        Reject(changed, "Body cannot override explicit fields");
+        changed = wire.DeepClone(); changed["$root"]["$fields"]["settingsV1"] = "{\"lights\":[],\"lights\":[]}";
+        Reject(changed, "Duplicate body keys fail");
+        changed = wire.DeepClone(); changed["$root"]["$fields"]["layers"]["$items"][0]["$fields"].Remove("id");
+        Reject(changed, "Missing durable layer ID fails");
+        changed = wire.DeepClone(); changed["$root"]["$fields"]["layers"]["$items"][0]["$fields"]["behaviourV1"] = "{} trailing";
+        Reject(changed, "Trailing body data fails");
+
+        for (int length = 0; length < binary.Length; length += Math.Max(1, binary.Length / 31))
+        {
+            var truncated = new byte[length]; Array.Copy(binary, truncated, length);
+            Throws<Exception>(t, () => Storage("Decode", truncated), "Truncation at " + length);
+        }
+        var trailing = new byte[binary.Length + 1]; Array.Copy(binary, trailing, binary.Length);
+        Throws<Exception>(t, () => Storage("Decode", trailing), "Trailing binary bytes fail");
+        var unknownEncoding = (byte[])binary.Clone(); unknownEncoding[4] = 2;
+        Throws<Exception>(t, () => Storage("Decode", unknownEncoding), "Future wire encoding fails");
+
+        var codec = typeof(WhimTexDocument).Assembly.GetType("DCFApixels.WhimTex.WhimTexDocumentSerializer", true);
+        using var container = new WhimTexDocumentContainer();
+        WhimTexDocument ReadModel(byte[] data)
+        {
+            var result = Invoke(codec.GetMethod("Deserialize", BindingFlags.Static | BindingFlags.Public), null,
+                data, container, typeof(WhimTexDocument), null, false);
+            return owned.Track((WhimTexDocument)result.GetType().GetProperty("Model", Instance).GetValue(result));
+        }
+        // Independent legacy framing: do not ask the new writer to generate its own oracle.
+        var legacy = System.Text.Encoding.UTF8.GetBytes("WTDocument\0" + snapshot.ToString());
+        var oldLoaded = ReadModel(legacy);
+        var newLoaded = ReadModel(binary);
+        SameJson(t, Full(document), Full(oldLoaded), "Previous WTDocument v1 reads without rewriting original");
+        SameJson(t, Full(document), Full(newLoaded), "New records reconstruct the same live model");
+        t.Equal(child.Id, newLoaded.layers[0].children[0].Id, "Durable child ID survives");
+        var resaved = (byte[])Invoke(codec.GetMethod("Serialize", BindingFlags.Static | BindingFlags.Public), null, oldLoaded, container);
+        t.Equal("WTRW", System.Text.Encoding.ASCII.GetString(resaved, 0, 4), "Explicit resave upgrades old model encoding");
+        SameJson(t, Full(document), Full(ReadModel(resaved)), "Legacy read / new save / read preserves state");
+        Throws<Exception>(t, () => ReadModel(unknownEncoding), "Dispatch must not fall back after invalid WTRW");
+        var wrongKind = (byte[])binary.Clone(); wrongKind[0] = 0;
+        Throws<Exception>(t, () => ReadModel(wrongKind), "Unknown model marker fails");
+
+        // Persistence records are transient; live native Undo continues to own the model.
+        Undo.IncrementCurrentGroup();
+        Undo.RegisterCompleteObjectUndo(newLoaded, "Owned streaming record test");
+        newLoaded.layers[0].children[0].layerName = "Edited";
+        Undo.FlushUndoRecordObjects(); Undo.PerformUndo();
+        t.Equal(child.layerName, newLoaded.layers[0].children[0].layerName, "Undo on reloaded document");
+        Undo.PerformRedo();
+        t.Equal("Edited", newLoaded.layers[0].children[0].layerName, "Redo on reloaded document");
+        var edited = (byte[])Invoke(codec.GetMethod("Serialize", BindingFlags.Static | BindingFlags.Public), null, newLoaded, container);
+        t.Equal("Edited", ReadModel(edited).layers[0].children[0].layerName, "Redo then save/reopen retains edit");
+
+        // Freeze the adapter's field IDs independently of its schema/writer.
+        byte[] ReferenceRecord(bool futureField)
+        {
+            using var stream = new MemoryStream();
+            using var writer = new BinaryWriter(stream, System.Text.Encoding.UTF8, true);
+            void Var(uint value) { while (value >= 128) { writer.Write((byte)(value | 128)); value >>= 7; } writer.Write((byte)value); }
+            void Tag(int id, uint kind) => Var(((uint)id + 1) << 5 | kind);
+            void Text(string text) { byte[] data = System.Text.Encoding.UTF8.GetBytes(text); Var((uint)data.Length); writer.Write(data); }
+            writer.Write(new byte[] { 87, 84, 82, 87, 1 }); Text("whimtex.document"); Var(1); Var(1);
+            Tag(0, 3); writer.Write(17); Tag(1, 3); writer.Write(13); Tag(2, 7); writer.Write(2.5f);
+            Tag(3, 9); Text("{}"); Tag(4, 19); Var(1);
+            writer.Write((byte)18); // sequence item kind: record, with no declared type name
+            Var(0); Var(1); Var(1);
+            Tag(0, 9); Text("fixed-layer-id"); Tag(1, 9); Text("Frozen name");
+            Tag(2, 2); writer.Write(false); Tag(3, 2); writer.Write(true); Tag(4, 1);
+            Tag(5, 9); Text("{}"); Tag(6, 9); Text("{\"type\":\"whimtex.color\",\"behaviourVersion\":1,\"data\":{}}");
+            Var(0); Tag(5, 9); Text("Compact");
+            if (futureField) { Tag(50, 3); writer.Write(42); }
+            Var(0); writer.Flush(); return stream.ToArray();
+        }
+        var oracle = new Json(Storage("Decode", ReferenceRecord(false)));
+        t.Equal(17, (int)oracle["document"]["width"], "Frozen document field 0");
+        t.Equal(13, (int)oracle["document"]["height"], "Frozen document field 1");
+        t.Equal(2.5, (double)oracle["document"]["pixelScale"], "Frozen document field 2");
+        t.Equal("Compact", (string)oracle["writeMode"], "Frozen document field 5");
+        t.Equal("fixed-layer-id", (string)oracle["layers"][0]["id"], "Frozen layer field 0");
+        t.Equal("Frozen name", (string)oracle["layers"][0]["layerName"], "Frozen layer field 1");
+        t.Equal("False", oracle["layers"][0]["enabled"].ToString(), "Frozen layer field 2");
+        t.Equal("True", oracle["layers"][0]["clippingMask"].ToString(), "Frozen layer field 3");
+        t.Equal("Null", oracle["layers"][0]["children"].Type, "Frozen layer field 4");
+        t.Equal("whimtex.color", (string)oracle["layers"][0]["behaviour"]["type"], "Frozen layer field 6");
+        t.True(ReferenceRecord(false).AsSpan().SequenceEqual((byte[])Storage("Encode", oracle.Raw)), "Writer matches frozen independent bytes");
+        Throws<WhimTexDocumentException>(t, () => Storage("Decode", ReferenceRecord(true)), "Unknown binary field cannot be lost at the live boundary");
+    });
+
+    public static string RunTiff() => TestContext.Run("Document v1 normal TIFF save, deferred reopen and graph/code persistence", t => Tiff(t, true));
+    public static string RunStorageTiff() => TestContext.Run("Streaming records in temporary TIFF: pixels, comments, copy, Code/Graph and deferred reopen", t => Tiff(t, false));
+
+    static readonly Type StorageAdapter = typeof(WhimTexDocument).Assembly.GetType("DCFApixels.WhimTex.WhimTexDocumentStorage", true);
+    static object Storage(string method, params object[] args) => Invoke(StorageAdapter.GetMethod(method, BindingFlags.Static | BindingFlags.NonPublic), null, args);
+
+    static string SaveFixture(WhimTexDocument document, string path, bool asset)
+    {
+        if (asset) return WhimTexDocumentFile.Save(document, path);
+        // Exercise the production model writer and carrier without creating/importing assets.
+        using var container = new WhimTexDocumentContainer();
+        var codec = typeof(WhimTexDocument).Assembly.GetType("DCFApixels.WhimTex.WhimTexDocumentSerializer", true);
+        var bytes = (byte[])Invoke(codec.GetMethod("Serialize", BindingFlags.Static | BindingFlags.Public), null, document, container);
+        container.Set(WhimTexDocumentContainer.DocumentBlock, bytes, System.IO.Compression.CompressionLevel.Optimal);
+        var composite = document.ComposeCanvas();
+        try
+        {
+            var carrier = typeof(WhimTexDocument).Assembly.GetType("DCFApixels.WhimTex.WhimTexTiffCarrier", true);
+            var data = (byte[])Invoke(carrier.GetMethod("Write", BindingFlags.Static | BindingFlags.Public), null, container, composite, (bool?)document.outputSrgb);
+            File.WriteAllBytes(path, data);
+            return path;
+        }
+        finally { if (composite != null) Object.DestroyImmediate(composite); }
+    }
+
+    static void Tiff(TestContext t, bool asset)
     {
         using var owned = new Owned();
         var document = owned.Track(ScriptableObject.CreateInstance<WhimTexDocument>());
@@ -667,18 +904,18 @@ public static class DocumentVersioningTests
         var beforeComposite = owned.Track(document.ComposeCanvas());
         var expectedComposite = beforeComposite.GetPixels();
         var before = Full(document, true); Envelopes(t, before);
-        string path = WhimTexDocumentFile.Save(document, owned.Folder() + "/document-v1.tiff");
-        t.True(File.Exists(path) && WhimTexDocumentFile.IsDocument(path), "Normal API saves a recognized TIFF");
-        t.True(AssetImporter.GetAtPath(path) is TextureImporter, "Native texture importer owns the saved carrier");
+        string path = SaveFixture(document, owned.Folder(asset) + "/document-v1.tiff", asset);
+        t.True(File.Exists(path) && WhimTexDocumentFile.IsDocument(path), "Writer saves a recognized TIFF");
+        if (asset) t.True(AssetImporter.GetAtPath(path) is TextureImporter, "Native texture importer owns the saved carrier");
 
         var carrier = typeof(WhimTexDocument).Assembly.GetType("DCFApixels.WhimTex.WhimTexTiffCarrier", true);
         using (var container = (WhimTexDocumentContainer)Invoke(carrier.GetMethod("OpenContainer", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic), null, path))
         {
             byte[] bytes = container.Get(WhimTexDocumentContainer.DocumentBlock);
-            byte[] signature = System.Text.Encoding.ASCII.GetBytes("WTDocument\0");
-            t.True(bytes.Length > signature.Length, "TIFF model includes signature and JSON");
+            byte[] signature = { 87, 84, 82, 87, 1 };
+            t.True(bytes.Length > signature.Length, "TIFF model includes streaming record signature");
             for (int i = 0; i < signature.Length; i++) t.Equal(signature[i], bytes[i], "Canonical model signature byte " + i);
-            var model = Json.Parse(new System.Text.UTF8Encoding(false, true).GetString(bytes, signature.Length, bytes.Length - signature.Length));
+            var model = new Json(Storage("Decode", bytes));
             Envelopes(t, model);
         }
         var loaded = owned.Track(WhimTexDocumentFile.Load(path));
@@ -695,13 +932,13 @@ public static class DocumentVersioningTests
         t.Equal(comment.messages[0].createdUtcTicks, loaded.comments[0].messages[0].createdUtcTicks, "Comment timestamp survives TIFF");
         t.Equal(1, loaded.comments[0].messages[0].attachments.Count, "Comment layer attachment survives TIFF");
         t.Equal(drawingLayer.Id, loaded.layers[0].children[0].children[0].Id, "Deeply nested Drawing ID survives");
-        t.True(ReferenceEquals(loaded.layers[0].children[0].children[1].fx[0], loaded.layers[0].children[1].fx[0]), "Shared FX identity survives TIFF");
+        t.True(!ReferenceEquals(loaded.layers[0].children[0].children[1].fx[0], loaded.layers[0].children[1].fx[0]), "Independent FX ownership survives TIFF");
         t.True(!loaded.layers[0].children[1].fx[0].Active, "Disabled FX retains its full program and disabled state");
 
         // Save through the ordinary API before any explicit Drawing pixel access. Saving may
         // materialize its source; the reopened file must still have independent deferred pixels.
         t.True(Deferred(reopenedDrawing), "Metadata inspection leaves Drawing deferred before resave");
-        string deferredPath = WhimTexDocumentFile.Save(loaded, owned.Folder() + "/deferred-resave.tiff");
+        string deferredPath = SaveFixture(loaded, owned.Folder(asset) + "/deferred-resave.tiff", asset);
         var deferredAgain = owned.Track(WhimTexDocumentFile.Load(deferredPath));
         t.True(Deferred(FixtureDrawing(deferredAgain)), "Resaving a deferred source produces a lazily opened Drawing");
         SameJson(t, before, Full(deferredAgain, true), "Resave before pixel access preserves complete state and comments");
@@ -711,7 +948,7 @@ public static class DocumentVersioningTests
         var cloneSource = owned.Track(WhimTexDocumentFile.Load(path));
         t.True(Deferred(FixtureDrawing(cloneSource)), "Clone fixture starts with deferred pixels");
         var clone = owned.Track((WhimTexDocument)Invoke(typeof(WhimTexDocumentFile).GetMethod("CreateEditableCopy",
-            BindingFlags.Static | BindingFlags.NonPublic), null, cloneSource));
+            BindingFlags.Static | BindingFlags.NonPublic), null, cloneSource, true));
         t.True(clone != cloneSource && !AssetDatabase.Contains(clone), "Editable copy is an independent transient document");
         SameJson(t, before, Full(clone, true), "Editable copy retains complete graph, comments, dormant settings and IDs");
         var cloneDrawing = FixtureDrawing(clone);
@@ -721,8 +958,8 @@ public static class DocumentVersioningTests
         t.True(!ReferenceEquals(clonePixels, sourcePixels), "Editable copy owns distinct Drawing pixels");
         var cloneFx = clone.layers[0].children[1].fx[0];
         var sourceFx = cloneSource.layers[0].children[1].fx[0];
-        t.True(!ReferenceEquals(cloneFx, sourceFx) && ReferenceEquals(cloneFx, clone.layers[0].children[0].children[1].fx[0]),
-            "Editable copy owns a distinct FX while preserving internal sharing");
+        t.True(!ReferenceEquals(cloneFx, sourceFx) && !ReferenceEquals(cloneFx, clone.layers[0].children[0].children[1].fx[0]),
+            "Editable copy owns distinct FX for every entry");
         t.True(!ReferenceEquals(clone.comments[0], cloneSource.comments[0]) &&
             !ReferenceEquals(clone.comments[0].messages[0], cloneSource.comments[0].messages[0]), "Editable copy owns comment objects");
         clonePixels.SetPixel(1, 0, Color.magenta); clonePixels.Apply(false, false);
@@ -747,9 +984,9 @@ public static class DocumentVersioningTests
         t.Equal("Version one", reopenedShader.draftGraph.notes[0].contents, "Graph authoring state survives");
         SameJson(t, before, Full(document, true), "Save/reopen does not mutate source model");
         // A second ordinary save/reopen also exercises materialized texture storage.
-        WhimTexDocumentFile.Save(loaded, deferredPath);
+        SaveFixture(loaded, deferredPath, asset);
         var again = owned.Track(WhimTexDocumentFile.Load(deferredPath));
         SameJson(t, Full(loaded, true), Full(again, true), "Resaved TIFF retains the same complete model");
         VerifyDrawing(t, (DrawingLayerBehaviour)again.layers[0].children[0].children[0].Behaviour, expectedPixels);
-    });
+    }
 }

@@ -54,7 +54,7 @@ namespace DCFApixels.WhimTex
             new LayerRenderContext(this, value, preview);
     }
     [Serializable]
-    public sealed class Layer
+    public sealed partial class Layer
     {
         [SerializeField] private string id;
 
@@ -595,6 +595,8 @@ namespace DCFApixels.WhimTex
         [NonSerialized] private Layer owner;
         [SerializeField] private string recoveryId = Guid.NewGuid().ToString("N");
         internal string RecoveryId => recoveryId ??= Guid.NewGuid().ToString("N");
+        internal string StoredRecoveryId => recoveryId;
+        internal void TransferRecoveryId(Storage.ReadWriter rw) => rw.Field(ref recoveryId);
         internal void AssignRecoveryId() => recoveryId = Guid.NewGuid().ToString("N");
         public Layer Owner => owner ?? new Layer(this);
         internal Layer BoundOwner => owner;

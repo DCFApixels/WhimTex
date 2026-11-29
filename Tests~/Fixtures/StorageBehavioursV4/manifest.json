@@ -1,0 +1,151 @@
+{
+  "description": "Frozen pre-transfer JSON-bridge behaviours: nine kinds, inactive state, nested groups, per-kind render references. Never regenerate with the new writer.",
+  "productionFingerprint": "7edfb9e136af73be9a3ee5d9614f23734391459334c3b87a0e2b47b6a0ecbbf8",
+  "files": [
+    {
+      "file": "before-behaviours.bin",
+      "bytes": 140100,
+      "sha256": "7b0f3ccbaab68b9dbe55b4b06feb20675780213f7105a5f0ca8d297389287008"
+    },
+    {
+      "file": "before-behaviours-model.json",
+      "bytes": 436505,
+      "sha256": "5a518b6de7f94bd41457fae33519fddaed05d237f042cf8d531839cc1d7f3c9a"
+    },
+    {
+      "file": "render-0-model.json",
+      "bytes": 17004,
+      "sha256": "0cc18c35dd07427c1089820b2bc23b169b8caff77ece8658913e6d534a4f476f"
+    },
+    {
+      "file": "render-0.bin",
+      "bytes": 4855,
+      "sha256": "751c8c31a762e05ce085eee52768bf8473682d43e8796bf9ef1a96991c13dbb1"
+    },
+    {
+      "file": "render-0.rgba",
+      "bytes": 12288,
+      "sha256": "3999fc248e7ffe91b1f659a898142f3092b8991ce56a3bc2a1120c914b5c9473"
+    },
+    {
+      "file": "render-1-model.json",
+      "bytes": 9412,
+      "sha256": "0d4deff4c737248fe8b418ad273fd2bede3524c33b85562f6ef736bd4189daa6"
+    },
+    {
+      "file": "render-1.bin",
+      "bytes": 3384,
+      "sha256": "dd8fedea4bdc8c90f7147df8c621cdbc65b2095a006bfd428ce46ccdfa5e95fa"
+    },
+    {
+      "file": "render-1.rgba",
+      "bytes": 12288,
+      "sha256": "d6f6dfe688bb1a5048b958c52d9e7445c0220af51ee2cd47428a2766af086721"
+    },
+    {
+      "file": "render-2-model.json",
+      "bytes": 22673,
+      "sha256": "121bfc4c2a1a3d8aaccba5e86670c7125ba6921b2440ed3f35818110292326db"
+    },
+    {
+      "file": "render-2.bin",
+      "bytes": 6942,
+      "sha256": "0b6c1f6dd3199b055d076e7ab47f9628e4a8800a675c7573fdaf3a66de9278d6"
+    },
+    {
+      "file": "render-2.rgba",
+      "bytes": 12288,
+      "sha256": "77d586e127cd612c46628b5e60213f3c75f7f02620405796bbe1818baa7845e7"
+    },
+    {
+      "file": "render-3-model.json",
+      "bytes": 29238,
+      "sha256": "dfc3efea781e9b5898b31f480825f525c15360ee76050302d1c9e41dd547d534"
+    },
+    {
+      "file": "render-3.bin",
+      "bytes": 9089,
+      "sha256": "21cde0a9908675052768bc8f2fc7fd8d1bc68c7d1d4adddbedf3c8c75d9bc3ec"
+    },
+    {
+      "file": "render-3.rgba",
+      "bytes": 12288,
+      "sha256": "c5d36723558772da315745f68d2b5e1e3843484784799a5778ce8018df9c4679"
+    },
+    {
+      "file": "render-4-model.json",
+      "bytes": 25303,
+      "sha256": "352c221c6b45e5dd5f70030d59dfa898fada88b2afe07be42aeb84cf620c19c6"
+    },
+    {
+      "file": "render-4.bin",
+      "bytes": 7783,
+      "sha256": "2804e32d0a27dbf8b52d1fc1897bc6d37700b938a96346dc8067419aa86d1a33"
+    },
+    {
+      "file": "render-4.rgba",
+      "bytes": 12288,
+      "sha256": "d6f6dfe688bb1a5048b958c52d9e7445c0220af51ee2cd47428a2766af086721"
+    },
+    {
+      "file": "render-5-model.json",
+      "bytes": 11467,
+      "sha256": "19daa73c9310a65e78e847cf6b97f8709e8b522438bc265f9343ec2a3ee7c72d"
+    },
+    {
+      "file": "render-5.bin",
+      "bytes": 4126,
+      "sha256": "0a65bce177d8bff3ad21674c7bcdabc9b1be5c20a20c36a89b20ac59d6bb373c"
+    },
+    {
+      "file": "render-5.rgba",
+      "bytes": 12288,
+      "sha256": "16f382b3ff9daba68856e7794732c2352652606eccc4d53fcba642bd7d66b106"
+    },
+    {
+      "file": "render-6-model.json",
+      "bytes": 11420,
+      "sha256": "6766653896e425af42e13d65a67807189d9ce478a96d1341f5eda89d3c3b24d0"
+    },
+    {
+      "file": "render-6.bin",
+      "bytes": 4132,
+      "sha256": "e06f24b5136d0c379e1935f0af17cdd3d51a0765d71eb66d9ff1f9e0b6b6711f"
+    },
+    {
+      "file": "render-6.rgba",
+      "bytes": 12288,
+      "sha256": "c14edeecd3e39b8223ffcd9cfa9fc16ca8a957ddf18f268e3184a0754f2c253a"
+    },
+    {
+      "file": "render-7-model.json",
+      "bytes": 11887,
+      "sha256": "7769d0f44e95df2cd19c042139a2cda7cbc36bf0b952b0deea3d62d40ee6e684"
+    },
+    {
+      "file": "render-7.bin",
+      "bytes": 4404,
+      "sha256": "ebbe53d7377810f5079c50372f1a2628fd92b72762c49d215cf0c240de81e9ba"
+    },
+    {
+      "file": "render-7.rgba",
+      "bytes": 12288,
+      "sha256": "757667ad4df3493b00377222cd8ee75a0fba7b9bb182225b9627b57c4f23780a"
+    },
+    {
+      "file": "render-8-model.json",
+      "bytes": 12769,
+      "sha256": "5357b8467055f523daa0c79ba13f7ec02c9b6cfd59eaebecf5a1636736cd597c"
+    },
+    {
+      "file": "render-8.bin",
+      "bytes": 5039,
+      "sha256": "13e4e1db745e20ed9eacab47f7884bc6b2db85ab4168acd1c72f67e02e56f572"
+    },
+    {
+      "file": "render-8.rgba",
+      "bytes": 12288,
+      "sha256": "7e9549960de2795f22fd83f4eed3d8214fb7501a60c93262d2812364ad7a7242"
+    }
+  ]
+}

@@ -86,13 +86,46 @@ namespace DCFApixels.WhimTex
                 if(input) inputSlot=slot;
                 return new Value(slot,ShaderGraphValueType.Texture);
             }
+            Value EmitFlowMap(ShaderGraphNode node, string port)
+            {
+                var op = new Instruction { op = 40, o = (int)ShaderGraphNodeKind.FlowMap };
+                if (port == "Blend")
+                {
+                    op.m = 2; op.a = Input(node, "Phase").register;
+                    return Add(op, ShaderGraphValueType.Float);
+                }
+                op.m = port == "UVA" ? 0 : 1;
+                op.a = Input(node, "UV").register;
+                op.b = Input(node, "Flow").register;
+                op.c = Input(node, "Strength").register;
+                op.d = Input(node, "Phase").register;
+                return Add(op, ShaderGraphValueType.Float2);
+            }
+
+            Value GatherImage(ShaderGraphNode node, string port)
+            {
+                if (port != "Out") return Component(Emit(node.id, "Out"), ShaderGraphNodes.GatherOutputLane(port));
+                return Add(new Instruction { op = 54, a = Input(node, "Texture").register,
+                    b = Input(node, "UV").register, c = Input(node, "Offset").register,
+                    d = ShaderGraphNodes.GatherChannelLane(node), i = (int)node.wrap }, ShaderGraphValueType.Float4);
+            }
+
             Value SampleImage(ShaderGraphNode node,string port)
             {
                 if (port != "Out") return Component(Emit(node.id,"Out"),"RGBA".IndexOf(port,StringComparison.Ordinal));
                 int slot=node.kind==ShaderGraphNodeKind.SampleInput?Image(null,true).register:Input(node,"Texture").register;
-                int uv = Input(node, "UV").register;
                 Value Sample(int coordinates) => Add(new Instruction
                     { op = 41, a = slot, b = coordinates, c = (int)node.wrap, d = (int)node.filter }, ShaderGraphValueType.Color);
+                Value BlendSamples(Value first, Value second, Value weight) => Add(new Instruction
+                {
+                    op = 12, a = first.register, b = second.register, c = Cast(weight, ShaderGraphValueType.Float4).register,
+                    d = (int)ShaderGraphNodeKind.Lerp
+                }, ShaderGraphValueType.Float4);
+                if (node.kind == ShaderGraphNodeKind.SampleFlowMap)
+                    return BlendSamples(Sample(EmitFlowMap(node, "UVA").register), Sample(EmitFlowMap(node, "UVB").register),
+                        EmitFlowMap(node, "Blend"));
+
+                int uv = Input(node, "UV").register;
                 if (node.kind != ShaderGraphNodeKind.SampleFlipbookBlending) return Sample(uv);
 
                 int columns = Input(node, "Columns").register, rows = Input(node, "Rows").register;
@@ -111,8 +144,7 @@ namespace DCFApixels.WhimTex
                 var first = SampleFrame(frame);
                 var second = SampleFrame(nextFrame);
                 var fraction = new Value(Unary(ShaderGraphNodeKind.Fraction), ShaderGraphValueType.Float);
-                return Add(new Instruction { op = 12, a = first.register, b = second.register,
-                    c = Cast(fraction, ShaderGraphValueType.Float4).register, d = (int)ShaderGraphNodeKind.Lerp }, ShaderGraphValueType.Float4);
+                return BlendSamples(first, second, fraction);
             }
         }
     }

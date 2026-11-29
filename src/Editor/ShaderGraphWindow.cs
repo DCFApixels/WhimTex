@@ -536,6 +536,7 @@ namespace DCFApixels.WhimTex
         internal void AddNode(ShaderGraphNodeKind kind, Vector2 position, string parameterId = null)
         {
             if (!Editable || Graph == null) return;
+            if (!ShaderGraphNodes.CanPlaceInGraph(kind, Graph)) return;
             if (Graph.nodes.Count + (ShaderGraphLoops.IsEndpoint(kind) ? 2 : 1) > 512 ||
                 ShaderGraphLoops.IsEndpoint(kind) && Graph.edges.Count >= 4096) { ShowError("The graph has no room for this node or loop pair."); return; }
             if (kind == ShaderGraphNodeKind.Output && Graph.nodes.Exists(n => n.kind == kind)) return;

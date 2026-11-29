@@ -26,6 +26,9 @@ See [saving and texture settings](saving.md) for choosing them.
 
 ## Loading and saving
 
+Documents with many layers and FX now open faster and allocate less managed memory.
+Settings, links and support for earlier files are retained.
+
 Press **Ctrl+S** to update the document; **Save As** creates another TIFF. Unity normally
 displays the last saved image. [Live Update](preview.md#see-your-paint-on-a-model) shows unsaved edits.
 
@@ -40,9 +43,42 @@ For warnings about unread data or an interrupted save, see [document protection 
 Do not resave a WhimTex TIFF in another image editor: it may leave only the image and remove
 the editable layers. Export a separate image for that workflow, and keep the original TIFF and its `.meta`.
 
-The new v1 format stores editable settings and inactive options together. Files from earlier
-WhimTex formats, including `.asset` documents, require a matching older WhimTex version.
-They are rejected explicitly and are not converted or overwritten automatically.
+The current v1 reader also opens TIFFs using the previous v1 model encoding. Opening
+does not rewrite them; saving switches to the new encoding. Older builds without
+that reader cannot reopen the editable model, so use **Save As** to keep a copy
+when returning to an older build. Pre-v1 formats and `.asset` documents still
+require a matching old WhimTex version and are not converted automatically.
+
+Gradient, Shape, Group, Boolean Group, Morph Group, Blur, Sharpen, Normal Map and
+Make Seamless also use the faster save path. Inactive settings, group contents
+and processing input links are retained.
+
+Vector, SDF and Outline use the same faster save path. Vector curves and editable
+brush masks, distance settings and links to input layers remain intact. Pending
+layer reservations are retained without restarting their jobs.
+
+Drawing and File also use the faster save path. Brush settings, HDR pixels,
+mipmaps, sparse pixels outside the canvas and links to source textures are retained.
+Large Drawing textures still load when needed.
+
+Text also uses the faster save path. Editable text, layout and fills are retained
+alongside the saved appearance used when the original font is unavailable.
+Restoring the font allows normal text rendering again.
+
+Document settings and discussions also use the faster save path. Lighting, UV mesh
+references, color history, comment status and attachments remain intact. Missing
+assets retain their identities, and selection attachments retain their saved masks.
+
+Shader layers and FX now save faster while retaining both the editable draft and
+the last working version, including parameter values and preset links. Shader Graph
+saving also retains node settings, connections, Sub Graphs and the parameter layout.
+Each layer owns its FX values independently, even when the effects use the same preset.
+Opening an older v1 model separates shared FX while retaining values and parameter links.
+Saving uses the oldest supported layout for the chosen representation. Faster typed
+layer storage needs the current reader; earlier files remain readable. Keep an
+original copy with **Save As** if it must also open in an older build.
+
+Shader layers and FX retain texture references in both Code and Graph, including inactive values and missing assets. Reopening preserves shared textures; a missing resource keeps its identity so it can resolve when available again. Previous files remain readable.
 
 [JSON](saving.md#json-documents) keeps editable settings but no Drawing pixels or Unity texture.
 PNG, JPEG, TGA and EXR keep only the exported image. PSD keeps some layers and effects;

@@ -37,7 +37,8 @@ public static class ShaderGraphUtilityNodesTests
         internal string label, port = "Out";
         internal ShaderGraphNode root;
         internal Color expected;
-        internal bool fullTexture, hybrid, image, canvas;
+        internal bool fullTexture, hybrid, canvas;
+        internal ShaderParameter image;
         internal Func<int, int, Color> expectedPixel;
         internal float tolerance = .0005f;
         internal ShaderGraphNode Node(ShaderGraphNodeKind kind)
@@ -382,8 +383,17 @@ public static class ShaderGraphUtilityNodesTests
                     if (node.kind == ShaderGraphNodeKind.Halftone)
                         t.True(restored.halftoneFixedShape == node.halftoneFixedShape && restored.halftoneInverted == node.halftoneInverted,
                             "JSON Halftone settings: " + cases[i].label);
+                    if (node.kind == ShaderGraphNodeKind.GatherTexture2D)
+                        t.True(restored.channel == node.channel && restored.wrap == node.wrap &&
+                            restored.FindInput("Offset").value == node.FindInput("Offset").value, "JSON Gather settings: " + cases[i].label);
                 }
                 CheckEdges(t, original, roundtrip);
+                foreach (var sub in original.subGraphs)
+                {
+                    var restored = roundtrip.FindSubGraph(sub.id);
+                    foreach (var branch in sub.nodes.Where(node => node.kind == ShaderGraphNodeKind.BranchOnInputConnection))
+                        t.Equal(branch.parameterId, restored.nodes.Find(node => node.id == branch.id).parameterId, "JSON preserves the selected interface ID");
+                }
             }
             t.True(saved.parameters[0].controls[0].optionNames.SequenceEqual(new[] { "Low label", "Middle label", "High label" }), "JSON connected Enum labels");
             t.True(Ports(savedNode).SequenceEqual(new[] { "Predicate", "Fallback", "case_stable_z", "case_stable_a" }), "Enum labels do not generate Switch cases");
@@ -459,16 +469,51 @@ public static class ShaderGraphUtilityNodesTests
         })
         {
             var (rowOrder, frame, port, expected) = test;
-            var c = new GpuCase { label = $"Sample Flipbook Blending/{rowOrder}/{frame}/{port}", image = true };
+            var c = new GpuCase { label = $"Sample Flipbook Blending/{rowOrder}/{frame}/{port}",
+                image = new ShaderParameter { type = ShaderParameterType.Texture2D } };
             var node = c.Node(ShaderGraphNodeKind.SampleFlipbookBlending);
             node.option = rowOrder;
             node.wrap = ShaderGraphWrap.Clamp;
             node.filter = ShaderGraphFilter.Point;
-            node.inputs.Add(new ShaderGraphInput { port = "Texture", type = ShaderGraphValueType.Texture,
-                resource = new ShaderParameter { type = ShaderParameterType.Texture2D } });
+            node.inputs.Add(new ShaderGraphInput { port = "Texture", type = ShaderGraphValueType.Texture, resource = c.image });
             Scalar(node, "Columns", 2); Scalar(node, "Rows", 2); Scalar(node, "Frame", frame);
             Set(node, "UV", new Vector4(.5f, .5f, 0, 0), ShaderGraphValueType.Float2);
             node.FindInput("UV").source = ShaderGraphInputSource.Value;
+            c.Finish(node, expected, port);
+            yield return c;
+        }
+    }
+
+    static IEnumerable<GpuCase> GatherCases()
+    {
+        var center = new Vector2(.5f, .5f);
+        var zero = Vector2.zero;
+        var clamp = ShaderGraphWrap.Clamp;
+        var red = ShaderGraphChannel.Red;
+        foreach (var (label, port, channel, wrap, uv, offset, expected) in new[]
+        {
+            ("center/default channel", "Out", ShaderGraphChannel.Luminance, clamp, center, zero, new Color(.5f, 1, .875f, .125f)),
+            ("center/Green", "Out", ShaderGraphChannel.Green, clamp, center, zero, new Color(.875f, .125f, .75f, .25f)),
+            ("center/Blue", "Out", ShaderGraphChannel.Blue, clamp, center, zero, new Color(.125f, .75f, .625f, .375f)),
+            ("center/Alpha", "Out", ShaderGraphChannel.Alpha, clamp, center, zero, new Color(1, .75f, .25f, .5f)),
+            ("scalar/top left", "TopLeft", red, clamp, center, zero, Gray(.5f)),
+            ("scalar/top right", "TopRight", red, clamp, center, zero, Gray(1)),
+            ("scalar/bottom right", "BottomRight", red, clamp, center, zero, Gray(.875f)),
+            ("scalar/bottom left", "BottomLeft", red, clamp, center, zero, Gray(.125f)),
+            ("lower corner/Clamp", "Out", red, clamp, zero, zero, new Color(.125f, .125f, .125f, .125f)),
+            ("lower corner/Repeat", "Out", red, ShaderGraphWrap.Repeat, zero, zero, new Color(.875f, .125f, .5f, 1)),
+            ("lower corner/Transparent", "Out", red, ShaderGraphWrap.Transparent, zero, zero, new Color(0, .125f, 0, 0)),
+            ("upper corner/Transparent", "Out", red, ShaderGraphWrap.Transparent, Vector2.one, zero, new Color(0, 0, 0, 1)),
+            ("signed fractional offset/Mirror", "Out", red, ShaderGraphWrap.Mirror, center, new Vector2(-2.75f, 1.75f), new Color(1, .5f, .5f, 1)),
+            ("positive fractional offset/Repeat", "Out", red, ShaderGraphWrap.Repeat, center, new Vector2(1.9f, 0), new Color(1, .5f, .125f, .875f)),
+        })
+        {
+            var c = new GpuCase { label = "Gather Texture 2D/" + label, image = new ShaderParameter { type = ShaderParameterType.Texture2D } };
+            var node = c.Node(ShaderGraphNodeKind.GatherTexture2D);
+            node.inputs.Add(new ShaderGraphInput { port = "Texture", type = ShaderGraphValueType.Texture, resource = c.image });
+            Set(node, "UV", new Vector4(uv.x, uv.y, 0, 0), ShaderGraphValueType.Float2);
+            Set(node, "Offset", new Vector4(offset.x, offset.y, 0, 0), ShaderGraphValueType.Float2);
+            node.channel = channel; node.wrap = wrap;
             c.Finish(node, expected, port);
             yield return c;
         }
@@ -556,7 +601,229 @@ public static class ShaderGraphUtilityNodesTests
         }
     }
 
-    public static async Task<object> Run()
+    static IEnumerable<GpuCase> FlowMapCases(TestContext t)
+    {
+        foreach (var (phase, port, expected) in new[]
+        {
+            (.25f, "UVA", new Color(.4625f, .475f, 0, 1)),
+            (.25f, "UVB", new Color(.3375f, .725f, 0, 1)),
+            (.25f, "Blend", Gray(.5f)),
+            (-.125f, "UVA", new Color(.30625f, .7875f, 0, 1)),
+            (-.125f, "UVB", new Color(.43125f, .5375f, 0, 1)),
+            (-.125f, "Blend", Gray(.84375f)),
+        })
+        {
+            var c = new GpuCase { label = $"Flow Map/{phase}/{port}", canvas = true };
+            var node = c.Node(ShaderGraphNodeKind.FlowMap);
+            Set(node, "UV", new Vector4(.4f, .6f, 0, 0), ShaderGraphValueType.Float2);
+            Set(node, "Flow", new Vector4(.5f, -1, 0, 0));
+            Scalar(node, "Phase", phase);
+            c.Finish(node, expected, port);
+            var cache = Activator.CreateInstance(Find("ShaderGraphTypeCache"), true);
+            Call(cache.GetType(), cache, "Prepare", c.graph);
+            t.Equal(port == "Blend" ? ShaderGraphValueType.Float : ShaderGraphValueType.Float2,
+                (ShaderGraphValueType)Call(cache.GetType(), cache, "Output", node, port), c.label + " output type");
+            yield return c;
+        }
+
+        // The squared UV field exposes the use of both displaced samples away from the seams.
+        // At each seam the remaining sample is the original field, so both nearby images
+        // can be compared to that same independently known image.
+        const float step = .0001f;
+        foreach (float phase in new[] { .25f, .5f - step, .5f, .5f + step, 1 - step, 1f, 1 + step })
+        {
+            var c = new GpuCase { label = "Flow Map/composite/" + phase.ToString("R"), canvas = true, tolerance = .00012f };
+            var flow = c.Node(ShaderGraphNodeKind.FlowMap);
+            Set(flow, "Flow", new Vector4(.75f, -.5f, 0, 0));
+            c.Connect(c.Parameter(phase), flow, "Phase");
+            var lerp = c.Node(ShaderGraphNodeKind.Lerp);
+            foreach (string port in new[] { "A", "B" })
+            {
+                var square = c.Node(ShaderGraphNodeKind.Multiply);
+                c.Connect(flow, square, "A", "UV" + port);
+                c.Connect(flow, square, "B", "UV" + port);
+                c.Connect(square, lerp, port);
+            }
+            c.Connect(flow, lerp, "T", "Blend");
+            c.Finish(lerp, default);
+            c.expectedPixel = (x, y) =>
+            {
+                float u = (x + .5f) / Size, v = (y + .5f) / Size;
+                const float dx = .09375f, dy = .0625f;
+                return phase == .25f ? new Color(u * u + dx * dx, v * v + dy * dy, 0, 1)
+                    : new Color(u * u, v * v, 0, 1);
+            };
+            yield return c;
+        }
+    }
+
+    static IEnumerable<GpuCase> SampleFlowMapCases()
+    {
+        var direct = new GpuCase { label = "Sample Flow Map/inline texture",
+            image = new ShaderParameter { type = ShaderParameterType.Texture2D } };
+        var inlineSample = direct.Node(ShaderGraphNodeKind.SampleFlowMap);
+        inlineSample.inputs.Add(new ShaderGraphInput { port = "Texture", type = ShaderGraphValueType.Texture, resource = direct.image });
+        Set(inlineSample, "UV", new Vector4(.25f, .25f, 0, 0), ShaderGraphValueType.Float2);
+        Set(inlineSample, "Flow", new Vector4(.75f, -.5f, 0, 0));
+        direct.Finish(inlineSample, new Color(.125f, .25f, .375f, .5f));
+        yield return direct;
+
+        var cases = from ShaderGraphWrap wrap in Enum.GetValues(typeof(ShaderGraphWrap))
+                    from ShaderGraphFilter filter in Enum.GetValues(typeof(ShaderGraphFilter))
+                    select (wrap, filter, channel: "Out");
+        foreach (var (wrap, filter, channel) in cases.Concat(new[] { "R", "G", "B", "A" }
+            .Select(port => (ShaderGraphWrap.Repeat, ShaderGraphFilter.Bilinear, port))))
+        {
+            var c = new GpuCase { label = $"Sample Flow Map/manual/{wrap}/{filter}/{channel}",
+                image = new ShaderParameter { name = "Source", type = ShaderParameterType.Texture2D } };
+            c.graph.parameters.Add(c.image);
+            var texture = c.Node(ShaderGraphNodeKind.Parameter);
+            texture.parameterId = c.image.id;
+            var phase = c.Parameter(-.17f);
+            var uv = c.Node(ShaderGraphNodeKind.TransformUV);
+            Set(uv, "Scale", new Vector4(1.3f, 1.55f, 0, 0));
+            Set(uv, "Offset", new Vector4(-.11f, .2f, 0, 0));
+            var sample = c.Node(ShaderGraphNodeKind.SampleFlowMap);
+            var flow = c.Node(ShaderGraphNodeKind.FlowMap);
+            foreach (var node in new[] { sample, flow })
+            {
+                c.Connect(uv, node, "UV");
+                c.Connect(phase, node, "Phase");
+                Set(node, "Flow", new Vector4(.75f, -.5f, 0, 0));
+                Scalar(node, "Strength", -29);
+            }
+            c.Connect(texture, sample, "Texture");
+            sample.wrap = wrap;
+            sample.filter = filter;
+
+            var lerp = c.Node(ShaderGraphNodeKind.Lerp);
+            foreach (string port in new[] { "A", "B" })
+            {
+                var read = c.Node(ShaderGraphNodeKind.SampleTexture);
+                read.wrap = wrap;
+                read.filter = filter;
+                c.Connect(texture, read, "Texture");
+                c.Connect(flow, read, "UV", "UV" + port);
+                c.Connect(read, lerp, port, channel);
+            }
+            c.Connect(flow, lerp, "T", "Blend");
+            var difference = c.Node(ShaderGraphNodeKind.Subtract);
+            c.Connect(sample, difference, "A", channel);
+            c.Connect(lerp, difference, "B");
+            c.Finish(difference, default);
+            c.expectedPixel = (_, _) => channel == "Out" ? Color.clear : Gray(0);
+            c.tolerance = .00002f;
+            yield return c;
+        }
+    }
+
+    static IEnumerable<GpuCase> ConnectionBranchCases()
+    {
+        var fallback = new Color(.2f, .4f, .6f, 1);
+        foreach (string mode in new[] { "unconnected", "dangling reroute", "connected zero", "inactive buffer", "independent instances" })
+        {
+            var c = new GpuCase { label = "Branch On Input Connection/" + mode };
+            var sub = new ShaderGraphSubGraph { name = "Optional Mask" };
+            c.graph.subGraphs.Add(sub);
+            var input = new ShaderGraphInterfacePort { name = "Mask", value = Vector4.one * .7f };
+            var output = new ShaderGraphInterfacePort { name = "Result", type = ShaderGraphValueType.Float4 };
+            sub.inputs.Add(input); sub.outputs.Add(output);
+            ShaderGraphNode Node(ShaderGraphNodeKind kind)
+            {
+                var node = (ShaderGraphNode)Static("ShaderGraphNodes", "Create", kind, Vector2.zero);
+                sub.nodes.Add(node);
+                return node;
+            }
+            void Link(ShaderGraphNode from, ShaderGraphNode to, string port) => sub.edges.Add(new ShaderGraphEdge
+                { outputNode = from.id, outputPort = "Out", inputNode = to.id, inputPort = port });
+            var mask = Node(ShaderGraphNodeKind.SubGraphInput); mask.parameterId = input.id;
+            var branch = Node(ShaderGraphNodeKind.BranchOnInputConnection); branch.parameterId = input.id;
+            var end = Node(ShaderGraphNodeKind.SubGraphOutput);
+            var alternate = Node(ShaderGraphNodeKind.Value);
+            alternate.literal = new ShaderParameter { type = ShaderParameterType.Vector, vectorValue = fallback };
+            if (mode == "inactive buffer")
+            {
+                var buffer = Node(ShaderGraphNodeKind.Buffer);
+                Link(alternate, buffer, "In"); alternate = buffer;
+            }
+            Link(mask, branch, "Connected"); Link(alternate, branch, "NotConnected"); Link(branch, end, output.id);
+            var first = c.Node(ShaderGraphNodeKind.SubGraph); first.subGraphId = sub.id;
+            if (mode is "dangling reroute" or "connected zero")
+            {
+                var reroute = c.Node(ShaderGraphNodeKind.Reroute);
+                c.Connect(reroute, first, input.id);
+                if (mode == "connected zero") c.Connect(c.Parameter(0), reroute, "In");
+            }
+            if (mode is "inactive buffer" or "independent instances") c.Connect(c.Parameter(.125f), first, input.id);
+            if (mode == "independent instances")
+            {
+                var second = c.Node(ShaderGraphNodeKind.SubGraph); second.subGraphId = sub.id;
+                var add = c.Node(ShaderGraphNodeKind.Add);
+                c.Connect(first, add, "A", output.id); c.Connect(second, add, "B", output.id);
+                c.Finish(add, fallback + new Color(.125f, .125f, .125f, .125f));
+            }
+            else
+            {
+                var expected = mode == "connected zero" ? Color.clear : mode == "inactive buffer"
+                    ? new Color(.125f, .125f, .125f, .125f) : fallback;
+                c.Finish(first, expected, output.id);
+            }
+            yield return c;
+        }
+    }
+
+    static List<GpuCase> SpherizeCases(TestContext t)
+    {
+        var cases = new List<GpuCase>();
+        // At half the radius, asin(0.5) is pi/6 and sin(pi/4) is sqrt(0.5).
+        float pinch = Mathf.Sqrt(.5f);
+        foreach (var (label, radius, strength, mapped) in new[]
+        {
+            ("bulge", .5f, 1f, 1f / 3f), ("pinch", .5f, -1f, pinch),
+            ("strong bulge", .5f, 2f, Mathf.Pow(2, -2f / 3f) / 3f),
+            ("strong pinch", .5f, -2f, 1 - (1 - pinch) * Mathf.Pow(2, -pinch)),
+            ("zero strength", .5f, 0f, .5f), ("zero radius", 0f, 1f, .5f)
+        })
+        {
+            var c = new GpuCase { label = "Spherize UV/" + label };
+            var node = c.Node(ShaderGraphNodeKind.Spherize);
+            Set(node, "UV", new Vector4(.625f, .625f, 0, 0), ShaderGraphValueType.Float2);
+            node.FindInput("UV").source = ShaderGraphInputSource.Value;
+            Set(node, "Center", new Vector4(.375f, .625f, 0, 0));
+            Scalar(node, "Radius", radius); Scalar(node, "Strength", strength);
+            c.Finish(node, new Color(.375f + .5f * mapped, .625f, 0, 1), "UV");
+            var cache = Activator.CreateInstance(Find("ShaderGraphTypeCache"), true);
+            Call(cache.GetType(), cache, "Prepare", c.graph);
+            t.Equal(ShaderGraphValueType.Float2, (ShaderGraphValueType)Call(cache.GetType(), cache, "Output", node, "UV"), c.label + " output type");
+            cases.Add(c);
+        }
+
+        const float sample = 3.5f / Size;
+        foreach (var (label, centerX, radius, strength, expected) in new[]
+        {
+            ("center", sample, .25f, 0f, 1f),
+            ("antialiased edge", sample + .25f, .25f, -2f, .5f),
+            ("outside", sample + .375f, .25f, 2f, 0f),
+            ("negative radius", sample, -.25f, 1f, 0f)
+        })
+        {
+            var c = new GpuCase { label = "Spherize Mask/" + label };
+            var node = c.Node(ShaderGraphNodeKind.Spherize);
+            Set(node, "Center", new Vector4(centerX, sample, 0, 0));
+            Scalar(node, "Radius", radius); Scalar(node, "Strength", strength);
+            c.Finish(node, Gray(expected), "Mask");
+            var cache = Activator.CreateInstance(Find("ShaderGraphTypeCache"), true);
+            Call(cache.GetType(), cache, "Prepare", c.graph);
+            t.Equal(ShaderGraphValueType.Float, (ShaderGraphValueType)Call(cache.GetType(), cache, "Output", node, "Mask"), c.label + " output type");
+            cases.Add(c);
+        }
+        return cases;
+    }
+
+    public static Task<object> Run() => RunCases(spherizeOnly: false);
+    public static Task<object> RunSpherize() => RunCases(spherizeOnly: true);
+
+    static async Task<object> RunCases(bool spherizeOnly)
     {
         var t = new TestContext();
         // Public API only, read without changing build target or encoding settings:
@@ -564,19 +831,26 @@ public static class ShaderGraphUtilityNodesTests
         var namedTarget = NamedBuildTarget.FromBuildTargetGroup(BuildPipeline.GetBuildTargetGroup(EditorUserBuildSettings.activeBuildTarget));
         var encoding = PlayerSettings.GetNormalMapEncoding(namedTarget);
         t.True(encoding == NormalMapEncoding.XYZ || encoding == NormalMapEncoding.DXT5nm, "Known normal-map encoding");
-        var cases = Cases(t, encoding);
+        var cases = spherizeOnly ? SpherizeCases(t) : Cases(t, encoding);
         var timer = Stopwatch.StartNew();
         var previousActive = RenderTexture.active; bool previousSrgb = GL.sRGBWrite;
         WhimTexDocument document = null; RenderTexture target = null; Texture2D pixels = null, atlas = null;
         float maxError = 0, maxDifference = 0;
         try
         {
-            atlas = new Texture2D(2, 2, TextureFormat.RGBAFloat, false, true) { hideFlags = HideFlags.HideAndDontSave };
-            cases.AddRange(ChannelAndFlipbookCases(t, atlas));
-            cases.AddRange(HalftoneCases(t));
-            ModelChecks(t, cases);
-            foreach (var c in cases.Where(c => c.image))
-                c.root.FindInput("Texture").resource.textureValue = atlas;
+            if (!spherizeOnly)
+            {
+                atlas = new Texture2D(2, 2, TextureFormat.RGBAFloat, false, true) { hideFlags = HideFlags.HideAndDontSave };
+                cases.AddRange(ChannelAndFlipbookCases(t, atlas));
+                cases.AddRange(GatherCases());
+                cases.AddRange(HalftoneCases(t));
+                cases.AddRange(FlowMapCases(t));
+                cases.AddRange(SampleFlowMapCases());
+                cases.AddRange(ConnectionBranchCases());
+                ModelChecks(t, cases);
+            }
+            foreach (var c in cases.Where(c => c.image != null))
+                c.image.textureValue = atlas;
             document = ScriptableObject.CreateInstance<WhimTexDocument>(); document.hideFlags = HideFlags.HideAndDontSave;
             document.width = document.height = Size;
             Layer layer = AddLayer(document, cases[0].graph);
@@ -625,7 +899,7 @@ public static class ShaderGraphUtilityNodesTests
                 using (svm)
                 {
                     t.True(svm != null, c.label + " preview VM");
-                    bool useRenderContext = c.hybrid || c.image || c.canvas;
+                    bool useRenderContext = c.hybrid || c.image != null || c.canvas;
                     if (useRenderContext) Call(vmType, svm, "ConfigureHybrid", document, layer, false, true);
                     await Until(() => {
                         bool ready = (bool)Call(vmType, svm, "UpdatePreparation");
@@ -669,8 +943,11 @@ public static class ShaderGraphUtilityNodesTests
             if (target != null) { target.Release(); Object.DestroyImmediate(target); }
             if (document != null) Object.DestroyImmediate(document);
         }
+        if (spherizeOnly)
+            return TestContext.Result("passed", t.Checks,
+                $"{cases.Count} Spherize cases, UV and antialiased Mask with independent numeric expectations. Max error {maxError:R}, max HLSL/SVM difference {maxDifference:R}.");
         return new TestResult { status = "passed", checks = t.Checks, failures = Array.Empty<string>(),
-            message = $"{cases.Count} GPU cases; independent numeric expectations, pure SVM plus one Custom Function hybrid case; channel selection, flipbook color/alpha, Halftone coverage and sampling, full-texture Rounded Polygon/Star AA, Star distance against independent tessellated fillets; clean compiler diagnostics; JSON/native roundtrips, deep snapshots and branch invalidation. Normal encoding {encoding}. Max error {maxError:R}, max HLSL/SVM difference {maxDifference:R}." };
+            message = $"{cases.Count} GPU cases; independent numeric expectations, pure SVM plus one Custom Function hybrid case; channel selection, flipbook color/alpha, Gather Texture 2D channel, neighbor order, wrap and texel offset on a 2x2 texture, Halftone coverage and sampling, Flow Map outputs and loop seams, Sample Flow Map versus an explicit sampling graph on every pixel, full-texture Rounded Polygon/Star AA, Star distance against independent tessellated fillets; clean compiler diagnostics; JSON/native roundtrips, deep snapshots and branch invalidation. Normal encoding {encoding}. Max error {maxError:R}, max HLSL/SVM difference {maxDifference:R}." };
     }
 
     static void CheckShape(TestContext t, GpuCase c, Color[] native, Color[] svm, ref float maxDifference)

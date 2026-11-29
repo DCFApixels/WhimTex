@@ -7,8 +7,17 @@ namespace DCFApixels.WhimTex
 
     internal static partial class ShaderGraphNodes
     {
+        static readonly string[] gatherTextureOutputs = { "Out", "TopLeft", "TopRight", "BottomRight", "BottomLeft" };
+        internal static readonly string[] GatherChannelNames = { "Red", "Green", "Blue", "Alpha" };
+        internal static int GatherOutputLane(string port) => System.Array.IndexOf(gatherTextureOutputs, port) - 1;
+        internal static int GatherChannelLane(ShaderGraphNode node) => node.channel switch
+        {
+            ShaderGraphChannel.Green => 1, ShaderGraphChannel.Blue => 2, ShaderGraphChannel.Alpha => 3, _ => 0
+        };
+
         internal static bool HasSampleColorOutputs(ShaderGraphNodeKind kind) => kind is ShaderGraphNodeKind.SampleTexture or
-            ShaderGraphNodeKind.SampleInput or ShaderGraphNodeKind.SampleGradient or ShaderGraphNodeKind.SampleFlipbookBlending;
+            ShaderGraphNodeKind.SampleInput or ShaderGraphNodeKind.SampleGradient or ShaderGraphNodeKind.SampleFlipbookBlending or
+            ShaderGraphNodeKind.SampleFlowMap or ShaderGraphNodeKind.SampleTexture2DArray or ShaderGraphNodeKind.SampleTexture3D;
 
         internal static bool UsesChannelMask(ShaderGraphNodeKind kind) =>
             kind is ShaderGraphNodeKind.ChannelMask or ShaderGraphNodeKind.Flip or ShaderGraphNodeKind.InvertColors;
@@ -59,6 +68,12 @@ namespace DCFApixels.WhimTex
         {
             foreach (ShaderGraphNodeKind kind in Kinds)
                 if (UsesChannelMask(kind)) map[kind] = new[] { P("In") };
+            map[ShaderGraphNodeKind.SampleTexture2DArray] = new[]
+                { P("Texture", ShaderGraphValueType.Texture2DArray), UV(), N("Index") };
+            map[ShaderGraphNodeKind.SampleTexture3D] = new[]
+                { P("Texture", ShaderGraphValueType.Texture3D), UV("UVW", ShaderGraphValueType.Float3) };
+            map[ShaderGraphNodeKind.GatherTexture2D] = new[]
+                { P("Texture", ShaderGraphValueType.Texture), UV(), P("Offset", ShaderGraphValueType.Float2) };
             map[ShaderGraphNodeKind.SampleFlipbookBlending] = new[]
                 { P("Texture", ShaderGraphValueType.Texture), UV(), N("Columns", 4), N("Rows", 4), N("Frame") };
             foreach (var kind in new[] { ShaderGraphNodeKind.Blur, ShaderGraphNodeKind.Dilate, ShaderGraphNodeKind.Erode })

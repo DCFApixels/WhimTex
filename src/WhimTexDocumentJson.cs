@@ -64,7 +64,7 @@ namespace DCFApixels.WhimTex
         {
             "transformCache", "jsonWriteMode",
             "outputTexture", "documentLoadWarning", "documentBinding",
-            "embeddedShaderFX", "jsonMissingAssets", "missingTextureAsset",
+            "embeddedShaderFX", "jsonMissingAssets", "missingTextureAsset", "missingTextureArrayAsset",
             "catalogSourcePath", "catalogDependencyHash", "documentIncludeBasePath"
         };
         private static readonly Dictionary<Type, FieldInfo[]> FieldCache = new();
@@ -126,7 +126,7 @@ namespace DCFApixels.WhimTex
                 for (int i = 0; i < selection.Count; i++)
                     root["layers"][i]["transform"] = context.Value(document.GetCanvasTransform(selection[i]), typeof(TextureTransform));
             ValidateLayerReferences(root);
-            SelectVersions(root);
+            root = WhimTexDocumentTypes.Default.SelectVersions(root);
             if (options.Mode == WhimTexJsonWriteMode.Compact) CompactVersionOne(root);
             string json = root.ToString(Formatting.Indented);
             if (json.Length > MaxCharacters) throw new WhimTexDocumentException("JSON exceeds the 64 MiB character budget.");
@@ -140,9 +140,13 @@ namespace DCFApixels.WhimTex
             => ReadCore(json, prepareEffects, new Vector2Int(width, height));
 
         internal static WhimTexJsonReadResult ReadCore(string json, bool prepareEffects, Vector2Int? fallbackCanvas, StorageContext storage = null)
+            => ReadPreparedCore(Parse(json), prepareEffects, fallbackCanvas, storage, null);
+
+        private static WhimTexJsonReadResult ReadPreparedCore(JObject root, bool prepareEffects, Vector2Int? fallbackCanvas,
+            StorageContext storage, Dictionary<string, WhimTexDocumentStorage.LayerRecord> typedLayers,
+            WhimTexDocument.SettingsRecord typedSettings = null)
         {
             using var profile = WhimTexProfiler.Measure("storage.deserialize_json");
-            JObject root = Parse(json);
             if (root.ContainsKey("version"))
                 throw JsonError(root["version"], "The old root version field is unsupported. Use documentVersion and versioned layer/behaviour records.");
             if ((string)ReadScalar(root["format"], typeof(string)) != Format)
@@ -152,15 +156,17 @@ namespace DCFApixels.WhimTex
             // applying the current schema's strict key and value checks.
             CheckKeys(root, "format", "documentVersion", "document", "layers", "writeMode");
             var mode = WhimTexJsonWriteMode.FullOptimized;
-            if (root.TryGetValue("writeMode", out var modeToken) &&
-                (modeToken.Type != JTokenType.String || !Enum.TryParse((string)modeToken, out mode) ||
-                 !Enum.IsDefined(typeof(WhimTexJsonWriteMode), mode) || mode.ToString() != (string)modeToken))
-                throw new WhimTexDocumentException("writeMode must be Full, FullOptimized or Compact.");
+            if (root.TryGetValue("writeMode", out var modeToken))
+            {
+                if (modeToken.Type != JTokenType.String)
+                    throw new WhimTexDocumentException("writeMode must be Full, FullOptimized or Compact.");
+                mode = ReadWriteMode((string)modeToken);
+            }
             if ((string)ReadScalar(root["format"], typeof(string)) != Format)
                 throw new WhimTexDocumentException("Expected " + Format + ".");
             // The caller selects open, insert or replace; file content never selects an action.
             ValidateLayerReferences(root);
-            var context = new Reader(storage);
+            var context = new Reader(storage) { TypedLayers = typedLayers };
             var result = new WhimTexJsonReadResult();
             try
             {
@@ -184,32 +190,13 @@ namespace DCFApixels.WhimTex
                 result.Document = (WhimTexDocument)context.Value(model, typeof(WhimTexDocument));
                 result.Document.jsonWriteMode = mode;
                 result.Effects = context.Effects;
-                if (result.Document.width < 1 || result.Document.height < 1 || result.Document.width > 16384 || result.Document.height > 16384 ||
-                    (long)result.Document.width * result.Document.height > 16777216)
-                    throw new WhimTexDocumentException("document.width / document.height: canvas must be 1..16384 per axis, at most 16,777,216 pixels.");
-                result.Document.NormalizeModel();
-                CaptureMissingAssets(result.Document);
-                foreach (var effect in result.Effects)
-                {
-                    effect.ValidatePresetReference();
-                    effect.RestoreDocumentOwner(result.Document);
-                    result.Document.AdoptAgentShaderFX(effect, null);
-                    effect.SuspendDocumentCatalogReload();
-                    if (prepareEffects)
-                    {
-                        effect.TryPrepareDocumentEffect(out string warning);
-                        if (warning != null) context.Warnings.Add(warning);
-                    }
-                }
-                ValidateModelInputs(result.Document);
-                result.Warnings = context.Warnings.ToArray();
-                return result;
+                ValidateCanvasSize(result.Document.width, result.Document.height);
+                if(typedSettings!=null) context.RestoreTypedSettings(result.Document,typedSettings);
+                return FinishRead(context, result, prepareEffects);
             }
             catch
             {
-                foreach (var obj in context.Created) if (obj != null) Object.DestroyImmediate(obj);
-                result.Document = null;
-                result.Effects.Clear();
+                DiscardRead(context, result);
                 throw;
             }
         }
@@ -289,6 +276,7 @@ namespace DCFApixels.WhimTex
             root.RemoveAll();
             foreach (var property in upgraded.Properties()) root.Add(property.Name, property.Value.DeepClone());
             root["documentVersion"] = registry.Document.CurrentVersion;
+            MigrateEffectOwnership(root["layers"] as JArray);
             int count = 0;
             void Visit(JArray layers)
             {
@@ -317,30 +305,6 @@ namespace DCFApixels.WhimTex
                 }
             }
             Visit(root["layers"] as JArray ?? throw JsonError(root["layers"] ?? root, "layers must be an array."));
-        }
-
-        private static void SelectVersions(JObject root)
-        {
-            var registry = WhimTexDocumentTypes.Default;
-            void Visit(JArray layers)
-            {
-                for (int i = 0; i < layers.Count; i++)
-                {
-                    var layer = (JObject)layers[i];
-                    if (layer["children"] is JArray children) Visit(children);
-                    var behaviour = (JObject)layer["behaviour"];
-                    var contract = registry.Resolve((string)behaviour["type"]);
-                    behaviour["data"] = contract.SelectVersion((JObject)behaviour["data"], out int behaviourVersion);
-                    behaviour["behaviourVersion"] = behaviourVersion;
-                    layer = registry.Layer.SelectVersion(layer, out int layerVersion);
-                    layer.AddFirst(new JProperty("layerVersion", layerVersion));
-                    layers[i] = layer;
-                }
-            }
-            Visit((JArray)root["layers"]);
-            // The document envelope always uses the current format. Only layer and
-            // behaviour contracts select a minimal lossless historical version.
-            root.Property("format").AddAfterSelf(new JProperty("documentVersion", registry.Document.CurrentVersion));
         }
 
         private static void ValidateLayerReferences(JObject root)
@@ -502,10 +466,7 @@ namespace DCFApixels.WhimTex
                 ValidateVectorStorage(value);
                 ValidateShaderGraphStorage(value);
                 if (value is TextLayerBehaviour textLayer)
-                {
-                    textLayer.PrepareSavedAppearance(document.width, document.height);
-                    if (textLayer.Notice != null) Warnings.Add(textLayer.Notice);
-                }
+                    PrepareText(textLayer);
                 ValidateMeshStorage(value);
                 var node = new JObject();
                 foreach (var field in Fields(value.GetType()))
@@ -526,6 +487,8 @@ namespace DCFApixels.WhimTex
                         continue;
                     }
                     object item = field.GetValue(value);
+                    if (field.Name == nameof(ShaderParameter.texture3DValue) && value is ShaderParameter volumeParameter &&
+                        volumeParameter.type != ShaderParameterType.Texture3D && IsNull(item) && string.IsNullOrEmpty(volumeParameter.missingTexture3DAsset)) continue;
                     if (value is MeshGradient && (field.Name == "nodeModes" || field.Name == "patchPriorities" || field.Name == "hueChroma") &&
                         item is Array array && array.Length == 0) item = null;
                     JToken encoded;
@@ -625,7 +588,6 @@ namespace DCFApixels.WhimTex
             internal readonly List<string> Warnings = new();
             internal readonly List<Object> Created = new();
             internal readonly List<ShaderFX> Effects = new();
-            private readonly Dictionary<string, ShaderFX> references = new();
             private readonly StorageContext storage;
             private int count;
             internal Reader(StorageContext storage = null) { this.storage = storage; }
@@ -647,7 +609,8 @@ namespace DCFApixels.WhimTex
                 {
                     if (declared.IsValueType || declared == typeof(Layer) || declared == typeof(WhimTexDocument) || declared == typeof(LayerBehaviour))
                         throw JsonError(token, "Null is not allowed for " + declared.Name + ".");
-                    if (parent is ShaderParameter && key == nameof(ShaderParameter.textureValue)) SetMissingAsset(parent, key, null);
+                    if (parent is ShaderParameter && key is (nameof(ShaderParameter.textureValue) or nameof(ShaderParameter.textureArrayValue) or
+                        nameof(ShaderParameter.texture3DValue))) SetMissingAsset(parent, key, null);
                     return null;
                 }
                 if (declared.IsEnum || declared.IsPrimitive || declared == typeof(string) || declared == typeof(decimal)) return ReadScalar(token, declared);
@@ -673,6 +636,9 @@ namespace DCFApixels.WhimTex
                     return list;
                 }
                 var node = token as JObject ?? throw new WhimTexDocumentException("Expected object: " + token.Path);
+                if (declared == typeof(Layer) && TypedLayers != null &&
+                    TypedLayers.TryGetValue((string)node["id"], out var typedLayer))
+                    return RestoreTypedLayer(node, typedLayer);
                 if (declared == typeof(ShaderFX)) return ReadEffect(node);
                 Type behaviourType = null;
                 if (typeof(LayerBehaviour).IsAssignableFrom(declared))
@@ -693,7 +659,8 @@ namespace DCFApixels.WhimTex
                     CheckKeys(node, "$asset");
                     if (!typeof(Object).IsAssignableFrom(declared)) throw new WhimTexDocumentException("Unexpected asset reference.");
                     Object resolved = ResolveAsset(asset, declared);
-                    if (parent is ShaderParameter && key == nameof(ShaderParameter.textureValue))
+                    if (parent is ShaderParameter && key is (nameof(ShaderParameter.textureValue) or nameof(ShaderParameter.textureArrayValue) or
+                        nameof(ShaderParameter.texture3DValue)))
                         SetMissingAsset(parent, key, resolved == null ? node : null);
                     if (resolved == null)
                     {

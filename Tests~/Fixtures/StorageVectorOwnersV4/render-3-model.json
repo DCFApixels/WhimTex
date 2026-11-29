@@ -1,0 +1,102 @@
+{
+  "documentVersion": 1,
+  "format": "whimtex.document",
+  "document": {
+    "colorHistory": [],
+    "lights": [],
+    "ambientColor": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ],
+    "layerNameCounters": [
+      {
+        "prefix": "Pending Layer Behaviour",
+        "next": 1
+      }
+    ],
+    "nextCopyNumber": 1,
+    "width": 32,
+    "height": 24,
+    "pixelScale": 1.0,
+    "outputFilter": "Bilinear",
+    "outputPrecision": "Auto",
+    "outputSrgb": false,
+    "uvReferenceMesh": null,
+    "uvReferenceChannel": 0,
+    "uvReferenceSubmesh": -1
+  },
+  "layers": [
+    {
+      "layerVersion": 1,
+      "id": "2371ef53e4254742af47a5f0e2671df0",
+      "layerName": "Typed vector owner 0/3",
+      "enabled": true,
+      "clippingMask": false,
+      "fx": [],
+      "transform": {
+        "pivot": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "position": {
+          "x": 0.0,
+          "y": 0.0
+        },
+        "scale": {
+          "x": 1.0,
+          "y": 1.0
+        },
+        "rotation": 0.0,
+        "storage": "TRS",
+        "matrix": {
+          "m00": 0.0,
+          "m01": 0.0,
+          "m02": 0.0,
+          "m10": 0.0,
+          "m11": 0.0,
+          "m12": 0.0,
+          "m20": 0.0,
+          "m21": 0.0,
+          "m22": 0.0
+        },
+        "tiling": "Source"
+      },
+      "booleanOperation": "Union",
+      "sourceCanvasSize": [
+        0,
+        0
+      ],
+      "sourcePixelScale": 0.0,
+      "sourceCanvasScale": [
+        1.0,
+        1.0
+      ],
+      "filterMode": "Source",
+      "behaviour": {
+        "type": "whimtex.pending",
+        "data": {
+          "jobId": "owned-job-0",
+          "recoveryId": "86043813fc224148bb90a99f33a702c8"
+        },
+        "behaviourVersion": 1
+      },
+      "behaviourId": "86043813fc224148bb90a99f33a702c8",
+      "children": null,
+      "group": false,
+      "groupFxInLayerSpace": false,
+      "rendering": {
+        "opacity": 1.0,
+        "blendMode": "Normal",
+        "colorRange": "Standard",
+        "blendRange": "Standard",
+        "channelMapping": {
+          "packed": 0
+        },
+        "compositing": "PassThrough"
+      }
+    }
+  ],
+  "writeMode": "Full"
+}

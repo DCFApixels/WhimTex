@@ -49,6 +49,8 @@ namespace DCFApixels.WhimTex
                 ("colorValue", nameof(ShaderParameter.colorValue)),
                 ("vectorValue", nameof(ShaderParameter.vectorValue)),
                 ("textureValue", nameof(ShaderParameter.textureValue)),
+                ("textureArrayValue", nameof(ShaderParameter.textureArrayValue)),
+                ("texture3DValue", nameof(ShaderParameter.texture3DValue)),
                 ("textureSource", nameof(ShaderParameter.textureSource)),
                 ("textureLayerId", nameof(ShaderParameter.textureLayerId)),
                 ("gradientValue", nameof(ShaderParameter.gradientValue)),

@@ -1,0 +1,76 @@
+{
+  "description": "Pre-transfer Vector/SDF/Outline/Pending records, complete fields and per-owner float RGBA references. Never regenerate with the new writer.",
+  "productionFingerprint": "fa12c4091479c75448bb89d6b63f3484671784a33a986ae7ff9173b74ad15a94",
+  "files": [
+    {
+      "file": "before-vectorowners.bin",
+      "bytes": 229179,
+      "sha256": "e98c4495da969d777ff3ae26557516b86901b15e4a132b138f3ecfe4de9d3a38"
+    },
+    {
+      "file": "before-vectorowners-model.json",
+      "bytes": 742858,
+      "sha256": "694e54e203ebb62e067b2b23c51eb5be89153c72759cb95588a3fe8f2267fb12"
+    },
+    {
+      "file": "render-0.bin",
+      "bytes": 51762,
+      "sha256": "5aad89d20bb124f5677cdf39eaa57516b3fe5fdbdef37deedd9bff4c186ca360"
+    },
+    {
+      "file": "render-0-model.json",
+      "bytes": 160466,
+      "sha256": "835241079f33c9a98f9e4375276f4044e76b56bbe031d384401dfff19e4a4631"
+    },
+    {
+      "file": "render-0.rgba",
+      "bytes": 12288,
+      "sha256": "2f4235ffe941a90b9597d086df20374a8ac250b7d17d8372a4841ce8853c2685"
+    },
+    {
+      "file": "render-1.bin",
+      "bytes": 3342,
+      "sha256": "00698362b7efaf9892f298db64ef6f1272a46e5d87d03c89b6e21515df2f3064"
+    },
+    {
+      "file": "render-1-model.json",
+      "bytes": 13712,
+      "sha256": "614889e35b56475c9f99ce8f30edab0441b77b331a51b5730be6a6510a5df008"
+    },
+    {
+      "file": "render-1.rgba",
+      "bytes": 12288,
+      "sha256": "e17aa4f1233a6b65203e2a4eacd9c51820e27bb89ade0629d4756563aa89d891"
+    },
+    {
+      "file": "render-2.bin",
+      "bytes": 2608,
+      "sha256": "385d40fdeb0650ee2e89059234ca119d5251308ec0e7668a642b61fa4e373e09"
+    },
+    {
+      "file": "render-2-model.json",
+      "bytes": 11664,
+      "sha256": "ba4eaad27c16c6cdac7559081ac4017d76dd173d23ce5ae7be59e0aca5384caf"
+    },
+    {
+      "file": "render-2.rgba",
+      "bytes": 12288,
+      "sha256": "fd5b1e9373e9eeeb7d52847e5803e9291a7a2eeb57bfa244e677529a0485d7c6"
+    },
+    {
+      "file": "render-3.bin",
+      "bytes": 885,
+      "sha256": "dc9384730e5484eb9b62c85681daa28703baae677b09e28b5ff390664c01f548"
+    },
+    {
+      "file": "render-3-model.json",
+      "bytes": 2274,
+      "sha256": "c7a2fc5f8cf4a411efbddc1e26d2f31f5f85110ca185ee116f2a968c119fda30"
+    },
+    {
+      "file": "render-3.rgba",
+      "bytes": 12288,
+      "sha256": "f3cc103136423a57975750907ebc1d367e2985ac6338976d4d5a439f50323f4a"
+    }
+  ]
+}

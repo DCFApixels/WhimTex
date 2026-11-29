@@ -89,6 +89,16 @@ namespace DCFApixels.WhimTex
                 case ShaderParameterType.Normal:
                 case ShaderParameterType.Point:
                     hash = MixFloat(MixFloat(MixFloat(MixFloat(hash, value.vectorValue.x), value.vectorValue.y), value.vectorValue.z), value.vectorValue.w); break;
+                case ShaderParameterType.Texture2DArray:
+                case ShaderParameterType.Texture3D:
+                    Texture texture = value.type == ShaderParameterType.Texture3D ? value.texture3DValue : value.textureArrayValue;
+                    hash = Mix(hash, value.textureFingerprint.Get(texture));
+                    if (texture != null)
+                    {
+                        hash = Mix(hash, texture.updateCount);
+                        hash = Mix(hash, unchecked((ulong)UnityEditor.EditorUtility.GetDirtyCount(texture)));
+                    }
+                    break;
                 case ShaderParameterType.Texture2D:
                     hash = Mix(hash, value.textureFingerprint.Get(value.textureValue));
                     hash = Mix(hash, (ulong)value.textureSource); hash = Mix(hash, value.textureLayerFingerprint.Get(value.textureLayerId)); break;

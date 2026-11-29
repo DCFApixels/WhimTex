@@ -77,7 +77,7 @@ namespace DCFApixels.WhimTex
         {
             ShaderGraphNodeKind.Append => "Channel",
             ShaderGraphNodeKind.Switch or ShaderGraphNodeKind.All or ShaderGraphNodeKind.Any or
-            ShaderGraphNodeKind.IsNaN or ShaderGraphNodeKind.IsInfinite => "Logic",
+            ShaderGraphNodeKind.IsNaN or ShaderGraphNodeKind.IsInfinite or ShaderGraphNodeKind.BranchOnInputConnection => "Logic",
             ShaderGraphNodeKind.ParallaxMapping or ShaderGraphNodeKind.ParallaxOcclusionMapping => "UV/Distortion",
             _ => ArtistCategory(kind)
         };

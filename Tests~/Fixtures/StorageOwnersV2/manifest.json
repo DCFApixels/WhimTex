@@ -1,0 +1,17 @@
+{
+  "description": "Immutable pre-typed-owner production capture: 32 alternating Color/Noise layers with full authoring snapshot. Captured in Test6.6 before any typed owner source changes; WTRW 1, layer layouts 1/2. Not regenerated with the new writer.",
+  "captured": "2026-11-29",
+  "source": "Temp/WhimTex/TypedOwnerStorage/before-measured.*",
+  "files": [
+    {
+      "path": "before-measured.bin",
+      "bytes": 68096,
+      "sha256": "92c560e9ec37787dbf7f7767e0215f29ce280bf234aca39383c2c49fedc73593"
+    },
+    {
+      "path": "before-measured-model.json",
+      "bytes": 157473,
+      "sha256": "d4960e1589a73ec9988e04fb99c136ff1d05848abce7b83efb3003aad6c94d29"
+    }
+  ]
+}

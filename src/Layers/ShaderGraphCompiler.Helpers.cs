@@ -199,7 +199,7 @@ namespace DCFApixels.WhimTex
                 }
             }
             readonly string[] modules = { Helpers, ProceduralHelpers, ColorHelpers, ExtendedHelpers, SurfaceHelpers,
-                BlackbodyHelpers, ImageFilterHelpers, HalftoneHelpers };
+                BlackbodyHelpers, ImageFilterHelpers, HalftoneHelpers, ShaderGraphSharedSource.Read("Spherize") };
             readonly List<Function> functions = new List<Function>();
             readonly Dictionary<string, List<int>> overloads = new Dictionary<string, List<int>>(StringComparer.Ordinal);
             readonly string[] preambles;

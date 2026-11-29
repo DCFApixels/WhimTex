@@ -1,0 +1,36 @@
+{
+  "description": "Frozen typed layer v4 / ShaderProgram layout1 with JSON graph bodies, captured before direct graph records. Never regenerate with new writer.",
+  "productionFingerprint": "69a7f59ba4c3e806eb95471514a28f82a10b0813d7ac28bfb17c962195904e02",
+  "files": [
+    {
+      "file": "before-graph-block-0.bin",
+      "bytes": 19,
+      "sha256": "8f7089cfb117b87848686ebd4fce33b60fbe0e93e8848b6ca026067939936c33"
+    },
+    {
+      "file": "before-graph-block-1.bin",
+      "bytes": 18,
+      "sha256": "c5401f00f84e80a20b810b1d20ad84560a54cecf531cd30858b84cb3cf98c368"
+    },
+    {
+      "file": "before-graph-block-2.bin",
+      "bytes": 104,
+      "sha256": "5b2f18de56aad4a48e2acd71b39d6a9156d717d2fe0b9d3ccc3e40ba7442e6f8"
+    },
+    {
+      "file": "before-graph-blocks.txt",
+      "bytes": 261,
+      "sha256": "ffba10ff52ca4229b19d5106b3a1e1c9f1bd6265601a87500ef76e41d8471e9a"
+    },
+    {
+      "file": "before-graph-model.json",
+      "bytes": 504001,
+      "sha256": "b6aad38feb2782533d1595359fbf816d8ae305306f1707e15699e681eaaf562a"
+    },
+    {
+      "file": "before-graph.bin",
+      "bytes": 205826,
+      "sha256": "57a5c42e640b1a39aa9d9c37ad3e669fe122b25637846b9eb28cd42cf8e5767f"
+    }
+  ]
+}

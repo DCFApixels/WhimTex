@@ -4,7 +4,7 @@ using UnityEngine;
 namespace DCFApixels.WhimTex
 {
     [Serializable]
-    public sealed class SharpenLayerBehaviour : TargetedLayerBehaviour
+    public sealed partial class SharpenLayerBehaviour : TargetedLayerBehaviour
     {
         public enum Algorithm { Gaussian, Adaptive }
         public enum EdgeMode { Transparent, Clamp, Repeat, Mirror }

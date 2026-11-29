@@ -79,13 +79,16 @@ Shader "Hidden/WhimTex/GraphPreviewVM"
             #include "WTNoiseGrain.hlsl"
             #endif
             #endif
+            #if defined(WT_VM_EXTENDED) || defined(WT_VM_IMAGES)
+            #include "GraphBasic.hlsl"
+            #endif
             #if defined(WT_VM_EXTENDED)
             #include "HdrColor.cginc"
             float4 _CanvasSize;
             float _PixelScale;
-            #include "GraphBasic.hlsl"
             #include "GraphProcedural.hlsl"
             #include "GraphHalftone.hlsl"
+            #include "GraphSpherize.hlsl"
             #include "GraphColor.hlsl"
             #include "GraphExtended.hlsl"
             #include "GraphSurface.hlsl"
@@ -167,6 +170,13 @@ Shader "Hidden/WhimTex/GraphPreviewVM"
                         lerp(VMFetch(slot,i+float2(0,1),size,wrap),VMFetch(slot,i+1,size,wrap),f.x),f.y);
                 }
                 return result;
+            }
+            float4 VMGatherTexture(int slot, float2 uv, float2 offset, int channel, int wrap)
+            {
+                float2 size = VMImageSize(slot);
+                float4 pixels = GraphGatherFootprint(uv, size, offset);
+                return float4(VMFetch(slot, pixels.xw, size, wrap)[channel], VMFetch(slot, pixels.zw, size, wrap)[channel],
+                              VMFetch(slot, pixels.zy, size, wrap)[channel], VMFetch(slot, pixels.xy, size, wrap)[channel]);
             }
             #endif
             #if defined(WT_VM_PALETTES)
@@ -274,6 +284,7 @@ Shader "Hidden/WhimTex/GraphPreviewVM"
                     {
                         #if defined(WT_VM_IMAGES)
                         case 48: v.xy=t.i==0?VMImageSize(t.a):rcp(VMImageSize(t.a));break;
+                        case 54: v=VMGatherTexture(t.a,r[t.b].xy,r[t.c].xy,t.d,t.i);break;
                         case 41:
                             v=t.e!=0 ? VMImageLoad(t.a,(floor(screenUV*VMImageSize(t.a))+0.5)/VMImageSize(t.a)) : VMSample(t.a,r[t.b].xy,t.c,t.d);
                             if(t.g!=0) v.rgb=WTCausticsFitSpectrumToRGB(v.rgb);
@@ -396,6 +407,7 @@ Shader "Hidden/WhimTex/GraphPreviewVM"
                             else if(t.i==51) v.x=GraphStripeProfile(GraphPeriodicPosition(field.xy),edge.x,width.x,t.j);
                             else if(t.i==53) v.x=GraphPulse(GraphPeriodicPosition(field.xy),edge.x,width.x);
                             else if(t.i==220) v.x=r[t.d].x>0 ? GraphDistanceMask(field.x,edge.x,width.x) : 0;
+                            else if(t.i==242) v.x=r[t.d].x>0 ? GraphSpherizeMask(field.x,width.x) : 0;
                             else v.x=GraphDistanceMask(field.x,edge.x,width.x);
                             break;
                         }

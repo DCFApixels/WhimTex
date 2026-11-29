@@ -5,7 +5,7 @@ using UnityEngine;
 namespace DCFApixels.WhimTex
 {
     [Serializable]
-    public sealed class ShapeLayerBehaviour : LayerBehaviour
+    public sealed partial class ShapeLayerBehaviour : LayerBehaviour
     {
         public enum ShapeKind { Rectangle, Ellipse, Polygon, Star, Line, Arc, Sector }
         public enum FeatherPosition { Inside, Outside, Centered }

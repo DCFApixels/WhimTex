@@ -381,6 +381,9 @@ Header 绑定；否则清除该绑定。无关的组和空块不会随节点选�
 | **Parameter**、**Constant** | 读取图层可调参数，或使用 PI、TAU、PHI、E、SQRT2 数学常量。 |
 | **UV**、**Canvas Position**、**Canvas Data**、**Texture Size** | 获取局部或画布坐标、文档尺寸与像素倍率，或输入纹理尺寸。 |
 | **Sample Texture** | 按 UV 读取图像；更改坐标可产生扭曲。 |
+| **Gather Texture 2D** | 读取同一通道的四个纹素。Offset 以源纹素为单位。Out 按左上、右上、右下、左下顺序输出，也可分别读取。Wrap 对每个纹素单独生效。 |
+| **Sample Texture 2D Array** | 读取 Unity Texture2DArray 资源中的一个切片。可直接指定资源，也可连接 Texture2DArray 参数。Index 从 0 开始，取整并限制在有效范围内。Wrap 和 Filter 仅在该切片内生效。 |
+| **Sample Texture 3D** | 在归一化 UVW 坐标处采样 Unity Texture3D 资源。XY 可使用当前 UV，Z 可单独编辑。Trilinear 滤波在切片间插值，Wrap 适用于三个轴。 |
 | **Sample Gradient**、**Sample Curve** | 将数值映射为渐变颜色，或用曲线调整数值。 |
 | **Split**、**Combine**、**Swizzle** | 分离、组合或重排向量/颜色通道。 |
 | **Add**、**Subtract**、**Multiply**、**Divide** | 偏移、缩放和组合数值。 |
@@ -562,7 +565,14 @@ Scatter 在 SVM 预览中回退到 HLSL。范围与类型见 [Scatter 技术说�
 | **Procedural/Pattern** | Checkerboard、Stripes、Grid、Rings、Gradient Factor、Halftone。 |
 | **Procedural/Shape** | Shape、Combine Distance。 |
 | **UV** | Transform UV、Apply Transform 2D、Polar Coordinates、Repeat、Mirror、Kaleidoscope。 |
-| **UV/Distortion** | Vector Displacement、Twirl、Bulge / Pinch、Wave、Ripple。 |
+| **UV/Distortion** | Vector Displacement、Twirl、Bulge / Pinch、Wave、Ripple、Flow Map。 |
+| **Spherize** | 对 UV 进行球面凸起或收缩变形。Mask 单独输出抗锯齿圆形轮廓，可用于镜头或液滴。 |
+
+**Flow Map** 沿二维向量场生成循环流动。将 **Time** 接到 **Phase**，用 **UV A**
+和 **UV B** 对同一来源采样，再用 **Blend** 作为 **Lerp** 的 T 混合两次采样。
+**Strength** 以文档像素为单位设置位移。
+对于纹理，**Sampling / Sample Flow Map** 直接执行两次采样并混合结果。
+**Wrap** 和 **Filter** 的用法与 **Sample Texture** 相同，节点输出 **RGBA** 和各个通道。
 
 **Halftone** 将标量 **Ink** 转换为圆点、方点或线条遮罩。**Cell Size** 以文档像素为
 单位设置网格间距，**Angle** 设置角度，**Coverage Range** 设置覆盖范围，**Softness**
@@ -1064,6 +1074,11 @@ Radius=8 时，采样数从 289 增至 1089。High 能更好地保留细节，�
 计算限制时回退到 HLSL。
 
 ## 复用 Sub Graph
+
+在 Sub Graph 内使用 **Logic / Branch On Input Connection** 可设置可选输入。
+在 **Input** 中选择要检查的端口。例如，将遮罩接到 **Connected**，并将
+**Not Connected** 设为 1，未接入遮罩时效果应用于整张图像。
+单独预览 Sub Graph 时使用 **Not Connected**，各实例按自己的连线选择分支。
 
 选择一组运算，在上下文菜单中选择 **Convert Selection to Sub Graph**。外部连线会成为
 新节点的输入和输出。双击节点可编辑内部运算，在侧栏调整 **Inputs** 和 **Outputs**，

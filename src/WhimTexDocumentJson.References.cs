@@ -31,6 +31,16 @@ namespace DCFApixels.WhimTex
                 identity = string.IsNullOrEmpty(parameter.missingTextureAsset) ? null : JObject.Parse(parameter.missingTextureAsset);
                 return identity != null;
             }
+            if (owner is ShaderParameter arrayParameter && field == nameof(ShaderParameter.textureArrayValue))
+            {
+                identity = string.IsNullOrEmpty(arrayParameter.missingTextureArrayAsset) ? null : JObject.Parse(arrayParameter.missingTextureArrayAsset);
+                return identity != null;
+            }
+            if (owner is ShaderParameter volumeParameter && field == nameof(ShaderParameter.texture3DValue))
+            {
+                identity = string.IsNullOrEmpty(volumeParameter.missingTexture3DAsset) ? null : JObject.Parse(volumeParameter.missingTexture3DAsset);
+                return identity != null;
+            }
             identity = null;
             return MissingAssets.TryGetValue(owner, out var missing) && missing.TryGetValue(field, out identity);
         }
@@ -39,12 +49,16 @@ namespace DCFApixels.WhimTex
         {
             if (owner is ShaderParameter parameter && field == nameof(ShaderParameter.textureValue))
                 parameter.missingTextureAsset = identity?.ToString(Newtonsoft.Json.Formatting.None) ?? string.Empty;
+            else if (owner is ShaderParameter arrayParameter && field == nameof(ShaderParameter.textureArrayValue))
+                arrayParameter.missingTextureArrayAsset = identity?.ToString(Newtonsoft.Json.Formatting.None) ?? string.Empty;
+            else if (owner is ShaderParameter volumeParameter && field == nameof(ShaderParameter.texture3DValue))
+                volumeParameter.missingTexture3DAsset = identity?.ToString(Newtonsoft.Json.Formatting.None) ?? string.Empty;
             else if (identity != null) MissingAssets.GetOrCreateValue(owner)[field] = identity.DeepClone();
             else if (MissingAssets.TryGetValue(owner, out var missing)) missing.Remove(field);
         }
 
         internal static void CopyMissingAssets(WhimTexDocument source, WhimTexDocument destination,
-            Dictionary<string, string> ids, Dictionary<ShaderFX, ShaderFX> effects)
+            Dictionary<string, string> ids, IEnumerable<KeyValuePair<ShaderFX, ShaderFX>> effects)
         {
             if (source.jsonMissingAssets == null) return;
             destination.jsonMissingAssets ??= new List<WhimTexJsonMissingAsset>();
@@ -58,7 +72,8 @@ namespace DCFApixels.WhimTex
                     { path = "layer/" + pair.Value + path.Substring(6 + pair.Key.Length); matched = true; break; }
                 foreach (var pair in effects)
                     if (path.StartsWith("fx/" + pair.Key.ShaderKey + "/", StringComparison.Ordinal))
-                    { path = "fx/" + pair.Value.ShaderKey + path.Substring(3 + pair.Key.ShaderKey.Length); matched = true; break; }
+                        copies.Add(new WhimTexJsonMissingAsset { ownerPath = "fx/" + pair.Value.ShaderKey + path.Substring(3 + pair.Key.ShaderKey.Length),
+                            field = entry.field, identity = entry.identity });
                 if (matched) copies.Add(new WhimTexJsonMissingAsset { ownerPath = path, field = entry.field, identity = entry.identity });
             }
             destination.jsonMissingAssets.AddRange(copies);

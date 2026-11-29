@@ -64,8 +64,8 @@ namespace DCFApixels.WhimTex
             var layer = document == null || string.IsNullOrEmpty(LayerId) ? null : document.FindLayer(LayerId);
             if (layer == null) return null;
             if (string.IsNullOrEmpty(FxId)) return (layer.Behaviour as ShaderLayerBehaviour)?.program;
-            if (layer.fx != null) foreach (var fx in layer.fx) if (fx != null && fx.Id == FxId) return fx.Program;
-            return null;
+            int index = ShaderFX.FindInLayer(layer, FxId);
+            return index < 0 ? null : layer.fx[index].Program;
         }
         private bool Find(ShaderProgram program, ShaderProgramMode mode, out ShaderParameter parameter)
         {

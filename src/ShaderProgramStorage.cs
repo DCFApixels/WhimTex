@@ -87,13 +87,15 @@ namespace DCFApixels.WhimTex
                 { this.values = values; this.additional = additional; this.layersOnly = layersOnly; this.workingGraph = workingGraph; this.workingCode = workingCode;
                     this.graph = graph; this.retainedGraph = retainedGraph; index = -1; section = 0; graphSection = nodeIndex = inputIndex = 0; Current = null; }
                 public ShaderParameter Current { get; private set; }
+                private bool Matches(ShaderParameter value) => value?.type == ShaderParameterType.Texture2D
+                    ? !layersOnly || value.textureSource == ShaderTextureSource.Layer
+                    : !layersOnly && value?.type is ShaderParameterType.Texture2DArray or ShaderParameterType.Texture3D;
                 public bool MoveNext()
                 {
                     while (section < 4)
                     {
                         while (values != null && ++index < values.Count)
-                            if (values[index] is ShaderParameter p && p.type == ShaderParameterType.Texture2D &&
-                                (!layersOnly || p.textureSource == ShaderTextureSource.Layer)) { Current = p; return true; }
+                            if (values[index] is ShaderParameter p && Matches(p)) { Current = p; return true; }
                         ++section;
                         values = section == 1 ? additional : section == 2 ? workingGraph : workingCode; index = -1;
                     }
@@ -109,15 +111,14 @@ namespace DCFApixels.WhimTex
                                 if (inputIndex == 0)
                                 {
                                     inputIndex = 1;
-                                    if (node?.kind == ShaderGraphNodeKind.Value && node.literal?.type == ShaderParameterType.Texture2D &&
-                                        (!layersOnly || node.literal.textureSource == ShaderTextureSource.Layer))
+                                    if (node?.kind == ShaderGraphNodeKind.Value && Matches(node.literal))
                                     { Current = node.literal; return true; }
                                 }
                                 var inputs = node?.inputs;
                                 while (!layersOnly && inputs != null && inputIndex <= inputs.Count)
                                 {
                                     var value = inputs[inputIndex++ - 1]?.resource;
-                                    if (value?.type == ShaderParameterType.Texture2D) { Current = value; return true; }
+                                    if (Matches(value)) { Current = value; return true; }
                                 }
                                 nodeIndex++; inputIndex = 0;
                             }
@@ -171,6 +172,7 @@ namespace DCFApixels.WhimTex
         {
             foreach (var parameter in parameters)
             {
+                if (parameter.type != ShaderParameterType.Texture2D) continue;
                 if (parameter.textureSource == ShaderTextureSource.Self)
                     throw new WhimTexDocumentException("A Shader layer cannot sample its own output: " + layer.Id + "/" + parameter.name);
                 if (parameter.textureSource == ShaderTextureSource.Layer && !string.IsNullOrEmpty(parameter.textureLayerId) &&

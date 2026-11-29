@@ -905,6 +905,18 @@ namespace DCFApixels.WhimTex
                 case ShaderParameterType.Texture2D:
                     rowRoot.Add(source.CreateTextureField(label, id, refresh));
                     break;
+                case ShaderParameterType.Texture2DArray:
+                    var array = new UnityEditor.UIElements.ObjectField(label) { objectType = typeof(Texture2DArray), allowSceneObjects = false };
+                    rowRoot.Add(array);
+                    array.RegisterValueChangedCallback(e => Change(id, p => p.SetTextureArrayValue(e.newValue as Texture2DArray)));
+                    refresh.Add(() => array.SetValueWithoutNotify(Find(id).textureArrayValue));
+                    break;
+                case ShaderParameterType.Texture3D:
+                    var volume = new UnityEditor.UIElements.ObjectField(label) { objectType = typeof(Texture3D), allowSceneObjects = false };
+                    rowRoot.Add(volume);
+                    volume.RegisterValueChangedCallback(e => Change(id, p => p.SetTexture3DValue(e.newValue as Texture3D)));
+                    refresh.Add(() => volume.SetValueWithoutNotify(Find(id).texture3DValue));
+                    break;
                 case ShaderParameterType.Transform2D:
                     var foldout = new Foldout { text = label, value = false };
                     foldout.AddToClassList("whimtex-fx-transform");

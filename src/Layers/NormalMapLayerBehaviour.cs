@@ -5,7 +5,7 @@ using UnityEngine;
 namespace DCFApixels.WhimTex
 {
     [Serializable]
-    public sealed class NormalMapLayerBehaviour : TargetedLayerBehaviour
+    public sealed partial class NormalMapLayerBehaviour : TargetedLayerBehaviour
     {
         public enum GenerationMode { HeightMap, Texture }
         public enum HeightChannel { Luminance, Red, Green, Blue, Alpha, Maximum }

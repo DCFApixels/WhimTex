@@ -38,6 +38,22 @@ namespace DCFApixels.WhimTex
         [SerializeField, HideInInspector] private WhimTexDocument embeddedOwner;
         [SerializeField, HideInInspector] private string documentIncludeBasePath;
         [SerializeField, HideInInspector] private string shaderKey = Guid.NewGuid().ToString("N");
+        [SerializeField, HideInInspector] private List<string> formerIds = new();
+        internal IReadOnlyList<string> FormerIds => formerIds;
+        internal bool HasFormerId(string id) => formerIds != null && formerIds.Contains(id);
+        internal void RestoreFormerIds(IEnumerable<string> ids) => formerIds = ids == null ? new List<string>() : new List<string>(ids);
+
+        internal static int FindInLayer(Layer layer, string id)
+        {
+            if (layer?.fx == null) return -1;
+            int exact = layer.fx.FindIndex(fx => fx != null && fx.Id == id);
+            if (exact >= 0) return exact;
+            int found = -1;
+            for (int i = 0; i < layer.fx.Count; i++)
+                if (layer.fx[i] != null && layer.fx[i].HasFormerId(id))
+                { if (found >= 0) return -1; found = i; }
+            return found;
+        }
         private IReadOnlyList<ShaderParameter> WorkingParameters => runtime?.Parameters ??
             (Mode == ShaderProgramMode.Code ? Program.WorkingCodeParameters : Program.workingGraph?.parameters) ?? Array.Empty<ShaderParameter>();
 
@@ -216,6 +232,17 @@ namespace DCFApixels.WhimTex
         }
 
         internal ShaderFX CloneForDocument(WhimTexDocument owner, bool preserveIdentity = false)
+            => CloneForDocumentCore(owner, preserveIdentity, true);
+
+        internal ShaderFX CloneForOwnership(WhimTexDocument owner, string id)
+        {
+            var copy = CloneForDocumentCore(owner, true, false);
+            copy.shaderKey = id;
+            if (!copy.formerIds.Contains(Id)) copy.formerIds.Add(Id);
+            return copy;
+        }
+
+        private ShaderFX CloneForDocumentCore(WhimTexDocument owner, bool preserveIdentity, bool prepareRuntime)
         {
             ShaderFX copy = CreateInstance<ShaderFX>();
             copy.name = name;
@@ -231,8 +258,9 @@ namespace DCFApixels.WhimTex
                 copy.program = ShaderProgramStorage.CopyProgram(Program);
                 copy.codeCompilationStatus = codeCompilationStatus?.CopyStoredState();
                 copy.graphCompilationStatus = graphCompilationStatus?.CopyStoredState();
+                copy.formerIds = preserveIdentity && formerIds != null ? new List<string>(formerIds) : new List<string>();
                 if (!preserveIdentity) copy.Program.RenewParameterIds();
-                if (Program.HasWorkingProgram(Mode)) copy.RestoreWorkingProgram();
+                if (prepareRuntime && Program.HasWorkingProgram(Mode)) copy.RestoreWorkingProgram();
                 return copy;
             }
             catch

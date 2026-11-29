@@ -1,0 +1,21 @@
+{
+  "description": "Before direct record restoration. Nested layers and independent FX; retain original bytes.",
+  "productionFingerprint": "08b42479d25285768ec77bceaab018ce8f0137b46d1271b2d6d863f91c6f6c5a",
+  "files": [
+    {
+      "file": "before.bin",
+      "bytes": 178028,
+      "sha256": "fb0ea926535e24babfafc81d6d562d18b4e62f124b42124688dd9bd4811acffd"
+    },
+    {
+      "file": "before.container",
+      "bytes": 322,
+      "sha256": "7739fbd580d54f24c13c85a93a26cff267f04709e77299ad7941b134883c9f57"
+    },
+    {
+      "file": "before-state.json",
+      "bytes": 1192057,
+      "sha256": "00ab384819a6317c61ac52a4984b04db501f2148c85bf11c6a468da9dbda751c"
+    }
+  ]
+}

@@ -220,6 +220,13 @@ namespace DCFApixels.WhimTex
             if (parameters == null) return;
             foreach (var parameter in parameters)
             {
+                if (parameter?.type is ShaderParameterType.Texture2DArray or ShaderParameterType.Texture3D)
+                {
+                    UnityEngine.Texture texture = parameter.type == ShaderParameterType.Texture3D ? parameter.texture3DValue : parameter.textureArrayValue;
+                    if (texture != null && !UnityEditor.AssetDatabase.Contains(texture))
+                        throw new FormatException(parameter.type + " " + parameter.name + " must be a saved project asset in a portable preset.");
+                    continue;
+                }
                 if (parameter?.type != ShaderParameterType.Texture2D) continue;
                 if (!string.IsNullOrEmpty(parameter.textureLayerId))
                     throw new FormatException("Texture " + parameter.name + " refers to a document layer. Clear its layer reference before saving a portable preset.");

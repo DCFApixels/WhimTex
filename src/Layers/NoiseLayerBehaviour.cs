@@ -4,7 +4,7 @@ using UnityEngine;
 namespace DCFApixels.WhimTex
 {
     [Serializable]
-    public sealed class NoiseLayerBehaviour : LayerBehaviour
+    public sealed partial class NoiseLayerBehaviour : LayerBehaviour
     {
         public override TransformTilingMode SourceTiling => TransformTilingMode.Unbounded;
         public enum NoiseType { OpenSimplex2, OpenSimplex2S, Cellular, Perlin, ValueCubic, Value, WhiteNoise, BlueNoise }

@@ -1,0 +1,97 @@
+{
+  "description": "Text before typed owner transfer. System-font and unavailable-font render oracles; never regenerate with new writer.",
+  "font": "Arial",
+  "productionFingerprint": "95e3e944f5afc3a4076a0b5c846e2084d3b00c1ee9d199c70afb8351f29c6e05",
+  "files": [
+    {
+      "file": "before-text-state.json",
+      "bytes": 177663,
+      "sha256": "75487f86a81363d471807704a7bcfe341182ced0c18da05565994352bc406a2e"
+    },
+    {
+      "file": "before-text.bin",
+      "bytes": 132934,
+      "sha256": "6938e6441c21b6a0461a376aea46d2812c6f00272cecfecfbef3b68901fb2842"
+    },
+    {
+      "file": "render-0-missing.rgba",
+      "bytes": 245760,
+      "sha256": "85fc620ff7b17faa7d8eafaca81a0102105cc8c703cc010514eda260f08badfa"
+    },
+    {
+      "file": "render-0-state.json",
+      "bytes": 8005,
+      "sha256": "8d2e80040c04eb77ffec4c367552a8045e15a206d7819354314d7025fd0efa8e"
+    },
+    {
+      "file": "render-0.bin",
+      "bytes": 4943,
+      "sha256": "6cf3059d5889dcc0c5e1121d9a062bffa7df89645e711104d002d90825d7b8a5"
+    },
+    {
+      "file": "render-0.rgba",
+      "bytes": 245760,
+      "sha256": "85fc620ff7b17faa7d8eafaca81a0102105cc8c703cc010514eda260f08badfa"
+    },
+    {
+      "file": "render-1-missing.rgba",
+      "bytes": 245760,
+      "sha256": "c5c3a6e9eff04d37047331e78814567f5549b1d73009ef837ce44dbe29f78c2e"
+    },
+    {
+      "file": "render-1-state.json",
+      "bytes": 9830,
+      "sha256": "3407bf7af415d36560ee53be9ba54747138ba02bacdff2dff958a8ef5a590734"
+    },
+    {
+      "file": "render-1.bin",
+      "bytes": 6768,
+      "sha256": "693a6608cfcfda32a5bea170994cae4e9504ab4e8cdc62814ad9e82b8baf9989"
+    },
+    {
+      "file": "render-1.rgba",
+      "bytes": 245760,
+      "sha256": "c5c3a6e9eff04d37047331e78814567f5549b1d73009ef837ce44dbe29f78c2e"
+    },
+    {
+      "file": "render-2-missing.rgba",
+      "bytes": 245760,
+      "sha256": "cb3e3ba3fc3eabedc9a022dc23ecdef0ceb110e250ded69b08ff691d9ca6ca9b"
+    },
+    {
+      "file": "render-2-state.json",
+      "bytes": 20312,
+      "sha256": "a25e9f9715b2ba7edac00d5b5c8a7446b45e6a9a1eba67ae57aee7bfd5b35dcd"
+    },
+    {
+      "file": "render-2.bin",
+      "bytes": 17251,
+      "sha256": "af72546753aca00049409669b53a9fe7b4e0bc563a0c0a17f07544695fe60064"
+    },
+    {
+      "file": "render-2.rgba",
+      "bytes": 245760,
+      "sha256": "cb3e3ba3fc3eabedc9a022dc23ecdef0ceb110e250ded69b08ff691d9ca6ca9b"
+    },
+    {
+      "file": "render-3-missing.rgba",
+      "bytes": 245760,
+      "sha256": "636718265c00caef1bce9fe7c1430c62ac74944af6b02fe0d9d45a1c8b7a97d9"
+    },
+    {
+      "file": "render-3-state.json",
+      "bytes": 7703,
+      "sha256": "6abd0c152e167e2e15ec331dd8ac1fd388d7a7717bc0d9d41f856a0c8fa04f4e"
+    },
+    {
+      "file": "render-3.bin",
+      "bytes": 4641,
+      "sha256": "b78c205b3034bc2d5aa3d1ce1af6cee543fe83fcf1e7fc3eeb54e5517daebde7"
+    },
+    {
+      "file": "render-3.rgba",
+      "bytes": 245760,
+      "sha256": "636718265c00caef1bce9fe7c1430c62ac74944af6b02fe0d9d45a1c8b7a97d9"
+    }
+  ]
+}

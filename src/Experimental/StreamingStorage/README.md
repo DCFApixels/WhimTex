@@ -1,8 +1,13 @@
 # Experimental streaming storage
 
-This is an isolated module, not a document-format replacement. Its assembly has
-`autoReferenced: false`. Nothing in the WhimTex document, TIFF, clipboard, Undo,
-preset or rendering paths calls it. The module depends on portable managed C#,
+The module now backs the TIFF document/layer envelope through
+[`WhimTexDocumentStorage`](../../WhimTexDocumentStorage.cs). Its assembly retains
+`autoReferenced: false`; the main assembly has an explicit reference. Document
+settings, comments and supported layer owners use typed records; oversized
+legacy collections retain a validated JSON bridge. Public authoring JSON, native
+Undo and presets retain their existing contracts. See the
+[migration report](../../../Context~/STORAGE_MIGRATION_REPORT.md) for scope and limits.
+The module depends on portable managed C#,
 Unity value types and the JSON reader/writer already available in the project.
 It does not use reflection to discover fields, CLR type names in files, native
 memory dumps, unsafe code, global object caches or runtime code generation.

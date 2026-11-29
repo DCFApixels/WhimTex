@@ -250,8 +250,8 @@ namespace DCFApixels.WhimTex
                 var builder = new Builder(graph, simplifiedLighting: true);
                 var value = builder.Emit(node.id, port);
                 // Logical ports can drive Select without having an image preview themselves.
-                // Palette parameters likewise feed a sampling node rather than an image card.
-                if (value.type is not (ShaderGraphValueType.Boolean or ShaderGraphValueType.Texture or ShaderGraphValueType.Gradient or ShaderGraphValueType.Curve or ShaderGraphValueType.Transform2D))
+                // Resources feed sampling nodes rather than displaying image cards.
+                if (value.type != ShaderGraphValueType.Boolean && !ShaderGraphInput.IsResource(value.type))
                     builder.Cast(value, ShaderGraphValueType.Color);
                 return true;
             }
@@ -479,6 +479,8 @@ namespace DCFApixels.WhimTex
                     case ShaderGraphNodeKind.SubGraphInput:
                         if (!node.expandedInterface) Unsupported("Unexpanded Sub Graph input");
                         result = V("In"); break;
+                    case ShaderGraphNodeKind.BranchOnInputConnection:
+                        result = Cast(V(ShaderGraphNodes.ConnectionBranchPort(node)), node.valueType); break;
                     case ShaderGraphNodeKind.ConvertAngle:
                     {
                         var input = V("In"); var type = ShaderGraphNodes.NumericType(input.type);

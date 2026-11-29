@@ -60,7 +60,7 @@ namespace DCFApixels.WhimTex
     }
 
     [Serializable]
-    public sealed class MorphGroupLayerBehaviour : LayerBehaviour
+    public sealed partial class MorphGroupLayerBehaviour : LayerBehaviour
     {
         public MorphMode mode;
         public bool classicLiao;

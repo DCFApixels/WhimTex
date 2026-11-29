@@ -12,7 +12,7 @@ namespace DCFApixels.WhimTex
     internal static partial class ShaderMetadata
     {
         private static readonly Regex Header = new Regex(@"^//\s*@whimtex-effect\s+([^\r\n]+?)\s*$");
-        private static readonly Regex Parameter = new Regex(@"^\s*//\s*@param\s+(float|float2|float3|float4|normal|point|color|texture2D|transform2D|gradient|curve)\s+([A-Za-z_][A-Za-z0-9_]*)(?:\s*=\s*([^\[\];~]+?))?\s*(?:\[\s*(.*?)\s*(?<separator>\.\.|%)\s*(.*?)\s*\])?\s*$");
+        private static readonly Regex Parameter = new Regex(@"^\s*//\s*@param\s+(float|float2|float3|float4|normal|point|color|texture2D|texture2DArray|texture3D|transform2D|gradient|curve)\s+([A-Za-z_][A-Za-z0-9_]*)(?:\s*=\s*([^\[\];~]+?))?\s*(?:\[\s*(.*?)\s*(?<separator>\.\.|%)\s*(.*?)\s*\])?\s*$");
         private static readonly Regex If = new Regex(@"^\s*//\s*@(?:if|enableif)\s+([A-Za-z_][A-Za-z0-9_]*(?:\.[xyzwrgba])?)\s*(==|!=)\s*([^\s]+)\s*$");
         private static readonly Regex EndIf = new Regex(@"^\s*//\s*@endif\s*$");
         private static readonly Regex EndEnableIf = new Regex(@"^\s*//\s*@endenableif\s*$");
@@ -740,8 +740,15 @@ namespace DCFApixels.WhimTex
                             p.colorValue = parsedColor;
                             break;
                         case "texture2D":
-                            p.type = ShaderParameterType.Texture2D;
-                            if (value == "none" || value == "self")
+                        case "texture2DArray":
+                        case "texture3D":
+                            p.type = kind switch
+                            {
+                                "texture2DArray" => ShaderParameterType.Texture2DArray,
+                                "texture3D" => ShaderParameterType.Texture3D,
+                                _ => ShaderParameterType.Texture2D
+                            };
+                            if (p.type == ShaderParameterType.Texture2D && (value == "none" || value == "self"))
                             {
                                 p.textureSource = value == "self" ? ShaderTextureSource.Self : ShaderTextureSource.None;
                                 break;
@@ -752,20 +759,36 @@ namespace DCFApixels.WhimTex
                                 if (!reference.Success || !long.TryParse(reference.Groups[2].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out long localId))
                                     throw new FormatException("Expected a texture reference: \"guid:<asset GUID>:<local file ID>\".");
                                 string path = AssetDatabase.GUIDToAssetPath(reference.Groups[1].Value);
+                                Type assetType = p.type switch
+                                {
+                                    ShaderParameterType.Texture2DArray => typeof(Texture2DArray),
+                                    ShaderParameterType.Texture3D => typeof(Texture3D),
+                                    _ => typeof(Texture2D)
+                                };
                                 if (!string.IsNullOrEmpty(path))
                                     foreach (var asset in AssetDatabase.LoadAllAssetsAtPath(path))
-                                        if (asset is Texture2D texture && AssetDatabase.TryGetGUIDAndLocalFileIdentifier(texture, out string _, out long id) && id == localId)
-                                        { p.textureValue = texture; break; }
-                                if (p.textureValue == null)
-                                    p.missingTextureAsset = new Newtonsoft.Json.Linq.JObject
+                                        if (assetType.IsInstanceOfType(asset) && AssetDatabase.TryGetGUIDAndLocalFileIdentifier(asset, out string _, out long id) && id == localId)
+                                        {
+                                            p.textureArrayValue = asset as Texture2DArray;
+                                            p.texture3DValue = asset as Texture3D;
+                                            p.textureValue = asset as Texture2D;
+                                            break;
+                                        }
+                                if (p.textureValue == null && p.textureArrayValue == null && p.texture3DValue == null)
+                                {
+                                    string identity = new Newtonsoft.Json.Linq.JObject
                                     {
                                         ["$asset"] = new Newtonsoft.Json.Linq.JObject
                                         {
                                             ["guid"] = reference.Groups[1].Value, ["path"] = path,
                                             ["localId"] = localId.ToString(CultureInfo.InvariantCulture),
-                                            ["type"] = typeof(Texture2D).FullName
+                                            ["type"] = assetType.FullName
                                         }
                                     }.ToString(Newtonsoft.Json.Formatting.None);
+                                    if (p.type == ShaderParameterType.Texture2DArray) p.missingTextureArrayAsset = identity;
+                                    else if (p.type == ShaderParameterType.Texture3D) p.missingTexture3DAsset = identity;
+                                    else p.missingTextureAsset = identity;
+                                }
                             }
                             break;
                         case "transform2D":

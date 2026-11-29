@@ -8,11 +8,12 @@ using UnityEngine;
 namespace DCFApixels.WhimTex
 {
     /// <summary>
-    /// Routes documents through their shared versioned JSON records. The tagged codec below
-    /// stores auxiliary comments and embedded texture descriptors in the same container.
+    /// Routes documents and new texture descriptions through streaming records.
+    /// The tagged codec below retains legacy texture/comment readers and the
+    /// oversized-document fallback; ordinary comments use CommentStorage.
     ///
-    /// The walk is driven by the serializable fields of each type, so every layer behaviour and every
-    /// future field is covered without a per-type writer. Rules that matter:
+    /// Only the auxiliary tagged walk is driven by serializable fields. Document
+    /// owners use explicit versioned contracts. Rules for the auxiliary walk:
     ///   * Unity's own serialization rule is reproduced: public or [SerializeField], never static,
     ///     readonly or [NonSerialized];
     ///   * walking stops at UnityEngine/UnityEditor types, which are written by explicit handlers;
@@ -147,17 +148,14 @@ namespace DCFApixels.WhimTex
 
         internal static byte[] EncodeTexture(Texture2D texture, WhimTexDocumentContainer container, int index)
         {
-            using var stream = new MemoryStream();
-            using var binary = new BinaryWriter(stream);
-            var writer = new Writer(binary, container, null);
-            writer.SetTextureIndex(index);
-            writer.Write(texture, typeof(Texture2D));
-            return stream.ToArray();
+            return texture==null ? new[]{TagNull} : TextureStorageRecord.Capture(texture,container,index).Encode();
         }
 
         internal static Texture2D DecodeTexture(byte[] metadata, WhimTexDocumentContainer container,
             string sourcePath, DrawingLayerBehaviour deferredOwner)
         {
+            if(TextureStorageRecord.IsRecord(metadata))
+                return TextureStorageRecord.Decode(metadata).Load(container,sourcePath,deferredOwner);
             using var stream = new MemoryStream(metadata, false);
             using var binary = new BinaryReader(stream);
             var reader = new Reader(binary, container, sourcePath, deferredOwner != null);

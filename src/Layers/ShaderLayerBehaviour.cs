@@ -8,7 +8,7 @@ namespace DCFApixels.WhimTex
     public enum ShaderLayerInputMode { None, Texture, Layer, CompositeBelow }
 
     [Serializable]
-    public sealed class ShaderLayerBehaviour : LayerBehaviour
+    public sealed partial class ShaderLayerBehaviour : LayerBehaviour
     {
         public const string DefaultCode = "// @whimtex-effect Shader\n\nfloat4 ApplyFX(PinnedUV uv, float4 color)\n{\n    return float4(1, 1, 1, 1);\n}\n";
         public const string PassthroughCode = "float4 ApplyFX(float4 color)\n{\n    return color;\n}\n";

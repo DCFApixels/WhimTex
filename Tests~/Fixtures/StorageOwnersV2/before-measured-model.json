@@ -1,0 +1,5957 @@
+{
+  "documentVersion": 1,
+  "format": "whimtex.document",
+  "document": {
+    "colorHistory": [],
+    "lights": [],
+    "ambientColor": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ],
+    "layerNameCounters": [
+      {
+        "prefix": "Color Fill",
+        "next": 1
+      },
+      {
+        "prefix": "Noise",
+        "next": 1
+      }
+    ],
+    "nextCopyNumber": 1,
+    "width": 32,
+    "height": 24,
+    "pixelScale": 1.0,
+    "outputFilter": "Bilinear",
+    "outputPrecision": "Auto",
+    "outputSrgb": true,
+    "uvReferenceMesh": null,
+    "uvReferenceChannel": 0,
+    "uvReferenceSubmesh": -1
+  },
+  "layers": [
+    {
+      "layerVersion": 1,
+      "id": "9b183fbb499d48268ad41a50d3610edf",
+      "layerName": "Owner 0",
+      "enabled": true,
+      "clippingMask": false,
+      "fx": [],
+      "transform": {
+        "pivot": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "position": {
+          "x": 0.1234567890123,
+          "y": -0.9876543210987
+        },
+        "scale": {
+          "x": 1.0,
+          "y": 1.0
+        },
+        "rotation": 0.0,
+        "storage": "TRS",
+        "matrix": {
+          "m00": 0.0,
+          "m01": 0.0,
+          "m02": 0.0,
+          "m10": 0.0,
+          "m11": 0.0,
+          "m12": 0.0,
+          "m20": 0.0,
+          "m21": 0.0,
+          "m22": 0.0
+        },
+        "tiling": "Source"
+      },
+      "booleanOperation": "Union",
+      "sourceCanvasSize": [
+        0,
+        0
+      ],
+      "sourcePixelScale": 0.0,
+      "sourceCanvasScale": [
+        1.0,
+        1.0
+      ],
+      "filterMode": "Source",
+      "behaviour": {
+        "type": "whimtex.color",
+        "data": {
+          "mode": "Color",
+          "pattern": {
+            "cellColor": "Uniform",
+            "colorBlend": "Multiply",
+            "seed": 0,
+            "variation": 1.0,
+            "palette": {
+              "customKeys": null,
+              "customCurveFormat": 0,
+              "customColorMode": "Perceptual",
+              "customApproximationError": 0.0,
+              "colors": [
+                {
+                  "color": [
+                    1.0,
+                    1.0,
+                    1.0,
+                    1.0
+                  ],
+                  "time": 0.0,
+                  "midpoint": 0.5
+                },
+                {
+                  "color": [
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0
+                  ],
+                  "time": 1.0,
+                  "midpoint": 0.5
+                }
+              ],
+              "alphas": [
+                {
+                  "alpha": 1.0,
+                  "time": 0.0,
+                  "midpoint": 0.5
+                },
+                {
+                  "alpha": 1.0,
+                  "time": 1.0,
+                  "midpoint": 0.5
+                }
+              ],
+              "colorMode": "Linear",
+              "interpolation": "Balanced",
+              "huePath": "Shortest",
+              "chromaCorrection": 0.0,
+              "wrapMode": "Clamp",
+              "colorSpace": "Gamma",
+              "smoothness": 1.0
+            },
+            "shape": "Hexagons",
+            "circleLayout": "Dense",
+            "size": 64.0,
+            "sizeY": 64.0,
+            "linkSize": true,
+            "rotation": 0.0,
+            "offset": [
+              0.0,
+              0.0
+            ],
+            "seamless": false,
+            "gap": 0.0,
+            "roundness": 0.0,
+            "bulge": 0.0,
+            "distanceRange": 1.0,
+            "position": "Signed",
+            "inverted": false,
+            "profile": {
+              "preWrap": "ClampForever",
+              "postWrap": "ClampForever",
+              "keys": [
+                [
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  "None"
+                ],
+                [
+                  1.0,
+                  1.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  "None"
+                ]
+              ]
+            },
+            "gradient": {
+              "customKeys": null,
+              "customCurveFormat": 0,
+              "customColorMode": "Perceptual",
+              "customApproximationError": 0.0,
+              "colors": [
+                {
+                  "color": [
+                    1.0,
+                    1.0,
+                    1.0,
+                    1.0
+                  ],
+                  "time": 0.0,
+                  "midpoint": 0.5
+                },
+                {
+                  "color": [
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0
+                  ],
+                  "time": 1.0,
+                  "midpoint": 0.5
+                }
+              ],
+              "alphas": [
+                {
+                  "alpha": 1.0,
+                  "time": 0.0,
+                  "midpoint": 0.5
+                },
+                {
+                  "alpha": 1.0,
+                  "time": 1.0,
+                  "midpoint": 0.5
+                }
+              ],
+              "colorMode": "Linear",
+              "interpolation": "Balanced",
+              "huePath": "Shortest",
+              "chromaCorrection": 0.0,
+              "wrapMode": "Clamp",
+              "colorSpace": "Gamma",
+              "smoothness": 1.0
+            }
+          },
+          "storedColor": [
+            0.0,
+            0.25,
+            0.5,
+            0.75
+          ],
+          "recoveryId": "16f6f0fd4b9d4cab9313b48e498ede8e"
+        },
+        "behaviourVersion": 1
+      },
+      "behaviourId": "16f6f0fd4b9d4cab9313b48e498ede8e",
+      "children": null,
+      "group": false,
+      "groupFxInLayerSpace": false,
+      "rendering": {
+        "opacity": 0.25,
+        "blendMode": "Normal",
+        "colorRange": "Standard",
+        "blendRange": "Standard",
+        "channelMapping": {
+          "packed": 0
+        },
+        "compositing": "PassThrough"
+      }
+    },
+    {
+      "layerVersion": 1,
+      "id": "6dd3708df7f247e0ba73d39493428e7d",
+      "layerName": "Owner 1",
+      "enabled": true,
+      "clippingMask": false,
+      "fx": [],
+      "transform": {
+        "pivot": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "position": {
+          "x": 1.1234567890123,
+          "y": -0.9876543210987
+        },
+        "scale": {
+          "x": 1.0,
+          "y": 1.0
+        },
+        "rotation": 0.0,
+        "storage": "TRS",
+        "matrix": {
+          "m00": 0.0,
+          "m01": 0.0,
+          "m02": 0.0,
+          "m10": 0.0,
+          "m11": 0.0,
+          "m12": 0.0,
+          "m20": 0.0,
+          "m21": 0.0,
+          "m22": 0.0
+        },
+        "tiling": "Source"
+      },
+      "booleanOperation": "Union",
+      "sourceCanvasSize": [
+        0,
+        0
+      ],
+      "sourcePixelScale": 0.0,
+      "sourceCanvasScale": [
+        1.0,
+        1.0
+      ],
+      "filterMode": "Source",
+      "behaviour": {
+        "type": "whimtex.noise",
+        "data": {
+          "noiseType": "OpenSimplex2",
+          "field": "Value",
+          "vectorOutput": "PackedVector",
+          "normalize": false,
+          "strength": 1.0,
+          "grainColor": "Monochrome",
+          "grainSize": 1.0,
+          "dimensions": "TwoD",
+          "direction": 0.0,
+          "seed": 1338,
+          "scale": 4.125,
+          "scaleY": 7.5,
+          "scaleZ": 1.0,
+          "linkScale": true,
+          "offset": [
+            0.125,
+            -0.25,
+            0.75
+          ],
+          "periodic": "None",
+          "periodic1D": false,
+          "fractal": "FBm",
+          "octaves": 3,
+          "lacunarity": 2.0,
+          "gain": 0.5,
+          "weightedStrength": 0.0,
+          "pingPongStrength": 2.0,
+          "cellularDistance": "EuclideanSquared",
+          "cellularReturn": "Distance",
+          "cellularJitter": 1.0,
+          "warp": "None",
+          "warpSeed": 1337,
+          "warpStrength": 1.0,
+          "warpScale": 1.0,
+          "warpScaleY": 1.0,
+          "warpScaleZ": 1.0,
+          "linkWarpScale": true,
+          "encoding": "Linear",
+          "inverted": false,
+          "gradient": {
+            "customKeys": null,
+            "customCurveFormat": 0,
+            "customColorMode": "Perceptual",
+            "customApproximationError": 0.0,
+            "colors": [
+              {
+                "color": [
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "time": 0.0,
+                "midpoint": 0.5
+              },
+              {
+                "color": [
+                  1.0,
+                  1.0,
+                  1.0,
+                  1.0
+                ],
+                "time": 1.0,
+                "midpoint": 0.5
+              }
+            ],
+            "alphas": [
+              {
+                "alpha": 1.0,
+                "time": 0.0,
+                "midpoint": 0.5
+              },
+              {
+                "alpha": 1.0,
+                "time": 1.0,
+                "midpoint": 0.5
+              }
+            ],
+            "colorMode": "Perceptual",
+            "interpolation": "Balanced",
+            "huePath": "Shortest",
+            "chromaCorrection": 0.0,
+            "wrapMode": "Clamp",
+            "colorSpace": "Gamma",
+            "smoothness": 1.0
+          },
+          "recoveryId": "d84fb38702f740b4aac42fab2d36b57a"
+        },
+        "behaviourVersion": 1
+      },
+      "behaviourId": "d84fb38702f740b4aac42fab2d36b57a",
+      "children": null,
+      "group": false,
+      "groupFxInLayerSpace": false,
+      "rendering": {
+        "opacity": 0.265625,
+        "blendMode": "Normal",
+        "colorRange": "Standard",
+        "blendRange": "Standard",
+        "channelMapping": {
+          "packed": 0
+        },
+        "compositing": "PassThrough"
+      }
+    },
+    {
+      "layerVersion": 1,
+      "id": "be648ae0b2ec4f2abe6159cffce9cf30",
+      "layerName": "Owner 2",
+      "enabled": true,
+      "clippingMask": false,
+      "fx": [],
+      "transform": {
+        "pivot": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "position": {
+          "x": 2.1234567890123,
+          "y": -0.9876543210987
+        },
+        "scale": {
+          "x": 1.0,
+          "y": 1.0
+        },
+        "rotation": 0.0,
+        "storage": "TRS",
+        "matrix": {
+          "m00": 0.0,
+          "m01": 0.0,
+          "m02": 0.0,
+          "m10": 0.0,
+          "m11": 0.0,
+          "m12": 0.0,
+          "m20": 0.0,
+          "m21": 0.0,
+          "m22": 0.0
+        },
+        "tiling": "Source"
+      },
+      "booleanOperation": "Union",
+      "sourceCanvasSize": [
+        0,
+        0
+      ],
+      "sourcePixelScale": 0.0,
+      "sourceCanvasScale": [
+        1.0,
+        1.0
+      ],
+      "filterMode": "Source",
+      "behaviour": {
+        "type": "whimtex.color",
+        "data": {
+          "mode": "Color",
+          "pattern": {
+            "cellColor": "Uniform",
+            "colorBlend": "Multiply",
+            "seed": 0,
+            "variation": 1.0,
+            "palette": {
+              "customKeys": null,
+              "customCurveFormat": 0,
+              "customColorMode": "Perceptual",
+              "customApproximationError": 0.0,
+              "colors": [
+                {
+                  "color": [
+                    1.0,
+                    1.0,
+                    1.0,
+                    1.0
+                  ],
+                  "time": 0.0,
+                  "midpoint": 0.5
+                },
+                {
+                  "color": [
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0
+                  ],
+                  "time": 1.0,
+                  "midpoint": 0.5
+                }
+              ],
+              "alphas": [
+                {
+                  "alpha": 1.0,
+                  "time": 0.0,
+                  "midpoint": 0.5
+                },
+                {
+                  "alpha": 1.0,
+                  "time": 1.0,
+                  "midpoint": 0.5
+                }
+              ],
+              "colorMode": "Linear",
+              "interpolation": "Balanced",
+              "huePath": "Shortest",
+              "chromaCorrection": 0.0,
+              "wrapMode": "Clamp",
+              "colorSpace": "Gamma",
+              "smoothness": 1.0
+            },
+            "shape": "Hexagons",
+            "circleLayout": "Dense",
+            "size": 64.0,
+            "sizeY": 64.0,
+            "linkSize": true,
+            "rotation": 0.0,
+            "offset": [
+              0.0,
+              0.0
+            ],
+            "seamless": false,
+            "gap": 0.0,
+            "roundness": 0.0,
+            "bulge": 0.0,
+            "distanceRange": 1.0,
+            "position": "Signed",
+            "inverted": false,
+            "profile": {
+              "preWrap": "ClampForever",
+              "postWrap": "ClampForever",
+              "keys": [
+                [
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  "None"
+                ],
+                [
+                  1.0,
+                  1.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  "None"
+                ]
+              ]
+            },
+            "gradient": {
+              "customKeys": null,
+              "customCurveFormat": 0,
+              "customColorMode": "Perceptual",
+              "customApproximationError": 0.0,
+              "colors": [
+                {
+                  "color": [
+                    1.0,
+                    1.0,
+                    1.0,
+                    1.0
+                  ],
+                  "time": 0.0,
+                  "midpoint": 0.5
+                },
+                {
+                  "color": [
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0
+                  ],
+                  "time": 1.0,
+                  "midpoint": 0.5
+                }
+              ],
+              "alphas": [
+                {
+                  "alpha": 1.0,
+                  "time": 0.0,
+                  "midpoint": 0.5
+                },
+                {
+                  "alpha": 1.0,
+                  "time": 1.0,
+                  "midpoint": 0.5
+                }
+              ],
+              "colorMode": "Linear",
+              "interpolation": "Balanced",
+              "huePath": "Shortest",
+              "chromaCorrection": 0.0,
+              "wrapMode": "Clamp",
+              "colorSpace": "Gamma",
+              "smoothness": 1.0
+            }
+          },
+          "storedColor": [
+            0.25,
+            0.25,
+            0.5,
+            0.75
+          ],
+          "recoveryId": "a38411bcd3bb40a994fe8ace12b0893a"
+        },
+        "behaviourVersion": 1
+      },
+      "behaviourId": "a38411bcd3bb40a994fe8ace12b0893a",
+      "children": null,
+      "group": false,
+      "groupFxInLayerSpace": false,
+      "rendering": {
+        "opacity": 0.28125,
+        "blendMode": "Normal",
+        "colorRange": "Standard",
+        "blendRange": "Standard",
+        "channelMapping": {
+          "packed": 0
+        },
+        "compositing": "PassThrough"
+      }
+    },
+    {
+      "layerVersion": 1,
+      "id": "e4a86b0081974b619f8e3d852c3dedfe",
+      "layerName": "Owner 3",
+      "enabled": true,
+      "clippingMask": false,
+      "fx": [],
+      "transform": {
+        "pivot": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "position": {
+          "x": 3.1234567890123,
+          "y": -0.9876543210987
+        },
+        "scale": {
+          "x": 1.0,
+          "y": 1.0
+        },
+        "rotation": 0.0,
+        "storage": "TRS",
+        "matrix": {
+          "m00": 0.0,
+          "m01": 0.0,
+          "m02": 0.0,
+          "m10": 0.0,
+          "m11": 0.0,
+          "m12": 0.0,
+          "m20": 0.0,
+          "m21": 0.0,
+          "m22": 0.0
+        },
+        "tiling": "Source"
+      },
+      "booleanOperation": "Union",
+      "sourceCanvasSize": [
+        0,
+        0
+      ],
+      "sourcePixelScale": 0.0,
+      "sourceCanvasScale": [
+        1.0,
+        1.0
+      ],
+      "filterMode": "Source",
+      "behaviour": {
+        "type": "whimtex.noise",
+        "data": {
+          "noiseType": "OpenSimplex2",
+          "field": "Value",
+          "vectorOutput": "PackedVector",
+          "normalize": false,
+          "strength": 1.0,
+          "grainColor": "Monochrome",
+          "grainSize": 1.0,
+          "dimensions": "TwoD",
+          "direction": 0.0,
+          "seed": 1340,
+          "scale": 4.375,
+          "scaleY": 7.5,
+          "scaleZ": 1.0,
+          "linkScale": true,
+          "offset": [
+            0.125,
+            -0.25,
+            0.75
+          ],
+          "periodic": "None",
+          "periodic1D": false,
+          "fractal": "FBm",
+          "octaves": 3,
+          "lacunarity": 2.0,
+          "gain": 0.5,
+          "weightedStrength": 0.0,
+          "pingPongStrength": 2.0,
+          "cellularDistance": "EuclideanSquared",
+          "cellularReturn": "Distance",
+          "cellularJitter": 1.0,
+          "warp": "None",
+          "warpSeed": 1337,
+          "warpStrength": 1.0,
+          "warpScale": 1.0,
+          "warpScaleY": 1.0,
+          "warpScaleZ": 1.0,
+          "linkWarpScale": true,
+          "encoding": "Linear",
+          "inverted": true,
+          "gradient": {
+            "customKeys": null,
+            "customCurveFormat": 0,
+            "customColorMode": "Perceptual",
+            "customApproximationError": 0.0,
+            "colors": [
+              {
+                "color": [
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "time": 0.0,
+                "midpoint": 0.5
+              },
+              {
+                "color": [
+                  1.0,
+                  1.0,
+                  1.0,
+                  1.0
+                ],
+                "time": 1.0,
+                "midpoint": 0.5
+              }
+            ],
+            "alphas": [
+              {
+                "alpha": 1.0,
+                "time": 0.0,
+                "midpoint": 0.5
+              },
+              {
+                "alpha": 1.0,
+                "time": 1.0,
+                "midpoint": 0.5
+              }
+            ],
+            "colorMode": "Perceptual",
+            "interpolation": "Balanced",
+            "huePath": "Shortest",
+            "chromaCorrection": 0.0,
+            "wrapMode": "Clamp",
+            "colorSpace": "Gamma",
+            "smoothness": 1.0
+          },
+          "recoveryId": "caf84955f71d4f66b879918eee001178"
+        },
+        "behaviourVersion": 1
+      },
+      "behaviourId": "caf84955f71d4f66b879918eee001178",
+      "children": null,
+      "group": false,
+      "groupFxInLayerSpace": false,
+      "rendering": {
+        "opacity": 0.296875,
+        "blendMode": "Normal",
+        "colorRange": "Standard",
+        "blendRange": "Standard",
+        "channelMapping": {
+          "packed": 0
+        },
+        "compositing": "PassThrough"
+      }
+    },
+    {
+      "layerVersion": 1,
+      "id": "aee2ffd628d9463bbe7504d68eefb751",
+      "layerName": "Owner 4",
+      "enabled": true,
+      "clippingMask": false,
+      "fx": [],
+      "transform": {
+        "pivot": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "position": {
+          "x": 4.1234567890123,
+          "y": -0.9876543210987
+        },
+        "scale": {
+          "x": 1.0,
+          "y": 1.0
+        },
+        "rotation": 0.0,
+        "storage": "TRS",
+        "matrix": {
+          "m00": 0.0,
+          "m01": 0.0,
+          "m02": 0.0,
+          "m10": 0.0,
+          "m11": 0.0,
+          "m12": 0.0,
+          "m20": 0.0,
+          "m21": 0.0,
+          "m22": 0.0
+        },
+        "tiling": "Source"
+      },
+      "booleanOperation": "Union",
+      "sourceCanvasSize": [
+        0,
+        0
+      ],
+      "sourcePixelScale": 0.0,
+      "sourceCanvasScale": [
+        1.0,
+        1.0
+      ],
+      "filterMode": "Source",
+      "behaviour": {
+        "type": "whimtex.color",
+        "data": {
+          "mode": "Color",
+          "pattern": {
+            "cellColor": "Uniform",
+            "colorBlend": "Multiply",
+            "seed": 0,
+            "variation": 1.0,
+            "palette": {
+              "customKeys": null,
+              "customCurveFormat": 0,
+              "customColorMode": "Perceptual",
+              "customApproximationError": 0.0,
+              "colors": [
+                {
+                  "color": [
+                    1.0,
+                    1.0,
+                    1.0,
+                    1.0
+                  ],
+                  "time": 0.0,
+                  "midpoint": 0.5
+                },
+                {
+                  "color": [
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0
+                  ],
+                  "time": 1.0,
+                  "midpoint": 0.5
+                }
+              ],
+              "alphas": [
+                {
+                  "alpha": 1.0,
+                  "time": 0.0,
+                  "midpoint": 0.5
+                },
+                {
+                  "alpha": 1.0,
+                  "time": 1.0,
+                  "midpoint": 0.5
+                }
+              ],
+              "colorMode": "Linear",
+              "interpolation": "Balanced",
+              "huePath": "Shortest",
+              "chromaCorrection": 0.0,
+              "wrapMode": "Clamp",
+              "colorSpace": "Gamma",
+              "smoothness": 1.0
+            },
+            "shape": "Hexagons",
+            "circleLayout": "Dense",
+            "size": 64.0,
+            "sizeY": 64.0,
+            "linkSize": true,
+            "rotation": 0.0,
+            "offset": [
+              0.0,
+              0.0
+            ],
+            "seamless": false,
+            "gap": 0.0,
+            "roundness": 0.0,
+            "bulge": 0.0,
+            "distanceRange": 1.0,
+            "position": "Signed",
+            "inverted": false,
+            "profile": {
+              "preWrap": "ClampForever",
+              "postWrap": "ClampForever",
+              "keys": [
+                [
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  "None"
+                ],
+                [
+                  1.0,
+                  1.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  "None"
+                ]
+              ]
+            },
+            "gradient": {
+              "customKeys": null,
+              "customCurveFormat": 0,
+              "customColorMode": "Perceptual",
+              "customApproximationError": 0.0,
+              "colors": [
+                {
+                  "color": [
+                    1.0,
+                    1.0,
+                    1.0,
+                    1.0
+                  ],
+                  "time": 0.0,
+                  "midpoint": 0.5
+                },
+                {
+                  "color": [
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0
+                  ],
+                  "time": 1.0,
+                  "midpoint": 0.5
+                }
+              ],
+              "alphas": [
+                {
+                  "alpha": 1.0,
+                  "time": 0.0,
+                  "midpoint": 0.5
+                },
+                {
+                  "alpha": 1.0,
+                  "time": 1.0,
+                  "midpoint": 0.5
+                }
+              ],
+              "colorMode": "Linear",
+              "interpolation": "Balanced",
+              "huePath": "Shortest",
+              "chromaCorrection": 0.0,
+              "wrapMode": "Clamp",
+              "colorSpace": "Gamma",
+              "smoothness": 1.0
+            }
+          },
+          "storedColor": [
+            0.5,
+            0.25,
+            0.5,
+            0.75
+          ],
+          "recoveryId": "e34b9d02dc78467c8739fc7fc6b5db31"
+        },
+        "behaviourVersion": 1
+      },
+      "behaviourId": "e34b9d02dc78467c8739fc7fc6b5db31",
+      "children": null,
+      "group": false,
+      "groupFxInLayerSpace": false,
+      "rendering": {
+        "opacity": 0.3125,
+        "blendMode": "Normal",
+        "colorRange": "Standard",
+        "blendRange": "Standard",
+        "channelMapping": {
+          "packed": 0
+        },
+        "compositing": "PassThrough"
+      }
+    },
+    {
+      "layerVersion": 1,
+      "id": "7b9ee358dd5b4c3c955f8e64a82635ea",
+      "layerName": "Owner 5",
+      "enabled": true,
+      "clippingMask": false,
+      "fx": [],
+      "transform": {
+        "pivot": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "position": {
+          "x": 5.1234567890123,
+          "y": -0.9876543210987
+        },
+        "scale": {
+          "x": 1.0,
+          "y": 1.0
+        },
+        "rotation": 0.0,
+        "storage": "TRS",
+        "matrix": {
+          "m00": 0.0,
+          "m01": 0.0,
+          "m02": 0.0,
+          "m10": 0.0,
+          "m11": 0.0,
+          "m12": 0.0,
+          "m20": 0.0,
+          "m21": 0.0,
+          "m22": 0.0
+        },
+        "tiling": "Source"
+      },
+      "booleanOperation": "Union",
+      "sourceCanvasSize": [
+        0,
+        0
+      ],
+      "sourcePixelScale": 0.0,
+      "sourceCanvasScale": [
+        1.0,
+        1.0
+      ],
+      "filterMode": "Source",
+      "behaviour": {
+        "type": "whimtex.noise",
+        "data": {
+          "noiseType": "OpenSimplex2",
+          "field": "Value",
+          "vectorOutput": "PackedVector",
+          "normalize": false,
+          "strength": 1.0,
+          "grainColor": "Monochrome",
+          "grainSize": 1.0,
+          "dimensions": "TwoD",
+          "direction": 0.0,
+          "seed": 1342,
+          "scale": 4.625,
+          "scaleY": 7.5,
+          "scaleZ": 1.0,
+          "linkScale": true,
+          "offset": [
+            0.125,
+            -0.25,
+            0.75
+          ],
+          "periodic": "None",
+          "periodic1D": false,
+          "fractal": "FBm",
+          "octaves": 3,
+          "lacunarity": 2.0,
+          "gain": 0.5,
+          "weightedStrength": 0.0,
+          "pingPongStrength": 2.0,
+          "cellularDistance": "EuclideanSquared",
+          "cellularReturn": "Distance",
+          "cellularJitter": 1.0,
+          "warp": "None",
+          "warpSeed": 1337,
+          "warpStrength": 1.0,
+          "warpScale": 1.0,
+          "warpScaleY": 1.0,
+          "warpScaleZ": 1.0,
+          "linkWarpScale": true,
+          "encoding": "Linear",
+          "inverted": false,
+          "gradient": {
+            "customKeys": null,
+            "customCurveFormat": 0,
+            "customColorMode": "Perceptual",
+            "customApproximationError": 0.0,
+            "colors": [
+              {
+                "color": [
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "time": 0.0,
+                "midpoint": 0.5
+              },
+              {
+                "color": [
+                  1.0,
+                  1.0,
+                  1.0,
+                  1.0
+                ],
+                "time": 1.0,
+                "midpoint": 0.5
+              }
+            ],
+            "alphas": [
+              {
+                "alpha": 1.0,
+                "time": 0.0,
+                "midpoint": 0.5
+              },
+              {
+                "alpha": 1.0,
+                "time": 1.0,
+                "midpoint": 0.5
+              }
+            ],
+            "colorMode": "Perceptual",
+            "interpolation": "Balanced",
+            "huePath": "Shortest",
+            "chromaCorrection": 0.0,
+            "wrapMode": "Clamp",
+            "colorSpace": "Gamma",
+            "smoothness": 1.0
+          },
+          "recoveryId": "5ea8ce6869db4d31a64d0e2f3e80c61b"
+        },
+        "behaviourVersion": 1
+      },
+      "behaviourId": "5ea8ce6869db4d31a64d0e2f3e80c61b",
+      "children": null,
+      "group": false,
+      "groupFxInLayerSpace": false,
+      "rendering": {
+        "opacity": 0.328125,
+        "blendMode": "Normal",
+        "colorRange": "Standard",
+        "blendRange": "Standard",
+        "channelMapping": {
+          "packed": 0
+        },
+        "compositing": "PassThrough"
+      }
+    },
+    {
+      "layerVersion": 1,
+      "id": "daa8824f18aa43c8bff5ef17a12caa92",
+      "layerName": "Owner 6",
+      "enabled": true,
+      "clippingMask": false,
+      "fx": [],
+      "transform": {
+        "pivot": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "position": {
+          "x": 6.1234567890123,
+          "y": -0.9876543210987
+        },
+        "scale": {
+          "x": 1.0,
+          "y": 1.0
+        },
+        "rotation": 0.0,
+        "storage": "TRS",
+        "matrix": {
+          "m00": 0.0,
+          "m01": 0.0,
+          "m02": 0.0,
+          "m10": 0.0,
+          "m11": 0.0,
+          "m12": 0.0,
+          "m20": 0.0,
+          "m21": 0.0,
+          "m22": 0.0
+        },
+        "tiling": "Source"
+      },
+      "booleanOperation": "Union",
+      "sourceCanvasSize": [
+        0,
+        0
+      ],
+      "sourcePixelScale": 0.0,
+      "sourceCanvasScale": [
+        1.0,
+        1.0
+      ],
+      "filterMode": "Source",
+      "behaviour": {
+        "type": "whimtex.color",
+        "data": {
+          "mode": "Color",
+          "pattern": {
+            "cellColor": "Uniform",
+            "colorBlend": "Multiply",
+            "seed": 0,
+            "variation": 1.0,
+            "palette": {
+              "customKeys": null,
+              "customCurveFormat": 0,
+              "customColorMode": "Perceptual",
+              "customApproximationError": 0.0,
+              "colors": [
+                {
+                  "color": [
+                    1.0,
+                    1.0,
+                    1.0,
+                    1.0
+                  ],
+                  "time": 0.0,
+                  "midpoint": 0.5
+                },
+                {
+                  "color": [
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0
+                  ],
+                  "time": 1.0,
+                  "midpoint": 0.5
+                }
+              ],
+              "alphas": [
+                {
+                  "alpha": 1.0,
+                  "time": 0.0,
+                  "midpoint": 0.5
+                },
+                {
+                  "alpha": 1.0,
+                  "time": 1.0,
+                  "midpoint": 0.5
+                }
+              ],
+              "colorMode": "Linear",
+              "interpolation": "Balanced",
+              "huePath": "Shortest",
+              "chromaCorrection": 0.0,
+              "wrapMode": "Clamp",
+              "colorSpace": "Gamma",
+              "smoothness": 1.0
+            },
+            "shape": "Hexagons",
+            "circleLayout": "Dense",
+            "size": 64.0,
+            "sizeY": 64.0,
+            "linkSize": true,
+            "rotation": 0.0,
+            "offset": [
+              0.0,
+              0.0
+            ],
+            "seamless": false,
+            "gap": 0.0,
+            "roundness": 0.0,
+            "bulge": 0.0,
+            "distanceRange": 1.0,
+            "position": "Signed",
+            "inverted": false,
+            "profile": {
+              "preWrap": "ClampForever",
+              "postWrap": "ClampForever",
+              "keys": [
+                [
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  "None"
+                ],
+                [
+                  1.0,
+                  1.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  "None"
+                ]
+              ]
+            },
+            "gradient": {
+              "customKeys": null,
+              "customCurveFormat": 0,
+              "customColorMode": "Perceptual",
+              "customApproximationError": 0.0,
+              "colors": [
+                {
+                  "color": [
+                    1.0,
+                    1.0,
+                    1.0,
+                    1.0
+                  ],
+                  "time": 0.0,
+                  "midpoint": 0.5
+                },
+                {
+                  "color": [
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0
+                  ],
+                  "time": 1.0,
+                  "midpoint": 0.5
+                }
+              ],
+              "alphas": [
+                {
+                  "alpha": 1.0,
+                  "time": 0.0,
+                  "midpoint": 0.5
+                },
+                {
+                  "alpha": 1.0,
+                  "time": 1.0,
+                  "midpoint": 0.5
+                }
+              ],
+              "colorMode": "Linear",
+              "interpolation": "Balanced",
+              "huePath": "Shortest",
+              "chromaCorrection": 0.0,
+              "wrapMode": "Clamp",
+              "colorSpace": "Gamma",
+              "smoothness": 1.0
+            }
+          },
+          "storedColor": [
+            0.75,
+            0.25,
+            0.5,
+            0.75
+          ],
+          "recoveryId": "ef8d05780dec4b0e81070aafca0d28ef"
+        },
+        "behaviourVersion": 1
+      },
+      "behaviourId": "ef8d05780dec4b0e81070aafca0d28ef",
+      "children": null,
+      "group": false,
+      "groupFxInLayerSpace": false,
+      "rendering": {
+        "opacity": 0.34375,
+        "blendMode": "Normal",
+        "colorRange": "Standard",
+        "blendRange": "Standard",
+        "channelMapping": {
+          "packed": 0
+        },
+        "compositing": "PassThrough"
+      }
+    },
+    {
+      "layerVersion": 1,
+      "id": "263e4acddbd744559e96bfd562c7c052",
+      "layerName": "Owner 7",
+      "enabled": true,
+      "clippingMask": false,
+      "fx": [],
+      "transform": {
+        "pivot": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "position": {
+          "x": 7.1234567890123,
+          "y": -0.9876543210987
+        },
+        "scale": {
+          "x": 1.0,
+          "y": 1.0
+        },
+        "rotation": 0.0,
+        "storage": "TRS",
+        "matrix": {
+          "m00": 0.0,
+          "m01": 0.0,
+          "m02": 0.0,
+          "m10": 0.0,
+          "m11": 0.0,
+          "m12": 0.0,
+          "m20": 0.0,
+          "m21": 0.0,
+          "m22": 0.0
+        },
+        "tiling": "Source"
+      },
+      "booleanOperation": "Union",
+      "sourceCanvasSize": [
+        0,
+        0
+      ],
+      "sourcePixelScale": 0.0,
+      "sourceCanvasScale": [
+        1.0,
+        1.0
+      ],
+      "filterMode": "Source",
+      "behaviour": {
+        "type": "whimtex.noise",
+        "data": {
+          "noiseType": "OpenSimplex2",
+          "field": "Value",
+          "vectorOutput": "PackedVector",
+          "normalize": false,
+          "strength": 1.0,
+          "grainColor": "Monochrome",
+          "grainSize": 1.0,
+          "dimensions": "TwoD",
+          "direction": 0.0,
+          "seed": 1344,
+          "scale": 4.875,
+          "scaleY": 7.5,
+          "scaleZ": 1.0,
+          "linkScale": true,
+          "offset": [
+            0.125,
+            -0.25,
+            0.75
+          ],
+          "periodic": "None",
+          "periodic1D": false,
+          "fractal": "FBm",
+          "octaves": 3,
+          "lacunarity": 2.0,
+          "gain": 0.5,
+          "weightedStrength": 0.0,
+          "pingPongStrength": 2.0,
+          "cellularDistance": "EuclideanSquared",
+          "cellularReturn": "Distance",
+          "cellularJitter": 1.0,
+          "warp": "None",
+          "warpSeed": 1337,
+          "warpStrength": 1.0,
+          "warpScale": 1.0,
+          "warpScaleY": 1.0,
+          "warpScaleZ": 1.0,
+          "linkWarpScale": true,
+          "encoding": "Linear",
+          "inverted": false,
+          "gradient": {
+            "customKeys": null,
+            "customCurveFormat": 0,
+            "customColorMode": "Perceptual",
+            "customApproximationError": 0.0,
+            "colors": [
+              {
+                "color": [
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "time": 0.0,
+                "midpoint": 0.5
+              },
+              {
+                "color": [
+                  1.0,
+                  1.0,
+                  1.0,
+                  1.0
+                ],
+                "time": 1.0,
+                "midpoint": 0.5
+              }
+            ],
+            "alphas": [
+              {
+                "alpha": 1.0,
+                "time": 0.0,
+                "midpoint": 0.5
+              },
+              {
+                "alpha": 1.0,
+                "time": 1.0,
+                "midpoint": 0.5
+              }
+            ],
+            "colorMode": "Perceptual",
+            "interpolation": "Balanced",
+            "huePath": "Shortest",
+            "chromaCorrection": 0.0,
+            "wrapMode": "Clamp",
+            "colorSpace": "Gamma",
+            "smoothness": 1.0
+          },
+          "recoveryId": "85aee0e8626e4e21ace8fbf5a8fd6338"
+        },
+        "behaviourVersion": 1
+      },
+      "behaviourId": "85aee0e8626e4e21ace8fbf5a8fd6338",
+      "children": null,
+      "group": false,
+      "groupFxInLayerSpace": false,
+      "rendering": {
+        "opacity": 0.359375,
+        "blendMode": "Normal",
+        "colorRange": "Standard",
+        "blendRange": "Standard",
+        "channelMapping": {
+          "packed": 0
+        },
+        "compositing": "PassThrough"
+      }
+    },
+    {
+      "layerVersion": 1,
+      "id": "5afaab0345be422295f65ac073d17c7c",
+      "layerName": "Owner 8",
+      "enabled": true,
+      "clippingMask": false,
+      "fx": [],
+      "transform": {
+        "pivot": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "position": {
+          "x": 8.1234567890123,
+          "y": -0.9876543210987
+        },
+        "scale": {
+          "x": 1.0,
+          "y": 1.0
+        },
+        "rotation": 0.0,
+        "storage": "TRS",
+        "matrix": {
+          "m00": 0.0,
+          "m01": 0.0,
+          "m02": 0.0,
+          "m10": 0.0,
+          "m11": 0.0,
+          "m12": 0.0,
+          "m20": 0.0,
+          "m21": 0.0,
+          "m22": 0.0
+        },
+        "tiling": "Source"
+      },
+      "booleanOperation": "Union",
+      "sourceCanvasSize": [
+        0,
+        0
+      ],
+      "sourcePixelScale": 0.0,
+      "sourceCanvasScale": [
+        1.0,
+        1.0
+      ],
+      "filterMode": "Source",
+      "behaviour": {
+        "type": "whimtex.color",
+        "data": {
+          "mode": "Color",
+          "pattern": {
+            "cellColor": "Uniform",
+            "colorBlend": "Multiply",
+            "seed": 0,
+            "variation": 1.0,
+            "palette": {
+              "customKeys": null,
+              "customCurveFormat": 0,
+              "customColorMode": "Perceptual",
+              "customApproximationError": 0.0,
+              "colors": [
+                {
+                  "color": [
+                    1.0,
+                    1.0,
+                    1.0,
+                    1.0
+                  ],
+                  "time": 0.0,
+                  "midpoint": 0.5
+                },
+                {
+                  "color": [
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0
+                  ],
+                  "time": 1.0,
+                  "midpoint": 0.5
+                }
+              ],
+              "alphas": [
+                {
+                  "alpha": 1.0,
+                  "time": 0.0,
+                  "midpoint": 0.5
+                },
+                {
+                  "alpha": 1.0,
+                  "time": 1.0,
+                  "midpoint": 0.5
+                }
+              ],
+              "colorMode": "Linear",
+              "interpolation": "Balanced",
+              "huePath": "Shortest",
+              "chromaCorrection": 0.0,
+              "wrapMode": "Clamp",
+              "colorSpace": "Gamma",
+              "smoothness": 1.0
+            },
+            "shape": "Hexagons",
+            "circleLayout": "Dense",
+            "size": 64.0,
+            "sizeY": 64.0,
+            "linkSize": true,
+            "rotation": 0.0,
+            "offset": [
+              0.0,
+              0.0
+            ],
+            "seamless": false,
+            "gap": 0.0,
+            "roundness": 0.0,
+            "bulge": 0.0,
+            "distanceRange": 1.0,
+            "position": "Signed",
+            "inverted": false,
+            "profile": {
+              "preWrap": "ClampForever",
+              "postWrap": "ClampForever",
+              "keys": [
+                [
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  "None"
+                ],
+                [
+                  1.0,
+                  1.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  "None"
+                ]
+              ]
+            },
+            "gradient": {
+              "customKeys": null,
+              "customCurveFormat": 0,
+              "customColorMode": "Perceptual",
+              "customApproximationError": 0.0,
+              "colors": [
+                {
+                  "color": [
+                    1.0,
+                    1.0,
+                    1.0,
+                    1.0
+                  ],
+                  "time": 0.0,
+                  "midpoint": 0.5
+                },
+                {
+                  "color": [
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0
+                  ],
+                  "time": 1.0,
+                  "midpoint": 0.5
+                }
+              ],
+              "alphas": [
+                {
+                  "alpha": 1.0,
+                  "time": 0.0,
+                  "midpoint": 0.5
+                },
+                {
+                  "alpha": 1.0,
+                  "time": 1.0,
+                  "midpoint": 0.5
+                }
+              ],
+              "colorMode": "Linear",
+              "interpolation": "Balanced",
+              "huePath": "Shortest",
+              "chromaCorrection": 0.0,
+              "wrapMode": "Clamp",
+              "colorSpace": "Gamma",
+              "smoothness": 1.0
+            }
+          },
+          "storedColor": [
+            1.0,
+            0.25,
+            0.5,
+            0.75
+          ],
+          "recoveryId": "7186de62488e406e88f7c95af3d670e5"
+        },
+        "behaviourVersion": 1
+      },
+      "behaviourId": "7186de62488e406e88f7c95af3d670e5",
+      "children": null,
+      "group": false,
+      "groupFxInLayerSpace": false,
+      "rendering": {
+        "opacity": 0.375,
+        "blendMode": "Normal",
+        "colorRange": "Standard",
+        "blendRange": "Standard",
+        "channelMapping": {
+          "packed": 0
+        },
+        "compositing": "PassThrough"
+      }
+    },
+    {
+      "layerVersion": 1,
+      "id": "d871241eae5049b1bdbf8e86194f4a3c",
+      "layerName": "Owner 9",
+      "enabled": true,
+      "clippingMask": false,
+      "fx": [],
+      "transform": {
+        "pivot": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "position": {
+          "x": 9.1234567890123,
+          "y": -0.9876543210987
+        },
+        "scale": {
+          "x": 1.0,
+          "y": 1.0
+        },
+        "rotation": 0.0,
+        "storage": "TRS",
+        "matrix": {
+          "m00": 0.0,
+          "m01": 0.0,
+          "m02": 0.0,
+          "m10": 0.0,
+          "m11": 0.0,
+          "m12": 0.0,
+          "m20": 0.0,
+          "m21": 0.0,
+          "m22": 0.0
+        },
+        "tiling": "Source"
+      },
+      "booleanOperation": "Union",
+      "sourceCanvasSize": [
+        0,
+        0
+      ],
+      "sourcePixelScale": 0.0,
+      "sourceCanvasScale": [
+        1.0,
+        1.0
+      ],
+      "filterMode": "Source",
+      "behaviour": {
+        "type": "whimtex.noise",
+        "data": {
+          "noiseType": "OpenSimplex2",
+          "field": "Value",
+          "vectorOutput": "PackedVector",
+          "normalize": false,
+          "strength": 1.0,
+          "grainColor": "Monochrome",
+          "grainSize": 1.0,
+          "dimensions": "TwoD",
+          "direction": 0.0,
+          "seed": 1346,
+          "scale": 5.125,
+          "scaleY": 7.5,
+          "scaleZ": 1.0,
+          "linkScale": true,
+          "offset": [
+            0.125,
+            -0.25,
+            0.75
+          ],
+          "periodic": "None",
+          "periodic1D": false,
+          "fractal": "FBm",
+          "octaves": 3,
+          "lacunarity": 2.0,
+          "gain": 0.5,
+          "weightedStrength": 0.0,
+          "pingPongStrength": 2.0,
+          "cellularDistance": "EuclideanSquared",
+          "cellularReturn": "Distance",
+          "cellularJitter": 1.0,
+          "warp": "None",
+          "warpSeed": 1337,
+          "warpStrength": 1.0,
+          "warpScale": 1.0,
+          "warpScaleY": 1.0,
+          "warpScaleZ": 1.0,
+          "linkWarpScale": true,
+          "encoding": "Linear",
+          "inverted": true,
+          "gradient": {
+            "customKeys": null,
+            "customCurveFormat": 0,
+            "customColorMode": "Perceptual",
+            "customApproximationError": 0.0,
+            "colors": [
+              {
+                "color": [
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "time": 0.0,
+                "midpoint": 0.5
+              },
+              {
+                "color": [
+                  1.0,
+                  1.0,
+                  1.0,
+                  1.0
+                ],
+                "time": 1.0,
+                "midpoint": 0.5
+              }
+            ],
+            "alphas": [
+              {
+                "alpha": 1.0,
+                "time": 0.0,
+                "midpoint": 0.5
+              },
+              {
+                "alpha": 1.0,
+                "time": 1.0,
+                "midpoint": 0.5
+              }
+            ],
+            "colorMode": "Perceptual",
+            "interpolation": "Balanced",
+            "huePath": "Shortest",
+            "chromaCorrection": 0.0,
+            "wrapMode": "Clamp",
+            "colorSpace": "Gamma",
+            "smoothness": 1.0
+          },
+          "recoveryId": "e44386489e414507baf836cb8f6aeeaf"
+        },
+        "behaviourVersion": 1
+      },
+      "behaviourId": "e44386489e414507baf836cb8f6aeeaf",
+      "children": null,
+      "group": false,
+      "groupFxInLayerSpace": false,
+      "rendering": {
+        "opacity": 0.390625,
+        "blendMode": "Normal",
+        "colorRange": "Standard",
+        "blendRange": "Standard",
+        "channelMapping": {
+          "packed": 0
+        },
+        "compositing": "PassThrough"
+      }
+    },
+    {
+      "layerVersion": 1,
+      "id": "451bd4bd9df84f0cb8226c55fe54b76a",
+      "layerName": "Owner 10",
+      "enabled": true,
+      "clippingMask": false,
+      "fx": [],
+      "transform": {
+        "pivot": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "position": {
+          "x": 10.1234567890123,
+          "y": -0.9876543210987
+        },
+        "scale": {
+          "x": 1.0,
+          "y": 1.0
+        },
+        "rotation": 0.0,
+        "storage": "TRS",
+        "matrix": {
+          "m00": 0.0,
+          "m01": 0.0,
+          "m02": 0.0,
+          "m10": 0.0,
+          "m11": 0.0,
+          "m12": 0.0,
+          "m20": 0.0,
+          "m21": 0.0,
+          "m22": 0.0
+        },
+        "tiling": "Source"
+      },
+      "booleanOperation": "Union",
+      "sourceCanvasSize": [
+        0,
+        0
+      ],
+      "sourcePixelScale": 0.0,
+      "sourceCanvasScale": [
+        1.0,
+        1.0
+      ],
+      "filterMode": "Source",
+      "behaviour": {
+        "type": "whimtex.color",
+        "data": {
+          "mode": "Color",
+          "pattern": {
+            "cellColor": "Uniform",
+            "colorBlend": "Multiply",
+            "seed": 0,
+            "variation": 1.0,
+            "palette": {
+              "customKeys": null,
+              "customCurveFormat": 0,
+              "customColorMode": "Perceptual",
+              "customApproximationError": 0.0,
+              "colors": [
+                {
+                  "color": [
+                    1.0,
+                    1.0,
+                    1.0,
+                    1.0
+                  ],
+                  "time": 0.0,
+                  "midpoint": 0.5
+                },
+                {
+                  "color": [
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0
+                  ],
+                  "time": 1.0,
+                  "midpoint": 0.5
+                }
+              ],
+              "alphas": [
+                {
+                  "alpha": 1.0,
+                  "time": 0.0,
+                  "midpoint": 0.5
+                },
+                {
+                  "alpha": 1.0,
+                  "time": 1.0,
+                  "midpoint": 0.5
+                }
+              ],
+              "colorMode": "Linear",
+              "interpolation": "Balanced",
+              "huePath": "Shortest",
+              "chromaCorrection": 0.0,
+              "wrapMode": "Clamp",
+              "colorSpace": "Gamma",
+              "smoothness": 1.0
+            },
+            "shape": "Hexagons",
+            "circleLayout": "Dense",
+            "size": 64.0,
+            "sizeY": 64.0,
+            "linkSize": true,
+            "rotation": 0.0,
+            "offset": [
+              0.0,
+              0.0
+            ],
+            "seamless": false,
+            "gap": 0.0,
+            "roundness": 0.0,
+            "bulge": 0.0,
+            "distanceRange": 1.0,
+            "position": "Signed",
+            "inverted": false,
+            "profile": {
+              "preWrap": "ClampForever",
+              "postWrap": "ClampForever",
+              "keys": [
+                [
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  "None"
+                ],
+                [
+                  1.0,
+                  1.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  "None"
+                ]
+              ]
+            },
+            "gradient": {
+              "customKeys": null,
+              "customCurveFormat": 0,
+              "customColorMode": "Perceptual",
+              "customApproximationError": 0.0,
+              "colors": [
+                {
+                  "color": [
+                    1.0,
+                    1.0,
+                    1.0,
+                    1.0
+                  ],
+                  "time": 0.0,
+                  "midpoint": 0.5
+                },
+                {
+                  "color": [
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0
+                  ],
+                  "time": 1.0,
+                  "midpoint": 0.5
+                }
+              ],
+              "alphas": [
+                {
+                  "alpha": 1.0,
+                  "time": 0.0,
+                  "midpoint": 0.5
+                },
+                {
+                  "alpha": 1.0,
+                  "time": 1.0,
+                  "midpoint": 0.5
+                }
+              ],
+              "colorMode": "Linear",
+              "interpolation": "Balanced",
+              "huePath": "Shortest",
+              "chromaCorrection": 0.0,
+              "wrapMode": "Clamp",
+              "colorSpace": "Gamma",
+              "smoothness": 1.0
+            }
+          },
+          "storedColor": [
+            1.25,
+            0.25,
+            0.5,
+            0.75
+          ],
+          "recoveryId": "c625b21a332e43919f5c224d5d7cde67"
+        },
+        "behaviourVersion": 1
+      },
+      "behaviourId": "c625b21a332e43919f5c224d5d7cde67",
+      "children": null,
+      "group": false,
+      "groupFxInLayerSpace": false,
+      "rendering": {
+        "opacity": 0.40625,
+        "blendMode": "Normal",
+        "colorRange": "Standard",
+        "blendRange": "Standard",
+        "channelMapping": {
+          "packed": 0
+        },
+        "compositing": "PassThrough"
+      }
+    },
+    {
+      "layerVersion": 1,
+      "id": "7542429569a849f4a226c3b949a24383",
+      "layerName": "Owner 11",
+      "enabled": true,
+      "clippingMask": false,
+      "fx": [],
+      "transform": {
+        "pivot": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "position": {
+          "x": 11.1234567890123,
+          "y": -0.9876543210987
+        },
+        "scale": {
+          "x": 1.0,
+          "y": 1.0
+        },
+        "rotation": 0.0,
+        "storage": "TRS",
+        "matrix": {
+          "m00": 0.0,
+          "m01": 0.0,
+          "m02": 0.0,
+          "m10": 0.0,
+          "m11": 0.0,
+          "m12": 0.0,
+          "m20": 0.0,
+          "m21": 0.0,
+          "m22": 0.0
+        },
+        "tiling": "Source"
+      },
+      "booleanOperation": "Union",
+      "sourceCanvasSize": [
+        0,
+        0
+      ],
+      "sourcePixelScale": 0.0,
+      "sourceCanvasScale": [
+        1.0,
+        1.0
+      ],
+      "filterMode": "Source",
+      "behaviour": {
+        "type": "whimtex.noise",
+        "data": {
+          "noiseType": "OpenSimplex2",
+          "field": "Value",
+          "vectorOutput": "PackedVector",
+          "normalize": false,
+          "strength": 1.0,
+          "grainColor": "Monochrome",
+          "grainSize": 1.0,
+          "dimensions": "TwoD",
+          "direction": 0.0,
+          "seed": 1348,
+          "scale": 5.375,
+          "scaleY": 7.5,
+          "scaleZ": 1.0,
+          "linkScale": true,
+          "offset": [
+            0.125,
+            -0.25,
+            0.75
+          ],
+          "periodic": "None",
+          "periodic1D": false,
+          "fractal": "FBm",
+          "octaves": 3,
+          "lacunarity": 2.0,
+          "gain": 0.5,
+          "weightedStrength": 0.0,
+          "pingPongStrength": 2.0,
+          "cellularDistance": "EuclideanSquared",
+          "cellularReturn": "Distance",
+          "cellularJitter": 1.0,
+          "warp": "None",
+          "warpSeed": 1337,
+          "warpStrength": 1.0,
+          "warpScale": 1.0,
+          "warpScaleY": 1.0,
+          "warpScaleZ": 1.0,
+          "linkWarpScale": true,
+          "encoding": "Linear",
+          "inverted": false,
+          "gradient": {
+            "customKeys": null,
+            "customCurveFormat": 0,
+            "customColorMode": "Perceptual",
+            "customApproximationError": 0.0,
+            "colors": [
+              {
+                "color": [
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "time": 0.0,
+                "midpoint": 0.5
+              },
+              {
+                "color": [
+                  1.0,
+                  1.0,
+                  1.0,
+                  1.0
+                ],
+                "time": 1.0,
+                "midpoint": 0.5
+              }
+            ],
+            "alphas": [
+              {
+                "alpha": 1.0,
+                "time": 0.0,
+                "midpoint": 0.5
+              },
+              {
+                "alpha": 1.0,
+                "time": 1.0,
+                "midpoint": 0.5
+              }
+            ],
+            "colorMode": "Perceptual",
+            "interpolation": "Balanced",
+            "huePath": "Shortest",
+            "chromaCorrection": 0.0,
+            "wrapMode": "Clamp",
+            "colorSpace": "Gamma",
+            "smoothness": 1.0
+          },
+          "recoveryId": "d53fdc7631a94d80bd4e69c83971bdea"
+        },
+        "behaviourVersion": 1
+      },
+      "behaviourId": "d53fdc7631a94d80bd4e69c83971bdea",
+      "children": null,
+      "group": false,
+      "groupFxInLayerSpace": false,
+      "rendering": {
+        "opacity": 0.421875,
+        "blendMode": "Normal",
+        "colorRange": "Standard",
+        "blendRange": "Standard",
+        "channelMapping": {
+          "packed": 0
+        },
+        "compositing": "PassThrough"
+      }
+    },
+    {
+      "layerVersion": 1,
+      "id": "05258efc9daa4391aef245ffad558f60",
+      "layerName": "Owner 12",
+      "enabled": true,
+      "clippingMask": false,
+      "fx": [],
+      "transform": {
+        "pivot": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "position": {
+          "x": 12.1234567890123,
+          "y": -0.9876543210987
+        },
+        "scale": {
+          "x": 1.0,
+          "y": 1.0
+        },
+        "rotation": 0.0,
+        "storage": "TRS",
+        "matrix": {
+          "m00": 0.0,
+          "m01": 0.0,
+          "m02": 0.0,
+          "m10": 0.0,
+          "m11": 0.0,
+          "m12": 0.0,
+          "m20": 0.0,
+          "m21": 0.0,
+          "m22": 0.0
+        },
+        "tiling": "Source"
+      },
+      "booleanOperation": "Union",
+      "sourceCanvasSize": [
+        0,
+        0
+      ],
+      "sourcePixelScale": 0.0,
+      "sourceCanvasScale": [
+        1.0,
+        1.0
+      ],
+      "filterMode": "Source",
+      "behaviour": {
+        "type": "whimtex.color",
+        "data": {
+          "mode": "Color",
+          "pattern": {
+            "cellColor": "Uniform",
+            "colorBlend": "Multiply",
+            "seed": 0,
+            "variation": 1.0,
+            "palette": {
+              "customKeys": null,
+              "customCurveFormat": 0,
+              "customColorMode": "Perceptual",
+              "customApproximationError": 0.0,
+              "colors": [
+                {
+                  "color": [
+                    1.0,
+                    1.0,
+                    1.0,
+                    1.0
+                  ],
+                  "time": 0.0,
+                  "midpoint": 0.5
+                },
+                {
+                  "color": [
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0
+                  ],
+                  "time": 1.0,
+                  "midpoint": 0.5
+                }
+              ],
+              "alphas": [
+                {
+                  "alpha": 1.0,
+                  "time": 0.0,
+                  "midpoint": 0.5
+                },
+                {
+                  "alpha": 1.0,
+                  "time": 1.0,
+                  "midpoint": 0.5
+                }
+              ],
+              "colorMode": "Linear",
+              "interpolation": "Balanced",
+              "huePath": "Shortest",
+              "chromaCorrection": 0.0,
+              "wrapMode": "Clamp",
+              "colorSpace": "Gamma",
+              "smoothness": 1.0
+            },
+            "shape": "Hexagons",
+            "circleLayout": "Dense",
+            "size": 64.0,
+            "sizeY": 64.0,
+            "linkSize": true,
+            "rotation": 0.0,
+            "offset": [
+              0.0,
+              0.0
+            ],
+            "seamless": false,
+            "gap": 0.0,
+            "roundness": 0.0,
+            "bulge": 0.0,
+            "distanceRange": 1.0,
+            "position": "Signed",
+            "inverted": false,
+            "profile": {
+              "preWrap": "ClampForever",
+              "postWrap": "ClampForever",
+              "keys": [
+                [
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  "None"
+                ],
+                [
+                  1.0,
+                  1.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  "None"
+                ]
+              ]
+            },
+            "gradient": {
+              "customKeys": null,
+              "customCurveFormat": 0,
+              "customColorMode": "Perceptual",
+              "customApproximationError": 0.0,
+              "colors": [
+                {
+                  "color": [
+                    1.0,
+                    1.0,
+                    1.0,
+                    1.0
+                  ],
+                  "time": 0.0,
+                  "midpoint": 0.5
+                },
+                {
+                  "color": [
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0
+                  ],
+                  "time": 1.0,
+                  "midpoint": 0.5
+                }
+              ],
+              "alphas": [
+                {
+                  "alpha": 1.0,
+                  "time": 0.0,
+                  "midpoint": 0.5
+                },
+                {
+                  "alpha": 1.0,
+                  "time": 1.0,
+                  "midpoint": 0.5
+                }
+              ],
+              "colorMode": "Linear",
+              "interpolation": "Balanced",
+              "huePath": "Shortest",
+              "chromaCorrection": 0.0,
+              "wrapMode": "Clamp",
+              "colorSpace": "Gamma",
+              "smoothness": 1.0
+            }
+          },
+          "storedColor": [
+            1.5,
+            0.25,
+            0.5,
+            0.75
+          ],
+          "recoveryId": "f591481136264194b630587e16a4f0a9"
+        },
+        "behaviourVersion": 1
+      },
+      "behaviourId": "f591481136264194b630587e16a4f0a9",
+      "children": null,
+      "group": false,
+      "groupFxInLayerSpace": false,
+      "rendering": {
+        "opacity": 0.4375,
+        "blendMode": "Normal",
+        "colorRange": "Standard",
+        "blendRange": "Standard",
+        "channelMapping": {
+          "packed": 0
+        },
+        "compositing": "PassThrough"
+      }
+    },
+    {
+      "layerVersion": 1,
+      "id": "2b9d043f97e04bf89296272857df1075",
+      "layerName": "Owner 13",
+      "enabled": true,
+      "clippingMask": false,
+      "fx": [],
+      "transform": {
+        "pivot": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "position": {
+          "x": 13.1234567890123,
+          "y": -0.9876543210987
+        },
+        "scale": {
+          "x": 1.0,
+          "y": 1.0
+        },
+        "rotation": 0.0,
+        "storage": "TRS",
+        "matrix": {
+          "m00": 0.0,
+          "m01": 0.0,
+          "m02": 0.0,
+          "m10": 0.0,
+          "m11": 0.0,
+          "m12": 0.0,
+          "m20": 0.0,
+          "m21": 0.0,
+          "m22": 0.0
+        },
+        "tiling": "Source"
+      },
+      "booleanOperation": "Union",
+      "sourceCanvasSize": [
+        0,
+        0
+      ],
+      "sourcePixelScale": 0.0,
+      "sourceCanvasScale": [
+        1.0,
+        1.0
+      ],
+      "filterMode": "Source",
+      "behaviour": {
+        "type": "whimtex.noise",
+        "data": {
+          "noiseType": "OpenSimplex2",
+          "field": "Value",
+          "vectorOutput": "PackedVector",
+          "normalize": false,
+          "strength": 1.0,
+          "grainColor": "Monochrome",
+          "grainSize": 1.0,
+          "dimensions": "TwoD",
+          "direction": 0.0,
+          "seed": 1350,
+          "scale": 5.625,
+          "scaleY": 7.5,
+          "scaleZ": 1.0,
+          "linkScale": true,
+          "offset": [
+            0.125,
+            -0.25,
+            0.75
+          ],
+          "periodic": "None",
+          "periodic1D": false,
+          "fractal": "FBm",
+          "octaves": 3,
+          "lacunarity": 2.0,
+          "gain": 0.5,
+          "weightedStrength": 0.0,
+          "pingPongStrength": 2.0,
+          "cellularDistance": "EuclideanSquared",
+          "cellularReturn": "Distance",
+          "cellularJitter": 1.0,
+          "warp": "None",
+          "warpSeed": 1337,
+          "warpStrength": 1.0,
+          "warpScale": 1.0,
+          "warpScaleY": 1.0,
+          "warpScaleZ": 1.0,
+          "linkWarpScale": true,
+          "encoding": "Linear",
+          "inverted": false,
+          "gradient": {
+            "customKeys": null,
+            "customCurveFormat": 0,
+            "customColorMode": "Perceptual",
+            "customApproximationError": 0.0,
+            "colors": [
+              {
+                "color": [
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "time": 0.0,
+                "midpoint": 0.5
+              },
+              {
+                "color": [
+                  1.0,
+                  1.0,
+                  1.0,
+                  1.0
+                ],
+                "time": 1.0,
+                "midpoint": 0.5
+              }
+            ],
+            "alphas": [
+              {
+                "alpha": 1.0,
+                "time": 0.0,
+                "midpoint": 0.5
+              },
+              {
+                "alpha": 1.0,
+                "time": 1.0,
+                "midpoint": 0.5
+              }
+            ],
+            "colorMode": "Perceptual",
+            "interpolation": "Balanced",
+            "huePath": "Shortest",
+            "chromaCorrection": 0.0,
+            "wrapMode": "Clamp",
+            "colorSpace": "Gamma",
+            "smoothness": 1.0
+          },
+          "recoveryId": "c5197fb8c1054ca1b3f58d5c436367bb"
+        },
+        "behaviourVersion": 1
+      },
+      "behaviourId": "c5197fb8c1054ca1b3f58d5c436367bb",
+      "children": null,
+      "group": false,
+      "groupFxInLayerSpace": false,
+      "rendering": {
+        "opacity": 0.453125,
+        "blendMode": "Normal",
+        "colorRange": "Standard",
+        "blendRange": "Standard",
+        "channelMapping": {
+          "packed": 0
+        },
+        "compositing": "PassThrough"
+      }
+    },
+    {
+      "layerVersion": 1,
+      "id": "00b687ca7b8e4a8e94cd1655ff376caa",
+      "layerName": "Owner 14",
+      "enabled": true,
+      "clippingMask": false,
+      "fx": [],
+      "transform": {
+        "pivot": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "position": {
+          "x": 14.1234567890123,
+          "y": -0.9876543210987
+        },
+        "scale": {
+          "x": 1.0,
+          "y": 1.0
+        },
+        "rotation": 0.0,
+        "storage": "TRS",
+        "matrix": {
+          "m00": 0.0,
+          "m01": 0.0,
+          "m02": 0.0,
+          "m10": 0.0,
+          "m11": 0.0,
+          "m12": 0.0,
+          "m20": 0.0,
+          "m21": 0.0,
+          "m22": 0.0
+        },
+        "tiling": "Source"
+      },
+      "booleanOperation": "Union",
+      "sourceCanvasSize": [
+        0,
+        0
+      ],
+      "sourcePixelScale": 0.0,
+      "sourceCanvasScale": [
+        1.0,
+        1.0
+      ],
+      "filterMode": "Source",
+      "behaviour": {
+        "type": "whimtex.color",
+        "data": {
+          "mode": "Color",
+          "pattern": {
+            "cellColor": "Uniform",
+            "colorBlend": "Multiply",
+            "seed": 0,
+            "variation": 1.0,
+            "palette": {
+              "customKeys": null,
+              "customCurveFormat": 0,
+              "customColorMode": "Perceptual",
+              "customApproximationError": 0.0,
+              "colors": [
+                {
+                  "color": [
+                    1.0,
+                    1.0,
+                    1.0,
+                    1.0
+                  ],
+                  "time": 0.0,
+                  "midpoint": 0.5
+                },
+                {
+                  "color": [
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0
+                  ],
+                  "time": 1.0,
+                  "midpoint": 0.5
+                }
+              ],
+              "alphas": [
+                {
+                  "alpha": 1.0,
+                  "time": 0.0,
+                  "midpoint": 0.5
+                },
+                {
+                  "alpha": 1.0,
+                  "time": 1.0,
+                  "midpoint": 0.5
+                }
+              ],
+              "colorMode": "Linear",
+              "interpolation": "Balanced",
+              "huePath": "Shortest",
+              "chromaCorrection": 0.0,
+              "wrapMode": "Clamp",
+              "colorSpace": "Gamma",
+              "smoothness": 1.0
+            },
+            "shape": "Hexagons",
+            "circleLayout": "Dense",
+            "size": 64.0,
+            "sizeY": 64.0,
+            "linkSize": true,
+            "rotation": 0.0,
+            "offset": [
+              0.0,
+              0.0
+            ],
+            "seamless": false,
+            "gap": 0.0,
+            "roundness": 0.0,
+            "bulge": 0.0,
+            "distanceRange": 1.0,
+            "position": "Signed",
+            "inverted": false,
+            "profile": {
+              "preWrap": "ClampForever",
+              "postWrap": "ClampForever",
+              "keys": [
+                [
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  "None"
+                ],
+                [
+                  1.0,
+                  1.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  "None"
+                ]
+              ]
+            },
+            "gradient": {
+              "customKeys": null,
+              "customCurveFormat": 0,
+              "customColorMode": "Perceptual",
+              "customApproximationError": 0.0,
+              "colors": [
+                {
+                  "color": [
+                    1.0,
+                    1.0,
+                    1.0,
+                    1.0
+                  ],
+                  "time": 0.0,
+                  "midpoint": 0.5
+                },
+                {
+                  "color": [
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0
+                  ],
+                  "time": 1.0,
+                  "midpoint": 0.5
+                }
+              ],
+              "alphas": [
+                {
+                  "alpha": 1.0,
+                  "time": 0.0,
+                  "midpoint": 0.5
+                },
+                {
+                  "alpha": 1.0,
+                  "time": 1.0,
+                  "midpoint": 0.5
+                }
+              ],
+              "colorMode": "Linear",
+              "interpolation": "Balanced",
+              "huePath": "Shortest",
+              "chromaCorrection": 0.0,
+              "wrapMode": "Clamp",
+              "colorSpace": "Gamma",
+              "smoothness": 1.0
+            }
+          },
+          "storedColor": [
+            1.75,
+            0.25,
+            0.5,
+            0.75
+          ],
+          "recoveryId": "abeba5ce26e64c7b885c73ec18eab9cf"
+        },
+        "behaviourVersion": 1
+      },
+      "behaviourId": "abeba5ce26e64c7b885c73ec18eab9cf",
+      "children": null,
+      "group": false,
+      "groupFxInLayerSpace": false,
+      "rendering": {
+        "opacity": 0.46875,
+        "blendMode": "Normal",
+        "colorRange": "Standard",
+        "blendRange": "Standard",
+        "channelMapping": {
+          "packed": 0
+        },
+        "compositing": "PassThrough"
+      }
+    },
+    {
+      "layerVersion": 1,
+      "id": "3c1ca7af215f4f7d9bd861317eced474",
+      "layerName": "Owner 15",
+      "enabled": true,
+      "clippingMask": false,
+      "fx": [],
+      "transform": {
+        "pivot": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "position": {
+          "x": 15.1234567890123,
+          "y": -0.9876543210987
+        },
+        "scale": {
+          "x": 1.0,
+          "y": 1.0
+        },
+        "rotation": 0.0,
+        "storage": "TRS",
+        "matrix": {
+          "m00": 0.0,
+          "m01": 0.0,
+          "m02": 0.0,
+          "m10": 0.0,
+          "m11": 0.0,
+          "m12": 0.0,
+          "m20": 0.0,
+          "m21": 0.0,
+          "m22": 0.0
+        },
+        "tiling": "Source"
+      },
+      "booleanOperation": "Union",
+      "sourceCanvasSize": [
+        0,
+        0
+      ],
+      "sourcePixelScale": 0.0,
+      "sourceCanvasScale": [
+        1.0,
+        1.0
+      ],
+      "filterMode": "Source",
+      "behaviour": {
+        "type": "whimtex.noise",
+        "data": {
+          "noiseType": "OpenSimplex2",
+          "field": "Value",
+          "vectorOutput": "PackedVector",
+          "normalize": false,
+          "strength": 1.0,
+          "grainColor": "Monochrome",
+          "grainSize": 1.0,
+          "dimensions": "TwoD",
+          "direction": 0.0,
+          "seed": 1352,
+          "scale": 5.875,
+          "scaleY": 7.5,
+          "scaleZ": 1.0,
+          "linkScale": true,
+          "offset": [
+            0.125,
+            -0.25,
+            0.75
+          ],
+          "periodic": "None",
+          "periodic1D": false,
+          "fractal": "FBm",
+          "octaves": 3,
+          "lacunarity": 2.0,
+          "gain": 0.5,
+          "weightedStrength": 0.0,
+          "pingPongStrength": 2.0,
+          "cellularDistance": "EuclideanSquared",
+          "cellularReturn": "Distance",
+          "cellularJitter": 1.0,
+          "warp": "None",
+          "warpSeed": 1337,
+          "warpStrength": 1.0,
+          "warpScale": 1.0,
+          "warpScaleY": 1.0,
+          "warpScaleZ": 1.0,
+          "linkWarpScale": true,
+          "encoding": "Linear",
+          "inverted": true,
+          "gradient": {
+            "customKeys": null,
+            "customCurveFormat": 0,
+            "customColorMode": "Perceptual",
+            "customApproximationError": 0.0,
+            "colors": [
+              {
+                "color": [
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "time": 0.0,
+                "midpoint": 0.5
+              },
+              {
+                "color": [
+                  1.0,
+                  1.0,
+                  1.0,
+                  1.0
+                ],
+                "time": 1.0,
+                "midpoint": 0.5
+              }
+            ],
+            "alphas": [
+              {
+                "alpha": 1.0,
+                "time": 0.0,
+                "midpoint": 0.5
+              },
+              {
+                "alpha": 1.0,
+                "time": 1.0,
+                "midpoint": 0.5
+              }
+            ],
+            "colorMode": "Perceptual",
+            "interpolation": "Balanced",
+            "huePath": "Shortest",
+            "chromaCorrection": 0.0,
+            "wrapMode": "Clamp",
+            "colorSpace": "Gamma",
+            "smoothness": 1.0
+          },
+          "recoveryId": "cb2420e339384854b70082ac856cffca"
+        },
+        "behaviourVersion": 1
+      },
+      "behaviourId": "cb2420e339384854b70082ac856cffca",
+      "children": null,
+      "group": false,
+      "groupFxInLayerSpace": false,
+      "rendering": {
+        "opacity": 0.484375,
+        "blendMode": "Normal",
+        "colorRange": "Standard",
+        "blendRange": "Standard",
+        "channelMapping": {
+          "packed": 0
+        },
+        "compositing": "PassThrough"
+      }
+    },
+    {
+      "layerVersion": 1,
+      "id": "8f2c1b599f1d4298aa3e3752f69060cd",
+      "layerName": "Owner 16",
+      "enabled": true,
+      "clippingMask": false,
+      "fx": [],
+      "transform": {
+        "pivot": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "position": {
+          "x": 16.1234567890123,
+          "y": -0.9876543210987
+        },
+        "scale": {
+          "x": 1.0,
+          "y": 1.0
+        },
+        "rotation": 0.0,
+        "storage": "TRS",
+        "matrix": {
+          "m00": 0.0,
+          "m01": 0.0,
+          "m02": 0.0,
+          "m10": 0.0,
+          "m11": 0.0,
+          "m12": 0.0,
+          "m20": 0.0,
+          "m21": 0.0,
+          "m22": 0.0
+        },
+        "tiling": "Source"
+      },
+      "booleanOperation": "Union",
+      "sourceCanvasSize": [
+        0,
+        0
+      ],
+      "sourcePixelScale": 0.0,
+      "sourceCanvasScale": [
+        1.0,
+        1.0
+      ],
+      "filterMode": "Source",
+      "behaviour": {
+        "type": "whimtex.color",
+        "data": {
+          "mode": "Color",
+          "pattern": {
+            "cellColor": "Uniform",
+            "colorBlend": "Multiply",
+            "seed": 0,
+            "variation": 1.0,
+            "palette": {
+              "customKeys": null,
+              "customCurveFormat": 0,
+              "customColorMode": "Perceptual",
+              "customApproximationError": 0.0,
+              "colors": [
+                {
+                  "color": [
+                    1.0,
+                    1.0,
+                    1.0,
+                    1.0
+                  ],
+                  "time": 0.0,
+                  "midpoint": 0.5
+                },
+                {
+                  "color": [
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0
+                  ],
+                  "time": 1.0,
+                  "midpoint": 0.5
+                }
+              ],
+              "alphas": [
+                {
+                  "alpha": 1.0,
+                  "time": 0.0,
+                  "midpoint": 0.5
+                },
+                {
+                  "alpha": 1.0,
+                  "time": 1.0,
+                  "midpoint": 0.5
+                }
+              ],
+              "colorMode": "Linear",
+              "interpolation": "Balanced",
+              "huePath": "Shortest",
+              "chromaCorrection": 0.0,
+              "wrapMode": "Clamp",
+              "colorSpace": "Gamma",
+              "smoothness": 1.0
+            },
+            "shape": "Hexagons",
+            "circleLayout": "Dense",
+            "size": 64.0,
+            "sizeY": 64.0,
+            "linkSize": true,
+            "rotation": 0.0,
+            "offset": [
+              0.0,
+              0.0
+            ],
+            "seamless": false,
+            "gap": 0.0,
+            "roundness": 0.0,
+            "bulge": 0.0,
+            "distanceRange": 1.0,
+            "position": "Signed",
+            "inverted": false,
+            "profile": {
+              "preWrap": "ClampForever",
+              "postWrap": "ClampForever",
+              "keys": [
+                [
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  "None"
+                ],
+                [
+                  1.0,
+                  1.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  "None"
+                ]
+              ]
+            },
+            "gradient": {
+              "customKeys": null,
+              "customCurveFormat": 0,
+              "customColorMode": "Perceptual",
+              "customApproximationError": 0.0,
+              "colors": [
+                {
+                  "color": [
+                    1.0,
+                    1.0,
+                    1.0,
+                    1.0
+                  ],
+                  "time": 0.0,
+                  "midpoint": 0.5
+                },
+                {
+                  "color": [
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0
+                  ],
+                  "time": 1.0,
+                  "midpoint": 0.5
+                }
+              ],
+              "alphas": [
+                {
+                  "alpha": 1.0,
+                  "time": 0.0,
+                  "midpoint": 0.5
+                },
+                {
+                  "alpha": 1.0,
+                  "time": 1.0,
+                  "midpoint": 0.5
+                }
+              ],
+              "colorMode": "Linear",
+              "interpolation": "Balanced",
+              "huePath": "Shortest",
+              "chromaCorrection": 0.0,
+              "wrapMode": "Clamp",
+              "colorSpace": "Gamma",
+              "smoothness": 1.0
+            }
+          },
+          "storedColor": [
+            2.0,
+            0.25,
+            0.5,
+            0.75
+          ],
+          "recoveryId": "72205a102e91417094e38529284ef4b6"
+        },
+        "behaviourVersion": 1
+      },
+      "behaviourId": "72205a102e91417094e38529284ef4b6",
+      "children": null,
+      "group": false,
+      "groupFxInLayerSpace": false,
+      "rendering": {
+        "opacity": 0.5,
+        "blendMode": "Normal",
+        "colorRange": "Standard",
+        "blendRange": "Standard",
+        "channelMapping": {
+          "packed": 0
+        },
+        "compositing": "PassThrough"
+      }
+    },
+    {
+      "layerVersion": 1,
+      "id": "7c085c4276bd4699bd5b0d941a1b0263",
+      "layerName": "Owner 17",
+      "enabled": true,
+      "clippingMask": false,
+      "fx": [],
+      "transform": {
+        "pivot": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "position": {
+          "x": 17.1234567890123,
+          "y": -0.9876543210987
+        },
+        "scale": {
+          "x": 1.0,
+          "y": 1.0
+        },
+        "rotation": 0.0,
+        "storage": "TRS",
+        "matrix": {
+          "m00": 0.0,
+          "m01": 0.0,
+          "m02": 0.0,
+          "m10": 0.0,
+          "m11": 0.0,
+          "m12": 0.0,
+          "m20": 0.0,
+          "m21": 0.0,
+          "m22": 0.0
+        },
+        "tiling": "Source"
+      },
+      "booleanOperation": "Union",
+      "sourceCanvasSize": [
+        0,
+        0
+      ],
+      "sourcePixelScale": 0.0,
+      "sourceCanvasScale": [
+        1.0,
+        1.0
+      ],
+      "filterMode": "Source",
+      "behaviour": {
+        "type": "whimtex.noise",
+        "data": {
+          "noiseType": "OpenSimplex2",
+          "field": "Value",
+          "vectorOutput": "PackedVector",
+          "normalize": false,
+          "strength": 1.0,
+          "grainColor": "Monochrome",
+          "grainSize": 1.0,
+          "dimensions": "TwoD",
+          "direction": 0.0,
+          "seed": 1354,
+          "scale": 6.125,
+          "scaleY": 7.5,
+          "scaleZ": 1.0,
+          "linkScale": true,
+          "offset": [
+            0.125,
+            -0.25,
+            0.75
+          ],
+          "periodic": "None",
+          "periodic1D": false,
+          "fractal": "FBm",
+          "octaves": 3,
+          "lacunarity": 2.0,
+          "gain": 0.5,
+          "weightedStrength": 0.0,
+          "pingPongStrength": 2.0,
+          "cellularDistance": "EuclideanSquared",
+          "cellularReturn": "Distance",
+          "cellularJitter": 1.0,
+          "warp": "None",
+          "warpSeed": 1337,
+          "warpStrength": 1.0,
+          "warpScale": 1.0,
+          "warpScaleY": 1.0,
+          "warpScaleZ": 1.0,
+          "linkWarpScale": true,
+          "encoding": "Linear",
+          "inverted": false,
+          "gradient": {
+            "customKeys": null,
+            "customCurveFormat": 0,
+            "customColorMode": "Perceptual",
+            "customApproximationError": 0.0,
+            "colors": [
+              {
+                "color": [
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "time": 0.0,
+                "midpoint": 0.5
+              },
+              {
+                "color": [
+                  1.0,
+                  1.0,
+                  1.0,
+                  1.0
+                ],
+                "time": 1.0,
+                "midpoint": 0.5
+              }
+            ],
+            "alphas": [
+              {
+                "alpha": 1.0,
+                "time": 0.0,
+                "midpoint": 0.5
+              },
+              {
+                "alpha": 1.0,
+                "time": 1.0,
+                "midpoint": 0.5
+              }
+            ],
+            "colorMode": "Perceptual",
+            "interpolation": "Balanced",
+            "huePath": "Shortest",
+            "chromaCorrection": 0.0,
+            "wrapMode": "Clamp",
+            "colorSpace": "Gamma",
+            "smoothness": 1.0
+          },
+          "recoveryId": "fd3a8376e3074ba3a94e73c4162d480e"
+        },
+        "behaviourVersion": 1
+      },
+      "behaviourId": "fd3a8376e3074ba3a94e73c4162d480e",
+      "children": null,
+      "group": false,
+      "groupFxInLayerSpace": false,
+      "rendering": {
+        "opacity": 0.515625,
+        "blendMode": "Normal",
+        "colorRange": "Standard",
+        "blendRange": "Standard",
+        "channelMapping": {
+          "packed": 0
+        },
+        "compositing": "PassThrough"
+      }
+    },
+    {
+      "layerVersion": 1,
+      "id": "83d20017d8c5404c8a59e6e56d305041",
+      "layerName": "Owner 18",
+      "enabled": true,
+      "clippingMask": false,
+      "fx": [],
+      "transform": {
+        "pivot": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "position": {
+          "x": 18.1234567890123,
+          "y": -0.9876543210987
+        },
+        "scale": {
+          "x": 1.0,
+          "y": 1.0
+        },
+        "rotation": 0.0,
+        "storage": "TRS",
+        "matrix": {
+          "m00": 0.0,
+          "m01": 0.0,
+          "m02": 0.0,
+          "m10": 0.0,
+          "m11": 0.0,
+          "m12": 0.0,
+          "m20": 0.0,
+          "m21": 0.0,
+          "m22": 0.0
+        },
+        "tiling": "Source"
+      },
+      "booleanOperation": "Union",
+      "sourceCanvasSize": [
+        0,
+        0
+      ],
+      "sourcePixelScale": 0.0,
+      "sourceCanvasScale": [
+        1.0,
+        1.0
+      ],
+      "filterMode": "Source",
+      "behaviour": {
+        "type": "whimtex.color",
+        "data": {
+          "mode": "Color",
+          "pattern": {
+            "cellColor": "Uniform",
+            "colorBlend": "Multiply",
+            "seed": 0,
+            "variation": 1.0,
+            "palette": {
+              "customKeys": null,
+              "customCurveFormat": 0,
+              "customColorMode": "Perceptual",
+              "customApproximationError": 0.0,
+              "colors": [
+                {
+                  "color": [
+                    1.0,
+                    1.0,
+                    1.0,
+                    1.0
+                  ],
+                  "time": 0.0,
+                  "midpoint": 0.5
+                },
+                {
+                  "color": [
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0
+                  ],
+                  "time": 1.0,
+                  "midpoint": 0.5
+                }
+              ],
+              "alphas": [
+                {
+                  "alpha": 1.0,
+                  "time": 0.0,
+                  "midpoint": 0.5
+                },
+                {
+                  "alpha": 1.0,
+                  "time": 1.0,
+                  "midpoint": 0.5
+                }
+              ],
+              "colorMode": "Linear",
+              "interpolation": "Balanced",
+              "huePath": "Shortest",
+              "chromaCorrection": 0.0,
+              "wrapMode": "Clamp",
+              "colorSpace": "Gamma",
+              "smoothness": 1.0
+            },
+            "shape": "Hexagons",
+            "circleLayout": "Dense",
+            "size": 64.0,
+            "sizeY": 64.0,
+            "linkSize": true,
+            "rotation": 0.0,
+            "offset": [
+              0.0,
+              0.0
+            ],
+            "seamless": false,
+            "gap": 0.0,
+            "roundness": 0.0,
+            "bulge": 0.0,
+            "distanceRange": 1.0,
+            "position": "Signed",
+            "inverted": false,
+            "profile": {
+              "preWrap": "ClampForever",
+              "postWrap": "ClampForever",
+              "keys": [
+                [
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  "None"
+                ],
+                [
+                  1.0,
+                  1.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  "None"
+                ]
+              ]
+            },
+            "gradient": {
+              "customKeys": null,
+              "customCurveFormat": 0,
+              "customColorMode": "Perceptual",
+              "customApproximationError": 0.0,
+              "colors": [
+                {
+                  "color": [
+                    1.0,
+                    1.0,
+                    1.0,
+                    1.0
+                  ],
+                  "time": 0.0,
+                  "midpoint": 0.5
+                },
+                {
+                  "color": [
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0
+                  ],
+                  "time": 1.0,
+                  "midpoint": 0.5
+                }
+              ],
+              "alphas": [
+                {
+                  "alpha": 1.0,
+                  "time": 0.0,
+                  "midpoint": 0.5
+                },
+                {
+                  "alpha": 1.0,
+                  "time": 1.0,
+                  "midpoint": 0.5
+                }
+              ],
+              "colorMode": "Linear",
+              "interpolation": "Balanced",
+              "huePath": "Shortest",
+              "chromaCorrection": 0.0,
+              "wrapMode": "Clamp",
+              "colorSpace": "Gamma",
+              "smoothness": 1.0
+            }
+          },
+          "storedColor": [
+            2.25,
+            0.25,
+            0.5,
+            0.75
+          ],
+          "recoveryId": "7d1870be97d84215a55e16efa81ac02e"
+        },
+        "behaviourVersion": 1
+      },
+      "behaviourId": "7d1870be97d84215a55e16efa81ac02e",
+      "children": null,
+      "group": false,
+      "groupFxInLayerSpace": false,
+      "rendering": {
+        "opacity": 0.53125,
+        "blendMode": "Normal",
+        "colorRange": "Standard",
+        "blendRange": "Standard",
+        "channelMapping": {
+          "packed": 0
+        },
+        "compositing": "PassThrough"
+      }
+    },
+    {
+      "layerVersion": 1,
+      "id": "53e52e618b814910a20d1b7b8c4a4103",
+      "layerName": "Owner 19",
+      "enabled": true,
+      "clippingMask": false,
+      "fx": [],
+      "transform": {
+        "pivot": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "position": {
+          "x": 19.1234567890123,
+          "y": -0.9876543210987
+        },
+        "scale": {
+          "x": 1.0,
+          "y": 1.0
+        },
+        "rotation": 0.0,
+        "storage": "TRS",
+        "matrix": {
+          "m00": 0.0,
+          "m01": 0.0,
+          "m02": 0.0,
+          "m10": 0.0,
+          "m11": 0.0,
+          "m12": 0.0,
+          "m20": 0.0,
+          "m21": 0.0,
+          "m22": 0.0
+        },
+        "tiling": "Source"
+      },
+      "booleanOperation": "Union",
+      "sourceCanvasSize": [
+        0,
+        0
+      ],
+      "sourcePixelScale": 0.0,
+      "sourceCanvasScale": [
+        1.0,
+        1.0
+      ],
+      "filterMode": "Source",
+      "behaviour": {
+        "type": "whimtex.noise",
+        "data": {
+          "noiseType": "OpenSimplex2",
+          "field": "Value",
+          "vectorOutput": "PackedVector",
+          "normalize": false,
+          "strength": 1.0,
+          "grainColor": "Monochrome",
+          "grainSize": 1.0,
+          "dimensions": "TwoD",
+          "direction": 0.0,
+          "seed": 1356,
+          "scale": 6.375,
+          "scaleY": 7.5,
+          "scaleZ": 1.0,
+          "linkScale": true,
+          "offset": [
+            0.125,
+            -0.25,
+            0.75
+          ],
+          "periodic": "None",
+          "periodic1D": false,
+          "fractal": "FBm",
+          "octaves": 3,
+          "lacunarity": 2.0,
+          "gain": 0.5,
+          "weightedStrength": 0.0,
+          "pingPongStrength": 2.0,
+          "cellularDistance": "EuclideanSquared",
+          "cellularReturn": "Distance",
+          "cellularJitter": 1.0,
+          "warp": "None",
+          "warpSeed": 1337,
+          "warpStrength": 1.0,
+          "warpScale": 1.0,
+          "warpScaleY": 1.0,
+          "warpScaleZ": 1.0,
+          "linkWarpScale": true,
+          "encoding": "Linear",
+          "inverted": false,
+          "gradient": {
+            "customKeys": null,
+            "customCurveFormat": 0,
+            "customColorMode": "Perceptual",
+            "customApproximationError": 0.0,
+            "colors": [
+              {
+                "color": [
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "time": 0.0,
+                "midpoint": 0.5
+              },
+              {
+                "color": [
+                  1.0,
+                  1.0,
+                  1.0,
+                  1.0
+                ],
+                "time": 1.0,
+                "midpoint": 0.5
+              }
+            ],
+            "alphas": [
+              {
+                "alpha": 1.0,
+                "time": 0.0,
+                "midpoint": 0.5
+              },
+              {
+                "alpha": 1.0,
+                "time": 1.0,
+                "midpoint": 0.5
+              }
+            ],
+            "colorMode": "Perceptual",
+            "interpolation": "Balanced",
+            "huePath": "Shortest",
+            "chromaCorrection": 0.0,
+            "wrapMode": "Clamp",
+            "colorSpace": "Gamma",
+            "smoothness": 1.0
+          },
+          "recoveryId": "46d7d95efe61425796fe82d38122a7c2"
+        },
+        "behaviourVersion": 1
+      },
+      "behaviourId": "46d7d95efe61425796fe82d38122a7c2",
+      "children": null,
+      "group": false,
+      "groupFxInLayerSpace": false,
+      "rendering": {
+        "opacity": 0.546875,
+        "blendMode": "Normal",
+        "colorRange": "Standard",
+        "blendRange": "Standard",
+        "channelMapping": {
+          "packed": 0
+        },
+        "compositing": "PassThrough"
+      }
+    },
+    {
+      "layerVersion": 1,
+      "id": "dad354c66f2e4b94ae9aa5e507e23eb5",
+      "layerName": "Owner 20",
+      "enabled": true,
+      "clippingMask": false,
+      "fx": [],
+      "transform": {
+        "pivot": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "position": {
+          "x": 20.1234567890123,
+          "y": -0.9876543210987
+        },
+        "scale": {
+          "x": 1.0,
+          "y": 1.0
+        },
+        "rotation": 0.0,
+        "storage": "TRS",
+        "matrix": {
+          "m00": 0.0,
+          "m01": 0.0,
+          "m02": 0.0,
+          "m10": 0.0,
+          "m11": 0.0,
+          "m12": 0.0,
+          "m20": 0.0,
+          "m21": 0.0,
+          "m22": 0.0
+        },
+        "tiling": "Source"
+      },
+      "booleanOperation": "Union",
+      "sourceCanvasSize": [
+        0,
+        0
+      ],
+      "sourcePixelScale": 0.0,
+      "sourceCanvasScale": [
+        1.0,
+        1.0
+      ],
+      "filterMode": "Source",
+      "behaviour": {
+        "type": "whimtex.color",
+        "data": {
+          "mode": "Color",
+          "pattern": {
+            "cellColor": "Uniform",
+            "colorBlend": "Multiply",
+            "seed": 0,
+            "variation": 1.0,
+            "palette": {
+              "customKeys": null,
+              "customCurveFormat": 0,
+              "customColorMode": "Perceptual",
+              "customApproximationError": 0.0,
+              "colors": [
+                {
+                  "color": [
+                    1.0,
+                    1.0,
+                    1.0,
+                    1.0
+                  ],
+                  "time": 0.0,
+                  "midpoint": 0.5
+                },
+                {
+                  "color": [
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0
+                  ],
+                  "time": 1.0,
+                  "midpoint": 0.5
+                }
+              ],
+              "alphas": [
+                {
+                  "alpha": 1.0,
+                  "time": 0.0,
+                  "midpoint": 0.5
+                },
+                {
+                  "alpha": 1.0,
+                  "time": 1.0,
+                  "midpoint": 0.5
+                }
+              ],
+              "colorMode": "Linear",
+              "interpolation": "Balanced",
+              "huePath": "Shortest",
+              "chromaCorrection": 0.0,
+              "wrapMode": "Clamp",
+              "colorSpace": "Gamma",
+              "smoothness": 1.0
+            },
+            "shape": "Hexagons",
+            "circleLayout": "Dense",
+            "size": 64.0,
+            "sizeY": 64.0,
+            "linkSize": true,
+            "rotation": 0.0,
+            "offset": [
+              0.0,
+              0.0
+            ],
+            "seamless": false,
+            "gap": 0.0,
+            "roundness": 0.0,
+            "bulge": 0.0,
+            "distanceRange": 1.0,
+            "position": "Signed",
+            "inverted": false,
+            "profile": {
+              "preWrap": "ClampForever",
+              "postWrap": "ClampForever",
+              "keys": [
+                [
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  "None"
+                ],
+                [
+                  1.0,
+                  1.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  "None"
+                ]
+              ]
+            },
+            "gradient": {
+              "customKeys": null,
+              "customCurveFormat": 0,
+              "customColorMode": "Perceptual",
+              "customApproximationError": 0.0,
+              "colors": [
+                {
+                  "color": [
+                    1.0,
+                    1.0,
+                    1.0,
+                    1.0
+                  ],
+                  "time": 0.0,
+                  "midpoint": 0.5
+                },
+                {
+                  "color": [
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0
+                  ],
+                  "time": 1.0,
+                  "midpoint": 0.5
+                }
+              ],
+              "alphas": [
+                {
+                  "alpha": 1.0,
+                  "time": 0.0,
+                  "midpoint": 0.5
+                },
+                {
+                  "alpha": 1.0,
+                  "time": 1.0,
+                  "midpoint": 0.5
+                }
+              ],
+              "colorMode": "Linear",
+              "interpolation": "Balanced",
+              "huePath": "Shortest",
+              "chromaCorrection": 0.0,
+              "wrapMode": "Clamp",
+              "colorSpace": "Gamma",
+              "smoothness": 1.0
+            }
+          },
+          "storedColor": [
+            2.5,
+            0.25,
+            0.5,
+            0.75
+          ],
+          "recoveryId": "c3a7bfd6a192463dbd13ba26e584d561"
+        },
+        "behaviourVersion": 1
+      },
+      "behaviourId": "c3a7bfd6a192463dbd13ba26e584d561",
+      "children": null,
+      "group": false,
+      "groupFxInLayerSpace": false,
+      "rendering": {
+        "opacity": 0.5625,
+        "blendMode": "Normal",
+        "colorRange": "Standard",
+        "blendRange": "Standard",
+        "channelMapping": {
+          "packed": 0
+        },
+        "compositing": "PassThrough"
+      }
+    },
+    {
+      "layerVersion": 1,
+      "id": "ad74e5fd965641dda7c91384bc7762fe",
+      "layerName": "Owner 21",
+      "enabled": true,
+      "clippingMask": false,
+      "fx": [],
+      "transform": {
+        "pivot": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "position": {
+          "x": 21.1234567890123,
+          "y": -0.9876543210987
+        },
+        "scale": {
+          "x": 1.0,
+          "y": 1.0
+        },
+        "rotation": 0.0,
+        "storage": "TRS",
+        "matrix": {
+          "m00": 0.0,
+          "m01": 0.0,
+          "m02": 0.0,
+          "m10": 0.0,
+          "m11": 0.0,
+          "m12": 0.0,
+          "m20": 0.0,
+          "m21": 0.0,
+          "m22": 0.0
+        },
+        "tiling": "Source"
+      },
+      "booleanOperation": "Union",
+      "sourceCanvasSize": [
+        0,
+        0
+      ],
+      "sourcePixelScale": 0.0,
+      "sourceCanvasScale": [
+        1.0,
+        1.0
+      ],
+      "filterMode": "Source",
+      "behaviour": {
+        "type": "whimtex.noise",
+        "data": {
+          "noiseType": "OpenSimplex2",
+          "field": "Value",
+          "vectorOutput": "PackedVector",
+          "normalize": false,
+          "strength": 1.0,
+          "grainColor": "Monochrome",
+          "grainSize": 1.0,
+          "dimensions": "TwoD",
+          "direction": 0.0,
+          "seed": 1358,
+          "scale": 6.625,
+          "scaleY": 7.5,
+          "scaleZ": 1.0,
+          "linkScale": true,
+          "offset": [
+            0.125,
+            -0.25,
+            0.75
+          ],
+          "periodic": "None",
+          "periodic1D": false,
+          "fractal": "FBm",
+          "octaves": 3,
+          "lacunarity": 2.0,
+          "gain": 0.5,
+          "weightedStrength": 0.0,
+          "pingPongStrength": 2.0,
+          "cellularDistance": "EuclideanSquared",
+          "cellularReturn": "Distance",
+          "cellularJitter": 1.0,
+          "warp": "None",
+          "warpSeed": 1337,
+          "warpStrength": 1.0,
+          "warpScale": 1.0,
+          "warpScaleY": 1.0,
+          "warpScaleZ": 1.0,
+          "linkWarpScale": true,
+          "encoding": "Linear",
+          "inverted": true,
+          "gradient": {
+            "customKeys": null,
+            "customCurveFormat": 0,
+            "customColorMode": "Perceptual",
+            "customApproximationError": 0.0,
+            "colors": [
+              {
+                "color": [
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "time": 0.0,
+                "midpoint": 0.5
+              },
+              {
+                "color": [
+                  1.0,
+                  1.0,
+                  1.0,
+                  1.0
+                ],
+                "time": 1.0,
+                "midpoint": 0.5
+              }
+            ],
+            "alphas": [
+              {
+                "alpha": 1.0,
+                "time": 0.0,
+                "midpoint": 0.5
+              },
+              {
+                "alpha": 1.0,
+                "time": 1.0,
+                "midpoint": 0.5
+              }
+            ],
+            "colorMode": "Perceptual",
+            "interpolation": "Balanced",
+            "huePath": "Shortest",
+            "chromaCorrection": 0.0,
+            "wrapMode": "Clamp",
+            "colorSpace": "Gamma",
+            "smoothness": 1.0
+          },
+          "recoveryId": "d725eb26ea3a4287b316e10eb6c9dc0b"
+        },
+        "behaviourVersion": 1
+      },
+      "behaviourId": "d725eb26ea3a4287b316e10eb6c9dc0b",
+      "children": null,
+      "group": false,
+      "groupFxInLayerSpace": false,
+      "rendering": {
+        "opacity": 0.578125,
+        "blendMode": "Normal",
+        "colorRange": "Standard",
+        "blendRange": "Standard",
+        "channelMapping": {
+          "packed": 0
+        },
+        "compositing": "PassThrough"
+      }
+    },
+    {
+      "layerVersion": 1,
+      "id": "efb7074f719d4ba8a210f3ffffbf321a",
+      "layerName": "Owner 22",
+      "enabled": true,
+      "clippingMask": false,
+      "fx": [],
+      "transform": {
+        "pivot": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "position": {
+          "x": 22.1234567890123,
+          "y": -0.9876543210987
+        },
+        "scale": {
+          "x": 1.0,
+          "y": 1.0
+        },
+        "rotation": 0.0,
+        "storage": "TRS",
+        "matrix": {
+          "m00": 0.0,
+          "m01": 0.0,
+          "m02": 0.0,
+          "m10": 0.0,
+          "m11": 0.0,
+          "m12": 0.0,
+          "m20": 0.0,
+          "m21": 0.0,
+          "m22": 0.0
+        },
+        "tiling": "Source"
+      },
+      "booleanOperation": "Union",
+      "sourceCanvasSize": [
+        0,
+        0
+      ],
+      "sourcePixelScale": 0.0,
+      "sourceCanvasScale": [
+        1.0,
+        1.0
+      ],
+      "filterMode": "Source",
+      "behaviour": {
+        "type": "whimtex.color",
+        "data": {
+          "mode": "Color",
+          "pattern": {
+            "cellColor": "Uniform",
+            "colorBlend": "Multiply",
+            "seed": 0,
+            "variation": 1.0,
+            "palette": {
+              "customKeys": null,
+              "customCurveFormat": 0,
+              "customColorMode": "Perceptual",
+              "customApproximationError": 0.0,
+              "colors": [
+                {
+                  "color": [
+                    1.0,
+                    1.0,
+                    1.0,
+                    1.0
+                  ],
+                  "time": 0.0,
+                  "midpoint": 0.5
+                },
+                {
+                  "color": [
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0
+                  ],
+                  "time": 1.0,
+                  "midpoint": 0.5
+                }
+              ],
+              "alphas": [
+                {
+                  "alpha": 1.0,
+                  "time": 0.0,
+                  "midpoint": 0.5
+                },
+                {
+                  "alpha": 1.0,
+                  "time": 1.0,
+                  "midpoint": 0.5
+                }
+              ],
+              "colorMode": "Linear",
+              "interpolation": "Balanced",
+              "huePath": "Shortest",
+              "chromaCorrection": 0.0,
+              "wrapMode": "Clamp",
+              "colorSpace": "Gamma",
+              "smoothness": 1.0
+            },
+            "shape": "Hexagons",
+            "circleLayout": "Dense",
+            "size": 64.0,
+            "sizeY": 64.0,
+            "linkSize": true,
+            "rotation": 0.0,
+            "offset": [
+              0.0,
+              0.0
+            ],
+            "seamless": false,
+            "gap": 0.0,
+            "roundness": 0.0,
+            "bulge": 0.0,
+            "distanceRange": 1.0,
+            "position": "Signed",
+            "inverted": false,
+            "profile": {
+              "preWrap": "ClampForever",
+              "postWrap": "ClampForever",
+              "keys": [
+                [
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  "None"
+                ],
+                [
+                  1.0,
+                  1.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  "None"
+                ]
+              ]
+            },
+            "gradient": {
+              "customKeys": null,
+              "customCurveFormat": 0,
+              "customColorMode": "Perceptual",
+              "customApproximationError": 0.0,
+              "colors": [
+                {
+                  "color": [
+                    1.0,
+                    1.0,
+                    1.0,
+                    1.0
+                  ],
+                  "time": 0.0,
+                  "midpoint": 0.5
+                },
+                {
+                  "color": [
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0
+                  ],
+                  "time": 1.0,
+                  "midpoint": 0.5
+                }
+              ],
+              "alphas": [
+                {
+                  "alpha": 1.0,
+                  "time": 0.0,
+                  "midpoint": 0.5
+                },
+                {
+                  "alpha": 1.0,
+                  "time": 1.0,
+                  "midpoint": 0.5
+                }
+              ],
+              "colorMode": "Linear",
+              "interpolation": "Balanced",
+              "huePath": "Shortest",
+              "chromaCorrection": 0.0,
+              "wrapMode": "Clamp",
+              "colorSpace": "Gamma",
+              "smoothness": 1.0
+            }
+          },
+          "storedColor": [
+            2.75,
+            0.25,
+            0.5,
+            0.75
+          ],
+          "recoveryId": "77d8b2ab2421422c940ec30b2c115467"
+        },
+        "behaviourVersion": 1
+      },
+      "behaviourId": "77d8b2ab2421422c940ec30b2c115467",
+      "children": null,
+      "group": false,
+      "groupFxInLayerSpace": false,
+      "rendering": {
+        "opacity": 0.59375,
+        "blendMode": "Normal",
+        "colorRange": "Standard",
+        "blendRange": "Standard",
+        "channelMapping": {
+          "packed": 0
+        },
+        "compositing": "PassThrough"
+      }
+    },
+    {
+      "layerVersion": 1,
+      "id": "5c4d17b852604dec950946a225787ff4",
+      "layerName": "Owner 23",
+      "enabled": true,
+      "clippingMask": false,
+      "fx": [],
+      "transform": {
+        "pivot": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "position": {
+          "x": 23.1234567890123,
+          "y": -0.9876543210987
+        },
+        "scale": {
+          "x": 1.0,
+          "y": 1.0
+        },
+        "rotation": 0.0,
+        "storage": "TRS",
+        "matrix": {
+          "m00": 0.0,
+          "m01": 0.0,
+          "m02": 0.0,
+          "m10": 0.0,
+          "m11": 0.0,
+          "m12": 0.0,
+          "m20": 0.0,
+          "m21": 0.0,
+          "m22": 0.0
+        },
+        "tiling": "Source"
+      },
+      "booleanOperation": "Union",
+      "sourceCanvasSize": [
+        0,
+        0
+      ],
+      "sourcePixelScale": 0.0,
+      "sourceCanvasScale": [
+        1.0,
+        1.0
+      ],
+      "filterMode": "Source",
+      "behaviour": {
+        "type": "whimtex.noise",
+        "data": {
+          "noiseType": "OpenSimplex2",
+          "field": "Value",
+          "vectorOutput": "PackedVector",
+          "normalize": false,
+          "strength": 1.0,
+          "grainColor": "Monochrome",
+          "grainSize": 1.0,
+          "dimensions": "TwoD",
+          "direction": 0.0,
+          "seed": 1360,
+          "scale": 6.875,
+          "scaleY": 7.5,
+          "scaleZ": 1.0,
+          "linkScale": true,
+          "offset": [
+            0.125,
+            -0.25,
+            0.75
+          ],
+          "periodic": "None",
+          "periodic1D": false,
+          "fractal": "FBm",
+          "octaves": 3,
+          "lacunarity": 2.0,
+          "gain": 0.5,
+          "weightedStrength": 0.0,
+          "pingPongStrength": 2.0,
+          "cellularDistance": "EuclideanSquared",
+          "cellularReturn": "Distance",
+          "cellularJitter": 1.0,
+          "warp": "None",
+          "warpSeed": 1337,
+          "warpStrength": 1.0,
+          "warpScale": 1.0,
+          "warpScaleY": 1.0,
+          "warpScaleZ": 1.0,
+          "linkWarpScale": true,
+          "encoding": "Linear",
+          "inverted": false,
+          "gradient": {
+            "customKeys": null,
+            "customCurveFormat": 0,
+            "customColorMode": "Perceptual",
+            "customApproximationError": 0.0,
+            "colors": [
+              {
+                "color": [
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "time": 0.0,
+                "midpoint": 0.5
+              },
+              {
+                "color": [
+                  1.0,
+                  1.0,
+                  1.0,
+                  1.0
+                ],
+                "time": 1.0,
+                "midpoint": 0.5
+              }
+            ],
+            "alphas": [
+              {
+                "alpha": 1.0,
+                "time": 0.0,
+                "midpoint": 0.5
+              },
+              {
+                "alpha": 1.0,
+                "time": 1.0,
+                "midpoint": 0.5
+              }
+            ],
+            "colorMode": "Perceptual",
+            "interpolation": "Balanced",
+            "huePath": "Shortest",
+            "chromaCorrection": 0.0,
+            "wrapMode": "Clamp",
+            "colorSpace": "Gamma",
+            "smoothness": 1.0
+          },
+          "recoveryId": "60e090b3808f4184aa6bfbb0ec7ded70"
+        },
+        "behaviourVersion": 1
+      },
+      "behaviourId": "60e090b3808f4184aa6bfbb0ec7ded70",
+      "children": null,
+      "group": false,
+      "groupFxInLayerSpace": false,
+      "rendering": {
+        "opacity": 0.609375,
+        "blendMode": "Normal",
+        "colorRange": "Standard",
+        "blendRange": "Standard",
+        "channelMapping": {
+          "packed": 0
+        },
+        "compositing": "PassThrough"
+      }
+    },
+    {
+      "layerVersion": 1,
+      "id": "30091fc86cb4454da60f2f4f0c3763aa",
+      "layerName": "Owner 24",
+      "enabled": true,
+      "clippingMask": false,
+      "fx": [],
+      "transform": {
+        "pivot": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "position": {
+          "x": 24.1234567890123,
+          "y": -0.9876543210987
+        },
+        "scale": {
+          "x": 1.0,
+          "y": 1.0
+        },
+        "rotation": 0.0,
+        "storage": "TRS",
+        "matrix": {
+          "m00": 0.0,
+          "m01": 0.0,
+          "m02": 0.0,
+          "m10": 0.0,
+          "m11": 0.0,
+          "m12": 0.0,
+          "m20": 0.0,
+          "m21": 0.0,
+          "m22": 0.0
+        },
+        "tiling": "Source"
+      },
+      "booleanOperation": "Union",
+      "sourceCanvasSize": [
+        0,
+        0
+      ],
+      "sourcePixelScale": 0.0,
+      "sourceCanvasScale": [
+        1.0,
+        1.0
+      ],
+      "filterMode": "Source",
+      "behaviour": {
+        "type": "whimtex.color",
+        "data": {
+          "mode": "Color",
+          "pattern": {
+            "cellColor": "Uniform",
+            "colorBlend": "Multiply",
+            "seed": 0,
+            "variation": 1.0,
+            "palette": {
+              "customKeys": null,
+              "customCurveFormat": 0,
+              "customColorMode": "Perceptual",
+              "customApproximationError": 0.0,
+              "colors": [
+                {
+                  "color": [
+                    1.0,
+                    1.0,
+                    1.0,
+                    1.0
+                  ],
+                  "time": 0.0,
+                  "midpoint": 0.5
+                },
+                {
+                  "color": [
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0
+                  ],
+                  "time": 1.0,
+                  "midpoint": 0.5
+                }
+              ],
+              "alphas": [
+                {
+                  "alpha": 1.0,
+                  "time": 0.0,
+                  "midpoint": 0.5
+                },
+                {
+                  "alpha": 1.0,
+                  "time": 1.0,
+                  "midpoint": 0.5
+                }
+              ],
+              "colorMode": "Linear",
+              "interpolation": "Balanced",
+              "huePath": "Shortest",
+              "chromaCorrection": 0.0,
+              "wrapMode": "Clamp",
+              "colorSpace": "Gamma",
+              "smoothness": 1.0
+            },
+            "shape": "Hexagons",
+            "circleLayout": "Dense",
+            "size": 64.0,
+            "sizeY": 64.0,
+            "linkSize": true,
+            "rotation": 0.0,
+            "offset": [
+              0.0,
+              0.0
+            ],
+            "seamless": false,
+            "gap": 0.0,
+            "roundness": 0.0,
+            "bulge": 0.0,
+            "distanceRange": 1.0,
+            "position": "Signed",
+            "inverted": false,
+            "profile": {
+              "preWrap": "ClampForever",
+              "postWrap": "ClampForever",
+              "keys": [
+                [
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  "None"
+                ],
+                [
+                  1.0,
+                  1.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  "None"
+                ]
+              ]
+            },
+            "gradient": {
+              "customKeys": null,
+              "customCurveFormat": 0,
+              "customColorMode": "Perceptual",
+              "customApproximationError": 0.0,
+              "colors": [
+                {
+                  "color": [
+                    1.0,
+                    1.0,
+                    1.0,
+                    1.0
+                  ],
+                  "time": 0.0,
+                  "midpoint": 0.5
+                },
+                {
+                  "color": [
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0
+                  ],
+                  "time": 1.0,
+                  "midpoint": 0.5
+                }
+              ],
+              "alphas": [
+                {
+                  "alpha": 1.0,
+                  "time": 0.0,
+                  "midpoint": 0.5
+                },
+                {
+                  "alpha": 1.0,
+                  "time": 1.0,
+                  "midpoint": 0.5
+                }
+              ],
+              "colorMode": "Linear",
+              "interpolation": "Balanced",
+              "huePath": "Shortest",
+              "chromaCorrection": 0.0,
+              "wrapMode": "Clamp",
+              "colorSpace": "Gamma",
+              "smoothness": 1.0
+            }
+          },
+          "storedColor": [
+            3.0,
+            0.25,
+            0.5,
+            0.75
+          ],
+          "recoveryId": "bcb2ad69b6f04fbaac42149427982980"
+        },
+        "behaviourVersion": 1
+      },
+      "behaviourId": "bcb2ad69b6f04fbaac42149427982980",
+      "children": null,
+      "group": false,
+      "groupFxInLayerSpace": false,
+      "rendering": {
+        "opacity": 0.625,
+        "blendMode": "Normal",
+        "colorRange": "Standard",
+        "blendRange": "Standard",
+        "channelMapping": {
+          "packed": 0
+        },
+        "compositing": "PassThrough"
+      }
+    },
+    {
+      "layerVersion": 1,
+      "id": "fa86c7fadea84a26b5d3e450e0ad4647",
+      "layerName": "Owner 25",
+      "enabled": true,
+      "clippingMask": false,
+      "fx": [],
+      "transform": {
+        "pivot": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "position": {
+          "x": 25.1234567890123,
+          "y": -0.9876543210987
+        },
+        "scale": {
+          "x": 1.0,
+          "y": 1.0
+        },
+        "rotation": 0.0,
+        "storage": "TRS",
+        "matrix": {
+          "m00": 0.0,
+          "m01": 0.0,
+          "m02": 0.0,
+          "m10": 0.0,
+          "m11": 0.0,
+          "m12": 0.0,
+          "m20": 0.0,
+          "m21": 0.0,
+          "m22": 0.0
+        },
+        "tiling": "Source"
+      },
+      "booleanOperation": "Union",
+      "sourceCanvasSize": [
+        0,
+        0
+      ],
+      "sourcePixelScale": 0.0,
+      "sourceCanvasScale": [
+        1.0,
+        1.0
+      ],
+      "filterMode": "Source",
+      "behaviour": {
+        "type": "whimtex.noise",
+        "data": {
+          "noiseType": "OpenSimplex2",
+          "field": "Value",
+          "vectorOutput": "PackedVector",
+          "normalize": false,
+          "strength": 1.0,
+          "grainColor": "Monochrome",
+          "grainSize": 1.0,
+          "dimensions": "TwoD",
+          "direction": 0.0,
+          "seed": 1362,
+          "scale": 7.125,
+          "scaleY": 7.5,
+          "scaleZ": 1.0,
+          "linkScale": true,
+          "offset": [
+            0.125,
+            -0.25,
+            0.75
+          ],
+          "periodic": "None",
+          "periodic1D": false,
+          "fractal": "FBm",
+          "octaves": 3,
+          "lacunarity": 2.0,
+          "gain": 0.5,
+          "weightedStrength": 0.0,
+          "pingPongStrength": 2.0,
+          "cellularDistance": "EuclideanSquared",
+          "cellularReturn": "Distance",
+          "cellularJitter": 1.0,
+          "warp": "None",
+          "warpSeed": 1337,
+          "warpStrength": 1.0,
+          "warpScale": 1.0,
+          "warpScaleY": 1.0,
+          "warpScaleZ": 1.0,
+          "linkWarpScale": true,
+          "encoding": "Linear",
+          "inverted": false,
+          "gradient": {
+            "customKeys": null,
+            "customCurveFormat": 0,
+            "customColorMode": "Perceptual",
+            "customApproximationError": 0.0,
+            "colors": [
+              {
+                "color": [
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "time": 0.0,
+                "midpoint": 0.5
+              },
+              {
+                "color": [
+                  1.0,
+                  1.0,
+                  1.0,
+                  1.0
+                ],
+                "time": 1.0,
+                "midpoint": 0.5
+              }
+            ],
+            "alphas": [
+              {
+                "alpha": 1.0,
+                "time": 0.0,
+                "midpoint": 0.5
+              },
+              {
+                "alpha": 1.0,
+                "time": 1.0,
+                "midpoint": 0.5
+              }
+            ],
+            "colorMode": "Perceptual",
+            "interpolation": "Balanced",
+            "huePath": "Shortest",
+            "chromaCorrection": 0.0,
+            "wrapMode": "Clamp",
+            "colorSpace": "Gamma",
+            "smoothness": 1.0
+          },
+          "recoveryId": "eeedbdad276d477abdcd91cda04c0623"
+        },
+        "behaviourVersion": 1
+      },
+      "behaviourId": "eeedbdad276d477abdcd91cda04c0623",
+      "children": null,
+      "group": false,
+      "groupFxInLayerSpace": false,
+      "rendering": {
+        "opacity": 0.640625,
+        "blendMode": "Normal",
+        "colorRange": "Standard",
+        "blendRange": "Standard",
+        "channelMapping": {
+          "packed": 0
+        },
+        "compositing": "PassThrough"
+      }
+    },
+    {
+      "layerVersion": 1,
+      "id": "e838efaee20b497aad1a13ee03b84a47",
+      "layerName": "Owner 26",
+      "enabled": true,
+      "clippingMask": false,
+      "fx": [],
+      "transform": {
+        "pivot": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "position": {
+          "x": 26.1234567890123,
+          "y": -0.9876543210987
+        },
+        "scale": {
+          "x": 1.0,
+          "y": 1.0
+        },
+        "rotation": 0.0,
+        "storage": "TRS",
+        "matrix": {
+          "m00": 0.0,
+          "m01": 0.0,
+          "m02": 0.0,
+          "m10": 0.0,
+          "m11": 0.0,
+          "m12": 0.0,
+          "m20": 0.0,
+          "m21": 0.0,
+          "m22": 0.0
+        },
+        "tiling": "Source"
+      },
+      "booleanOperation": "Union",
+      "sourceCanvasSize": [
+        0,
+        0
+      ],
+      "sourcePixelScale": 0.0,
+      "sourceCanvasScale": [
+        1.0,
+        1.0
+      ],
+      "filterMode": "Source",
+      "behaviour": {
+        "type": "whimtex.color",
+        "data": {
+          "mode": "Color",
+          "pattern": {
+            "cellColor": "Uniform",
+            "colorBlend": "Multiply",
+            "seed": 0,
+            "variation": 1.0,
+            "palette": {
+              "customKeys": null,
+              "customCurveFormat": 0,
+              "customColorMode": "Perceptual",
+              "customApproximationError": 0.0,
+              "colors": [
+                {
+                  "color": [
+                    1.0,
+                    1.0,
+                    1.0,
+                    1.0
+                  ],
+                  "time": 0.0,
+                  "midpoint": 0.5
+                },
+                {
+                  "color": [
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0
+                  ],
+                  "time": 1.0,
+                  "midpoint": 0.5
+                }
+              ],
+              "alphas": [
+                {
+                  "alpha": 1.0,
+                  "time": 0.0,
+                  "midpoint": 0.5
+                },
+                {
+                  "alpha": 1.0,
+                  "time": 1.0,
+                  "midpoint": 0.5
+                }
+              ],
+              "colorMode": "Linear",
+              "interpolation": "Balanced",
+              "huePath": "Shortest",
+              "chromaCorrection": 0.0,
+              "wrapMode": "Clamp",
+              "colorSpace": "Gamma",
+              "smoothness": 1.0
+            },
+            "shape": "Hexagons",
+            "circleLayout": "Dense",
+            "size": 64.0,
+            "sizeY": 64.0,
+            "linkSize": true,
+            "rotation": 0.0,
+            "offset": [
+              0.0,
+              0.0
+            ],
+            "seamless": false,
+            "gap": 0.0,
+            "roundness": 0.0,
+            "bulge": 0.0,
+            "distanceRange": 1.0,
+            "position": "Signed",
+            "inverted": false,
+            "profile": {
+              "preWrap": "ClampForever",
+              "postWrap": "ClampForever",
+              "keys": [
+                [
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  "None"
+                ],
+                [
+                  1.0,
+                  1.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  "None"
+                ]
+              ]
+            },
+            "gradient": {
+              "customKeys": null,
+              "customCurveFormat": 0,
+              "customColorMode": "Perceptual",
+              "customApproximationError": 0.0,
+              "colors": [
+                {
+                  "color": [
+                    1.0,
+                    1.0,
+                    1.0,
+                    1.0
+                  ],
+                  "time": 0.0,
+                  "midpoint": 0.5
+                },
+                {
+                  "color": [
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0
+                  ],
+                  "time": 1.0,
+                  "midpoint": 0.5
+                }
+              ],
+              "alphas": [
+                {
+                  "alpha": 1.0,
+                  "time": 0.0,
+                  "midpoint": 0.5
+                },
+                {
+                  "alpha": 1.0,
+                  "time": 1.0,
+                  "midpoint": 0.5
+                }
+              ],
+              "colorMode": "Linear",
+              "interpolation": "Balanced",
+              "huePath": "Shortest",
+              "chromaCorrection": 0.0,
+              "wrapMode": "Clamp",
+              "colorSpace": "Gamma",
+              "smoothness": 1.0
+            }
+          },
+          "storedColor": [
+            3.25,
+            0.25,
+            0.5,
+            0.75
+          ],
+          "recoveryId": "d79d3f824d2242e1bb7b2b3db17bbdee"
+        },
+        "behaviourVersion": 1
+      },
+      "behaviourId": "d79d3f824d2242e1bb7b2b3db17bbdee",
+      "children": null,
+      "group": false,
+      "groupFxInLayerSpace": false,
+      "rendering": {
+        "opacity": 0.65625,
+        "blendMode": "Normal",
+        "colorRange": "Standard",
+        "blendRange": "Standard",
+        "channelMapping": {
+          "packed": 0
+        },
+        "compositing": "PassThrough"
+      }
+    },
+    {
+      "layerVersion": 1,
+      "id": "03c4a5cdaf534b35a7b35c9664eb0bc5",
+      "layerName": "Owner 27",
+      "enabled": true,
+      "clippingMask": false,
+      "fx": [],
+      "transform": {
+        "pivot": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "position": {
+          "x": 27.1234567890123,
+          "y": -0.9876543210987
+        },
+        "scale": {
+          "x": 1.0,
+          "y": 1.0
+        },
+        "rotation": 0.0,
+        "storage": "TRS",
+        "matrix": {
+          "m00": 0.0,
+          "m01": 0.0,
+          "m02": 0.0,
+          "m10": 0.0,
+          "m11": 0.0,
+          "m12": 0.0,
+          "m20": 0.0,
+          "m21": 0.0,
+          "m22": 0.0
+        },
+        "tiling": "Source"
+      },
+      "booleanOperation": "Union",
+      "sourceCanvasSize": [
+        0,
+        0
+      ],
+      "sourcePixelScale": 0.0,
+      "sourceCanvasScale": [
+        1.0,
+        1.0
+      ],
+      "filterMode": "Source",
+      "behaviour": {
+        "type": "whimtex.noise",
+        "data": {
+          "noiseType": "OpenSimplex2",
+          "field": "Value",
+          "vectorOutput": "PackedVector",
+          "normalize": false,
+          "strength": 1.0,
+          "grainColor": "Monochrome",
+          "grainSize": 1.0,
+          "dimensions": "TwoD",
+          "direction": 0.0,
+          "seed": 1364,
+          "scale": 7.375,
+          "scaleY": 7.5,
+          "scaleZ": 1.0,
+          "linkScale": true,
+          "offset": [
+            0.125,
+            -0.25,
+            0.75
+          ],
+          "periodic": "None",
+          "periodic1D": false,
+          "fractal": "FBm",
+          "octaves": 3,
+          "lacunarity": 2.0,
+          "gain": 0.5,
+          "weightedStrength": 0.0,
+          "pingPongStrength": 2.0,
+          "cellularDistance": "EuclideanSquared",
+          "cellularReturn": "Distance",
+          "cellularJitter": 1.0,
+          "warp": "None",
+          "warpSeed": 1337,
+          "warpStrength": 1.0,
+          "warpScale": 1.0,
+          "warpScaleY": 1.0,
+          "warpScaleZ": 1.0,
+          "linkWarpScale": true,
+          "encoding": "Linear",
+          "inverted": true,
+          "gradient": {
+            "customKeys": null,
+            "customCurveFormat": 0,
+            "customColorMode": "Perceptual",
+            "customApproximationError": 0.0,
+            "colors": [
+              {
+                "color": [
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "time": 0.0,
+                "midpoint": 0.5
+              },
+              {
+                "color": [
+                  1.0,
+                  1.0,
+                  1.0,
+                  1.0
+                ],
+                "time": 1.0,
+                "midpoint": 0.5
+              }
+            ],
+            "alphas": [
+              {
+                "alpha": 1.0,
+                "time": 0.0,
+                "midpoint": 0.5
+              },
+              {
+                "alpha": 1.0,
+                "time": 1.0,
+                "midpoint": 0.5
+              }
+            ],
+            "colorMode": "Perceptual",
+            "interpolation": "Balanced",
+            "huePath": "Shortest",
+            "chromaCorrection": 0.0,
+            "wrapMode": "Clamp",
+            "colorSpace": "Gamma",
+            "smoothness": 1.0
+          },
+          "recoveryId": "0be3ad36581b40b0b2387b8978dcc696"
+        },
+        "behaviourVersion": 1
+      },
+      "behaviourId": "0be3ad36581b40b0b2387b8978dcc696",
+      "children": null,
+      "group": false,
+      "groupFxInLayerSpace": false,
+      "rendering": {
+        "opacity": 0.671875,
+        "blendMode": "Normal",
+        "colorRange": "Standard",
+        "blendRange": "Standard",
+        "channelMapping": {
+          "packed": 0
+        },
+        "compositing": "PassThrough"
+      }
+    },
+    {
+      "layerVersion": 1,
+      "id": "de04521630ce41598441a3cc12564f36",
+      "layerName": "Owner 28",
+      "enabled": true,
+      "clippingMask": false,
+      "fx": [],
+      "transform": {
+        "pivot": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "position": {
+          "x": 28.1234567890123,
+          "y": -0.9876543210987
+        },
+        "scale": {
+          "x": 1.0,
+          "y": 1.0
+        },
+        "rotation": 0.0,
+        "storage": "TRS",
+        "matrix": {
+          "m00": 0.0,
+          "m01": 0.0,
+          "m02": 0.0,
+          "m10": 0.0,
+          "m11": 0.0,
+          "m12": 0.0,
+          "m20": 0.0,
+          "m21": 0.0,
+          "m22": 0.0
+        },
+        "tiling": "Source"
+      },
+      "booleanOperation": "Union",
+      "sourceCanvasSize": [
+        0,
+        0
+      ],
+      "sourcePixelScale": 0.0,
+      "sourceCanvasScale": [
+        1.0,
+        1.0
+      ],
+      "filterMode": "Source",
+      "behaviour": {
+        "type": "whimtex.color",
+        "data": {
+          "mode": "Color",
+          "pattern": {
+            "cellColor": "Uniform",
+            "colorBlend": "Multiply",
+            "seed": 0,
+            "variation": 1.0,
+            "palette": {
+              "customKeys": null,
+              "customCurveFormat": 0,
+              "customColorMode": "Perceptual",
+              "customApproximationError": 0.0,
+              "colors": [
+                {
+                  "color": [
+                    1.0,
+                    1.0,
+                    1.0,
+                    1.0
+                  ],
+                  "time": 0.0,
+                  "midpoint": 0.5
+                },
+                {
+                  "color": [
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0
+                  ],
+                  "time": 1.0,
+                  "midpoint": 0.5
+                }
+              ],
+              "alphas": [
+                {
+                  "alpha": 1.0,
+                  "time": 0.0,
+                  "midpoint": 0.5
+                },
+                {
+                  "alpha": 1.0,
+                  "time": 1.0,
+                  "midpoint": 0.5
+                }
+              ],
+              "colorMode": "Linear",
+              "interpolation": "Balanced",
+              "huePath": "Shortest",
+              "chromaCorrection": 0.0,
+              "wrapMode": "Clamp",
+              "colorSpace": "Gamma",
+              "smoothness": 1.0
+            },
+            "shape": "Hexagons",
+            "circleLayout": "Dense",
+            "size": 64.0,
+            "sizeY": 64.0,
+            "linkSize": true,
+            "rotation": 0.0,
+            "offset": [
+              0.0,
+              0.0
+            ],
+            "seamless": false,
+            "gap": 0.0,
+            "roundness": 0.0,
+            "bulge": 0.0,
+            "distanceRange": 1.0,
+            "position": "Signed",
+            "inverted": false,
+            "profile": {
+              "preWrap": "ClampForever",
+              "postWrap": "ClampForever",
+              "keys": [
+                [
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  "None"
+                ],
+                [
+                  1.0,
+                  1.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  "None"
+                ]
+              ]
+            },
+            "gradient": {
+              "customKeys": null,
+              "customCurveFormat": 0,
+              "customColorMode": "Perceptual",
+              "customApproximationError": 0.0,
+              "colors": [
+                {
+                  "color": [
+                    1.0,
+                    1.0,
+                    1.0,
+                    1.0
+                  ],
+                  "time": 0.0,
+                  "midpoint": 0.5
+                },
+                {
+                  "color": [
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0
+                  ],
+                  "time": 1.0,
+                  "midpoint": 0.5
+                }
+              ],
+              "alphas": [
+                {
+                  "alpha": 1.0,
+                  "time": 0.0,
+                  "midpoint": 0.5
+                },
+                {
+                  "alpha": 1.0,
+                  "time": 1.0,
+                  "midpoint": 0.5
+                }
+              ],
+              "colorMode": "Linear",
+              "interpolation": "Balanced",
+              "huePath": "Shortest",
+              "chromaCorrection": 0.0,
+              "wrapMode": "Clamp",
+              "colorSpace": "Gamma",
+              "smoothness": 1.0
+            }
+          },
+          "storedColor": [
+            3.5,
+            0.25,
+            0.5,
+            0.75
+          ],
+          "recoveryId": "33ffda286b984a3f8bfddfe02cf3df33"
+        },
+        "behaviourVersion": 1
+      },
+      "behaviourId": "33ffda286b984a3f8bfddfe02cf3df33",
+      "children": null,
+      "group": false,
+      "groupFxInLayerSpace": false,
+      "rendering": {
+        "opacity": 0.6875,
+        "blendMode": "Normal",
+        "colorRange": "Standard",
+        "blendRange": "Standard",
+        "channelMapping": {
+          "packed": 0
+        },
+        "compositing": "PassThrough"
+      }
+    },
+    {
+      "layerVersion": 1,
+      "id": "720cd00120c7427e8eb20d83decac3c6",
+      "layerName": "Owner 29",
+      "enabled": true,
+      "clippingMask": false,
+      "fx": [],
+      "transform": {
+        "pivot": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "position": {
+          "x": 29.1234567890123,
+          "y": -0.9876543210987
+        },
+        "scale": {
+          "x": 1.0,
+          "y": 1.0
+        },
+        "rotation": 0.0,
+        "storage": "TRS",
+        "matrix": {
+          "m00": 0.0,
+          "m01": 0.0,
+          "m02": 0.0,
+          "m10": 0.0,
+          "m11": 0.0,
+          "m12": 0.0,
+          "m20": 0.0,
+          "m21": 0.0,
+          "m22": 0.0
+        },
+        "tiling": "Source"
+      },
+      "booleanOperation": "Union",
+      "sourceCanvasSize": [
+        0,
+        0
+      ],
+      "sourcePixelScale": 0.0,
+      "sourceCanvasScale": [
+        1.0,
+        1.0
+      ],
+      "filterMode": "Source",
+      "behaviour": {
+        "type": "whimtex.noise",
+        "data": {
+          "noiseType": "OpenSimplex2",
+          "field": "Value",
+          "vectorOutput": "PackedVector",
+          "normalize": false,
+          "strength": 1.0,
+          "grainColor": "Monochrome",
+          "grainSize": 1.0,
+          "dimensions": "TwoD",
+          "direction": 0.0,
+          "seed": 1366,
+          "scale": 7.625,
+          "scaleY": 7.5,
+          "scaleZ": 1.0,
+          "linkScale": true,
+          "offset": [
+            0.125,
+            -0.25,
+            0.75
+          ],
+          "periodic": "None",
+          "periodic1D": false,
+          "fractal": "FBm",
+          "octaves": 3,
+          "lacunarity": 2.0,
+          "gain": 0.5,
+          "weightedStrength": 0.0,
+          "pingPongStrength": 2.0,
+          "cellularDistance": "EuclideanSquared",
+          "cellularReturn": "Distance",
+          "cellularJitter": 1.0,
+          "warp": "None",
+          "warpSeed": 1337,
+          "warpStrength": 1.0,
+          "warpScale": 1.0,
+          "warpScaleY": 1.0,
+          "warpScaleZ": 1.0,
+          "linkWarpScale": true,
+          "encoding": "Linear",
+          "inverted": false,
+          "gradient": {
+            "customKeys": null,
+            "customCurveFormat": 0,
+            "customColorMode": "Perceptual",
+            "customApproximationError": 0.0,
+            "colors": [
+              {
+                "color": [
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "time": 0.0,
+                "midpoint": 0.5
+              },
+              {
+                "color": [
+                  1.0,
+                  1.0,
+                  1.0,
+                  1.0
+                ],
+                "time": 1.0,
+                "midpoint": 0.5
+              }
+            ],
+            "alphas": [
+              {
+                "alpha": 1.0,
+                "time": 0.0,
+                "midpoint": 0.5
+              },
+              {
+                "alpha": 1.0,
+                "time": 1.0,
+                "midpoint": 0.5
+              }
+            ],
+            "colorMode": "Perceptual",
+            "interpolation": "Balanced",
+            "huePath": "Shortest",
+            "chromaCorrection": 0.0,
+            "wrapMode": "Clamp",
+            "colorSpace": "Gamma",
+            "smoothness": 1.0
+          },
+          "recoveryId": "21391290bfa84a7b8585c3537c814a89"
+        },
+        "behaviourVersion": 1
+      },
+      "behaviourId": "21391290bfa84a7b8585c3537c814a89",
+      "children": null,
+      "group": false,
+      "groupFxInLayerSpace": false,
+      "rendering": {
+        "opacity": 0.703125,
+        "blendMode": "Normal",
+        "colorRange": "Standard",
+        "blendRange": "Standard",
+        "channelMapping": {
+          "packed": 0
+        },
+        "compositing": "PassThrough"
+      }
+    },
+    {
+      "layerVersion": 1,
+      "id": "7464dc815e454c70bdb2e45d357aef14",
+      "layerName": "Owner 30",
+      "enabled": true,
+      "clippingMask": false,
+      "fx": [],
+      "transform": {
+        "pivot": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "position": {
+          "x": 30.1234567890123,
+          "y": -0.9876543210987
+        },
+        "scale": {
+          "x": 1.0,
+          "y": 1.0
+        },
+        "rotation": 0.0,
+        "storage": "TRS",
+        "matrix": {
+          "m00": 0.0,
+          "m01": 0.0,
+          "m02": 0.0,
+          "m10": 0.0,
+          "m11": 0.0,
+          "m12": 0.0,
+          "m20": 0.0,
+          "m21": 0.0,
+          "m22": 0.0
+        },
+        "tiling": "Source"
+      },
+      "booleanOperation": "Union",
+      "sourceCanvasSize": [
+        0,
+        0
+      ],
+      "sourcePixelScale": 0.0,
+      "sourceCanvasScale": [
+        1.0,
+        1.0
+      ],
+      "filterMode": "Source",
+      "behaviour": {
+        "type": "whimtex.color",
+        "data": {
+          "mode": "Color",
+          "pattern": {
+            "cellColor": "Uniform",
+            "colorBlend": "Multiply",
+            "seed": 0,
+            "variation": 1.0,
+            "palette": {
+              "customKeys": null,
+              "customCurveFormat": 0,
+              "customColorMode": "Perceptual",
+              "customApproximationError": 0.0,
+              "colors": [
+                {
+                  "color": [
+                    1.0,
+                    1.0,
+                    1.0,
+                    1.0
+                  ],
+                  "time": 0.0,
+                  "midpoint": 0.5
+                },
+                {
+                  "color": [
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0
+                  ],
+                  "time": 1.0,
+                  "midpoint": 0.5
+                }
+              ],
+              "alphas": [
+                {
+                  "alpha": 1.0,
+                  "time": 0.0,
+                  "midpoint": 0.5
+                },
+                {
+                  "alpha": 1.0,
+                  "time": 1.0,
+                  "midpoint": 0.5
+                }
+              ],
+              "colorMode": "Linear",
+              "interpolation": "Balanced",
+              "huePath": "Shortest",
+              "chromaCorrection": 0.0,
+              "wrapMode": "Clamp",
+              "colorSpace": "Gamma",
+              "smoothness": 1.0
+            },
+            "shape": "Hexagons",
+            "circleLayout": "Dense",
+            "size": 64.0,
+            "sizeY": 64.0,
+            "linkSize": true,
+            "rotation": 0.0,
+            "offset": [
+              0.0,
+              0.0
+            ],
+            "seamless": false,
+            "gap": 0.0,
+            "roundness": 0.0,
+            "bulge": 0.0,
+            "distanceRange": 1.0,
+            "position": "Signed",
+            "inverted": false,
+            "profile": {
+              "preWrap": "ClampForever",
+              "postWrap": "ClampForever",
+              "keys": [
+                [
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  "None"
+                ],
+                [
+                  1.0,
+                  1.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  "None"
+                ]
+              ]
+            },
+            "gradient": {
+              "customKeys": null,
+              "customCurveFormat": 0,
+              "customColorMode": "Perceptual",
+              "customApproximationError": 0.0,
+              "colors": [
+                {
+                  "color": [
+                    1.0,
+                    1.0,
+                    1.0,
+                    1.0
+                  ],
+                  "time": 0.0,
+                  "midpoint": 0.5
+                },
+                {
+                  "color": [
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0
+                  ],
+                  "time": 1.0,
+                  "midpoint": 0.5
+                }
+              ],
+              "alphas": [
+                {
+                  "alpha": 1.0,
+                  "time": 0.0,
+                  "midpoint": 0.5
+                },
+                {
+                  "alpha": 1.0,
+                  "time": 1.0,
+                  "midpoint": 0.5
+                }
+              ],
+              "colorMode": "Linear",
+              "interpolation": "Balanced",
+              "huePath": "Shortest",
+              "chromaCorrection": 0.0,
+              "wrapMode": "Clamp",
+              "colorSpace": "Gamma",
+              "smoothness": 1.0
+            }
+          },
+          "storedColor": [
+            3.75,
+            0.25,
+            0.5,
+            0.75
+          ],
+          "recoveryId": "40a937be0258471283366f8b01e94703"
+        },
+        "behaviourVersion": 1
+      },
+      "behaviourId": "40a937be0258471283366f8b01e94703",
+      "children": null,
+      "group": false,
+      "groupFxInLayerSpace": false,
+      "rendering": {
+        "opacity": 0.71875,
+        "blendMode": "Normal",
+        "colorRange": "Standard",
+        "blendRange": "Standard",
+        "channelMapping": {
+          "packed": 0
+        },
+        "compositing": "PassThrough"
+      }
+    },
+    {
+      "layerVersion": 1,
+      "id": "09c8b53550c4467fa3431b8d346722f7",
+      "layerName": "Owner 31",
+      "enabled": true,
+      "clippingMask": false,
+      "fx": [],
+      "transform": {
+        "pivot": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "position": {
+          "x": 31.1234567890123,
+          "y": -0.9876543210987
+        },
+        "scale": {
+          "x": 1.0,
+          "y": 1.0
+        },
+        "rotation": 0.0,
+        "storage": "TRS",
+        "matrix": {
+          "m00": 0.0,
+          "m01": 0.0,
+          "m02": 0.0,
+          "m10": 0.0,
+          "m11": 0.0,
+          "m12": 0.0,
+          "m20": 0.0,
+          "m21": 0.0,
+          "m22": 0.0
+        },
+        "tiling": "Source"
+      },
+      "booleanOperation": "Union",
+      "sourceCanvasSize": [
+        0,
+        0
+      ],
+      "sourcePixelScale": 0.0,
+      "sourceCanvasScale": [
+        1.0,
+        1.0
+      ],
+      "filterMode": "Source",
+      "behaviour": {
+        "type": "whimtex.noise",
+        "data": {
+          "noiseType": "OpenSimplex2",
+          "field": "Value",
+          "vectorOutput": "PackedVector",
+          "normalize": false,
+          "strength": 1.0,
+          "grainColor": "Monochrome",
+          "grainSize": 1.0,
+          "dimensions": "TwoD",
+          "direction": 0.0,
+          "seed": 1368,
+          "scale": 7.875,
+          "scaleY": 7.5,
+          "scaleZ": 1.0,
+          "linkScale": true,
+          "offset": [
+            0.125,
+            -0.25,
+            0.75
+          ],
+          "periodic": "None",
+          "periodic1D": false,
+          "fractal": "FBm",
+          "octaves": 3,
+          "lacunarity": 2.0,
+          "gain": 0.5,
+          "weightedStrength": 0.0,
+          "pingPongStrength": 2.0,
+          "cellularDistance": "EuclideanSquared",
+          "cellularReturn": "Distance",
+          "cellularJitter": 1.0,
+          "warp": "None",
+          "warpSeed": 1337,
+          "warpStrength": 1.0,
+          "warpScale": 1.0,
+          "warpScaleY": 1.0,
+          "warpScaleZ": 1.0,
+          "linkWarpScale": true,
+          "encoding": "Linear",
+          "inverted": false,
+          "gradient": {
+            "customKeys": null,
+            "customCurveFormat": 0,
+            "customColorMode": "Perceptual",
+            "customApproximationError": 0.0,
+            "colors": [
+              {
+                "color": [
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "time": 0.0,
+                "midpoint": 0.5
+              },
+              {
+                "color": [
+                  1.0,
+                  1.0,
+                  1.0,
+                  1.0
+                ],
+                "time": 1.0,
+                "midpoint": 0.5
+              }
+            ],
+            "alphas": [
+              {
+                "alpha": 1.0,
+                "time": 0.0,
+                "midpoint": 0.5
+              },
+              {
+                "alpha": 1.0,
+                "time": 1.0,
+                "midpoint": 0.5
+              }
+            ],
+            "colorMode": "Perceptual",
+            "interpolation": "Balanced",
+            "huePath": "Shortest",
+            "chromaCorrection": 0.0,
+            "wrapMode": "Clamp",
+            "colorSpace": "Gamma",
+            "smoothness": 1.0
+          },
+          "recoveryId": "cdd5ac0cac2a47b4a7d14071ccc372f1"
+        },
+        "behaviourVersion": 1
+      },
+      "behaviourId": "cdd5ac0cac2a47b4a7d14071ccc372f1",
+      "children": null,
+      "group": false,
+      "groupFxInLayerSpace": false,
+      "rendering": {
+        "opacity": 0.734375,
+        "blendMode": "Normal",
+        "colorRange": "Standard",
+        "blendRange": "Standard",
+        "channelMapping": {
+          "packed": 0
+        },
+        "compositing": "PassThrough"
+      }
+    }
+  ],
+  "writeMode": "Full"
+}

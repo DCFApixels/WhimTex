@@ -51,7 +51,8 @@ namespace DCFApixels.WhimTex
                 throw new InvalidOperationException("Finish or cancel generation before copying these layers.");
 
             Dictionary<string, string> copiedIds = new Dictionary<string, string>();
-            Dictionary<ShaderFX, ShaderFX> effects = new Dictionary<ShaderFX, ShaderFX>();
+            List<ShaderFX> effects = new List<ShaderFX>();
+            List<KeyValuePair<ShaderFX, ShaderFX>> effectCopies = new();
             List<Texture2D> textures = new List<Texture2D>();
             List<DrawingLayerBehaviour> drawings = new List<DrawingLayerBehaviour>();
             Dictionary<TargetedLayerBehaviour, Layer> previousInputs = new Dictionary<TargetedLayerBehaviour, Layer>();
@@ -78,7 +79,7 @@ namespace DCFApixels.WhimTex
                 foreach (Layer copy in copies.Values)
                     if (copy.Behaviour is MorphGroupLayerBehaviour morph) morph.RemapChildren(copiedIds);
 
-                foreach (var effect in effects.Values)
+                foreach (var effect in effects)
                     effect.RemapTextureLayers(copiedIds, !duplicate);
 
                 foreach (Layer copy in copies.Values)
@@ -98,14 +99,14 @@ namespace DCFApixels.WhimTex
                 {
                     foreach (Texture2D texture in textures)
                         Undo.RegisterCreatedObjectUndo(texture, undoName);
-                    foreach (ShaderFX effect in effects.Values)
+                    foreach (ShaderFX effect in effects)
                         effect.RegisterCreatedCopyUndo(undoName);
                     Undo.RegisterCompleteObjectUndo(this, undoName);
                 }
                 if (mode != LayerCopyMode.Import)
                     foreach (KeyValuePair<Layer, Layer> pair in copies)
                         pair.Value.layerName = AllocateDuplicateName(pair.Key);
-                embeddedShaderFX.AddRange(effects.Values);
+                embeddedShaderFX.AddRange(effects);
                 if (duplicate) InsertCopies(layers);
                 else
                     for (int i = 0; i < roots.Count; i++) layers.Insert(i, copies[roots[i]]);
@@ -131,7 +132,7 @@ namespace DCFApixels.WhimTex
                     Undo.CollapseUndoOperations(undoGroup);
                 }
                 else NormalizeModel();
-                WhimTexDocumentJson.CopyMissingAssets(sourceDocument, this, copiedIds, effects);
+                WhimTexDocumentJson.CopyMissingAssets(sourceDocument, this, copiedIds, effectCopies);
                 return copies;
             }
             catch
@@ -140,7 +141,7 @@ namespace DCFApixels.WhimTex
                     Undo.RevertAllDownToGroup(undoGroup);
                 foreach (DrawingLayerBehaviour drawing in drawings)
                     drawing.InvalidatePaintSurface();
-                foreach (ShaderFX effect in effects.Values)
+                foreach (ShaderFX effect in effects)
                     if (effect != null)
                         DestroyImmediate(effect, true);
                 foreach (Texture2D texture in textures)
@@ -193,13 +194,11 @@ namespace DCFApixels.WhimTex
                         sourceIndex + 1 < sourceContainer.Count ? sourceContainer[sourceIndex + 1] : null);
                 if (copy.fx != null)
                     for (int i = 0; i < copy.fx.Count; i++)
-                        if (copy.fx[i] is ShaderFX effect && (effect.EmbeddedOwner != null || effect.HasLayerTextureSources))
+                        if (copy.fx[i] is ShaderFX effect && !AssetDatabase.Contains(effect))
                         {
-                            if (!effects.TryGetValue(effect, out ShaderFX effectCopy))
-                            {
-                                effectCopy = effect.CloneForDocument(this);
-                                effects.Add(effect, effectCopy);
-                            }
+                            var effectCopy = effect.CloneForDocument(this);
+                            effects.Add(effectCopy);
+                            effectCopies.Add(new KeyValuePair<ShaderFX, ShaderFX>(effect, effectCopy));
                             copy.fx[i] = effectCopy;
                         }
                 if (source?.AsGroup() is Layer sourceGroup && copy?.AsGroup() is Layer copyGroup)

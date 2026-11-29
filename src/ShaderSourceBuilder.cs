@@ -43,7 +43,7 @@ namespace DCFApixels.WhimTex
         private static bool HasRegionalDocument(ShaderSourceDocument document, IReadOnlyList<ShaderParameter> parameters)
         {
             foreach (var parameter in parameters)
-                if (parameter?.type == ShaderParameterType.Texture2D) return false;
+                if (parameter?.type is ShaderParameterType.Texture2D or ShaderParameterType.Texture2DArray or ShaderParameterType.Texture3D) return false;
             var tokens = document.Tokens;
             // The coordinate pass deliberately leaves namespace bodies opaque. Retain
             // the conservative scanner for those uncommon authoring constructs.
@@ -101,7 +101,7 @@ namespace DCFApixels.WhimTex
         private static bool HasRegionalUnparsed(string expanded, IReadOnlyList<ShaderParameter> parameters)
         {
             foreach (var parameter in parameters)
-                if (parameter?.type == ShaderParameterType.Texture2D) return false;
+                if (parameter?.type is ShaderParameterType.Texture2D or ShaderParameterType.Texture2DArray or ShaderParameterType.Texture3D) return false;
             bool block = false;
             var clean = new StringBuilder();
             using var reader = new StringReader(expanded);
@@ -390,6 +390,22 @@ float4 SampleInput(float2 uv, float tiling)
                             throw new InvalidOperationException($"Reserved texture parameter: {name}_TexelSize.");
                         properties.AppendLine($"{name} (\"{name}\", 2D) = \"white\" {{}}");
                         uniforms.AppendLine($"sampler2D {name};\nfloat4 {name}_TexelSize;");
+                        break;
+                    case ShaderParameterType.Texture2DArray:
+                        if (!names.Add(name + "_ArraySize"))
+                            throw new InvalidOperationException($"Reserved texture array parameter: {name}_ArraySize.");
+                        properties.AppendLine($"{name} (\"{name}\", 2DArray) = \"\" {{}}");
+                        properties.AppendLine($"[HideInInspector] {name}_ArraySize (\"Texture Array Size\", Vector) = (0,0,0,0)");
+                        uniforms.AppendLine($"Texture2DArray {name};");
+                        uniforms.AppendLine($"float4 {name}_ArraySize;");
+                        break;
+                    case ShaderParameterType.Texture3D:
+                        if (!names.Add(name + "_VolumeSize"))
+                            throw new InvalidOperationException($"Reserved volume texture parameter: {name}_VolumeSize.");
+                        properties.AppendLine($"{name} (\"{name}\", 3D) = \"\" {{}}");
+                        properties.AppendLine($"[HideInInspector] {name}_VolumeSize (\"Volume Texture Size\", Vector) = (0,0,0,0)");
+                        uniforms.AppendLine($"Texture3D {name};");
+                        uniforms.AppendLine($"float4 {name}_VolumeSize;");
                         break;
                     case ShaderParameterType.Transform2D:
                         if (!names.Add(name + "_ToLocal") || !names.Add(name + "_ToInput"))

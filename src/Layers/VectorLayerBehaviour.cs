@@ -6,7 +6,7 @@ using DCFApixels.WhimTex.ThirdParty.Clipper2Lib;
 namespace DCFApixels.WhimTex
 {
     [Serializable]
-    public sealed class VectorLayerBehaviour : LayerBehaviour
+    public sealed partial class VectorLayerBehaviour : LayerBehaviour
     {
         public List<VectorShape> shapes = new List<VectorShape>();
         public Vector2 referenceSize = Vector2.one * 256;

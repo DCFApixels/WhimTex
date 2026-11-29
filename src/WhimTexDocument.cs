@@ -597,6 +597,7 @@ namespace DCFApixels.WhimTex
             VectorLayerStructure.Normalize(layers, width, height);
             HashSet<string> usedIds = new HashSet<string>();
             NormalizeLayers(layers, usedIds);
+            NormalizeFxOwnership();
             RefreshTransformHierarchy();
             NormalizeShapeCorners(layers);
             SynchronizeNextAutomaticNumbers();

@@ -27,7 +27,7 @@ namespace DCFApixels.WhimTex
                     var contract = WhimTexDocumentTypes.Default.Resolve((string)behaviour["type"]);
                     if ((int)behaviour["behaviourVersion"] == 1 && contract.CurrentVersion == 1)
                         Omit((JObject)behaviour["data"], contract.Type);
-                    if ((int)layer["layerVersion"] != 1 || WhimTexDocumentTypes.Default.Layer.CurrentVersion != 1) continue;
+                    if ((int)layer["layerVersion"] != 1) continue;
                     Omit(layer, typeof(Layer));
                     if (layer["rendering"] is JObject rendering) Omit(rendering, typeof(Layer));
                 }

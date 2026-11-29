@@ -295,6 +295,8 @@ namespace DCFApixels.WhimTex
                 .Append(compiler.result.usesCanvasPosition ? CanvasCoordinatesSource : "")
                 .Append(blend ? "static float _HdrBlend = 1.0;\n#include \"Packages/com.dcfapixels.whimtex/src/Shaders/ColorBlend.cginc\"\n" : "")
                 .Append(compiler.usesSampleFootprint ? "static float2 _GraphSampleDx, _GraphSampleDy;\n" : "");
+            if (compiler.usesTextureArray) source.AppendLine(TextureArraySamplingSource);
+            if (compiler.usesTexture3D) source.AppendLine(Texture3DSamplingSource);
             if (compiler.usesScatter) source.AppendLine(ScatterSource);
             if (compiler.usesAnisotropicKuwahara) source.AppendLine("#include \"Packages/com.dcfapixels.whimtex/src/Shaders/GraphKuwaharaAnisotropic.hlsl\"");
             if (compiler.usesMedian) source.AppendLine("#include \"Packages/com.dcfapixels.whimtex/src/Shaders/GraphMedian.hlsl\"");
@@ -378,6 +380,12 @@ namespace DCFApixels.WhimTex
                 if (n.kind == (graph.activeSubGraph == null ? ShaderGraphNodeKind.Output : ShaderGraphNodeKind.SubGraphOutput)) outputs++;
                 if (n.kind == ShaderGraphNodeKind.SubGraph && n.subGraph == null) Error(n, "Sub Graph definition is missing.");
                 if (n.kind == ShaderGraphNodeKind.SubGraphInput && n.interfacePort == null) Error(n, "Sub Graph input declaration is missing.");
+                if (!expanded && n.kind == ShaderGraphNodeKind.BranchOnInputConnection)
+                {
+                    if (!ShaderGraphNodes.CanPlaceInGraph(n.kind, graph)) Error(n, "This node belongs inside a Sub Graph.");
+                    if (!string.IsNullOrEmpty(n.parameterId) && !graph.activeSubGraph.inputs.Exists(pin => pin?.id == n.parameterId))
+                        Error(n, "The selected Sub Graph input is missing.");
+                }
                 if (!expanded && (graph.activeSubGraph == null && ShaderGraphNodes.IsSubGraphInterface(n.kind) || graph.activeSubGraph != null && n.kind == ShaderGraphNodeKind.Output)) Error(n, "Output or interface node belongs to a different graph scope.");
                 if (n.kind == ShaderGraphNodeKind.CustomFunction && n.function == null) Error(n, "Function definition is missing.");
                 if (n.inputs == null || !ProjectiveMatrix.Finite(n.position.x) || !ProjectiveMatrix.Finite(n.position.y))
@@ -616,6 +624,8 @@ namespace DCFApixels.WhimTex
                     var functionValue = CompleteOpaqueEmission(EmitFunction(n, port));
                     CheckGeneratedSize(n); return functionValue;
                 case ShaderGraphNodeKind.SubGraphInput: resultValue = Input(n, "In"); break;
+                case ShaderGraphNodeKind.BranchOnInputConnection:
+                    resultValue = Cast(V(ShaderGraphNodes.ConnectionBranchPort(n)), n.valueType, n); break;
                 case ShaderGraphNodeKind.Reroute:
                     if (!incoming.TryGetValue(n.id + ":In", out var source))
                     {
@@ -665,6 +675,37 @@ namespace DCFApixels.WhimTex
                 case ShaderGraphNodeKind.TextureSize: resultValue = new Value(ShaderGraphValueType.Float2, V("Texture").text + "_TexelSize" + (port == "Size" ? ".zw" : ".xy")); break;
                 case ShaderGraphNodeKind.SampleTexture:
                     resultValue = port == "Out" ? new Value(ShaderGraphValueType.Float4, $"GraphSample({V("Texture").text}, {V("UV").text}, {(int)n.wrap}, {(int)n.filter})") : SampleChannel(); break;
+                case ShaderGraphNodeKind.GatherTexture2D:
+                    resultValue = port == "Out"
+                        ? new Value(ShaderGraphValueType.Float4, $"GraphGatherTexture({V("Texture").text}, {V("UV").text}, {V("Offset").text}, {ShaderGraphNodes.GatherChannelLane(n)}, {(int)n.wrap})")
+                        : new Value(ShaderGraphValueType.Float, Emit(id, "Out").text + "." + "xyzw"[ShaderGraphNodes.GatherOutputLane(port)]);
+                    break;
+                case ShaderGraphNodeKind.SampleTexture2DArray:
+                {
+                    if (port != "Out") { resultValue = SampleChannel(); break; }
+                    usesTextureArray = true;
+                    string texture = V("Texture").text;
+                    resultValue = new Value(ShaderGraphValueType.Float4,
+                        $"GraphSampleTextureArray({texture}, {texture}_ArraySize.xyz, {V("UV").text}, {V("Index").text}, {(int)n.wrap}, {(int)n.filter})");
+                    break;
+                }
+                case ShaderGraphNodeKind.SampleTexture3D:
+                {
+                    if (port != "Out") { resultValue = SampleChannel(); break; }
+                    usesTexture3D = true;
+                    string texture = V("Texture").text;
+                    resultValue = new Value(ShaderGraphValueType.Float4,
+                        $"GraphSampleTexture3D({texture}, {texture}_VolumeSize.xyz, {V("UVW").text}, {(int)n.wrap}, {(int)n.filter})");
+                    break;
+                }
+                case ShaderGraphNodeKind.SampleFlowMap:
+                {
+                    if (port != "Out") { resultValue = SampleChannel(); break; }
+                    string texture = V("Texture").text, coords = FlowMapCoordinates(n).text;
+                    string Sample(string lanes) => $"GraphSample({texture},{coords}.{lanes},{(int)n.wrap},{(int)n.filter})";
+                    resultValue = new Value(ShaderGraphValueType.Float4, $"lerp({Sample("xy")},{Sample("zw")},{FlowMapBlend(n)})");
+                    break;
+                }
                 case ShaderGraphNodeKind.SampleFlipbookBlending:
                 {
                     if (port != "Out") { resultValue = SampleChannel(); break; }
@@ -774,7 +815,9 @@ namespace DCFApixels.WhimTex
                 case ShaderGraphNodeKind.VectorDisplacement:
                 case ShaderGraphNodeKind.Twirl:
                 case ShaderGraphNodeKind.BulgePinch:
+                case ShaderGraphNodeKind.Spherize:
                 case ShaderGraphNodeKind.Wave:
+                case ShaderGraphNodeKind.FlowMap:
                 case ShaderGraphNodeKind.Ripple: resultValue = EmitProcedural(n, port); break;
                 case ShaderGraphNodeKind.Blend: resultValue = new Value(ShaderGraphValueType.Float4, $"GraphBlend({V("Background").text},{V("Foreground").text},{V("Opacity").text},{n.option},{(n.hdr ? 1 : 0)})"); break;
                 default:
@@ -818,7 +861,7 @@ namespace DCFApixels.WhimTex
                         Add(item.port); Number((int)item.comparison); Number(item.threshold.GetHashCode());
                     }
                 }
-                if (n.kind is ShaderGraphNodeKind.Parameter or ShaderGraphNodeKind.SubGraphInput) Add(n.parameterId);
+                if (n.kind is ShaderGraphNodeKind.Parameter or ShaderGraphNodeKind.SubGraphInput or ShaderGraphNodeKind.BranchOnInputConnection) Add(n.parameterId);
                 if (n.kind == ShaderGraphNodeKind.CustomFunction) Add(n.functionId);
                 if (n.kind == ShaderGraphNodeKind.SubGraph) Add(n.subGraphId);
                 if (ShaderGraphNodes.ModeNames(n.kind) != null || ShaderGraphNodes.UsesChannelMask(n.kind) ||
@@ -929,6 +972,63 @@ namespace DCFApixels.WhimTex
 
         internal const string CanvasCoordinatesSource = "#include \"Packages/com.dcfapixels.whimtex/src/Shaders/GraphCoordinates.cginc\"\n";
 
+        bool usesTextureArray, usesTexture3D;
+        const string Texture3DSamplingSource = @"
+float4 GraphFetchTexture3D(Texture3D tex, float3 size, float3 voxel, int wrap)
+{
+    if (wrap == 3 && (any(voxel < 0) || any(voxel >= size))) return 0;
+    if (wrap == 1) voxel -= floor(voxel / size) * size;
+    else if (wrap == 2)
+    {
+        float3 period = size * 2;
+        voxel -= floor(voxel / period) * period;
+        voxel = min(voxel, period - 1 - voxel);
+    }
+    else voxel = clamp(voxel, 0, size - 1);
+    return tex.Load(int4(int3(voxel), 0));
+}
+
+float4 GraphSampleTexture3DPlane(Texture3D tex, float3 size, float3 voxel, float2 amount, int wrap)
+{
+    float4 lower = lerp(GraphFetchTexture3D(tex, size, voxel, wrap),
+        GraphFetchTexture3D(tex, size, voxel + float3(1, 0, 0), wrap), amount.x);
+    float4 upper = lerp(GraphFetchTexture3D(tex, size, voxel + float3(0, 1, 0), wrap),
+        GraphFetchTexture3D(tex, size, voxel + float3(1, 1, 0), wrap), amount.x);
+    return lerp(lower, upper, amount.y);
+}
+
+float4 GraphSampleTexture3D(Texture3D tex, float3 size, float3 uvw, int wrap, int filter)
+{
+    if (any(size < 1)) return 0;
+    float3 p = uvw * size - 0.5;
+    if (filter == 0) return GraphFetchTexture3D(tex, size, floor(p + 0.5), wrap);
+    float3 voxel = floor(p), amount = frac(p);
+    return lerp(GraphSampleTexture3DPlane(tex, size, voxel, amount.xy, wrap),
+        GraphSampleTexture3DPlane(tex, size, voxel + float3(0, 0, 1), amount.xy, wrap), amount.z);
+}
+";
+        const string TextureArraySamplingSource = @"
+float4 GraphFetchTextureArray(Texture2DArray tex, float2 size, float2 pixel, int slice, int wrap)
+{
+    if (wrap == 3 && (any(pixel < 0) || any(pixel >= size))) return 0;
+    if (wrap == 1) pixel -= floor(pixel/size)*size;
+    else if (wrap == 2) { pixel -= floor(pixel/(size*2))*(size*2); pixel = min(pixel,size*2-1-pixel); }
+    else pixel = clamp(pixel,0,size-1);
+    return tex.Load(int4(int2(pixel),slice,0));
+}
+
+float4 GraphSampleTextureArray(Texture2DArray tex, float3 size, float2 uv, float index, int wrap, int filter)
+{
+    if (size.z < 1) return 0;
+    int slice = (int)clamp(floor(index+0.5),0,size.z-1);
+    float2 p = uv*size.xy-0.5;
+    if (filter == 0) return GraphFetchTextureArray(tex,size.xy,floor(p+0.5),slice,wrap);
+    float2 i = floor(p), f = frac(p);
+    return lerp(lerp(GraphFetchTextureArray(tex,size.xy,i,slice,wrap),GraphFetchTextureArray(tex,size.xy,i+float2(1,0),slice,wrap),f.x),
+        lerp(GraphFetchTextureArray(tex,size.xy,i+float2(0,1),slice,wrap),GraphFetchTextureArray(tex,size.xy,i+1,slice,wrap),f.x),f.y);
+}
+";
+
         static string Helpers => ShaderGraphSharedSource.Read("Basic") + @"
 float4 GraphFetch(WhimTexTexture tex, float2 pixel, int wrap)
 {
@@ -946,6 +1046,12 @@ float4 GraphSample(WhimTexTexture tex, float2 uv, int wrap, int filter)
     float2 i = floor(p), f = frac(p);
     return lerp(lerp(GraphFetch(tex,i,wrap),GraphFetch(tex,i+float2(1,0),wrap),f.x),
         lerp(GraphFetch(tex,i+float2(0,1),wrap),GraphFetch(tex,i+1,wrap),f.x),f.y);
+}
+float4 GraphGatherTexture(WhimTexTexture tex, float2 uv, float2 offset, int channel, int wrap)
+{
+    float4 pixels = GraphGatherFootprint(uv, max(tex.texelSize.zw, 1), offset);
+    return float4(GraphFetch(tex, pixels.xw, wrap)[channel], GraphFetch(tex, pixels.zw, wrap)[channel],
+                  GraphFetch(tex, pixels.zy, wrap)[channel], GraphFetch(tex, pixels.xy, wrap)[channel]);
 }
 " + ShaderGraphSharedSource.Read("Blend");
     }

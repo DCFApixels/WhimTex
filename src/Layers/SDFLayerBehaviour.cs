@@ -12,7 +12,7 @@ namespace DCFApixels.WhimTex
     public enum SharpDistanceMode { Unrestricted, GuardedSharp }
 
     [Serializable]
-    public sealed class SDFLayerBehaviour : TargetedLayerBehaviour
+    public sealed partial class SDFLayerBehaviour : TargetedLayerBehaviour
     {
         public enum OutputEncoding { LinearData, Gradient, MultiChannelData }
         public DistanceMetric metric = DistanceMetric.EuclideanAntialiased;

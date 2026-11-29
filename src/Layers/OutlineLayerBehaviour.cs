@@ -8,7 +8,7 @@ using UnityEngine;
 namespace DCFApixels.WhimTex
 {
     [Serializable]
-    public sealed class OutlineLayerBehaviour : TargetedLayerBehaviour
+    public sealed partial class OutlineLayerBehaviour : TargetedLayerBehaviour
     {
         public DistanceMetric metric = DistanceMetric.EuclideanAntialiased;
         public SharpDistanceMode sharpMode = SharpDistanceMode.Unrestricted;

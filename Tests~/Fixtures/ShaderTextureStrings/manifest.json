@@ -1,0 +1,23 @@
+{
+  "description": "Frozen Shader parameter v1/v2/v3 and Shader layer v1, captured before typed references.",
+  "receipt": "shader-texture-before-2.json",
+  "productionFingerprint": "e7a2ad3c7949e102b3333f555e60c6240b0fb1513b3d92b31cda67e22f676764",
+  "files": [
+    {
+      "file": "before.bin",
+      "sha256": "0e561204b95ab72138c6d1c06787893b2cc62e454f9f4b7670b110d4478aca9a"
+    },
+    {
+      "file": "before.container",
+      "sha256": "2a4e19ac3dd114c0e43c6887aabafec13734a2cd9e25a0097f8548fe0d9dcd01"
+    },
+    {
+      "file": "before-state.json",
+      "sha256": "4237c8c7eb75edefe5fd6c3682d675a0cdbebc509c16ec828702ae31a33dbdff"
+    },
+    {
+      "file": "before-records.json",
+      "sha256": "51545da089388313ebc073105d6e3adbcba268373c939f2ab1672601c8fea484"
+    }
+  ]
+}

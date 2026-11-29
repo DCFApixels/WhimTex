@@ -7,7 +7,7 @@ namespace DCFApixels.WhimTex
 {
     public enum ShaderTextureSource { Texture = 0, Layer = 1, None = 2, Self = 3 }
 
-    public enum ShaderParameterType { Float, Color, Vector, Texture2D, Transform2D, Toggle, Enum, Gradient, Vector2, Vector3, Normal, Curve, Point, Seed }
+    public enum ShaderParameterType { Float, Color, Vector, Texture2D, Transform2D, Toggle, Enum, Gradient, Vector2, Vector3, Normal, Curve, Point, Seed, Texture2DArray, Texture3D }
 
     public enum ShaderContainerKind { Group, Foldout, Tabs, Tab }
 
@@ -80,6 +80,10 @@ namespace DCFApixels.WhimTex
         [ColorUsage(true, true)] public Color colorValue = Color.white;
         public Vector4 vectorValue;
         public Texture2D textureValue;
+        public Texture2DArray textureArrayValue;
+        public Texture3D texture3DValue;
+        [SerializeField, HideInInspector] internal string missingTexture3DAsset;
+        [SerializeField, HideInInspector] internal string missingTextureArrayAsset;
         [SerializeField, HideInInspector] internal string missingTextureAsset;
         public ShaderTextureSource textureSource;
         public string textureLayerId;
@@ -101,7 +105,7 @@ namespace DCFApixels.WhimTex
         [NonSerialized] private string cachedPrefix;
         [NonSerialized] private bool propertyIdsReady;
         [NonSerialized] private int propertyId, gradientPropertyId, gradientWrapPropertyId, gradientLayoutPropertyId, curvePropertyId, curveSamplingPropertyId;
-        [NonSerialized] private int textureMapId, textureSizeId;
+        [NonSerialized] private int textureMapId, textureSizeId, textureArraySizeId, textureVolumeSizeId;
         [NonSerialized] private int[] transformPropertyIds;
         [NonSerialized] internal RenderFingerprint.ObjectStamp textureFingerprint;
         [NonSerialized] internal RenderFingerprint.TextStamp nameFingerprint, idFingerprint, textureLayerFingerprint;
@@ -125,6 +129,8 @@ namespace DCFApixels.WhimTex
             propertyId = Shader.PropertyToID(name);
             textureMapId = Shader.PropertyToID(ShaderTextureViews.Prefix(name) + "_UvMap");
             textureSizeId = Shader.PropertyToID(ShaderTextureViews.Prefix(name) + "_Size");
+            textureArraySizeId = Shader.PropertyToID(name + "_ArraySize");
+            textureVolumeSizeId = Shader.PropertyToID(name + "_VolumeSize");
             gradientPropertyId = Shader.PropertyToID(cachedPrefix + "Gradient");
             gradientWrapPropertyId = Shader.PropertyToID(cachedPrefix + "GradientWrap");
             gradientLayoutPropertyId = Shader.PropertyToID(cachedPrefix + "GradientLayout");
@@ -137,6 +143,8 @@ namespace DCFApixels.WhimTex
         internal int PropertyId { get { PreparePropertyIds(); return propertyId; } }
         internal int TextureMapId { get { PreparePropertyIds(); return textureMapId; } }
         internal int TextureSizeId { get { PreparePropertyIds(); return textureSizeId; } }
+        internal int TextureArraySizeId { get { PreparePropertyIds(); return textureArraySizeId; } }
+        internal int TextureVolumeSizeId { get { PreparePropertyIds(); return textureVolumeSizeId; } }
         internal int GradientPropertyId { get { PreparePropertyIds(); return gradientPropertyId; } }
         internal int GradientWrapPropertyId { get { PreparePropertyIds(); return gradientWrapPropertyId; } }
         internal int GradientLayoutPropertyId { get { PreparePropertyIds(); return gradientLayoutPropertyId; } }
@@ -203,9 +211,21 @@ namespace DCFApixels.WhimTex
             textureValue = value;
             missingTextureAsset = string.Empty;
         }
+        internal void SetTextureArrayValue(Texture2DArray value)
+        {
+            textureArrayValue = value;
+            missingTextureArrayAsset = string.Empty;
+        }
+        internal void SetTexture3DValue(Texture3D value)
+        {
+            texture3DValue = value;
+            missingTexture3DAsset = string.Empty;
+        }
         internal void CopyTextureValue(ShaderParameter source)
         {
             textureValue = source.textureValue;
+            textureArrayValue = source.textureArrayValue;
+            texture3DValue = source.texture3DValue;
             WhimTexDocumentJson.PreserveShaderParameterAssets(source, this);
         }
         ShaderParameter CopyCore(bool copyResources)
@@ -257,6 +277,18 @@ namespace DCFApixels.WhimTex
                 case ShaderParameterType.Normal: material.SetVector(property, NormalizeNormal(vectorValue)); break;
                 case ShaderParameterType.Texture2D:
                     material.SetTexture(property, textureValue != null ? textureValue : Texture2D.whiteTexture);
+                    break;
+                case ShaderParameterType.Texture2DArray:
+                    var array = textureArrayValue;
+                    material.SetTexture(property, array);
+                    material.SetVector(declaration.TextureArraySizeId, array != null
+                        ? new Vector4(array.width, array.height, array.depth, 0) : Vector4.zero);
+                    break;
+                case ShaderParameterType.Texture3D:
+                    var volume = texture3DValue;
+                    material.SetTexture(property, volume);
+                    material.SetVector(declaration.TextureVolumeSizeId, volume != null
+                        ? new Vector4(volume.width, volume.height, volume.depth, 0) : Vector4.zero);
                     break;
                 case ShaderParameterType.Transform2D:
                     transformValue.GetRows(dimensions, out var l0, out var l1, out var l2, out var i0, out var i1, out var i2);

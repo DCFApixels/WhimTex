@@ -85,6 +85,8 @@ namespace DCFApixels.WhimTex
                     {
                         case ShaderGraphNodeKind.Truchet:
                             op.a=R("UV"); op.b=R("Scale"); op.c=R("Width"); op.d=R("Seed"); break;
+                        case ShaderGraphNodeKind.Spherize:
+                            op.a = R("UV"); op.b = R("Center"); op.c = R("Radius"); op.m = 1; break;
                         case ShaderGraphNodeKind.Checkerboard: case ShaderGraphNodeKind.Grid:
                             op.a=R("UV"); op.b=R("Scale"); op.c=R("Offset");
                             if (node.kind == ShaderGraphNodeKind.Grid) op.d=R("Width");
@@ -122,6 +124,9 @@ namespace DCFApixels.WhimTex
                 var width = SpatialDerivative(Field, out _);
                 if (periodic) width.i = ShaderGraphNodes.Components(field.type);
                 int fw = Add(width, ShaderGraphValueType.Float4).register;
+                if (node.kind == ShaderGraphNodeKind.Spherize)
+                    return Add(new Instruction { op=45, a=field.register, b=fw, d=Input(node, "Radius").register, i=(int)node.kind },
+                        ShaderGraphValueType.Float);
                 int edge = node.kind == ShaderGraphNodeKind.Checkerboard ? Number(0).register : Input(node, periodic ? "Width" : "Feather").register;
                 int lineWidth = node.kind == ShaderGraphNodeKind.Truchet ? Input(node, "Width").register : 0;
                 return Add(new Instruction { op=45, a=field.register, b=fw, c=edge, d=lineWidth, i=(int)node.kind, j=node.option }, ShaderGraphValueType.Float);

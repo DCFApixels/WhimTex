@@ -270,7 +270,8 @@ namespace DCFApixels.WhimTex
                         Require(!string.Equals(AssetDatabase.GetAssetPath(shader.inputTexture), path, StringComparison.OrdinalIgnoreCase),
                             "A Shader layer cannot sample its own document output.", "invalid_target");
                     foreach (var parameter in ShaderProgramStorage.StoredTextureParameters(shader))
-                        if (!string.IsNullOrEmpty(path) && parameter.textureSource == ShaderTextureSource.Texture && parameter.textureValue != null)
+                        if (!string.IsNullOrEmpty(path) && parameter.type == ShaderParameterType.Texture2D &&
+                            parameter.textureSource == ShaderTextureSource.Texture && parameter.textureValue != null)
                             Require(!string.Equals(AssetDatabase.GetAssetPath(parameter.textureValue), path, StringComparison.OrdinalIgnoreCase),
                                 "A Shader layer cannot sample its own document output.", "invalid_target");
                 }

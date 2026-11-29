@@ -79,6 +79,10 @@ namespace DCFApixels.WhimTex
                         document == null || document != source.Document || document.FindLayer(value.textureLayerId) == null)) return false;
                     if (value.textureSource == ShaderTextureSource.Texture && !ReferenceEquals(value.textureValue, null) && value.textureValue == null) return false;
                 }
+                if (value.type == ShaderParameterType.Texture2DArray &&
+                    !ReferenceEquals(value.textureArrayValue, null) && value.textureArrayValue == null) return false;
+                if (value.type == ShaderParameterType.Texture3D &&
+                    !ReferenceEquals(value.texture3DValue, null) && value.texture3DValue == null) return false;
                 var next = target.Copy();
                 ShaderMetadata.CopyValue(value, next);
                 if (next.type == ShaderParameterType.Float) next.floatValue = target.Clamp(next.floatValue);

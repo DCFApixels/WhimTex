@@ -246,6 +246,21 @@ float2 GraphWaveWarp(float2 uv,float strength,float frequency,float direction,fl
     float t=frac(frac(dot(uv,float2(-axis.y,axis.x))*frequency)+frac(phase));
     return uv+axis*(strength*sin(t*6.28318530718));
 }
+float4 GraphFlowMapUV(float2 uv, float2 flow, float2 strengthUV, float phase)
+{
+    float a = frac(phase);
+    float b = frac(a + 0.5);
+    float2 displacement = flow * strengthUV;
+    return float4(uv - displacement * (a - 0.5), uv - displacement * (b - 0.5));
+}
+
+float GraphFlowMapBlend(float phase)
+{
+    // The resetting sample has zero weight and zero weight slope at both seams.
+    float blend = abs(2.0 * frac(phase) - 1.0);
+    return blend * blend * (3.0 - 2.0 * blend);
+}
+
 float2 GraphRipple(float2 uv,float2 center,float strength,float frequency,float radius,float phase)
 {
     if(strength==0 || radius<=0) return uv;

@@ -196,6 +196,10 @@ namespace DCFApixels.WhimTex
                             p.type == ShaderParameterType.Point ? new JArray(p.vectorValue.x, p.vectorValue.y) :
                             p.type == ShaderParameterType.Vector3 || p.type == ShaderParameterType.Normal ? new JArray(p.vectorValue.x, p.vectorValue.y, p.vectorValue.z) :
                             p.type == ShaderParameterType.Vector ? new JArray(p.vectorValue.x, p.vectorValue.y, p.vectorValue.z, p.vectorValue.w) :
+                            p.type == ShaderParameterType.Texture2DArray ? (p.textureArrayValue == null
+                                ? JValue.CreateNull() : new JValue(AssetDatabase.GetAssetPath(p.textureArrayValue))) :
+                            p.type == ShaderParameterType.Texture3D ? (p.texture3DValue == null
+                                ? JValue.CreateNull() : new JValue(AssetDatabase.GetAssetPath(p.texture3DValue))) :
                             p.type == ShaderParameterType.Texture2D ? (p.textureSource == ShaderTextureSource.Layer
                                 ? (JToken)new JObject { ["layer"] = p.textureLayerId }
                                 : p.textureSource == ShaderTextureSource.Self ? new JValue("self")

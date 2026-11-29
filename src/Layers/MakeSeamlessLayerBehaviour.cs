@@ -4,7 +4,7 @@ using UnityEngine;
 namespace DCFApixels.WhimTex
 {
     [Serializable]
-    public sealed class MakeSeamlessLayerBehaviour : TargetedLayerBehaviour
+    public sealed partial class MakeSeamlessLayerBehaviour : TargetedLayerBehaviour
     {
         public enum SeamlessMode { Mirror = 0, ScreenedPoisson = 2, OffsetBlend = 3, PatchQuilting = 4 }
         public enum QuiltingQuality { Draft, Normal, High }

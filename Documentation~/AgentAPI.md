@@ -1277,15 +1277,16 @@ All resulting FX instances are document-owned, with independent values and enabl
 
 FX inspection snapshots expose `id`, the persistent instance ID also available as `ShaderFX.Id`.
 Use it as `fxId` to select an existing effect. Supplying both `index` and `fxId` requires them to
-select the same effect. If the same FX instance occurs more than once in the stack, also supply
-`index` to choose its occurrence. The same rules apply to `sourceIndex`/`sourceFxId` for `copy`.
+select the same effect. Legacy FX aliases are resolved within the selected layer; if an alias
+matches several migrated instances, supply `index` to choose the occurrence. The same rules apply to `sourceIndex`/`sourceFxId` for `copy`.
 `add` and `copy` use `index` only as the destination insertion position; neither takes `fxId`.
 `applyAll` takes neither selector. Each operation resolves against the stack left by the preceding edit.
 
-Ordinary `set` preserves FX and parameter IDs. If it detaches one occurrence of a shared instance,
-the detached FX and its parameters receive new IDs. `copy` and layer duplication create independent
-IDs and remap internal parameter references; duplication also renews a Shader layer's own program
-parameter IDs. Inspect the result before addressing the new copy or detached instance.
+Ordinary `set` preserves FX and parameter IDs. Each layer entry owns its mutable FX state.
+Migration of old shared references preserves parameter IDs and records an owner-scoped alias for
+the old FX ID. `copy` and layer duplication create independent IDs, clear these aliases and remap
+internal parameter references; duplication also renews a Shader layer's own program parameter IDs.
+Inspect the result before addressing a new copy.
 
 The shared program shape is `mode` (`Graph`/`Code`, enum `ShaderProgramMode`), `draftGraph`, draft
 `draftCode`, applied `workingCode`, `draftCodeParameters`, `presetId` and `presetVersion`. `program`
@@ -1775,6 +1776,46 @@ and Frame, and exposes Out (RGBA), R, G, B and A. It uses the Flipbook row order
 Default ports are Ink=0.5, implicit UV, CellSize=8 document pixels, Angle=0 degrees,
 CoverageRange=(0,1) and Softness=0. Mask and Coverage are Float. CellUV and CellCenterUV
 are Float2. Fixed Shape samples Ink at CellCenterUV. See the [Halftone contract](ShaderLayer.md#halftone).
+
+`Spherize` takes implicit **UV**, **Center** (Float2, `(.5,.5)`),
+**Radius** (Float, `.5` UV units) and **Strength** (Float, `.5`). The **UV**
+output bends coordinates for downstream sampling. Positive Strength bulges
+and negative Strength pinches. **Mask** returns the disk with an antialiased
+edge, independently of Strength. Radius at or below zero passes UV through
+and returns Mask 0. Both outputs support HLSL and SVM.
+
+`FlowMap` takes implicit UV, signed Float2 Flow=(0,0), Strength=16 document pixels
+and Phase=0 turns. Sample a field at Float2 outputs UVA and UVB, then use the Float
+Blend as the Lerp weight for B. [Flow Map contract](ShaderLayer.md#flow-map)
+
+BranchOnInputConnection belongs in a Sub Graph definition. Set parameterId to the
+ID of the input whose connection the instance tests. Numeric input keys are
+Connected and NotConnected, with defaults 1 and 0; output key is Out. Missing
+parameterId and previews of an isolated definition select NotConnected. Each
+instance evaluates just its selected branch.
+
+GatherTexture2D accepts Texture (Texture2D), UV (implicit current-pixel UV), and
+Offset (Float2 in source texels, truncated toward zero). Set channel to Red, Green,
+Blue or Alpha and wrap to Clamp, Repeat, Mirror or Transparent. Out (Float4) packs
+TopLeft, TopRight, BottomRight and BottomLeft, which are also standalone Float
+output keys. Sampling returns individual texel values in HLSL and SVM.
+
+SampleTexture3D accepts Texture (Texture3D) and UVW (Float3). Inline resources
+use type Texture3D and an asset reference in texture3DValue. Omitted UVW uses
+the current UV in XY and Z = 0. Store source UVX to retain implicit XY while
+setting value.z. Wrap applies to XYZ. The stored filter Bilinear is displayed
+as Trilinear for this node. It supports HLSL and outputs Out (RGBA), R, G, B and A.
+
+SampleTexture2DArray accepts Texture (Texture2DArray), UV and Index. For an inline
+asset, supply a resource with type Texture2DArray and textureArrayValue as a Unity
+asset reference. Parameter and Value provide the same resource type. Index rounds
+and clamps to a zero-based slice. Wrap and Filter stay within that slice, and
+outputs are Out (RGBA), R, G, B, A. FX parameter edits accept a project asset path
+or null.
+
+`SampleFlowMap` adds a Texture port to the same Flow Map inputs. Both samples use
+the node's `wrap` and `filter`. The blended color is available as Out (RGBA) and
+scalar R, G, B and A.
 
 #### Read and preview an individual Shader Graph
 

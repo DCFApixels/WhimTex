@@ -536,7 +536,7 @@ namespace DCFApixels.WhimTex
             foreach (var kind in ShaderGraphNodes.Kinds)
             {
                 if (kind is ShaderGraphNodeKind.Output or ShaderGraphNodeKind.Parameter or ShaderGraphNodeKind.Reroute or ShaderGraphNodeKind.SubGraph ||
-                    ShaderGraphNodes.IsSubGraphInterface(kind) || replacing && ShaderGraphLoops.IsEndpoint(kind)) continue;
+                    ShaderGraphNodes.IsSubGraphInterface(kind) || !ShaderGraphNodes.CanPlaceInGraph(kind, graph) || replacing && ShaderGraphLoops.IsEndpoint(kind)) continue;
                 if (svmOnly && !ShaderGraphPreviewVM.SupportsDefaultNode(kind)) continue;
                 string category = ShaderGraphNodes.Category(kind);
                 if (!categories.TryGetValue(category, out var list)) categories.Add(category, list = new List<ShaderGraphNodeKind>());

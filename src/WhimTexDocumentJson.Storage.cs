@@ -18,17 +18,7 @@ namespace DCFApixels.WhimTex
             PrepareDrawing(document.layers);
             byte[] comments = document.EncodeCommentsBlock(container);
             using var storage = new StorageContext(container);
-            var written = WriteCore(document, null, new WhimTexJsonWriteOptions
-            { Mode = WhimTexJsonWriteMode.Full, Storage = storage, AllowDataLoss = true });
-            var root = Parse(written.Json);
-            ((JObject)root["document"]).Remove("comments");
-            root["writeMode"] = document.jsonWriteMode.ToString();
-            byte[] json = new UTF8Encoding(false, true).GetBytes(root.ToString(Formatting.None));
-            if (json.Length > MaxCharacters - StorageSignature.Length)
-                throw new WhimTexDocumentException("The document model exceeds the 64 MiB budget.");
-            var result = new byte[StorageSignature.Length + json.Length];
-            Buffer.BlockCopy(StorageSignature, 0, result, 0, StorageSignature.Length);
-            Buffer.BlockCopy(json, 0, result, StorageSignature.Length, json.Length);
+            byte[] result = WriteTypedStorage(document, storage);
             document.WriteCommentsBlock(container, comments);
             return result;
         }
@@ -51,14 +41,31 @@ namespace DCFApixels.WhimTex
         internal static WhimTexDocumentSerializer.ModelReadResult DeserializeStorage(byte[] bytes,
             WhimTexDocumentContainer container, string sourcePath, bool deferDrawingTextures)
         {
-            if (bytes == null || bytes.Length < StorageSignature.Length || bytes.Length > MaxCharacters)
+            if (bytes == null || bytes.Length < 5 || bytes.Length > MaxCharacters)
                 throw new WhimTexDocumentException("Invalid document model length.");
-            for (int i = 0; i < StorageSignature.Length; i++)
-                if (bytes[i] != StorageSignature[i])
-                    throw new WhimTexDocumentException("Unsupported document format. This editor expects documentVersion 1.");
-            string json = new UTF8Encoding(false, true).GetString(bytes, StorageSignature.Length, bytes.Length - StorageSignature.Length);
             using var storage = new StorageContext(container, sourcePath, deferDrawingTextures);
-            using var read = ReadCore(json, false, null, storage);
+            WhimTexJsonReadResult result;
+            if (bytes[0] == 'W' && bytes[1] == 'T' && bytes[2] == 'R' && bytes[3] == 'W')
+            {
+                var record = WhimTexDocumentStorage.ReadRecords(bytes);
+                if (CanReadTypedDocument(record)) result = ReadTypedDocument(record, storage);
+                else
+                {
+                    var tree = WhimTexDocumentStorage.ReadTree(record, out var typed);
+                    result = ReadPreparedCore(tree, false, null, storage, typed,record.TypedSettings);
+                }
+            }
+            else
+            {
+                if (bytes.Length < StorageSignature.Length)
+                    throw new WhimTexDocumentException("Unsupported document model encoding.");
+                for (int i = 0; i < StorageSignature.Length; i++)
+                    if (bytes[i] != StorageSignature[i])
+                        throw new WhimTexDocumentException("Unsupported document model encoding.");
+                string json = new UTF8Encoding(false, true).GetString(bytes, StorageSignature.Length, bytes.Length - StorageSignature.Length);
+                result = ReadCore(json, false, null, storage);
+            }
+            using var read = result;
             read.Document.ReadCommentsBlock(container);
             read.Document.ResetUndoTrackingAfterLoad();
             var document = read.TakeDocument();
@@ -72,7 +79,8 @@ namespace DCFApixels.WhimTex
             private readonly WhimTexDocumentContainer container;
             private readonly string path;
             private readonly bool deferDrawing;
-            private readonly Dictionary<UnityObjectID, JObject> textures = new();
+            private readonly Dictionary<UnityObjectID, TextureStorageRecord> textures = new();
+            private readonly Dictionary<UnityObjectID, JObject> textureJson = new();
             private readonly Dictionary<string, Texture2D> loaded = new(StringComparer.Ordinal);
             private readonly Dictionary<string, DrawingLayerBehaviour> deferred = new(StringComparer.Ordinal);
             private readonly Dictionary<string, string> sources = new(StringComparer.Ordinal);
@@ -89,15 +97,47 @@ namespace DCFApixels.WhimTex
                     value is UnityEngine.Object asset && AssetDatabase.Contains(asset)) container.HasExternalInputs = true;
                 if (value is not Texture2D texture || AssetDatabase.Contains(texture)) return false;
                 var textureId = UnityObjectID.FromObject(texture);
-                if (!textures.TryGetValue(textureId, out var descriptor))
+                if (!textureJson.TryGetValue(textureId, out var descriptor))
                 {
-                    WhimTexDocumentLimits.CheckTexture(texture.GetRawTextureData<byte>().Length, ref textureBytes, "Drawing texture");
-                    byte[] metadata = WhimTexDocumentSerializer.EncodeTexture(texture, container, textures.Count);
-                    descriptor = new JObject { ["$texture"] = Convert.ToBase64String(metadata) };
-                    textures.Add(textureId, descriptor);
+                    descriptor = CaptureTexture(texture).Reference();
+                    textureJson.Add(textureId, descriptor);
                 }
                 token = descriptor.DeepClone();
                 return true;
+            }
+
+            internal TextureStorageRecord CaptureTexture(Texture2D texture)
+            {
+                if(texture==null)return null;
+                var id=UnityObjectID.FromObject(texture);
+                if(textures.TryGetValue(id,out var record))return record;
+                if(!AssetDatabase.Contains(texture))
+                    WhimTexDocumentLimits.CheckTexture(texture.GetRawTextureData<byte>().Length,ref textureBytes,"Drawing texture");
+                record=TextureStorageRecord.Capture(texture,container,textures.Count);textures.Add(id,record);return record;
+            }
+
+            internal Texture2D LoadTexture(TextureStorageRecord record,object owner,string field)
+            {
+                // Use the same identity for direct records and texture references inside
+                // still-JSON owners/Shader parameters, preserving sharing across both paths.
+                string identity=Convert.ToBase64String(record.Encode());
+                return LoadTexture(identity,owner,field,record);
+            }
+
+            Texture2D LoadTexture(string identity,object owner,string field,TextureStorageRecord record=null)
+            {
+                if(loaded.TryGetValue(identity,out var existing))return existing;
+                if(deferred.TryGetValue(identity,out var previous))
+                {
+                    var materialized=previous.StoredTexture;
+                    TrackTexture(identity,materialized);deferred.Remove(identity);return materialized;
+                }
+                var drawing=deferDrawing && field=="pixels" ? owner as DrawingLayerBehaviour : null;
+                var texture=record!=null ? record.Load(container,path,drawing) :
+                    WhimTexDocumentSerializer.DecodeTexture(Convert.FromBase64String(identity),container,path,drawing);
+                if(drawing!=null && texture==null)deferred.Add(identity,drawing);
+                else TrackTexture(identity,texture);
+                return texture;
             }
 
             internal JToken StoreCode(string code)
@@ -151,20 +191,7 @@ namespace DCFApixels.WhimTex
                 if (declared != typeof(Texture2D) || node["$texture"].Type != JTokenType.String || ((string)node["$texture"]).Length > 2048)
                     throw new WhimTexDocumentException("Invalid embedded texture descriptor.");
                 string identity = (string)node["$texture"];
-                if (loaded.TryGetValue(identity, out var existing)) { value = existing; return true; }
-                if (deferred.TryGetValue(identity, out var previous))
-                {
-                    var materialized = previous.StoredTexture;
-                    TrackTexture(identity, materialized);
-                    deferred.Remove(identity);
-                    value = materialized;
-                    return true;
-                }
-                var drawing = deferDrawing && key == "pixels" ? parent as DrawingLayerBehaviour : null;
-                var texture = WhimTexDocumentSerializer.DecodeTexture(Convert.FromBase64String(identity), container, path, drawing);
-                if (drawing != null && texture == null) deferred.Add(identity, drawing);
-                else TrackTexture(identity, texture);
-                value = texture;
+                value = LoadTexture(identity,parent,key);
                 return true;
             }
 

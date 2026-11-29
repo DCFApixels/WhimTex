@@ -45,6 +45,15 @@ namespace DCFApixels.WhimTex
             body.Append(Type(type)).Append(' ').Append(variable).Append(" = ").Append(text).AppendLine(";");
             var result = new Value(type, variable); values.Add(key, result); return result;
         }
+        Value FlowMapCoordinates(ShaderGraphNode node)
+        {
+            usesProcedural = true;
+            string V(string port) => Input(node, port).text;
+            return ProceduralShared(node, ShaderGraphValueType.Float4,
+                () => $"GraphFlowMapUV({V("UV")},{V("Flow")},{V("Strength")}*_CanvasSize.zw,{V("Phase")})");
+        }
+        string FlowMapBlend(ShaderGraphNode node) => $"GraphFlowMapBlend({Input(node, "Phase").text})";
+
         Value EmitProcedural(ShaderGraphNode n, string port)
         {
             usesProcedural = true;
@@ -110,8 +119,22 @@ namespace DCFApixels.WhimTex
                     type = ShaderGraphValueType.Float2; text = $"({V("UV")}+({V("Displacement")}{(n.option == 1 ? "*2.0-1.0" : "")})*{V("Strength")})"; break;
                 case ShaderGraphNodeKind.Twirl: case ShaderGraphNodeKind.BulgePinch:
                     type = ShaderGraphValueType.Float2; text = $"GraphRadialWarp({V("UV")},{V("Center")},{V("Strength")},{V("Radius")},{(n.kind == ShaderGraphNodeKind.Twirl ? 0 : 1)})"; break;
+                case ShaderGraphNodeKind.Spherize:
+                {
+                    if (port == "UV")
+                        return new Value(ShaderGraphValueType.Float2, $"GraphSpherizeUV({V("UV")},{V("Center")},{V("Radius")},{V("Strength")})");
+                    string Distance() => $"GraphSpherizeRadius({V("UV")},{V("Center")},{V("Radius")})";
+                    string radialDistance = ProceduralShared(n, ShaderGraphValueType.Float, Distance).text;
+                    string width = sampledEvaluation ? SampledWidth(n, ShaderGraphValueType.Float, Distance) : $"fwidth({radialDistance})";
+                    text = $"(({V("Radius")}>0 ? 1.0 : 0.0) * GraphSpherizeMask({radialDistance},{width}))";
+                    break;
+                }
                 case ShaderGraphNodeKind.Wave:
                     type = ShaderGraphValueType.Float2; text = $"GraphWaveWarp({V("UV")},{V("Strength")},{V("Frequency")},{V("Direction")},{V("Phase")})"; break;
+                case ShaderGraphNodeKind.FlowMap:
+                    if (port == "Blend") return new Value(ShaderGraphValueType.Float, FlowMapBlend(n));
+                    type = ShaderGraphValueType.Float2;
+                    text = FlowMapCoordinates(n).text + (port == "UVA" ? ".xy" : ".zw"); break;
                 case ShaderGraphNodeKind.Ripple:
                     type = ShaderGraphValueType.Float2; text = $"GraphRipple({V("UV")},{V("Center")},{V("Strength")},{V("Frequency")},{V("Radius")},{V("Phase")})"; break;
                 default: throw new ShaderGraphException(n.id, "Unknown procedural node.");

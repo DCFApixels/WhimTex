@@ -1,0 +1,26 @@
+{
+  "description": "Pre-transfer Drawing/File and texture descriptor fixtures. Never regenerate with the new writer.",
+  "productionFingerprint": "eb2f648af8c2bbe2cf8938b26f4367a0a088542c91e1307dee2ba037c7eae52a",
+  "files": [
+    {
+      "file": "before-raster.bin",
+      "bytes": 41515,
+      "sha256": "7448d3dafac7f6263bf2b6006c632a7ee7a3525a505ccc8f1d93d6a21d446204"
+    },
+    {
+      "file": "before-raster.container",
+      "bytes": 1007332,
+      "sha256": "04c0bd443ffaeb0e1e8728f2e275e1f02b997bef61faea65193bd507b1c3afce"
+    },
+    {
+      "file": "before-raster-state.json",
+      "bytes": 117496,
+      "sha256": "22fbe6f1cf9bdc47d01ca9acbd29b5d6573140a699d6709eb1c07cd61d4fb154"
+    },
+    {
+      "file": "before-raster.rgba",
+      "bytes": 24576,
+      "sha256": "5598f84c66a5490e9ff2b790a88bad77061f37e460a3dac32b5557400bd274dc"
+    }
+  ]
+}

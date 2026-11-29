@@ -13,7 +13,8 @@ namespace DCFApixels.WhimTex
         private static readonly ShaderParameterType[] ParameterTypes = {
             ShaderParameterType.Float, ShaderParameterType.Vector2, ShaderParameterType.Vector3,
             ShaderParameterType.Vector, ShaderParameterType.Color, ShaderParameterType.Toggle,
-            ShaderParameterType.Texture2D, ShaderParameterType.Gradient, ShaderParameterType.Curve,
+            ShaderParameterType.Texture2D, ShaderParameterType.Texture2DArray, ShaderParameterType.Texture3D,
+            ShaderParameterType.Gradient, ShaderParameterType.Curve,
             ShaderParameterType.Enum, ShaderParameterType.Seed, ShaderParameterType.Point, ShaderParameterType.Normal, ShaderParameterType.Transform2D
         };
         private readonly HashSet<string> expandedParameters = new HashSet<string>();

@@ -201,7 +201,7 @@ public static class DocumentCommentsTests
         t.Equal(2, document.commentNumberSequence, "The document retains a numbering high-water mark");
         var read = Decode(model, container, owned, t); SameComments(t, document, read, "Tagged model");
         t.True(!ReferenceEquals(document.comments, read.comments) && !ReferenceEquals(document.comments[0].messages, read.comments[0].messages), "Deserialized comments own their collections");
-        var copy = Own(owned, (WhimTexDocument)Call(typeof(WhimTexDocumentFile), "CreateEditableCopy", document));
+        var copy = Own(owned, (WhimTexDocument)Call(typeof(WhimTexDocumentFile), "CreateEditableCopy", document, false));
         SameComments(t, document, copy, "Editable copy");
         copy.comments[0].anchor = Vector2.one; copy.comments[0].messages[0].text = "Independent";
         t.Equal(new Vector2(.25f, .75f), document.comments[0].anchor, "Copy anchor is independent");
@@ -239,7 +239,9 @@ public static class DocumentCommentsTests
             parsed.Set("comments", Encode(new List<WhimTexComment> { invalid }, container));
             Reject(t, () => Decode(model, parsed, owned, t), "Structurally readable invalid comment data is rejected during loading");
         }
-        byte[] unknown = (byte[])container.Get("comments").Clone();
+        // Keep exercising the previous tagged reader with an unknown named field.
+        // The current streaming reader is checked independently with an unknown FieldID.
+        byte[] unknown = Encode(document.comments, container);
         byte[] name = Encoding.UTF8.GetBytes("resolved"), replacement = Encoding.UTF8.GetBytes("unmapped");
         int field = Enumerable.Range(0, unknown.Length - name.Length + 1).First(i => unknown.Skip(i).Take(name.Length).SequenceEqual(name));
         Array.Copy(replacement, 0, unknown, field, replacement.Length); parsed.Set("comments", unknown);
@@ -260,7 +262,7 @@ public static class DocumentCommentsTests
             t.Equal(0, fragment.Document.comments.Count, "Layer fragments omit document comments in " + mode);
             t.Equal(0, fragment.Document.commentNumberSequence, "Layer fragments omit comment numbering history in " + mode);
         }
-        using (var oldColors = WhimTexDocumentJson.Read("{\"format\":\"whimtex.document\",\"version\":3,\"layers\":[],\"document\":{\"comments\":[{\"id\":\"old-note\",\"color\":[0.1882353,0.3764706,0.5215687,1],\"messages\":[{\"id\":\"old-message\",\"text\":\"Old blue note\"}]}]}}", false))
+        using (var oldColors = WhimTexDocumentJson.Read("{\"format\":\"whimtex.document\",\"documentVersion\":1,\"layers\":[],\"document\":{\"comments\":[{\"id\":\"old-note\",\"color\":[0.1882353,0.3764706,0.5215687,1],\"messages\":[{\"id\":\"old-message\",\"text\":\"Old blue note\"}]}]}}", false))
         {
             t.True(!oldColors.Document.comments[0].useAuthorColor, "Comments without color mode retain manual colors");
             t.True(string.IsNullOrEmpty(oldColors.Document.comments[0].colorAuthorId), "Old comments do not acquire an owner implicitly");

@@ -122,6 +122,7 @@ namespace DCFApixels.WhimTex
             var textures = ShaderProgramStorage.StoredTextureParameters(program);
             foreach (var parameter in textures)
             {
+                if (parameter.type != ShaderParameterType.Texture2D) continue;
                 if (!effectContext && parameter.textureSource == ShaderTextureSource.Self)
                     throw new WhimTexDocumentException("A Shader layer cannot sample its own output: " + parameter.name);
                 if (parameter.textureSource == ShaderTextureSource.Layer && !string.IsNullOrEmpty(parameter.textureLayerId) &&
@@ -180,7 +181,10 @@ namespace DCFApixels.WhimTex
 
         internal static void PreserveShaderParameterAssets(ShaderParameter previous, ShaderParameter next)
         {
-            if (previous == null || next == null || previous.type != ShaderParameterType.Texture2D) return;
+            if (previous == null || next == null) return;
+            next.missingTextureArrayAsset = previous.missingTextureArrayAsset;
+            next.missingTexture3DAsset = previous.missingTexture3DAsset;
+            if (previous.type != ShaderParameterType.Texture2D) return;
             string identity = previous.missingTextureAsset;
             if (identity == null && MissingAssets.TryGetValue(previous, out var missing) &&
                 missing.TryGetValue(nameof(ShaderParameter.textureValue), out var asset))

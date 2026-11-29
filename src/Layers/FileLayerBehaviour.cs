@@ -4,7 +4,7 @@ namespace DCFApixels.WhimTex
 {
     using UnityEngine.Experimental.Rendering;
     [System.Serializable]
-    public sealed class FileLayerBehaviour : LayerBehaviour
+    public sealed partial class FileLayerBehaviour : LayerBehaviour
     {
         public Texture2D sourceTexture;
         public string externalSourcePath;

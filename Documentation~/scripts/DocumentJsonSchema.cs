@@ -106,7 +106,7 @@ const string RbfContract = " Rbf (ID 14, UI RBF Your SDF) is an experimental 2D 
                           ("then", D(("required", new[] { "id" }), ("properties", D(("children", D(("maxItems", 0)))))))) };
                 }
                 if (type == typeof(ShaderGraphInput))
-                    ((Dictionary<string, object>)definitions[name])["description"] = "Unconnected input. Numeric source Value uses value; UVX/UVY select the coordinate on scalar UV-enabled inputs (vector UV inputs use full UV; Float3 preserves value.z as an independently editable component, default 0). Texture, Gradient, Curve and Transform2D use resource: a matching ShaderParameter (Texture2D, Gradient, Curve or Transform2D). Transform2D stores transformValue, not numeric value components; an omitted resource uses ShaderTransform.Default. Inline textures accept textureSource Texture only. Missing resource uses the default. Connections override but retain the input; Sub Graph calls use the interface port ID.";
+                    ((Dictionary<string, object>)definitions[name])["description"] = "Unconnected input. Numeric source Value uses value; UVX/UVY select the coordinate on scalar UV-enabled inputs (vector UV inputs use full UV; Float3 preserves value.z as an independently editable component, default 0). Texture, Texture2DArray, Texture3D, Gradient, Curve and Transform2D use resource: a matching ShaderParameter (Texture2D, Texture2DArray, Texture3D, Gradient, Curve or Transform2D). Transform2D stores transformValue, not numeric value components; an omitted resource uses ShaderTransform.Default. Inline Texture2D values accept textureSource Texture only. Texture2DArray and Texture3D use project asset references in textureArrayValue and texture3DValue. Missing resource uses the default. Connections override but retain the input; Sub Graph calls use the interface port ID.";
                 if (type == typeof(ShaderGraphNode))
                 {
                     var definition = (Dictionary<string, object>)definitions[name];
@@ -137,11 +137,13 @@ const string RbfContract = " Rbf (ID 14, UI RBF Your SDF) is an experimental 2D 
                     };
                 }
                 if (type == typeof(ShaderGraph))
-                    ((Dictionary<string, object>)definitions[name])["description"] = "Shared Shader/FX fragment graph, version 1. Parameters retain their control declarations and stable IDs. Parameter.parameterId refers to a root parameter; SubGraphInput.parameterId refers to an input interface ID. Sub Graph instances reference the embedded subGraphs table and use stable interface IDs as port keys. Definitions share root parameters/functions/sources; nesting is limited to 16, recursion is forbidden, and compilation expands at most 4096 nodes. HDR values are retained. Arrays replace the complete corresponding graph data.";
+                    ((Dictionary<string, object>)definitions[name])["description"] = "Shared Shader/FX fragment graph, version 1. Parameters retain their control declarations and stable IDs. Parameter.parameterId refers to a root parameter. SubGraphInput and BranchOnInputConnection parameterId refer to an input interface ID in the containing Sub Graph. Sub Graph instances reference the embedded subGraphs table and use stable interface IDs as port keys. Definitions share root parameters/functions/sources; nesting is limited to 16, recursion is forbidden, and compilation expands at most 4096 nodes. HDR values are retained. Arrays replace the complete corresponding graph data.";
                 if (type == typeof(ShaderParameter))
                     ((Dictionary<string, object>)definitions[name])["description"] = "Shared Code/Graph parameter declaration and current value. Graph Enum uses floatValue and float option values in controls[].optionNames/optionValues. The Graph Seed selection stores type Float, numeric valueType float (null uses that native type), and a control with type Seed, seed=true, hasMinimum=true, hasMaximum=true and explicit valueMinimum/valueMaximum. With Range off, the parameter's own hasMinimum/hasMaximum remain false while the control retains both flags true and valueMinimum=-16777216/valueMaximum=16777216. floatValue is integral in -16777216..16777216 inclusive, even with soft limits. Point uses vectorValue.xy; Normal supplies normalized vectorValue.xyz with (0,0,1) fallback; Transform2D uses transformValue. Preserve stable id, controls (including labels/options/ranges), pixelUnits and all values in complete document/graph copies, including inactive program branches. Graph authoring through Transform2D does not add typed integer ports, expanded color/toggle vectors, condition authoring or preview authoring; the shared model also retains Code metadata.";
                 if (type == typeof(ShaderParameterControl))
                     ((Dictionary<string, object>)definitions[name])["description"] = "Retained shared control metadata. label is the display label; optionNames and optionValues are parallel Enum tables. Graph Enum values are floats, not implicit option indices. Preserve each control's type, valueType, order, independent hard/soft limit flags and cyclicRange. A Seed control always requires hasMinimum=true and hasMaximum=true for ShaderSeed.Validate/Random, independently of the parameter's UI range flags. Graph Seed uses valueType float and explicit valueMinimum/valueMaximum: -16777216/16777216 with Range off, or the selected UI endpoints with Range on. Manual edits, random values and range endpoints remain exact integers within the float seed domain. Code seeds may use other declared scalar types. Graph grouping and order come only from parameterLayout, projected to controls for shared display. Preserve authored condition and preview metadata during copying; authoring those features is outside this parameter-control scope.";
+                if (type == typeof(ShaderGraphNode))
+                    ((Dictionary<string, object>)definitions[name])["description"] += " Spherize (242) bends UV around Center with Radius in UV units and signed Strength. Outputs UV (Float2) and a separate antialiased circular Mask (Float). Default Radius and Strength are 0.5. Strength 0 keeps UV and the mask; nonpositive Radius keeps UV and returns 0 for Mask. Supports HLSL and SVM.";
                 if (type == typeof(ShaderGraphSubGraph))
                 {
                     var definition = (Dictionary<string, object>)definitions[name];
@@ -163,7 +165,7 @@ const string RbfContract = " Rbf (ID 14, UI RBF Your SDF) is an experimental 2D 
                 if (type == typeof(ShaderProgram))
                     ((Dictionary<string, object>)definitions[name])["description"] = "Editable program shared by Shader layers and FX. mode selects Graph or Code without conversion. Both branches, parameter values, functions, subgraphs and embedded include sources persist in all write modes. presetId/presetVersion link the same catalog; the full local program remains usable and editable without the preset. Layer input settings and FX activation belong to the host. A Self texture is supported by FX only; layer hosts reject Self in either branch. Code text is limited to 8 MiB UTF-8 per field; TIFF deduplicates/compresses shader source text in a shared table with a 32 MiB budget.";
                 if (type == typeof(ShaderFX))
-                    ((Dictionary<string, object>)definitions[name])["description"] = "Document-owned Shader effect: stable id, display name, active and an editable shared program. id is the persistent FX instance identity; repeated references use {ref:id}. Graph and Code modes retain independent data. Graph SampleInput reads the image entering this effect in its chain. active controls application. No fxVersion or CLR serialization metadata. External ShaderFX assets are unsupported.";
+                    ((Dictionary<string, object>)definitions[name])["description"] = "Independently owned Shader effect: stable id, display name, active and an editable program. Each layer entry owns its mutable state. Explicit layer v1 references migrate to separate instances; formerIds in layer v2 retain old owner-scoped addresses. Graph and Code modes retain independent data. Graph SampleInput reads the image entering this effect in its chain. active controls application. No fxVersion or CLR serialization metadata. External ShaderFX assets are unsupported.";
                 if (type == typeof(GradientLayerBehaviour)) ((Dictionary<string, object>)definitions[name])["required"] = new[] { "gradientType" };
                 if (type == typeof(MeshGradient))
                 {
@@ -179,7 +181,11 @@ const string RbfContract = " Rbf (ID 14, UI RBF Your SDF) is an experimental 2D 
                 {
                     properties["id"] = D(("type", "string"), ("minLength", 1), ("maxLength", 128), ("pattern", @"\S"),
                         ("not", D(("pattern", @"[\r\n\t\u0000]"))),
-                        ("description", "Stable FX instance ID, retained across saves. Repeated references use this same id; it is independent of presetId and list position. Omission on input assigns a new ID."));
+                        ("description", "Stable independent FX instance ID, retained across saves. Each layer entry owns its values; shared code does not share instances. Legacy v1 references are migrated. Omission on input assigns a new ID."));
+                    properties["formerIds"] = D(("type", "array"), ("minItems", 1), ("maxItems", 128), ("uniqueItems", true),
+                        ("items", D(("type", "string"), ("minLength", 1), ("maxLength", 128), ("pattern", @"\S"),
+                            ("not", D(("pattern", @"[\r\n\t\u0000]"))))),
+                        ("description", "Optional legacy identity aliases scoped to the owning layer. Requires layerVersion 2 or newer; aliases preserve parameter addresses after separating formerly shared FX. Canonical IDs take priority."));
                     properties["name"] = D(("type", "string"), ("description", "Editable display name, independent of identity."));
                     properties["active"] = D(("type", "boolean"), ("default", true));
                     properties["program"] = D(("allOf", new[] { Schema(typeof(ShaderProgram)), D(("type", "object")) }));
@@ -287,7 +293,7 @@ const string RbfContract = " Rbf (ID 14, UI RBF Your SDF) is an experimental 2D 
                             ? D(("type", new[] { "string", "null" }), ("default", (object)null),
                                 ("description", "Output port ID shown in the node preview, shared by Image/Height. Null or an unavailable output displays the first numeric output without overwriting the saved choice. Retained in the document, clipboard and Undo; does not affect the final shader.")) :
                             type == typeof(ShaderGraphNode) && fieldName == "parameterId"
-                            ? D(("type", new[] { "string", "null" }), ("description", "Parameter: root graph.parameters[].id. SubGraphInput: the enclosing definition's inputs[].id; output port is Out. Interface nodes cannot be created in the root graph.")) :
+                            ? D(("type", new[] { "string", "null" }), ("description", "Parameter: root graph.parameters[].id. SubGraphInput and BranchOnInputConnection: the enclosing definition's inputs[].id. Null BranchOnInputConnection selects NotConnected. Both definition-only nodes expose Out.")) :
                             type == typeof(ShaderGraphNode) && fieldName == "floorPredicate"
                             ? D(("type", "boolean"), ("default", true),
                                 ("description", "Switch only: compare floor(Predicate) when true, including for negative values. Disable for fractional thresholds. Enum parameters supply their scalar option values without generating cases.")) :
@@ -585,7 +591,7 @@ const string RbfContract = " Rbf (ID 14, UI RBF Your SDF) is an experimental 2D 
                     ((Dictionary<string, object>)definitions[name])["allOf"] = new[] { D(("if", alphaChannel), ("then", alphaValue)) };
                 }
                 if (type == typeof(Layer))
-                    ((Dictionary<string, object>)properties["fx"])["description"] = "Document-owned FX records with stable id, name, active and program. Both modes and a complete preset fallback are embedded. Repeated {ref:id} identities are supported; external Material, Shader and ShaderFX asset references and old $type/$id/$name/$ref/shaderKey metadata are rejected.";
+                    ((Dictionary<string, object>)properties["fx"])["description"] = "Independent FX records with stable id, name, active and program. Both modes and a complete preset fallback are embedded. Shared references are accepted only in explicit layer v1 input and migrate to independent instances. Optional formerIds requires layer v2. External Material, Shader and ShaderFX asset references and old $type/$id/$name/$ref/shaderKey metadata are rejected.";
                 if (type == typeof(ShapeLayerBehaviour) || type == typeof(VectorShape))
                 {
                     var paintConstraints = new List<object>();
@@ -896,8 +902,16 @@ const string RbfContract = " Rbf (ID 14, UI RBF Your SDF) is an experimental 2D 
                     foreach (string field in new[] { "opacity", "blendMode", "colorRange", "blendRange", "channelMapping", "compositing" })
                     { rendering[field] = properties[field]; properties.Remove(field); }
                     properties["rendering"] = D(("type", "object"), ("additionalProperties", false), ("properties", rendering));
-                    properties["layerVersion"] = D(("const", WhimTexDocumentTypes.Default.Layer.CurrentVersion),
-                        ("default", WhimTexDocumentTypes.Default.Layer.CurrentVersion));
+                    properties["layerVersion"] = D(("type", "integer"), ("minimum", 1), ("maximum", WhimTexDocumentTypes.Default.Layer.CurrentVersion),
+                        ("default", WhimTexDocumentTypes.Default.Layer.CurrentVersion),
+                        ("description", "Owner contract version. Binary layout 3 contains typed settings/behaviours; layout 4 additionally carries typed FX and Shader programs/Code parameters. Each requires its matching minimum reader. Authoring JSON selects lossless v1, or v2 when FX aliases are present."));
+                    var definition = (Dictionary<string, object>)definitions[name];
+                    definition["if"] = D(("required", new[] { "layerVersion" }),
+                        ("properties", D(("layerVersion", D(("const", 1))))));
+                    definition["then"] = D(("properties", D(("fx", D(("items",
+                        D(("not", D(("type", "object"), ("required", new[] { "formerIds" }))))))))));
+                    definition["else"] = D(("properties", D(("fx", D(("items",
+                        D(("not", D(("type", "object"), ("required", new[] { "ref" }))))))))));
                 }
             }
             object modelRef = D(("$ref", "#/$defs/" + name));

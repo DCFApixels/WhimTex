@@ -1,0 +1,31 @@
+{
+  "description": "Production layer-v3 model captured before typed FX/ShaderProgram edits. Includes exact source blocks and independent full model snapshot. Do not regenerate with the migrated codec.",
+  "productionFingerprint": "908c227aa8dd41b2a19f3544f08701bd4edbb83644aef13f54ace50b3b1707e8",
+  "files": [
+    {
+      "file": "before-fx-block-0.bin",
+      "bytes": 38,
+      "sha256": "b25bae423d04f6d6dcf9a7348269ec0247fc9799c701f5ef6fca825448b19892"
+    },
+    {
+      "file": "before-fx-block-1.bin",
+      "bytes": 45,
+      "sha256": "0fd329b61035d958007818683e9258048582f846ec3546b16d28840398967b08"
+    },
+    {
+      "file": "before-fx-blocks.txt",
+      "bytes": 174,
+      "sha256": "68cad037c3c7cda730db7c223ef850e826fc83f10f5beebbf4bbf3c77648b8cf"
+    },
+    {
+      "file": "before-fx-model.json",
+      "bytes": 451397,
+      "sha256": "6fd5387069151116463280110ca385b7ccb705fccdc7176a3bf9bffc17d38903"
+    },
+    {
+      "file": "before-fx.bin",
+      "bytes": 162069,
+      "sha256": "7230ae47885d54b52f6a4e7d84fe0f89d6f1bf53f7e4e98b73cbf0eb40161cd6"
+    }
+  ]
+}

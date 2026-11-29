@@ -48,14 +48,17 @@ JSON-поля версии контейнера нет: три семантич�
   и точной версии, сохраняя embedded program для fallback.
   `Code → Embed Copy` отключает HLSL-связь и делает код редактируемым внутри документа.
   ShaderFX preset `.asset`, внешние Material/Shader FX и документы `.asset` не поддерживаются.
-  JSON-элементы `fx` — записи `{id,name,active,program}`, `null` или повторные `{ref:id}`, но не `$asset`.
+  JSON-элементы `fx` — независимые записи `{id,name,active,program}` или `null`, но не `$asset`.
+  Старые `{ref:id}` принимаются только при явном layerVersion 1 и до создания объектов
+  превращаются в отдельные экземпляры. Старый ID сохраняется как formerIds в layerVersion 2;
+  адрес разрешается по каноническому ID, затем по уникальному алиасу внутри указанного слоя.
   `id` сохраняет ShaderFX.Id (существующий ShaderKey экземпляра); parameter.id сохраняется отдельно в каждой ветке
   программы. ShaderParameterAddress(layerId,fxId,parameterId) хранит LayerId/FxId/ParameterId;
   TryResolve(document,out) выбирает активный режим, overload с ShaderProgramMode — draft заданного
   режима. Документ передаётся отдельно; пустой FxId выбирает программу Shader-слоя.
   Имена и позиции не являются постоянным адресом.
-  Сохранение и обычный set оставляют ID; независимая копия или фактическое отделение shared FX
-  переназначают ID копии и внутренние ссылки. Старые `$type/$id/$name/$ref/shaderKey` в FX явно
+  Сохранение и обычный set оставляют ID; обычная копия переназначает ID и внутренние ссылки.
+  Миграция владения меняет только FX ID: parameter IDs, значения и связи сохраняются. Старые `$type/$id/$name/$ref/shaderKey` в FX явно
   отклоняются. Запись FX и её program версионируются через layerVersion; `fxVersion` нет.
   ShaderProgram, ShaderParameter, ShaderParameterControl,
   ShaderLayoutContainer и ShaderEnableCondition имеют явные списки сохраняемых полей; фиксированные
@@ -74,7 +77,47 @@ JSON-поля версии контейнера нет: три семантич�
 ## Форматы градиентов
 
 Документ JSON — `whimtex.document` v1; модель внутри TIFF использует те же записи.
-Контейнер обозначен `WHIMTXV1`, блок `document` начинается с `WTDocument\0` и содержит UTF-8 JSON.
+Контейнер обозначен `WHIMTXV1`; новый блок `document` начинается с `WTRW` + байта 1
+и содержит явные записи документа/слоёв. Старый `WTDocument\0` + UTF-8 JSON v1
+читается и меняет кодирование только при явном Save. Общие настройки слоя и поведения Color/Noise
+сохраняются прямыми typed records (layerVersion 3). Shader layers и слои с FX
+используют layerVersion 4: FX, ShaderProgram и Code-параметры с метаданными тоже
+типизированы. Draft/Working Graph тоже используют прямые записи (ShaderProgram layout 2,
+минимальный reader 2; записи графа layout 1). Описания Texture2D теперь используют
+typed `whimtex.texture` layout 1; старые дескрипторы продолжают читаться.
+Reader v1/v2/v3 сохранён. Gradient, Shape, Group/BooleanGroup/MorphGroup и простые
+обработки Blur/Sharpen/NormalMap/MakeSeamless тоже имеют typed behaviour layout 1,
+включая вложенные Mesh/Freeform и Morph-направляющие. Ссылки и прежняя валидация
+сохранены. Для списков Shape/Boolean/Morph длиннее лимита 65 536 оставлен строгий
+JSON-мост без усечения. Vector/SDF/Outline/Pending тоже используют typed behaviour
+layout 1; геометрия Vector переиспользует вложенные записи, brushDraft хранит маску
+байтовым блоком до 1024×1024. Ссылки, IDs, Undo/Redo и пиксели проверяет профиль
+`typed-vector-storage`. Drawing/File и brush dynamics тоже перенесены на typed layout 1:
+байты пикселей, sampling, тайлы, внешние ссылки и deferred-loading сохранены.
+Профиль `typed-raster-storage` проверяет миграцию, Undo/Redo, TIFF и рендер.
+Text также использует typed `whimtex.text` layout 1: оформление и резервные маска/цвет
+сохраняются вместе с ключами и размерами; вычисление текста не менялось. Проверки —
+`typed-text-storage`, включая недоступный шрифт и Undo/Redo.
+Корневые settings используют document layout 2, minimum reader 2: field 6 вместо
+прежнего JSON field 3. Public authoring JSON остаётся v1, WTRW encoding — 1.
+Текущие records восстанавливают иерархию напрямую, без промежуточного JSON-дерева;
+проверки модели и очистка после ошибки общие с JSON reader. Старые и смешанные
+представления сохраняют миграционный путь. Этот прямой reader не меняет байты/API.
+Ссылки текстур Shader records типизированы: параметр v4 хранит Texture2D в поле 25
+(`whimtex.texture`), Texture2DArray/Texture3D в 26/27 (`whimtex.asset`); поведение
+Shader v2 хранит входную текстуру в поле 5. Старые JSON-слоты не переиспользуются.
+Пустые ссылки допускают минимальные прежние версии; непустые требуют reader 4/2.
+Профиль `shader-texture-storage` проверяет миграцию, GUID и потерянные ассеты,
+общие ресурсы, Undo/Redo, копирование и TIFF. WTRW/API не изменены.
+Comments/messages/attachments/masks тоже имеют typed records layout 1; прежние
+tagged comments читаются. Ресурсы, ссылки и сжатые маски сохраняют свои данные.
+Длинные неподдерживаемые последовательности и oversized истории остаются на JSON-мосте;
+для документа layout 1 при этом сохраняется прежнее tagged-кодирование comments.
+Неизвестные поля/будущие записи отклоняются до
+создания модели: перенос их ресурсов и состояния Undo ещё не реализован.
+Этот reader предыдущего v1 сохранён по отдельному поручению о миграциях;
+общая политика снятия произвольных старых форматов этим не отменяется.
+[Контракт и результаты первого среза](STORAGE_MIGRATION_REPORT.md).
 Gradient clipboard/user presets — v2,
 бинарные brush presets — v2. Прежние версии отклоняются явно, без миграции и перезаписи.
 Модель сохраняет ColorMode, Interpolation, HuePath, ChromaCorrection, Smoothness,
@@ -160,8 +203,9 @@ Double остаётся double. `rendering` группирует opacity, blend/
 - До создания runtime objects reader обновляет клоны root/layer/behaviour records. Отсутствующая
   JSON-версия означает текущую; неподдерживаемая явная версия отклоняется. Отсутствующий layer ID
   получает GUID, явно пустой/null ID недопустим.
-- Writer сначала собирает все постоянные поля, включая неактивные значения. Для layer/behaviour
-  выбирается минимальная версия с проверенным lossless export/upgrade; documentVersion всегда текущая.
+- Writer сначала собирает все постоянные поля, включая неактивные значения. Общий SelectVersions
+  выбирает минимальную lossless-версию behaviour, вложенных/родительских layer и затем document.
+  Документ и встроенные поведения пока v1; слой без formerIds выбирает v1, с ними — v2.
   Compact удаляет совпавшие v1 defaults только после выбора версий; FullOptimized сохраняет неактивное.
 - Короткие float-vector массивы дополняются нулями общим reader JSON/TIFF. Вспомогательные tagged
   payload требуют точного совпадения типов. Scalar/int-vector coercion не поддерживается.

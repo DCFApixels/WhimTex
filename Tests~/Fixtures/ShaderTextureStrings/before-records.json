@@ -1,0 +1,1856 @@
+{
+  "$storage": 1,
+  "$root": {
+    "$type": "whimtex.document",
+    "documentVersion": 2,
+    "$minimumReaderVersion": 2,
+    "$fields": {
+      "width": 8,
+      "height": 8,
+      "pixelScale": 1.0,
+      "layers": {
+        "$count": 1,
+        "$items": [
+          {
+            "layerVersion": 4,
+            "$minimumReaderVersion": 4,
+            "$fields": {
+              "id": "61421b22269641979c100f6efcc97f32",
+              "name": "Texture references",
+              "enabled": true,
+              "clippingMask": false,
+              "children": null,
+              "settings": {
+                "recordVersion": 1,
+                "$minimumReaderVersion": 1,
+                "$fields": {
+                  "opacity": 1.0,
+                  "blendMode": 0,
+                  "colorRange": 1,
+                  "blendRange": 1,
+                  "channelMapping": 0,
+                  "transform": {
+                    "recordVersion": 1,
+                    "$minimumReaderVersion": 1,
+                    "$fields": {
+                      "pivot_x": 0.5,
+                      "pivot_y": 0.5,
+                      "position_x": 0.0,
+                      "position_y": 0.0,
+                      "scale_x": 1.0,
+                      "scale_y": 1.0,
+                      "rotation": 0.0,
+                      "storage": 0,
+                      "matrix_m00": 0.0,
+                      "matrix_m01": 0.0,
+                      "matrix_m02": 0.0,
+                      "matrix_m10": 0.0,
+                      "matrix_m11": 0.0,
+                      "matrix_m12": 0.0,
+                      "matrix_m20": 0.0,
+                      "matrix_m21": 0.0,
+                      "matrix_m22": 0.0,
+                      "tiling": 3
+                    }
+                  },
+                  "booleanOperation": 0,
+                  "sourceCanvasSize": [
+                    0,
+                    0
+                  ],
+                  "sourcePixelScale": 0.0,
+                  "sourceCanvasScale": [
+                    1.0,
+                    1.0
+                  ],
+                  "filterMode": 0,
+                  "behaviourId": "d541a03a4c8d404980a746f0e7d06e03",
+                  "group": false,
+                  "compositing": 0,
+                  "groupFxInLayerSpace": false
+                }
+              },
+              "behaviour": {
+                "$type": "whimtex.shader",
+                "behaviourVersion": 1,
+                "$minimumReaderVersion": 1,
+                "$fields": {
+                  "program": {
+                    "recordVersion": 2,
+                    "$minimumReaderVersion": 2,
+                    "$fields": {
+                      "mode": 0,
+                      "draftCodeBlock": "shader-source:sha256:b76e2a89cf11199065499f484b41a36587f6c4aba52c01fd92c7fbb069543434",
+                      "workingCodeBlock": "shader-source:sha256:b76e2a89cf11199065499f484b41a36587f6c4aba52c01fd92c7fbb069543434",
+                      "draftCodeParameters": {
+                        "$count": 5,
+                        "$items": [
+                          {
+                            "recordVersion": 1,
+                            "$minimumReaderVersion": 1,
+                            "$fields": {
+                              "id": "embedded",
+                              "name": "_embedded",
+                              "type": 3,
+                              "valueType": null,
+                              "integerValues": {
+                                "$count": 4,
+                                "$items": [
+                                  0,
+                                  0,
+                                  0,
+                                  0
+                                ]
+                              },
+                              "floatValue": 1.0,
+                              "colorValue": [
+                                1.0,
+                                1.0,
+                                1.0,
+                                1.0
+                              ],
+                              "vectorValue": [
+                                0.0,
+                                0.0,
+                                0.0,
+                                0.0
+                              ],
+                              "texture": "{\"$texture\":\"V1RSVwEPd2hpbXRleC50ZXh0dXJlAQEjAAAAAEkJdGV4dHVyZTowYwQAAACDAQQAAACpAQZSR0JBMzLDAQEAAADiAQGBAqECwQLhAgA=\"}",
+                              "textureSource": 0,
+                              "textureLayerId": null,
+                              "gradientValue": null,
+                              "curveValue": null,
+                              "transformValue": {
+                                "recordVersion": 1,
+                                "$minimumReaderVersion": 1,
+                                "$fields": {
+                                  "position_x": 0.5,
+                                  "position_y": 0.5,
+                                  "size_x": 1.0,
+                                  "size_y": 1.0,
+                                  "rotation": 0.0,
+                                  "storage": 0,
+                                  "matrix_m00": 0.0,
+                                  "matrix_m01": 0.0,
+                                  "matrix_m02": 0.0,
+                                  "matrix_m10": 0.0,
+                                  "matrix_m11": 0.0,
+                                  "matrix_m12": 0.0,
+                                  "matrix_m20": 0.0,
+                                  "matrix_m21": 0.0,
+                                  "matrix_m22": 0.0
+                                }
+                              },
+                              "hasMinimum": false,
+                              "hasMaximum": false,
+                              "softMinimum": false,
+                              "softMaximum": false,
+                              "cyclicRange": false,
+                              "pixelUnits": false,
+                              "minimum": 0.0,
+                              "maximum": 0.0,
+                              "controls": {
+                                "$count": 0,
+                                "$items": []
+                              }
+                            }
+                          },
+                          {
+                            "recordVersion": 1,
+                            "$minimumReaderVersion": 1,
+                            "$fields": {
+                              "id": "missingTexture2D",
+                              "name": "_missingTexture2D",
+                              "type": 3,
+                              "valueType": null,
+                              "integerValues": {
+                                "$count": 4,
+                                "$items": [
+                                  0,
+                                  0,
+                                  0,
+                                  0
+                                ]
+                              },
+                              "floatValue": 1.0,
+                              "colorValue": [
+                                1.0,
+                                1.0,
+                                1.0,
+                                1.0
+                              ],
+                              "vectorValue": [
+                                0.0,
+                                0.0,
+                                0.0,
+                                0.0
+                              ],
+                              "texture": "{\"$asset\":{\"guid\":\"78787878787878787878787878787878\",\"path\":\"Assets/MissingShaderTexture2D.asset\",\"localId\":\"2800000\",\"type\":\"UnityEngine.Texture2D\"}}",
+                              "textureSource": 0,
+                              "textureLayerId": null,
+                              "gradientValue": null,
+                              "curveValue": null,
+                              "transformValue": {
+                                "recordVersion": 1,
+                                "$minimumReaderVersion": 1,
+                                "$fields": {
+                                  "position_x": 0.5,
+                                  "position_y": 0.5,
+                                  "size_x": 1.0,
+                                  "size_y": 1.0,
+                                  "rotation": 0.0,
+                                  "storage": 0,
+                                  "matrix_m00": 0.0,
+                                  "matrix_m01": 0.0,
+                                  "matrix_m02": 0.0,
+                                  "matrix_m10": 0.0,
+                                  "matrix_m11": 0.0,
+                                  "matrix_m12": 0.0,
+                                  "matrix_m20": 0.0,
+                                  "matrix_m21": 0.0,
+                                  "matrix_m22": 0.0
+                                }
+                              },
+                              "hasMinimum": false,
+                              "hasMaximum": false,
+                              "softMinimum": false,
+                              "softMaximum": false,
+                              "cyclicRange": false,
+                              "pixelUnits": false,
+                              "minimum": 0.0,
+                              "maximum": 0.0,
+                              "controls": {
+                                "$count": 0,
+                                "$items": []
+                              }
+                            }
+                          },
+                          {
+                            "recordVersion": 2,
+                            "$minimumReaderVersion": 2,
+                            "$fields": {
+                              "id": "missingTexture2DArray",
+                              "name": "_missingTexture2DArray",
+                              "type": 14,
+                              "valueType": null,
+                              "integerValues": {
+                                "$count": 4,
+                                "$items": [
+                                  0,
+                                  0,
+                                  0,
+                                  0
+                                ]
+                              },
+                              "floatValue": 1.0,
+                              "colorValue": [
+                                1.0,
+                                1.0,
+                                1.0,
+                                1.0
+                              ],
+                              "vectorValue": [
+                                0.0,
+                                0.0,
+                                0.0,
+                                0.0
+                              ],
+                              "texture": "null",
+                              "textureSource": 0,
+                              "textureLayerId": null,
+                              "gradientValue": null,
+                              "curveValue": null,
+                              "transformValue": {
+                                "recordVersion": 1,
+                                "$minimumReaderVersion": 1,
+                                "$fields": {
+                                  "position_x": 0.5,
+                                  "position_y": 0.5,
+                                  "size_x": 1.0,
+                                  "size_y": 1.0,
+                                  "rotation": 0.0,
+                                  "storage": 0,
+                                  "matrix_m00": 0.0,
+                                  "matrix_m01": 0.0,
+                                  "matrix_m02": 0.0,
+                                  "matrix_m10": 0.0,
+                                  "matrix_m11": 0.0,
+                                  "matrix_m12": 0.0,
+                                  "matrix_m20": 0.0,
+                                  "matrix_m21": 0.0,
+                                  "matrix_m22": 0.0
+                                }
+                              },
+                              "hasMinimum": false,
+                              "hasMaximum": false,
+                              "softMinimum": false,
+                              "softMaximum": false,
+                              "cyclicRange": false,
+                              "pixelUnits": false,
+                              "minimum": 0.0,
+                              "maximum": 0.0,
+                              "controls": {
+                                "$count": 0,
+                                "$items": []
+                              },
+                              "textureArray": "{\"$asset\":{\"guid\":\"78787878787878787878787878787878\",\"path\":\"Assets/MissingShaderTexture2DArray.asset\",\"localId\":\"2800000\",\"type\":\"UnityEngine.Texture2DArray\"}}"
+                            }
+                          },
+                          {
+                            "recordVersion": 3,
+                            "$minimumReaderVersion": 3,
+                            "$fields": {
+                              "id": "missingTexture3D",
+                              "name": "_missingTexture3D",
+                              "type": 15,
+                              "valueType": null,
+                              "integerValues": {
+                                "$count": 4,
+                                "$items": [
+                                  0,
+                                  0,
+                                  0,
+                                  0
+                                ]
+                              },
+                              "floatValue": 1.0,
+                              "colorValue": [
+                                1.0,
+                                1.0,
+                                1.0,
+                                1.0
+                              ],
+                              "vectorValue": [
+                                0.0,
+                                0.0,
+                                0.0,
+                                0.0
+                              ],
+                              "texture": "null",
+                              "textureSource": 0,
+                              "textureLayerId": null,
+                              "gradientValue": null,
+                              "curveValue": null,
+                              "transformValue": {
+                                "recordVersion": 1,
+                                "$minimumReaderVersion": 1,
+                                "$fields": {
+                                  "position_x": 0.5,
+                                  "position_y": 0.5,
+                                  "size_x": 1.0,
+                                  "size_y": 1.0,
+                                  "rotation": 0.0,
+                                  "storage": 0,
+                                  "matrix_m00": 0.0,
+                                  "matrix_m01": 0.0,
+                                  "matrix_m02": 0.0,
+                                  "matrix_m10": 0.0,
+                                  "matrix_m11": 0.0,
+                                  "matrix_m12": 0.0,
+                                  "matrix_m20": 0.0,
+                                  "matrix_m21": 0.0,
+                                  "matrix_m22": 0.0
+                                }
+                              },
+                              "hasMinimum": false,
+                              "hasMaximum": false,
+                              "softMinimum": false,
+                              "softMaximum": false,
+                              "cyclicRange": false,
+                              "pixelUnits": false,
+                              "minimum": 0.0,
+                              "maximum": 0.0,
+                              "controls": {
+                                "$count": 0,
+                                "$items": []
+                              },
+                              "textureArray": "null",
+                              "texture3D": "{\"$asset\":{\"guid\":\"78787878787878787878787878787878\",\"path\":\"Assets/MissingShaderTexture3D.asset\",\"localId\":\"2800000\",\"type\":\"UnityEngine.Texture3D\"}}"
+                            }
+                          },
+                          {
+                            "recordVersion": 1,
+                            "$minimumReaderVersion": 1,
+                            "$fields": {
+                              "id": "empty",
+                              "name": "_empty",
+                              "type": 3,
+                              "valueType": null,
+                              "integerValues": {
+                                "$count": 4,
+                                "$items": [
+                                  0,
+                                  0,
+                                  0,
+                                  0
+                                ]
+                              },
+                              "floatValue": 1.0,
+                              "colorValue": [
+                                1.0,
+                                1.0,
+                                1.0,
+                                1.0
+                              ],
+                              "vectorValue": [
+                                0.0,
+                                0.0,
+                                0.0,
+                                0.0
+                              ],
+                              "texture": "null",
+                              "textureSource": 0,
+                              "textureLayerId": null,
+                              "gradientValue": null,
+                              "curveValue": null,
+                              "transformValue": {
+                                "recordVersion": 1,
+                                "$minimumReaderVersion": 1,
+                                "$fields": {
+                                  "position_x": 0.5,
+                                  "position_y": 0.5,
+                                  "size_x": 1.0,
+                                  "size_y": 1.0,
+                                  "rotation": 0.0,
+                                  "storage": 0,
+                                  "matrix_m00": 0.0,
+                                  "matrix_m01": 0.0,
+                                  "matrix_m02": 0.0,
+                                  "matrix_m10": 0.0,
+                                  "matrix_m11": 0.0,
+                                  "matrix_m12": 0.0,
+                                  "matrix_m20": 0.0,
+                                  "matrix_m21": 0.0,
+                                  "matrix_m22": 0.0
+                                }
+                              },
+                              "hasMinimum": false,
+                              "hasMaximum": false,
+                              "softMinimum": false,
+                              "softMaximum": false,
+                              "cyclicRange": false,
+                              "pixelUnits": false,
+                              "minimum": 0.0,
+                              "maximum": 0.0,
+                              "controls": {
+                                "$count": 0,
+                                "$items": []
+                              }
+                            }
+                          }
+                        ]
+                      },
+                      "workingCodeParameters": {
+                        "$count": 1,
+                        "$items": [
+                          {
+                            "recordVersion": 1,
+                            "$minimumReaderVersion": 1,
+                            "$fields": {
+                              "id": "embedded",
+                              "name": "_embedded",
+                              "type": 3,
+                              "valueType": null,
+                              "integerValues": {
+                                "$count": 4,
+                                "$items": [
+                                  0,
+                                  0,
+                                  0,
+                                  0
+                                ]
+                              },
+                              "floatValue": 1.0,
+                              "colorValue": [
+                                1.0,
+                                1.0,
+                                1.0,
+                                1.0
+                              ],
+                              "vectorValue": [
+                                0.0,
+                                0.0,
+                                0.0,
+                                0.0
+                              ],
+                              "texture": "{\"$texture\":\"V1RSVwEPd2hpbXRleC50ZXh0dXJlAQEjAAAAAEkJdGV4dHVyZTowYwQAAACDAQQAAACpAQZSR0JBMzLDAQEAAADiAQGBAqECwQLhAgA=\"}",
+                              "textureSource": 0,
+                              "textureLayerId": null,
+                              "gradientValue": null,
+                              "curveValue": null,
+                              "transformValue": {
+                                "recordVersion": 1,
+                                "$minimumReaderVersion": 1,
+                                "$fields": {
+                                  "position_x": 0.5,
+                                  "position_y": 0.5,
+                                  "size_x": 1.0,
+                                  "size_y": 1.0,
+                                  "rotation": 0.0,
+                                  "storage": 0,
+                                  "matrix_m00": 0.0,
+                                  "matrix_m01": 0.0,
+                                  "matrix_m02": 0.0,
+                                  "matrix_m10": 0.0,
+                                  "matrix_m11": 0.0,
+                                  "matrix_m12": 0.0,
+                                  "matrix_m20": 0.0,
+                                  "matrix_m21": 0.0,
+                                  "matrix_m22": 0.0
+                                }
+                              },
+                              "hasMinimum": false,
+                              "hasMaximum": false,
+                              "softMinimum": false,
+                              "softMaximum": false,
+                              "cyclicRange": false,
+                              "pixelUnits": false,
+                              "minimum": 0.0,
+                              "maximum": 0.0,
+                              "controls": {
+                                "$count": 0,
+                                "$items": []
+                              }
+                            }
+                          }
+                        ]
+                      },
+                      "presetId": null,
+                      "presetVersion": 0,
+                      "draftGraph": {
+                        "recordVersion": 1,
+                        "$minimumReaderVersion": 1,
+                        "$fields": {
+                          "version": 1,
+                          "parameters": {
+                            "$count": 2,
+                            "$items": [
+                              {
+                                "recordVersion": 1,
+                                "$minimumReaderVersion": 1,
+                                "$fields": {
+                                  "id": "0754313818fb4d3699fc4a152e485a05",
+                                  "name": "_Tint",
+                                  "type": 1,
+                                  "valueType": null,
+                                  "integerValues": {
+                                    "$count": 4,
+                                    "$items": [
+                                      0,
+                                      0,
+                                      0,
+                                      0
+                                    ]
+                                  },
+                                  "floatValue": 1.0,
+                                  "colorValue": [
+                                    1.0,
+                                    1.0,
+                                    1.0,
+                                    1.0
+                                  ],
+                                  "vectorValue": [
+                                    0.0,
+                                    0.0,
+                                    0.0,
+                                    0.0
+                                  ],
+                                  "texture": "null",
+                                  "textureSource": 0,
+                                  "textureLayerId": null,
+                                  "gradientValue": null,
+                                  "curveValue": null,
+                                  "transformValue": {
+                                    "recordVersion": 1,
+                                    "$minimumReaderVersion": 1,
+                                    "$fields": {
+                                      "position_x": 0.5,
+                                      "position_y": 0.5,
+                                      "size_x": 1.0,
+                                      "size_y": 1.0,
+                                      "rotation": 0.0,
+                                      "storage": 0,
+                                      "matrix_m00": 0.0,
+                                      "matrix_m01": 0.0,
+                                      "matrix_m02": 0.0,
+                                      "matrix_m10": 0.0,
+                                      "matrix_m11": 0.0,
+                                      "matrix_m12": 0.0,
+                                      "matrix_m20": 0.0,
+                                      "matrix_m21": 0.0,
+                                      "matrix_m22": 0.0
+                                    }
+                                  },
+                                  "hasMinimum": false,
+                                  "hasMaximum": false,
+                                  "softMinimum": false,
+                                  "softMaximum": false,
+                                  "cyclicRange": false,
+                                  "pixelUnits": false,
+                                  "minimum": 0.0,
+                                  "maximum": 0.0,
+                                  "controls": {
+                                    "$count": 0,
+                                    "$items": []
+                                  }
+                                }
+                              },
+                              {
+                                "recordVersion": 1,
+                                "$minimumReaderVersion": 1,
+                                "$fields": {
+                                  "id": "embedded",
+                                  "name": "_embedded",
+                                  "type": 3,
+                                  "valueType": null,
+                                  "integerValues": {
+                                    "$count": 4,
+                                    "$items": [
+                                      0,
+                                      0,
+                                      0,
+                                      0
+                                    ]
+                                  },
+                                  "floatValue": 1.0,
+                                  "colorValue": [
+                                    1.0,
+                                    1.0,
+                                    1.0,
+                                    1.0
+                                  ],
+                                  "vectorValue": [
+                                    0.0,
+                                    0.0,
+                                    0.0,
+                                    0.0
+                                  ],
+                                  "texture": "{\"$texture\":\"V1RSVwEPd2hpbXRleC50ZXh0dXJlAQEjAAAAAEkJdGV4dHVyZTowYwQAAACDAQQAAACpAQZSR0JBMzLDAQEAAADiAQGBAqECwQLhAgA=\"}",
+                                  "textureSource": 0,
+                                  "textureLayerId": null,
+                                  "gradientValue": null,
+                                  "curveValue": null,
+                                  "transformValue": {
+                                    "recordVersion": 1,
+                                    "$minimumReaderVersion": 1,
+                                    "$fields": {
+                                      "position_x": 0.5,
+                                      "position_y": 0.5,
+                                      "size_x": 1.0,
+                                      "size_y": 1.0,
+                                      "rotation": 0.0,
+                                      "storage": 0,
+                                      "matrix_m00": 0.0,
+                                      "matrix_m01": 0.0,
+                                      "matrix_m02": 0.0,
+                                      "matrix_m10": 0.0,
+                                      "matrix_m11": 0.0,
+                                      "matrix_m12": 0.0,
+                                      "matrix_m20": 0.0,
+                                      "matrix_m21": 0.0,
+                                      "matrix_m22": 0.0
+                                    }
+                                  },
+                                  "hasMinimum": false,
+                                  "hasMaximum": false,
+                                  "softMinimum": false,
+                                  "softMaximum": false,
+                                  "cyclicRange": false,
+                                  "pixelUnits": false,
+                                  "minimum": 0.0,
+                                  "maximum": 0.0,
+                                  "controls": {
+                                    "$count": 0,
+                                    "$items": []
+                                  }
+                                }
+                              }
+                            ]
+                          },
+                          "parameterLayout": {
+                            "$count": 2,
+                            "$items": [
+                              {
+                                "recordVersion": 1,
+                                "$minimumReaderVersion": 1,
+                                "$fields": {
+                                  "id": "0754313818fb4d3699fc4a152e485a05",
+                                  "parameterId": "0754313818fb4d3699fc4a152e485a05",
+                                  "kind": 0,
+                                  "containerId": 0,
+                                  "title": null,
+                                  "hideTitle": false,
+                                  "headerParameterId": null,
+                                  "children": {
+                                    "$count": 0,
+                                    "$items": []
+                                  }
+                                }
+                              },
+                              {
+                                "recordVersion": 1,
+                                "$minimumReaderVersion": 1,
+                                "$fields": {
+                                  "id": "embedded",
+                                  "parameterId": "embedded",
+                                  "kind": 0,
+                                  "containerId": 0,
+                                  "title": null,
+                                  "hideTitle": false,
+                                  "headerParameterId": null,
+                                  "children": {
+                                    "$count": 0,
+                                    "$items": []
+                                  }
+                                }
+                              }
+                            ]
+                          },
+                          "nodes": {
+                            "$count": 2,
+                            "$items": [
+                              {
+                                "recordVersion": 1,
+                                "$minimumReaderVersion": 1,
+                                "$fields": {
+                                  "id": "76f22b2b10af4b36bb3c4c3370f86950",
+                                  "kind": 0,
+                                  "position": [
+                                    40.0,
+                                    80.0
+                                  ],
+                                  "valueType": 0,
+                                  "literal": null,
+                                  "matrixRows": null,
+                                  "constant": 0,
+                                  "swizzle": "xxxx",
+                                  "expression": "A",
+                                  "loopPartnerId": null,
+                                  "parameterId": "0754313818fb4d3699fc4a152e485a05",
+                                  "option": 0,
+                                  "filterQuality": 0,
+                                  "floorPredicate": true,
+                                  "adaptiveSharpen": false,
+                                  "kuwaharaHighPrecision": false,
+                                  "paletteKeys": false,
+                                  "rangeLuminance": false,
+                                  "switchCases": null,
+                                  "fractal": 0,
+                                  "noiseDimensions": 1,
+                                  "noiseDistribution": 0,
+                                  "noiseMetric": 0,
+                                  "noiseOutput": 1,
+                                  "noiseFiltering": false,
+                                  "noisePeriodic": false,
+                                  "scatterPeriodic": false,
+                                  "halftoneFixedShape": false,
+                                  "halftoneInverted": false,
+                                  "noiseInverted": false,
+                                  "causticsWhiteBalance": true,
+                                  "inputAngleUnit": 1,
+                                  "outputAngleUnit": 0,
+                                  "rotationOrder": 4,
+                                  "inputColorSpace": 0,
+                                  "outputColorSpace": 1,
+                                  "channel": 0,
+                                  "derivative": 0,
+                                  "heightSource": 0,
+                                  "hdr": true,
+                                  "wrap": 0,
+                                  "filter": 1,
+                                  "bufferResolution": 0,
+                                  "bufferSize": [
+                                    512,
+                                    512
+                                  ],
+                                  "inputs": {
+                                    "$count": 0,
+                                    "$items": []
+                                  },
+                                  "functionId": null,
+                                  "subGraphId": null,
+                                  "codeSize": [
+                                    0.0,
+                                    0.0
+                                  ],
+                                  "codeExpanded": true,
+                                  "previewExpanded": true,
+                                  "previewHeight": false,
+                                  "previewOutput": null,
+                                  "userColor": null
+                                }
+                              },
+                              {
+                                "recordVersion": 1,
+                                "$minimumReaderVersion": 1,
+                                "$fields": {
+                                  "id": "2f354e3895e44071a708eda534e7d558",
+                                  "kind": 42,
+                                  "position": [
+                                    360.0,
+                                    80.0
+                                  ],
+                                  "valueType": 0,
+                                  "literal": null,
+                                  "matrixRows": null,
+                                  "constant": 0,
+                                  "swizzle": "xxxx",
+                                  "expression": "A",
+                                  "loopPartnerId": null,
+                                  "parameterId": null,
+                                  "option": 0,
+                                  "filterQuality": 0,
+                                  "floorPredicate": true,
+                                  "adaptiveSharpen": false,
+                                  "kuwaharaHighPrecision": false,
+                                  "paletteKeys": false,
+                                  "rangeLuminance": false,
+                                  "switchCases": null,
+                                  "fractal": 0,
+                                  "noiseDimensions": 1,
+                                  "noiseDistribution": 0,
+                                  "noiseMetric": 0,
+                                  "noiseOutput": 1,
+                                  "noiseFiltering": false,
+                                  "noisePeriodic": false,
+                                  "scatterPeriodic": false,
+                                  "halftoneFixedShape": false,
+                                  "halftoneInverted": false,
+                                  "noiseInverted": false,
+                                  "causticsWhiteBalance": true,
+                                  "inputAngleUnit": 1,
+                                  "outputAngleUnit": 0,
+                                  "rotationOrder": 4,
+                                  "inputColorSpace": 0,
+                                  "outputColorSpace": 1,
+                                  "channel": 0,
+                                  "derivative": 0,
+                                  "heightSource": 0,
+                                  "hdr": true,
+                                  "wrap": 0,
+                                  "filter": 1,
+                                  "bufferResolution": 0,
+                                  "bufferSize": [
+                                    512,
+                                    512
+                                  ],
+                                  "inputs": {
+                                    "$count": 2,
+                                    "$items": [
+                                      {
+                                        "recordVersion": 1,
+                                        "$minimumReaderVersion": 1,
+                                        "$fields": {
+                                          "port": "RGBA",
+                                          "type": 8,
+                                          "value": [
+                                            1.0,
+                                            1.0,
+                                            1.0,
+                                            1.0
+                                          ],
+                                          "source": 0,
+                                          "resource": null
+                                        }
+                                      },
+                                      {
+                                        "recordVersion": 1,
+                                        "$minimumReaderVersion": 1,
+                                        "$fields": {
+                                          "port": "AlphaScale",
+                                          "type": 0,
+                                          "value": [
+                                            1.0,
+                                            1.0,
+                                            1.0,
+                                            1.0
+                                          ],
+                                          "source": 0,
+                                          "resource": null
+                                        }
+                                      }
+                                    ]
+                                  },
+                                  "functionId": null,
+                                  "subGraphId": null,
+                                  "codeSize": [
+                                    0.0,
+                                    0.0
+                                  ],
+                                  "codeExpanded": true,
+                                  "previewExpanded": true,
+                                  "previewHeight": false,
+                                  "previewOutput": null,
+                                  "userColor": null
+                                }
+                              }
+                            ]
+                          },
+                          "edges": {
+                            "$count": 1,
+                            "$items": [
+                              {
+                                "recordVersion": 1,
+                                "$minimumReaderVersion": 1,
+                                "$fields": {
+                                  "outputNode": "76f22b2b10af4b36bb3c4c3370f86950",
+                                  "outputPort": "Out",
+                                  "inputNode": "2f354e3895e44071a708eda534e7d558",
+                                  "inputPort": "RGBA"
+                                }
+                              }
+                            ]
+                          },
+                          "functions": {
+                            "$count": 0,
+                            "$items": []
+                          },
+                          "sources": {
+                            "$count": 0,
+                            "$items": []
+                          },
+                          "notes": {
+                            "$count": 0,
+                            "$items": []
+                          },
+                          "groups": {
+                            "$count": 0,
+                            "$items": []
+                          },
+                          "subGraphs": {
+                            "$count": 0,
+                            "$items": []
+                          }
+                        }
+                      },
+                      "workingGraph": null
+                    }
+                  },
+                  "inputMode": 0,
+                  "inputTexture": "{\"$texture\":\"V1RSVwEPd2hpbXRleC50ZXh0dXJlAQEjAAAAAEkJdGV4dHVyZTowYwQAAACDAQQAAACpAQZSR0JBMzLDAQEAAADiAQGBAqECwQLhAgA=\"}",
+                  "inputLayerId": null,
+                  "recoveryId": "d541a03a4c8d404980a746f0e7d06e03"
+                }
+              },
+              "effects": {
+                "$count": 1,
+                "$items": [
+                  {
+                    "layerVersion": 4,
+                    "$minimumReaderVersion": 4,
+                    "$fields": {
+                      "id": "81afa90d9360488db50c3e4900fc1f2b",
+                      "name": "Texture FX",
+                      "active": true,
+                      "program": {
+                        "recordVersion": 2,
+                        "$minimumReaderVersion": 2,
+                        "$fields": {
+                          "mode": 0,
+                          "draftCodeBlock": "shader-source:sha256:b76e2a89cf11199065499f484b41a36587f6c4aba52c01fd92c7fbb069543434",
+                          "workingCodeBlock": "shader-source:sha256:b76e2a89cf11199065499f484b41a36587f6c4aba52c01fd92c7fbb069543434",
+                          "draftCodeParameters": {
+                            "$count": 5,
+                            "$items": [
+                              {
+                                "recordVersion": 1,
+                                "$minimumReaderVersion": 1,
+                                "$fields": {
+                                  "id": "embedded",
+                                  "name": "_embedded",
+                                  "type": 3,
+                                  "valueType": null,
+                                  "integerValues": {
+                                    "$count": 4,
+                                    "$items": [
+                                      0,
+                                      0,
+                                      0,
+                                      0
+                                    ]
+                                  },
+                                  "floatValue": 1.0,
+                                  "colorValue": [
+                                    1.0,
+                                    1.0,
+                                    1.0,
+                                    1.0
+                                  ],
+                                  "vectorValue": [
+                                    0.0,
+                                    0.0,
+                                    0.0,
+                                    0.0
+                                  ],
+                                  "texture": "{\"$texture\":\"V1RSVwEPd2hpbXRleC50ZXh0dXJlAQEjAAAAAEkJdGV4dHVyZTowYwQAAACDAQQAAACpAQZSR0JBMzLDAQEAAADiAQGBAqECwQLhAgA=\"}",
+                                  "textureSource": 0,
+                                  "textureLayerId": null,
+                                  "gradientValue": null,
+                                  "curveValue": null,
+                                  "transformValue": {
+                                    "recordVersion": 1,
+                                    "$minimumReaderVersion": 1,
+                                    "$fields": {
+                                      "position_x": 0.5,
+                                      "position_y": 0.5,
+                                      "size_x": 1.0,
+                                      "size_y": 1.0,
+                                      "rotation": 0.0,
+                                      "storage": 0,
+                                      "matrix_m00": 0.0,
+                                      "matrix_m01": 0.0,
+                                      "matrix_m02": 0.0,
+                                      "matrix_m10": 0.0,
+                                      "matrix_m11": 0.0,
+                                      "matrix_m12": 0.0,
+                                      "matrix_m20": 0.0,
+                                      "matrix_m21": 0.0,
+                                      "matrix_m22": 0.0
+                                    }
+                                  },
+                                  "hasMinimum": false,
+                                  "hasMaximum": false,
+                                  "softMinimum": false,
+                                  "softMaximum": false,
+                                  "cyclicRange": false,
+                                  "pixelUnits": false,
+                                  "minimum": 0.0,
+                                  "maximum": 0.0,
+                                  "controls": {
+                                    "$count": 0,
+                                    "$items": []
+                                  }
+                                }
+                              },
+                              {
+                                "recordVersion": 1,
+                                "$minimumReaderVersion": 1,
+                                "$fields": {
+                                  "id": "missingTexture2D",
+                                  "name": "_missingTexture2D",
+                                  "type": 3,
+                                  "valueType": null,
+                                  "integerValues": {
+                                    "$count": 4,
+                                    "$items": [
+                                      0,
+                                      0,
+                                      0,
+                                      0
+                                    ]
+                                  },
+                                  "floatValue": 1.0,
+                                  "colorValue": [
+                                    1.0,
+                                    1.0,
+                                    1.0,
+                                    1.0
+                                  ],
+                                  "vectorValue": [
+                                    0.0,
+                                    0.0,
+                                    0.0,
+                                    0.0
+                                  ],
+                                  "texture": "{\"$asset\":{\"guid\":\"78787878787878787878787878787878\",\"path\":\"Assets/MissingShaderTexture2D.asset\",\"localId\":\"2800000\",\"type\":\"UnityEngine.Texture2D\"}}",
+                                  "textureSource": 0,
+                                  "textureLayerId": null,
+                                  "gradientValue": null,
+                                  "curveValue": null,
+                                  "transformValue": {
+                                    "recordVersion": 1,
+                                    "$minimumReaderVersion": 1,
+                                    "$fields": {
+                                      "position_x": 0.5,
+                                      "position_y": 0.5,
+                                      "size_x": 1.0,
+                                      "size_y": 1.0,
+                                      "rotation": 0.0,
+                                      "storage": 0,
+                                      "matrix_m00": 0.0,
+                                      "matrix_m01": 0.0,
+                                      "matrix_m02": 0.0,
+                                      "matrix_m10": 0.0,
+                                      "matrix_m11": 0.0,
+                                      "matrix_m12": 0.0,
+                                      "matrix_m20": 0.0,
+                                      "matrix_m21": 0.0,
+                                      "matrix_m22": 0.0
+                                    }
+                                  },
+                                  "hasMinimum": false,
+                                  "hasMaximum": false,
+                                  "softMinimum": false,
+                                  "softMaximum": false,
+                                  "cyclicRange": false,
+                                  "pixelUnits": false,
+                                  "minimum": 0.0,
+                                  "maximum": 0.0,
+                                  "controls": {
+                                    "$count": 0,
+                                    "$items": []
+                                  }
+                                }
+                              },
+                              {
+                                "recordVersion": 2,
+                                "$minimumReaderVersion": 2,
+                                "$fields": {
+                                  "id": "missingTexture2DArray",
+                                  "name": "_missingTexture2DArray",
+                                  "type": 14,
+                                  "valueType": null,
+                                  "integerValues": {
+                                    "$count": 4,
+                                    "$items": [
+                                      0,
+                                      0,
+                                      0,
+                                      0
+                                    ]
+                                  },
+                                  "floatValue": 1.0,
+                                  "colorValue": [
+                                    1.0,
+                                    1.0,
+                                    1.0,
+                                    1.0
+                                  ],
+                                  "vectorValue": [
+                                    0.0,
+                                    0.0,
+                                    0.0,
+                                    0.0
+                                  ],
+                                  "texture": "null",
+                                  "textureSource": 0,
+                                  "textureLayerId": null,
+                                  "gradientValue": null,
+                                  "curveValue": null,
+                                  "transformValue": {
+                                    "recordVersion": 1,
+                                    "$minimumReaderVersion": 1,
+                                    "$fields": {
+                                      "position_x": 0.5,
+                                      "position_y": 0.5,
+                                      "size_x": 1.0,
+                                      "size_y": 1.0,
+                                      "rotation": 0.0,
+                                      "storage": 0,
+                                      "matrix_m00": 0.0,
+                                      "matrix_m01": 0.0,
+                                      "matrix_m02": 0.0,
+                                      "matrix_m10": 0.0,
+                                      "matrix_m11": 0.0,
+                                      "matrix_m12": 0.0,
+                                      "matrix_m20": 0.0,
+                                      "matrix_m21": 0.0,
+                                      "matrix_m22": 0.0
+                                    }
+                                  },
+                                  "hasMinimum": false,
+                                  "hasMaximum": false,
+                                  "softMinimum": false,
+                                  "softMaximum": false,
+                                  "cyclicRange": false,
+                                  "pixelUnits": false,
+                                  "minimum": 0.0,
+                                  "maximum": 0.0,
+                                  "controls": {
+                                    "$count": 0,
+                                    "$items": []
+                                  },
+                                  "textureArray": "{\"$asset\":{\"guid\":\"78787878787878787878787878787878\",\"path\":\"Assets/MissingShaderTexture2DArray.asset\",\"localId\":\"2800000\",\"type\":\"UnityEngine.Texture2DArray\"}}"
+                                }
+                              },
+                              {
+                                "recordVersion": 3,
+                                "$minimumReaderVersion": 3,
+                                "$fields": {
+                                  "id": "missingTexture3D",
+                                  "name": "_missingTexture3D",
+                                  "type": 15,
+                                  "valueType": null,
+                                  "integerValues": {
+                                    "$count": 4,
+                                    "$items": [
+                                      0,
+                                      0,
+                                      0,
+                                      0
+                                    ]
+                                  },
+                                  "floatValue": 1.0,
+                                  "colorValue": [
+                                    1.0,
+                                    1.0,
+                                    1.0,
+                                    1.0
+                                  ],
+                                  "vectorValue": [
+                                    0.0,
+                                    0.0,
+                                    0.0,
+                                    0.0
+                                  ],
+                                  "texture": "null",
+                                  "textureSource": 0,
+                                  "textureLayerId": null,
+                                  "gradientValue": null,
+                                  "curveValue": null,
+                                  "transformValue": {
+                                    "recordVersion": 1,
+                                    "$minimumReaderVersion": 1,
+                                    "$fields": {
+                                      "position_x": 0.5,
+                                      "position_y": 0.5,
+                                      "size_x": 1.0,
+                                      "size_y": 1.0,
+                                      "rotation": 0.0,
+                                      "storage": 0,
+                                      "matrix_m00": 0.0,
+                                      "matrix_m01": 0.0,
+                                      "matrix_m02": 0.0,
+                                      "matrix_m10": 0.0,
+                                      "matrix_m11": 0.0,
+                                      "matrix_m12": 0.0,
+                                      "matrix_m20": 0.0,
+                                      "matrix_m21": 0.0,
+                                      "matrix_m22": 0.0
+                                    }
+                                  },
+                                  "hasMinimum": false,
+                                  "hasMaximum": false,
+                                  "softMinimum": false,
+                                  "softMaximum": false,
+                                  "cyclicRange": false,
+                                  "pixelUnits": false,
+                                  "minimum": 0.0,
+                                  "maximum": 0.0,
+                                  "controls": {
+                                    "$count": 0,
+                                    "$items": []
+                                  },
+                                  "textureArray": "null",
+                                  "texture3D": "{\"$asset\":{\"guid\":\"78787878787878787878787878787878\",\"path\":\"Assets/MissingShaderTexture3D.asset\",\"localId\":\"2800000\",\"type\":\"UnityEngine.Texture3D\"}}"
+                                }
+                              },
+                              {
+                                "recordVersion": 1,
+                                "$minimumReaderVersion": 1,
+                                "$fields": {
+                                  "id": "empty",
+                                  "name": "_empty",
+                                  "type": 3,
+                                  "valueType": null,
+                                  "integerValues": {
+                                    "$count": 4,
+                                    "$items": [
+                                      0,
+                                      0,
+                                      0,
+                                      0
+                                    ]
+                                  },
+                                  "floatValue": 1.0,
+                                  "colorValue": [
+                                    1.0,
+                                    1.0,
+                                    1.0,
+                                    1.0
+                                  ],
+                                  "vectorValue": [
+                                    0.0,
+                                    0.0,
+                                    0.0,
+                                    0.0
+                                  ],
+                                  "texture": "null",
+                                  "textureSource": 0,
+                                  "textureLayerId": null,
+                                  "gradientValue": null,
+                                  "curveValue": null,
+                                  "transformValue": {
+                                    "recordVersion": 1,
+                                    "$minimumReaderVersion": 1,
+                                    "$fields": {
+                                      "position_x": 0.5,
+                                      "position_y": 0.5,
+                                      "size_x": 1.0,
+                                      "size_y": 1.0,
+                                      "rotation": 0.0,
+                                      "storage": 0,
+                                      "matrix_m00": 0.0,
+                                      "matrix_m01": 0.0,
+                                      "matrix_m02": 0.0,
+                                      "matrix_m10": 0.0,
+                                      "matrix_m11": 0.0,
+                                      "matrix_m12": 0.0,
+                                      "matrix_m20": 0.0,
+                                      "matrix_m21": 0.0,
+                                      "matrix_m22": 0.0
+                                    }
+                                  },
+                                  "hasMinimum": false,
+                                  "hasMaximum": false,
+                                  "softMinimum": false,
+                                  "softMaximum": false,
+                                  "cyclicRange": false,
+                                  "pixelUnits": false,
+                                  "minimum": 0.0,
+                                  "maximum": 0.0,
+                                  "controls": {
+                                    "$count": 0,
+                                    "$items": []
+                                  }
+                                }
+                              }
+                            ]
+                          },
+                          "workingCodeParameters": {
+                            "$count": 1,
+                            "$items": [
+                              {
+                                "recordVersion": 1,
+                                "$minimumReaderVersion": 1,
+                                "$fields": {
+                                  "id": "embedded",
+                                  "name": "_embedded",
+                                  "type": 3,
+                                  "valueType": null,
+                                  "integerValues": {
+                                    "$count": 4,
+                                    "$items": [
+                                      0,
+                                      0,
+                                      0,
+                                      0
+                                    ]
+                                  },
+                                  "floatValue": 1.0,
+                                  "colorValue": [
+                                    1.0,
+                                    1.0,
+                                    1.0,
+                                    1.0
+                                  ],
+                                  "vectorValue": [
+                                    0.0,
+                                    0.0,
+                                    0.0,
+                                    0.0
+                                  ],
+                                  "texture": "{\"$texture\":\"V1RSVwEPd2hpbXRleC50ZXh0dXJlAQEjAAAAAEkJdGV4dHVyZTowYwQAAACDAQQAAACpAQZSR0JBMzLDAQEAAADiAQGBAqECwQLhAgA=\"}",
+                                  "textureSource": 0,
+                                  "textureLayerId": null,
+                                  "gradientValue": null,
+                                  "curveValue": null,
+                                  "transformValue": {
+                                    "recordVersion": 1,
+                                    "$minimumReaderVersion": 1,
+                                    "$fields": {
+                                      "position_x": 0.5,
+                                      "position_y": 0.5,
+                                      "size_x": 1.0,
+                                      "size_y": 1.0,
+                                      "rotation": 0.0,
+                                      "storage": 0,
+                                      "matrix_m00": 0.0,
+                                      "matrix_m01": 0.0,
+                                      "matrix_m02": 0.0,
+                                      "matrix_m10": 0.0,
+                                      "matrix_m11": 0.0,
+                                      "matrix_m12": 0.0,
+                                      "matrix_m20": 0.0,
+                                      "matrix_m21": 0.0,
+                                      "matrix_m22": 0.0
+                                    }
+                                  },
+                                  "hasMinimum": false,
+                                  "hasMaximum": false,
+                                  "softMinimum": false,
+                                  "softMaximum": false,
+                                  "cyclicRange": false,
+                                  "pixelUnits": false,
+                                  "minimum": 0.0,
+                                  "maximum": 0.0,
+                                  "controls": {
+                                    "$count": 0,
+                                    "$items": []
+                                  }
+                                }
+                              }
+                            ]
+                          },
+                          "presetId": null,
+                          "presetVersion": 0,
+                          "draftGraph": {
+                            "recordVersion": 1,
+                            "$minimumReaderVersion": 1,
+                            "$fields": {
+                              "version": 1,
+                              "parameters": {
+                                "$count": 2,
+                                "$items": [
+                                  {
+                                    "recordVersion": 1,
+                                    "$minimumReaderVersion": 1,
+                                    "$fields": {
+                                      "id": "0754313818fb4d3699fc4a152e485a05",
+                                      "name": "_Tint",
+                                      "type": 1,
+                                      "valueType": null,
+                                      "integerValues": {
+                                        "$count": 4,
+                                        "$items": [
+                                          0,
+                                          0,
+                                          0,
+                                          0
+                                        ]
+                                      },
+                                      "floatValue": 1.0,
+                                      "colorValue": [
+                                        1.0,
+                                        1.0,
+                                        1.0,
+                                        1.0
+                                      ],
+                                      "vectorValue": [
+                                        0.0,
+                                        0.0,
+                                        0.0,
+                                        0.0
+                                      ],
+                                      "texture": "null",
+                                      "textureSource": 0,
+                                      "textureLayerId": null,
+                                      "gradientValue": null,
+                                      "curveValue": null,
+                                      "transformValue": {
+                                        "recordVersion": 1,
+                                        "$minimumReaderVersion": 1,
+                                        "$fields": {
+                                          "position_x": 0.5,
+                                          "position_y": 0.5,
+                                          "size_x": 1.0,
+                                          "size_y": 1.0,
+                                          "rotation": 0.0,
+                                          "storage": 0,
+                                          "matrix_m00": 0.0,
+                                          "matrix_m01": 0.0,
+                                          "matrix_m02": 0.0,
+                                          "matrix_m10": 0.0,
+                                          "matrix_m11": 0.0,
+                                          "matrix_m12": 0.0,
+                                          "matrix_m20": 0.0,
+                                          "matrix_m21": 0.0,
+                                          "matrix_m22": 0.0
+                                        }
+                                      },
+                                      "hasMinimum": false,
+                                      "hasMaximum": false,
+                                      "softMinimum": false,
+                                      "softMaximum": false,
+                                      "cyclicRange": false,
+                                      "pixelUnits": false,
+                                      "minimum": 0.0,
+                                      "maximum": 0.0,
+                                      "controls": {
+                                        "$count": 0,
+                                        "$items": []
+                                      }
+                                    }
+                                  },
+                                  {
+                                    "recordVersion": 1,
+                                    "$minimumReaderVersion": 1,
+                                    "$fields": {
+                                      "id": "embedded",
+                                      "name": "_embedded",
+                                      "type": 3,
+                                      "valueType": null,
+                                      "integerValues": {
+                                        "$count": 4,
+                                        "$items": [
+                                          0,
+                                          0,
+                                          0,
+                                          0
+                                        ]
+                                      },
+                                      "floatValue": 1.0,
+                                      "colorValue": [
+                                        1.0,
+                                        1.0,
+                                        1.0,
+                                        1.0
+                                      ],
+                                      "vectorValue": [
+                                        0.0,
+                                        0.0,
+                                        0.0,
+                                        0.0
+                                      ],
+                                      "texture": "{\"$texture\":\"V1RSVwEPd2hpbXRleC50ZXh0dXJlAQEjAAAAAEkJdGV4dHVyZTowYwQAAACDAQQAAACpAQZSR0JBMzLDAQEAAADiAQGBAqECwQLhAgA=\"}",
+                                      "textureSource": 0,
+                                      "textureLayerId": null,
+                                      "gradientValue": null,
+                                      "curveValue": null,
+                                      "transformValue": {
+                                        "recordVersion": 1,
+                                        "$minimumReaderVersion": 1,
+                                        "$fields": {
+                                          "position_x": 0.5,
+                                          "position_y": 0.5,
+                                          "size_x": 1.0,
+                                          "size_y": 1.0,
+                                          "rotation": 0.0,
+                                          "storage": 0,
+                                          "matrix_m00": 0.0,
+                                          "matrix_m01": 0.0,
+                                          "matrix_m02": 0.0,
+                                          "matrix_m10": 0.0,
+                                          "matrix_m11": 0.0,
+                                          "matrix_m12": 0.0,
+                                          "matrix_m20": 0.0,
+                                          "matrix_m21": 0.0,
+                                          "matrix_m22": 0.0
+                                        }
+                                      },
+                                      "hasMinimum": false,
+                                      "hasMaximum": false,
+                                      "softMinimum": false,
+                                      "softMaximum": false,
+                                      "cyclicRange": false,
+                                      "pixelUnits": false,
+                                      "minimum": 0.0,
+                                      "maximum": 0.0,
+                                      "controls": {
+                                        "$count": 0,
+                                        "$items": []
+                                      }
+                                    }
+                                  }
+                                ]
+                              },
+                              "parameterLayout": {
+                                "$count": 2,
+                                "$items": [
+                                  {
+                                    "recordVersion": 1,
+                                    "$minimumReaderVersion": 1,
+                                    "$fields": {
+                                      "id": "0754313818fb4d3699fc4a152e485a05",
+                                      "parameterId": "0754313818fb4d3699fc4a152e485a05",
+                                      "kind": 0,
+                                      "containerId": 0,
+                                      "title": null,
+                                      "hideTitle": false,
+                                      "headerParameterId": null,
+                                      "children": {
+                                        "$count": 0,
+                                        "$items": []
+                                      }
+                                    }
+                                  },
+                                  {
+                                    "recordVersion": 1,
+                                    "$minimumReaderVersion": 1,
+                                    "$fields": {
+                                      "id": "embedded",
+                                      "parameterId": "embedded",
+                                      "kind": 0,
+                                      "containerId": 0,
+                                      "title": null,
+                                      "hideTitle": false,
+                                      "headerParameterId": null,
+                                      "children": {
+                                        "$count": 0,
+                                        "$items": []
+                                      }
+                                    }
+                                  }
+                                ]
+                              },
+                              "nodes": {
+                                "$count": 2,
+                                "$items": [
+                                  {
+                                    "recordVersion": 1,
+                                    "$minimumReaderVersion": 1,
+                                    "$fields": {
+                                      "id": "76f22b2b10af4b36bb3c4c3370f86950",
+                                      "kind": 0,
+                                      "position": [
+                                        40.0,
+                                        80.0
+                                      ],
+                                      "valueType": 0,
+                                      "literal": null,
+                                      "matrixRows": null,
+                                      "constant": 0,
+                                      "swizzle": "xxxx",
+                                      "expression": "A",
+                                      "loopPartnerId": null,
+                                      "parameterId": "0754313818fb4d3699fc4a152e485a05",
+                                      "option": 0,
+                                      "filterQuality": 0,
+                                      "floorPredicate": true,
+                                      "adaptiveSharpen": false,
+                                      "kuwaharaHighPrecision": false,
+                                      "paletteKeys": false,
+                                      "rangeLuminance": false,
+                                      "switchCases": null,
+                                      "fractal": 0,
+                                      "noiseDimensions": 1,
+                                      "noiseDistribution": 0,
+                                      "noiseMetric": 0,
+                                      "noiseOutput": 1,
+                                      "noiseFiltering": false,
+                                      "noisePeriodic": false,
+                                      "scatterPeriodic": false,
+                                      "halftoneFixedShape": false,
+                                      "halftoneInverted": false,
+                                      "noiseInverted": false,
+                                      "causticsWhiteBalance": true,
+                                      "inputAngleUnit": 1,
+                                      "outputAngleUnit": 0,
+                                      "rotationOrder": 4,
+                                      "inputColorSpace": 0,
+                                      "outputColorSpace": 1,
+                                      "channel": 0,
+                                      "derivative": 0,
+                                      "heightSource": 0,
+                                      "hdr": true,
+                                      "wrap": 0,
+                                      "filter": 1,
+                                      "bufferResolution": 0,
+                                      "bufferSize": [
+                                        512,
+                                        512
+                                      ],
+                                      "inputs": {
+                                        "$count": 0,
+                                        "$items": []
+                                      },
+                                      "functionId": null,
+                                      "subGraphId": null,
+                                      "codeSize": [
+                                        0.0,
+                                        0.0
+                                      ],
+                                      "codeExpanded": true,
+                                      "previewExpanded": true,
+                                      "previewHeight": false,
+                                      "previewOutput": null,
+                                      "userColor": null
+                                    }
+                                  },
+                                  {
+                                    "recordVersion": 1,
+                                    "$minimumReaderVersion": 1,
+                                    "$fields": {
+                                      "id": "2f354e3895e44071a708eda534e7d558",
+                                      "kind": 42,
+                                      "position": [
+                                        360.0,
+                                        80.0
+                                      ],
+                                      "valueType": 0,
+                                      "literal": null,
+                                      "matrixRows": null,
+                                      "constant": 0,
+                                      "swizzle": "xxxx",
+                                      "expression": "A",
+                                      "loopPartnerId": null,
+                                      "parameterId": null,
+                                      "option": 0,
+                                      "filterQuality": 0,
+                                      "floorPredicate": true,
+                                      "adaptiveSharpen": false,
+                                      "kuwaharaHighPrecision": false,
+                                      "paletteKeys": false,
+                                      "rangeLuminance": false,
+                                      "switchCases": null,
+                                      "fractal": 0,
+                                      "noiseDimensions": 1,
+                                      "noiseDistribution": 0,
+                                      "noiseMetric": 0,
+                                      "noiseOutput": 1,
+                                      "noiseFiltering": false,
+                                      "noisePeriodic": false,
+                                      "scatterPeriodic": false,
+                                      "halftoneFixedShape": false,
+                                      "halftoneInverted": false,
+                                      "noiseInverted": false,
+                                      "causticsWhiteBalance": true,
+                                      "inputAngleUnit": 1,
+                                      "outputAngleUnit": 0,
+                                      "rotationOrder": 4,
+                                      "inputColorSpace": 0,
+                                      "outputColorSpace": 1,
+                                      "channel": 0,
+                                      "derivative": 0,
+                                      "heightSource": 0,
+                                      "hdr": true,
+                                      "wrap": 0,
+                                      "filter": 1,
+                                      "bufferResolution": 0,
+                                      "bufferSize": [
+                                        512,
+                                        512
+                                      ],
+                                      "inputs": {
+                                        "$count": 2,
+                                        "$items": [
+                                          {
+                                            "recordVersion": 1,
+                                            "$minimumReaderVersion": 1,
+                                            "$fields": {
+                                              "port": "RGBA",
+                                              "type": 8,
+                                              "value": [
+                                                1.0,
+                                                1.0,
+                                                1.0,
+                                                1.0
+                                              ],
+                                              "source": 0,
+                                              "resource": null
+                                            }
+                                          },
+                                          {
+                                            "recordVersion": 1,
+                                            "$minimumReaderVersion": 1,
+                                            "$fields": {
+                                              "port": "AlphaScale",
+                                              "type": 0,
+                                              "value": [
+                                                1.0,
+                                                1.0,
+                                                1.0,
+                                                1.0
+                                              ],
+                                              "source": 0,
+                                              "resource": null
+                                            }
+                                          }
+                                        ]
+                                      },
+                                      "functionId": null,
+                                      "subGraphId": null,
+                                      "codeSize": [
+                                        0.0,
+                                        0.0
+                                      ],
+                                      "codeExpanded": true,
+                                      "previewExpanded": true,
+                                      "previewHeight": false,
+                                      "previewOutput": null,
+                                      "userColor": null
+                                    }
+                                  }
+                                ]
+                              },
+                              "edges": {
+                                "$count": 1,
+                                "$items": [
+                                  {
+                                    "recordVersion": 1,
+                                    "$minimumReaderVersion": 1,
+                                    "$fields": {
+                                      "outputNode": "76f22b2b10af4b36bb3c4c3370f86950",
+                                      "outputPort": "Out",
+                                      "inputNode": "2f354e3895e44071a708eda534e7d558",
+                                      "inputPort": "RGBA"
+                                    }
+                                  }
+                                ]
+                              },
+                              "functions": {
+                                "$count": 0,
+                                "$items": []
+                              },
+                              "sources": {
+                                "$count": 0,
+                                "$items": []
+                              },
+                              "notes": {
+                                "$count": 0,
+                                "$items": []
+                              },
+                              "groups": {
+                                "$count": 0,
+                                "$items": []
+                              },
+                              "subGraphs": {
+                                "$count": 0,
+                                "$items": []
+                              }
+                            }
+                          },
+                          "workingGraph": null
+                        }
+                      },
+                      "formerIds": {
+                        "$count": 0,
+                        "$items": []
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "writeMode": "FullOptimized",
+      "settings": {
+        "recordVersion": 1,
+        "$minimumReaderVersion": 1,
+        "$fields": {
+          "outputFilter": 1,
+          "outputPrecision": 0,
+          "outputSrgb": true,
+          "uvReferenceMesh": null,
+          "uvReferenceChannel": 0,
+          "uvReferenceSubmesh": -1,
+          "colorHistory": {
+            "$count": 0,
+            "$items": []
+          },
+          "lights": {
+            "$count": 0,
+            "$items": []
+          },
+          "ambientColor": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "layerNameCounters": {
+            "$count": 1,
+            "$items": [
+              {
+                "recordVersion": 1,
+                "$minimumReaderVersion": 1,
+                "$fields": {
+                  "prefix": "Shader",
+                  "next": 1
+                }
+              }
+            ]
+          },
+          "nextCopyNumber": 1,
+          "commentNumberSequence": 0,
+          "agentReceipts": {
+            "$count": 0,
+            "$items": []
+          }
+        }
+      }
+    }
+  }
+}

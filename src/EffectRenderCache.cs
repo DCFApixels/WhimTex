@@ -339,7 +339,11 @@ namespace DCFApixels.WhimTex
                     }
                     foreach (var parameter in ShaderProgramStorage.ActiveTextureParameters(shader))
                     {
-                        if (parameter.textureSource == ShaderTextureSource.Texture && parameter.textureValue != null)
+                        if (parameter.type == ShaderParameterType.Texture2DArray)
+                            hash = MixTexture(hash, parameter.textureArrayValue);
+                        else if (parameter.type == ShaderParameterType.Texture3D)
+                            hash = MixTexture(hash, parameter.texture3DValue);
+                        else if (parameter.textureSource == ShaderTextureSource.Texture && parameter.textureValue != null)
                             hash = MixTexture(hash, parameter.textureValue);
                         else if (parameter.textureSource == ShaderTextureSource.Layer && !string.IsNullOrEmpty(parameter.textureLayerId))
                         {

@@ -71,6 +71,9 @@ namespace DCFApixels.WhimTex
     internal static partial class ShaderGraphNodes
     {
         internal static bool IsSubGraphInterface(ShaderGraphNodeKind kind) => kind is ShaderGraphNodeKind.SubGraphInput or ShaderGraphNodeKind.SubGraphOutput;
+        internal static bool CanPlaceInGraph(ShaderGraphNodeKind kind, ShaderGraph graph) =>
+            kind != ShaderGraphNodeKind.BranchOnInputConnection || graph?.activeSubGraph != null;
+        internal static string ConnectionBranchPort(ShaderGraphNode node) => node.branchInputConnected ? "Connected" : "NotConnected";
         static IReadOnlyList<ShaderGraphPort> SubGraphInputs(ShaderGraphNode node)
         {
             if (node.kind == ShaderGraphNodeKind.SubGraphInput)
@@ -99,11 +102,16 @@ namespace DCFApixels.WhimTex
                 if (port == "HeightValue") return "Height Value";
             }
             if (!output && node.kind == ShaderGraphNodeKind.Switch) return SwitchPortLabel(node, port);
+            if (!output && node.kind == ShaderGraphNodeKind.BranchOnInputConnection && port == "NotConnected") return "Not Connected";
             if (node.kind == ShaderGraphNodeKind.Output && !output && port == "AlphaScale") return "Alpha Scale";
             if (output && port == "Out" && HasSampleColorOutputs(node.kind)) return "RGBA";
+            if (output && node.kind == ShaderGraphNodeKind.GatherTexture2D)
+                return port switch { "TopLeft" => "Top Left", "TopRight" => "Top Right", "BottomRight" => "Bottom Right", "BottomLeft" => "Bottom Left", _ => port };
             if (node.kind == ShaderGraphNodeKind.Halftone)
                 return port switch { "CellUV" => "Cell UV", "CellCenterUV" => "Cell Center UV",
                     "CellSize" => "Cell Size (px)", "CoverageRange" => "Coverage Range", _ => port };
+            if (node.kind is ShaderGraphNodeKind.FlowMap or ShaderGraphNodeKind.SampleFlowMap)
+                return port switch { "UVA" => "UV A", "UVB" => "UV B", "Strength" => "Strength (px)", _ => port };
             if (output && node.kind == ShaderGraphNodeKind.CanvasPosition)
                 return port == "AspectX" ? "Aspect X" : port == "AspectY" ? "Aspect Y" : port;
             if (output && node.kind == ShaderGraphNodeKind.CanvasData && port == "PixelScale") return "Pixel Scale";
@@ -143,6 +151,7 @@ namespace DCFApixels.WhimTex
             if (trackOrigins) { result.rootNodes = new(); result.rootEdges = new(); }
             int serial = 0;
             var reserved = new HashSet<string>();
+            List<(ShaderGraphNode branch, string argument)> connectionBranches = null;
             foreach (var node in root.AllNodes()) reserved.Add(node.id);
             string Id() { string id; do { id = "expanded_" + ++serial; } while (!reserved.Add(id)); return id; }
             ShaderGraphNode Adapter(ShaderGraphNode origin, ShaderGraphInterfacePort pin, string owner = null)
@@ -204,6 +213,12 @@ namespace DCFApixels.WhimTex
                     else
                     {
                         var clone = n.CopyForCompilation(); clone.id = top ? n.id : Id(); clone.uniformNodeId = n.id;
+                        if (clone.kind == ShaderGraphNodeKind.BranchOnInputConnection)
+                        {
+                            string argument = arguments != null && clone.parameterId != null && arguments.TryGetValue(clone.parameterId, out var source)
+                                ? source.node : null;
+                            (connectionBranches ??= new()).Add((clone, argument));
+                        }
                         copies.Add(clone); nodeIds.Add(n.id, clone.id);
                         result.graph.nodes.Add(clone);
                         result.rootNodes?.Add(clone.id, owner ?? n.id);
@@ -243,6 +258,19 @@ namespace DCFApixels.WhimTex
                     }
             }
             Scope(root.nodes, root.edges, null, topReturns, true, 0);
+            if (connectionBranches != null)
+            {
+                var types = new ShaderGraphTypeCache();
+                types.Prepare(result.graph);
+                var selectedPorts = new Dictionary<string, string>(connectionBranches.Count);
+                foreach (var (branch, argument) in connectionBranches)
+                {
+                    branch.valueType = types.Output(branch, "Out");
+                    branch.branchInputConnected = argument != null && types.HasBoundInput(argument, "In");
+                    selectedPorts.Add(branch.id, ShaderGraphNodes.ConnectionBranchPort(branch));
+                }
+                result.graph.edges.RemoveAll(edge => selectedPorts.TryGetValue(edge.inputNode, out string port) && edge.inputPort != port);
+            }
             return result;
         }
     }

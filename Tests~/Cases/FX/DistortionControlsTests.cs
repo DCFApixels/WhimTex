@@ -1,7 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
-using System.IO;
+using System.Linq;
 using System.Reflection;
 using UnityEditor;
 using UnityEngine;
@@ -17,10 +17,15 @@ public static class DistortionControlsTests
 
     public static string Run() => TestContext.Run("Distortion header controls", t =>
     {
-        using (var fixture = new MigrationD()) Execute(t);
+        using (var fixture = new MigrationD()) Execute(t, spherizeOnly: false);
     });
 
-    static void Execute(TestContext t)
+    public static string RunSpherize() => TestContext.Run("Spherize FX Classic identity, export and Sphere rendering", t =>
+    {
+        using (var fixture = new MigrationD()) Execute(t, spherizeOnly: true);
+    });
+
+    static void Execute(TestContext t, bool spherizeOnly)
     {
         var owned = new List<UnityEngine.Object>();
         T Own<T>(T value) where T : UnityEngine.Object { owned.Add(value); return value; }
@@ -38,7 +43,7 @@ public static class DistortionControlsTests
         var previous = RenderTexture.active; bool srgb = GL.sRGBWrite;
         var output = RenderTexture.GetTemporary(W, H, 0, RenderTextureFormat.ARGBFloat, RenderTextureReadWrite.Linear);
         var assembly = typeof(ShaderFX).Assembly;
-        var parametersField = typeof(ShaderFX).GetField("parameters", F);
+        var parametersProperty = typeof(ShaderFX).GetProperty("Parameters", F);
         var shaderField = typeof(ShaderFX).GetProperty("PreviewCompiledShader", F);
         var getMaterial = typeof(ShaderFX).GetMethod("GetMaterial", F);
         var notify = typeof(ShaderFX).GetMethod("NotifyValuesChanged", F);
@@ -50,7 +55,7 @@ public static class DistortionControlsTests
         var writer = assembly.GetType("DCFApixels.WhimTex.ShaderPresetWriter", true).GetMethod("BuildSource", F);
         var renderContext = Activator.CreateInstance(assembly.GetType("DCFApixels.WhimTex.LayerRenderContext", true),
             doc, null, W, H, 1f, true, true, null);
-        ShaderParameter P(ShaderFX fx, string name) => ((List<ShaderParameter>)parametersField.GetValue(fx)).Find(p => p.name == name);
+        ShaderParameter P(ShaderFX fx, string name) => ((IReadOnlyList<ShaderParameter>)parametersProperty.GetValue(fx)).FirstOrDefault(p => p.name == name);
         void Set(ShaderFX fx, string name, float value) { P(fx, name).floatValue = value; notify.Invoke(fx, null); }
         ShaderFX Create(string code)
         {
@@ -92,10 +97,38 @@ public static class DistortionControlsTests
             }
             finally { UnityEngine.Object.DestroyImmediate(image); }
         }
+        void CheckSphere(ShaderFX fx)
+        {
+            Set(fx, "_Mode", 1);
+            const int sphereX = 22, sphereY = H / 2;
+            float sphereRadius = 2f * ((sphereX + .5f) / W - .5f);
+            foreach (var (strength, mapped) in new[]
+            {
+                (0f, sphereRadius), (1f, Mathf.Asin(sphereRadius) * 2 / Mathf.PI), (-1f, Mathf.Sin(sphereRadius * Mathf.PI / 2))
+            })
+            {
+                Set(fx, "_Strength", strength);
+                var sphere = Render(fx);
+                var inside = sphere[sphereY * W + sphereX];
+                t.Near(.5f + .5f * mapped, inside.r, .002, "Sphere UV at strength " + strength);
+                t.Near(.5f, inside.g, .002, "Sphere keeps the horizontal center line");
+                t.Near(1, inside.a, .002, "Sphere mask inside");
+                t.Near(0, sphere[0].a, .002, "Sphere mask outside");
+            }
+            Set(fx, "_Mode", 0); Set(fx, "_Strength", 0);
+        }
+        void SetCoordinateInput()
+        {
+            var coordinates = new Color[W * H];
+            for (int y = 0; y < H; y++) for (int x = 0; x < W; x++)
+                coordinates[y * W + x] = new Color((x + .5f) / W, (y + .5f) / H, 0, 1);
+            input.SetPixels(coordinates); input.Apply();
+        }
         try
         {
             var bindings = new Dictionary<string, string> { { "Spherize", "_Strength" }, { "Twirl", "_Angle" },
-                { "Radial Shear", "_Strength" }, { "Polar Coordinates", "_Amount" }, { "Displacement Map", "_Amount" } };
+                { "Radial Shear", "_Strength" }, { "Polar Coordinates", "_Amount" }, { "Displacement Map", "_Amount" },
+                { "Domain Warp", "_Strength" } };
             var effects = new Dictionary<string, ShaderFX>();
             var defaults = new Dictionary<string, float>();
             var catalog = assembly.GetType("DCFApixels.WhimTex.ShaderPresetCatalog", true);
@@ -104,9 +137,10 @@ public static class DistortionControlsTests
                 string path = (string)entry.GetType().GetField("menuPath", F).GetValue(entry);
                 if (!path.StartsWith("Distortion/", StringComparison.Ordinal)) continue;
                 string name = path.Substring("Distortion/".Length);
-                // This generator outputs a vector field, not the input image warped by it.
-                // Its neutral output and header are covered by height-to-distortion-v1.
-                if (name == "Height to Distortion") continue;
+                if (spherizeOnly && name != "Spherize") continue;
+                // height-to-distortion-v1 covers the height-derived field and header.
+                // input-tiling-v2 covers UV Transform, which has no strength header.
+                if (name is "Height to Distortion" or "UV Transform") continue;
                 t.True(bindings.ContainsKey(name), "Every built-in distortion must declare a tested strength binding: " + name);
                 var fx = Own((ShaderFX)typeof(ShaderFX).GetMethod("FromCatalog", F).Invoke(null, new object[] { doc, entry }));
                 effects.Add(name, fx);
@@ -136,9 +170,32 @@ public static class DistortionControlsTests
                 t.Near(P(fx, controlName).floatValue, P(copy, controlName).floatValue, 0, "Preset export stores the edited default");
                 Same(Render(fx), Render(copy), "Preset export render parity: " + name);
                 Set(fx, controlName, 0);
-                Same(pixels, Render(fx), "Zero distortion is identity with default ancillary settings: " + name);
+                if (name != "Domain Warp")
+                    Same(pixels, Render(fx), "Zero distortion is identity with default ancillary settings: " + name);
             }
-            t.Equal(5, effects.Count, "All five built-in distortion presets covered");
+            if (spherizeOnly)
+            {
+                t.Equal(1, effects.Count, "Spherize registered as a linked FX");
+                SetCoordinateInput();
+                CheckSphere(effects["Spherize"]);
+                return;
+            }
+            t.Equal(bindings.Count, effects.Count, "All registered distortion strength controls covered");
+
+            var warp = effects["Domain Warp"];
+            var neutralWarp = new Color[pixels.Length];
+            foreach (var (outputMode, neutral) in new[] { (0, .5f), (1, 0f) })
+            {
+                Set(warp, "_Output", outputMode);
+                Array.Fill(neutralWarp, new Color(neutral, neutral, 0, 1));
+                Same(neutralWarp, Render(warp), "Zero Domain Warp produces the neutral displacement field, encoding " + outputMode);
+            }
+            Set(warp, "_Strength", defaults["Domain Warp"]);
+            var signedWarp = Render(warp);
+            t.True(signedWarp.Any(pixel => Mathf.Abs(pixel.r) + Mathf.Abs(pixel.g) > .001f), "Nonzero Domain Warp produces displacement");
+            Set(warp, "_Output", 0);
+            var packedWarp = Array.ConvertAll(signedWarp, pixel => new Color(.5f + .5f * pixel.r, .5f + .5f * pixel.g, 0, 1));
+            Same(packedWarp, Render(warp), "Packed Domain Warp encodes the same displacement as Signed RG");
 
             var displacement = effects["Displacement Map"];
             Set(displacement, "_MapChannel", 1); Set(displacement, "_Direction", 0);
@@ -190,10 +247,8 @@ public static class DistortionControlsTests
                 t.Equal(0, body.Query<Button>("editFXPoint").ToList().Count, "No obsolete point handle");
             }
             finally { body.Clear(); }
-            var coordinateInput = new Color[W * H];
-            for (int y = 0; y < H; y++) for (int x = 0; x < W; x++)
-                coordinateInput[y * W + x] = new Color((x + .5f) / W, (y + .5f) / H, 0, 1);
-            input.SetPixels(coordinateInput); input.Apply();
+            SetCoordinateInput();
+            CheckSphere(effects["Spherize"]);
             var translated = ShaderTransform.Default; translated.position = new Double2(.27, .68);
             var outside = ShaderTransform.Default; outside.position = new Double2(1.2, -.25);
             var rotated = ShaderTransform.Default; rotated.position = new Double2(.4, .65);

@@ -4,7 +4,7 @@ using UnityEngine;
 namespace DCFApixels.WhimTex
 {
     [Serializable]
-    public sealed class FillPatternSettings : IDisposable
+    public sealed partial class FillPatternSettings : IDisposable
     {
         public enum Shape { Triangles, Squares, Hexagons, Circles }
         public enum CircleLayout { Square, Dense }

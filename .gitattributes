@@ -7,6 +7,9 @@ src/FXPresets/*.hlsl text eol=lf
 
 # Frozen file bytes must match their captured hashes on every checkout.
 Tests~/Fixtures/Compatibility0125/** -text
+Tests~/Fixtures/Storage*/** -text whitespace=cr-at-eol
+Tests~/Fixtures/DirectDocumentV2/** -text whitespace=cr-at-eol
+Tests~/Fixtures/ShaderTextureStrings/** -text whitespace=cr-at-eol
 # FX source baselines use the exact LF-normalized blobs from the release tag.
 Tests~/Fixtures/ShaderFX0125/*.hlsl text eol=lf
 Tests~/Legacy/** -text

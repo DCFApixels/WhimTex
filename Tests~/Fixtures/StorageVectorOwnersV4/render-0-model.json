@@ -1,0 +1,4478 @@
+{
+  "documentVersion": 1,
+  "format": "whimtex.document",
+  "document": {
+    "colorHistory": [],
+    "lights": [],
+    "ambientColor": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ],
+    "layerNameCounters": [
+      {
+        "prefix": "Vector",
+        "next": 1
+      }
+    ],
+    "nextCopyNumber": 1,
+    "width": 32,
+    "height": 24,
+    "pixelScale": 1.0,
+    "outputFilter": "Bilinear",
+    "outputPrecision": "Auto",
+    "outputSrgb": false,
+    "uvReferenceMesh": null,
+    "uvReferenceChannel": 0,
+    "uvReferenceSubmesh": -1
+  },
+  "layers": [
+    {
+      "layerVersion": 1,
+      "id": "cdd284163b444d0ab995d918722e7727",
+      "layerName": "Typed vector owner 0/0",
+      "enabled": true,
+      "clippingMask": false,
+      "fx": [],
+      "transform": {
+        "pivot": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "position": {
+          "x": 0.0,
+          "y": 0.0
+        },
+        "scale": {
+          "x": 1.0,
+          "y": 1.0
+        },
+        "rotation": 0.0,
+        "storage": "Projective",
+        "matrix": {
+          "m00": 0.83999991416931152,
+          "m01": 0.0,
+          "m02": 0.080000013113021851,
+          "m10": 0.0,
+          "m11": 0.83999991416931152,
+          "m12": 0.080000013113021851,
+          "m20": 0.0,
+          "m21": 0.0,
+          "m22": 1.0
+        },
+        "tiling": "Source"
+      },
+      "booleanOperation": "Union",
+      "sourceCanvasSize": [
+        0,
+        0
+      ],
+      "sourcePixelScale": 0.0,
+      "sourceCanvasScale": [
+        1.0,
+        1.0
+      ],
+      "filterMode": "Source",
+      "behaviour": {
+        "type": "whimtex.vector",
+        "data": {
+          "shapes": [
+            {
+              "id": "ca5536dea51142ed9be3d2d1e9c6f2b1",
+              "name": "Curved rings",
+              "visible": true,
+              "contours": [
+                {
+                  "id": "932da3df46524d4f8b8e8178aec76df4",
+                  "closed": true,
+                  "points": [
+                    {
+                      "id": "aba794b1169647a9a88f3e4437fb4c60",
+                      "position": [
+                        1.0,
+                        0.50000006
+                      ],
+                      "inTangent": [
+                        0.0,
+                        -0.0142857162
+                      ],
+                      "outTangent": [
+                        0.0,
+                        0.0142857162
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "b4b15f3cd5154e4c861f6213ee6fe0a4",
+                      "position": [
+                        0.997592449,
+                        0.5490086
+                      ],
+                      "inTangent": [
+                        0.001400245,
+                        -0.0142169269
+                      ],
+                      "outTangent": [
+                        -0.001400245,
+                        0.0142169269
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "1e202a1ad3074ac1a1e57f15de8a5a72",
+                      "position": [
+                        0.9903927,
+                        0.597545147
+                      ],
+                      "inTangent": [
+                        0.002787005,
+                        -0.0140112191
+                      ],
+                      "outTangent": [
+                        -0.002787005,
+                        0.0140112191
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "20b455f1990c4d08b691e7161f005399",
+                      "position": [
+                        0.978470266,
+                        0.6451424
+                      ],
+                      "inTangent": [
+                        0.00414692424,
+                        -0.0136705786
+                      ],
+                      "outTangent": [
+                        -0.00414692424,
+                        0.0136705786
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "cae8ee609b37491f9c46442a0a43b34c",
+                      "position": [
+                        0.961939752,
+                        0.691341758
+                      ],
+                      "inTangent": [
+                        0.00546690729,
+                        -0.01319828
+                      ],
+                      "outTangent": [
+                        -0.00546690729,
+                        0.01319828
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "a7bb7c06e8e740e4b9aa712ddf9e3904",
+                      "position": [
+                        0.940960646,
+                        0.7356984
+                      ],
+                      "inTangent": [
+                        0.00673424033,
+                        -0.0125988768
+                      ],
+                      "outTangent": [
+                        -0.00673424033,
+                        0.0125988768
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "23fee212e05b4b58860d10d609e938e6",
+                      "position": [
+                        0.9157348,
+                        0.7777852
+                      ],
+                      "inTangent": [
+                        0.007936719,
+                        -0.0118781384
+                      ],
+                      "outTangent": [
+                        -0.007936719,
+                        0.0118781384
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "6dc450f1a745438b8bb19e2c6dcfddb6",
+                      "position": [
+                        0.886505246,
+                        0.817196667
+                      ],
+                      "inTangent": [
+                        0.009062763,
+                        -0.0110430075
+                      ],
+                      "outTangent": [
+                        -0.009062763,
+                        0.0110430075
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "2fa8629c1ddf45ee91684944f2448b5b",
+                      "position": [
+                        0.8535534,
+                        0.8535534
+                      ],
+                      "inTangent": [
+                        0.010101526,
+                        -0.010101526
+                      ],
+                      "outTangent": [
+                        -0.010101526,
+                        0.010101526
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "8f5086792e394e1c83a968459197feb6",
+                      "position": [
+                        0.817196667,
+                        0.886505246
+                      ],
+                      "inTangent": [
+                        0.0110430075,
+                        -0.009062761
+                      ],
+                      "outTangent": [
+                        -0.0110430075,
+                        0.009062761
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "36c98994ab29496094235a3d9765c741",
+                      "position": [
+                        0.7777852,
+                        0.9157349
+                      ],
+                      "inTangent": [
+                        0.0118781393,
+                        -0.007936718
+                      ],
+                      "outTangent": [
+                        -0.0118781393,
+                        0.007936718
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "81f9dda00f4c4912a0c92ffc6e44a558",
+                      "position": [
+                        0.7356984,
+                        0.9409607
+                      ],
+                      "inTangent": [
+                        0.0125988768,
+                        -0.00673423847
+                      ],
+                      "outTangent": [
+                        -0.0125988768,
+                        0.00673423847
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "22e9cfe4cdae4426b29365ec29e16678",
+                      "position": [
+                        0.691341758,
+                        0.961939752
+                      ],
+                      "inTangent": [
+                        0.01319828,
+                        -0.005466907
+                      ],
+                      "outTangent": [
+                        -0.01319828,
+                        0.005466907
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "be4859a9df354dc8998dfd612cc03092",
+                      "position": [
+                        0.6451423,
+                        0.978470266
+                      ],
+                      "inTangent": [
+                        0.0136705786,
+                        -0.004146924
+                      ],
+                      "outTangent": [
+                        -0.0136705786,
+                        0.004146924
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "c32fd6a3e7024b69a9c60d332b48736d",
+                      "position": [
+                        0.597545147,
+                        0.990392745
+                      ],
+                      "inTangent": [
+                        0.014011221,
+                        -0.00278700353
+                      ],
+                      "outTangent": [
+                        -0.014011221,
+                        0.00278700353
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "e6888e430e9f4eb29e9becdf445ee626",
+                      "position": [
+                        0.5490086,
+                        0.997592449
+                      ],
+                      "inTangent": [
+                        0.0142169269,
+                        -0.00140024489
+                      ],
+                      "outTangent": [
+                        -0.0142169269,
+                        0.00140024489
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "4dd029cb02bc465da1a7fea5c379a62d",
+                      "position": [
+                        0.5,
+                        1.0
+                      ],
+                      "inTangent": [
+                        0.0142857162,
+                        6.24448437E-10
+                      ],
+                      "outTangent": [
+                        -0.0142857162,
+                        -6.24448437E-10
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "f83f72f82e1e4e2aba6f8663b6b6f30f",
+                      "position": [
+                        0.450991422,
+                        0.997592449
+                      ],
+                      "inTangent": [
+                        0.0142169269,
+                        0.00140024628
+                      ],
+                      "outTangent": [
+                        -0.0142169269,
+                        -0.00140024628
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "5c5071c9e0e346c7ac5efaf59692309d",
+                      "position": [
+                        0.402454853,
+                        0.9903927
+                      ],
+                      "inTangent": [
+                        0.0140112191,
+                        0.002787005
+                      ],
+                      "outTangent": [
+                        -0.0140112191,
+                        -0.002787005
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "0b7aba195a8d4743b838d3191636b486",
+                      "position": [
+                        0.354857683,
+                        0.978470266
+                      ],
+                      "inTangent": [
+                        0.0136705777,
+                        0.004146925
+                      ],
+                      "outTangent": [
+                        -0.0136705777,
+                        -0.004146925
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "0d53f285352a47ccbd9e270e60bf80de",
+                      "position": [
+                        0.308658242,
+                        0.961939752
+                      ],
+                      "inTangent": [
+                        0.01319828,
+                        0.00546690775
+                      ],
+                      "outTangent": [
+                        -0.01319828,
+                        -0.00546690775
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "c70f34659e9342678dd04470900af0d6",
+                      "position": [
+                        0.2643016,
+                        0.940960646
+                      ],
+                      "inTangent": [
+                        0.0125988768,
+                        0.00673424127
+                      ],
+                      "outTangent": [
+                        -0.0125988768,
+                        -0.00673424127
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "7d2b3ca5a8fb470db461e60af45485e8",
+                      "position": [
+                        0.222214833,
+                        0.9157348
+                      ],
+                      "inTangent": [
+                        0.0118781365,
+                        0.00793672
+                      ],
+                      "outTangent": [
+                        -0.0118781365,
+                        -0.00793672
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "d0f71246f6994265a0d7a7f8e90f525a",
+                      "position": [
+                        0.182803378,
+                        0.886505246
+                      ],
+                      "inTangent": [
+                        0.0110430075,
+                        0.009062761
+                      ],
+                      "outTangent": [
+                        -0.0110430075,
+                        -0.009062761
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "a0a9a4a66d05450dbd6f46e08519a8e3",
+                      "position": [
+                        0.146446645,
+                        0.8535534
+                      ],
+                      "inTangent": [
+                        0.010101526,
+                        0.010101526
+                      ],
+                      "outTangent": [
+                        -0.010101526,
+                        -0.010101526
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "e26b093ccea74932baf32ffb5f765c62",
+                      "position": [
+                        0.113494776,
+                        0.817196667
+                      ],
+                      "inTangent": [
+                        0.009062761,
+                        0.0110430075
+                      ],
+                      "outTangent": [
+                        -0.009062761,
+                        -0.0110430075
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "9d3e011ca872441b9df1f4d3bc6df1c5",
+                      "position": [
+                        0.08426519,
+                        0.7777852
+                      ],
+                      "inTangent": [
+                        0.007936718,
+                        0.0118781393
+                      ],
+                      "outTangent": [
+                        -0.007936718,
+                        -0.0118781393
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "9ab9a7120e804c229c80e5d571304cfe",
+                      "position": [
+                        0.05903933,
+                        0.7356984
+                      ],
+                      "inTangent": [
+                        0.00673423847,
+                        0.0125988778
+                      ],
+                      "outTangent": [
+                        -0.00673423847,
+                        -0.0125988778
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "78a600f7e7b1468aa59b320dfc3f0bff",
+                      "position": [
+                        0.0380601957,
+                        0.6913417
+                      ],
+                      "inTangent": [
+                        0.00546690449,
+                        0.0131982816
+                      ],
+                      "outTangent": [
+                        -0.00546690449,
+                        -0.0131982816
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "4720d394b03e4beda871f2504295a2f3",
+                      "position": [
+                        0.0215298384,
+                        0.6451424
+                      ],
+                      "inTangent": [
+                        0.004146925,
+                        0.0136705786
+                      ],
+                      "outTangent": [
+                        -0.004146925,
+                        -0.0136705786
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "3b5b05cb481f4496ae01f0d41528d12a",
+                      "position": [
+                        0.009607348,
+                        0.597545147
+                      ],
+                      "inTangent": [
+                        0.00278700469,
+                        0.014011221
+                      ],
+                      "outTangent": [
+                        -0.00278700469,
+                        -0.014011221
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "3ba71c994c33485499a9b870b4397f68",
+                      "position": [
+                        0.00240763766,
+                        0.5490086
+                      ],
+                      "inTangent": [
+                        0.00140024431,
+                        0.0142169269
+                      ],
+                      "outTangent": [
+                        -0.00140024431,
+                        -0.0142169269
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "28a52ba89b5142f7ab5eb66c7add41b3",
+                      "position": [
+                        0.0,
+                        0.5
+                      ],
+                      "inTangent": [
+                        -1.24889687E-09,
+                        0.0142857162
+                      ],
+                      "outTangent": [
+                        1.24889687E-09,
+                        -0.0142857162
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "453f3e833f2f45cba896a28a0cb81f6d",
+                      "position": [
+                        0.00240763766,
+                        0.4509914
+                      ],
+                      "inTangent": [
+                        -0.00140024687,
+                        0.0142169269
+                      ],
+                      "outTangent": [
+                        0.00140024687,
+                        -0.0142169269
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "1a4b40180bfb40a090a190776caa6870",
+                      "position": [
+                        0.009607383,
+                        0.4024548
+                      ],
+                      "inTangent": [
+                        -0.00278700725,
+                        0.0140112191
+                      ],
+                      "outTangent": [
+                        0.00278700725,
+                        -0.0140112191
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "e33f72844ddd4737a44d31eca2676ff7",
+                      "position": [
+                        0.0215298384,
+                        0.3548576
+                      ],
+                      "inTangent": [
+                        -0.0041469275,
+                        0.0136705777
+                      ],
+                      "outTangent": [
+                        0.0041469275,
+                        -0.0136705777
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "71b5b4cdc20647cd8646a813e2171b71",
+                      "position": [
+                        0.0380602665,
+                        0.308658332
+                      ],
+                      "inTangent": [
+                        -0.005466907,
+                        0.01319828
+                      ],
+                      "outTangent": [
+                        0.005466907,
+                        -0.01319828
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "e2100a8f5b964d05bd8ec775c8dcb93f",
+                      "position": [
+                        0.0590394,
+                        0.264301628
+                      ],
+                      "inTangent": [
+                        -0.00673424033,
+                        0.0125988768
+                      ],
+                      "outTangent": [
+                        0.00673424033,
+                        -0.0125988768
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "181681a847c94e609d072fdee7ec9f50",
+                      "position": [
+                        0.0842652246,
+                        0.222214863
+                      ],
+                      "inTangent": [
+                        -0.00793672,
+                        0.0118781365
+                      ],
+                      "outTangent": [
+                        0.00793672,
+                        -0.0118781365
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "6443c8eff2e5437baf0f43e11294ca89",
+                      "position": [
+                        0.113494813,
+                        0.182803318
+                      ],
+                      "inTangent": [
+                        -0.009062763,
+                        0.0110430066
+                      ],
+                      "outTangent": [
+                        0.009062763,
+                        -0.0110430066
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "910d482297fe4a3185f9736ee1008859",
+                      "position": [
+                        0.146446675,
+                        0.146446571
+                      ],
+                      "inTangent": [
+                        -0.0101015279,
+                        0.0101015251
+                      ],
+                      "outTangent": [
+                        0.0101015279,
+                        -0.0101015251
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "1e4165a037e94976b50d8d1ab1f68123",
+                      "position": [
+                        0.182803348,
+                        0.113494776
+                      ],
+                      "inTangent": [
+                        -0.0110430075,
+                        0.009062763
+                      ],
+                      "outTangent": [
+                        0.0110430075,
+                        -0.009062763
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "d2281a8c1afa452ca58682a8b7637af5",
+                      "position": [
+                        0.222215012,
+                        0.08426512
+                      ],
+                      "inTangent": [
+                        -0.0118781412,
+                        0.007936715
+                      ],
+                      "outTangent": [
+                        0.0118781412,
+                        -0.007936715
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "8fccae8e9af14049902213cd67d059aa",
+                      "position": [
+                        0.2643017,
+                        0.0590393655
+                      ],
+                      "inTangent": [
+                        -0.0125988768,
+                        0.006734239
+                      ],
+                      "outTangent": [
+                        0.0125988768,
+                        -0.006734239
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "08e96788ada14709afccd0a06d1bceb8",
+                      "position": [
+                        0.308658451,
+                        0.03806016
+                      ],
+                      "inTangent": [
+                        -0.0131982826,
+                        0.005466902
+                      ],
+                      "outTangent": [
+                        0.0131982826,
+                        -0.005466902
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "01bbdc3e9a4d4131bab4b09c59add0e0",
+                      "position": [
+                        0.354857743,
+                        0.0215298384
+                      ],
+                      "inTangent": [
+                        -0.0136705786,
+                        0.004146923
+                      ],
+                      "outTangent": [
+                        0.0136705786,
+                        -0.004146923
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "24f7741a49774520937c40cfa818862b",
+                      "position": [
+                        0.402454823,
+                        0.009607383
+                      ],
+                      "inTangent": [
+                        -0.0140112191,
+                        0.00278700585
+                      ],
+                      "outTangent": [
+                        0.0140112191,
+                        -0.00278700585
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "511fd5d810e048ee8b1bcd2f35333d11",
+                      "position": [
+                        0.450991571,
+                        0.00240763766
+                      ],
+                      "inTangent": [
+                        -0.0142169269,
+                        0.00140024209
+                      ],
+                      "outTangent": [
+                        0.0142169269,
+                        -0.00140024209
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "d14313a703794b0a885dd436ff2f0134",
+                      "position": [
+                        0.50000006,
+                        0.0
+                      ],
+                      "inTangent": [
+                        -0.0142857162,
+                        -1.70355466E-10
+                      ],
+                      "outTangent": [
+                        0.0142857162,
+                        1.70355466E-10
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "7ba1ec0940e445c08cdc65be50c52bcd",
+                      "position": [
+                        0.5490087,
+                        0.00240763766
+                      ],
+                      "inTangent": [
+                        -0.0142169269,
+                        -0.0014002492
+                      ],
+                      "outTangent": [
+                        0.0142169269,
+                        0.0014002492
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "3de57006148c482f9151cc917a89e503",
+                      "position": [
+                        0.597545266,
+                        0.009607383
+                      ],
+                      "inTangent": [
+                        -0.0140112191,
+                        -0.002787006
+                      ],
+                      "outTangent": [
+                        0.0140112191,
+                        0.002787006
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "d7d0148703b74abb9c6c1960493fadd8",
+                      "position": [
+                        0.645142555,
+                        0.0215298738
+                      ],
+                      "inTangent": [
+                        -0.0136705758,
+                        -0.00414692936
+                      ],
+                      "outTangent": [
+                        0.0136705758,
+                        0.00414692936
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "677ae76db01f4c0e8d0053312feebc52",
+                      "position": [
+                        0.6913419,
+                        0.0380602665
+                      ],
+                      "inTangent": [
+                        -0.0131982788,
+                        -0.005466909
+                      ],
+                      "outTangent": [
+                        0.0131982788,
+                        0.005466909
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "418cd63a4c0e46bda1627acec35c952e",
+                      "position": [
+                        0.7356984,
+                        0.0590393655
+                      ],
+                      "inTangent": [
+                        -0.0125988768,
+                        -0.0067342394
+                      ],
+                      "outTangent": [
+                        0.0125988768,
+                        0.0067342394
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "ff8542ed220d4c05a9bcf5c6531c0cff",
+                      "position": [
+                        0.777785242,
+                        0.08426526
+                      ],
+                      "inTangent": [
+                        -0.0118781365,
+                        -0.007936722
+                      ],
+                      "outTangent": [
+                        0.0118781365,
+                        0.007936722
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "6775fee4bcf1483eb27e006a6ddf9ba2",
+                      "position": [
+                        0.817196667,
+                        0.113494776
+                      ],
+                      "inTangent": [
+                        -0.0110430075,
+                        -0.009062763
+                      ],
+                      "outTangent": [
+                        0.0110430075,
+                        0.009062763
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "5d89db116f3347ee8787f98e7b0ea47a",
+                      "position": [
+                        0.853553534,
+                        0.14644675
+                      ],
+                      "inTangent": [
+                        -0.0101015223,
+                        -0.0101015288
+                      ],
+                      "outTangent": [
+                        0.0101015223,
+                        0.0101015288
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "d72e2b1db6cf4a1faa0a71a01ca0030a",
+                      "position": [
+                        0.8865053,
+                        0.182803422
+                      ],
+                      "inTangent": [
+                        -0.00906276051,
+                        -0.0110430084
+                      ],
+                      "outTangent": [
+                        0.00906276051,
+                        0.0110430084
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "a0ac0ecca44148ac9732840ecd57c62c",
+                      "position": [
+                        0.9157348,
+                        0.222214863
+                      ],
+                      "inTangent": [
+                        -0.00793672,
+                        -0.0118781384
+                      ],
+                      "outTangent": [
+                        0.00793672,
+                        0.0118781384
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "42f6ff76d27a45d79bd50521153acf38",
+                      "position": [
+                        0.940960765,
+                        0.264301747
+                      ],
+                      "inTangent": [
+                        -0.00673423661,
+                        -0.0125988778
+                      ],
+                      "outTangent": [
+                        0.00673423661,
+                        0.0125988778
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "0cf65c0fab1d4b3fafa297f3be4dd311",
+                      "position": [
+                        0.9619398,
+                        0.308658332
+                      ],
+                      "inTangent": [
+                        -0.005466907,
+                        -0.0131982816
+                      ],
+                      "outTangent": [
+                        0.005466907,
+                        0.0131982816
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "dd631fba128c497d81b703148065969d",
+                      "position": [
+                        0.978470266,
+                        0.3548578
+                      ],
+                      "inTangent": [
+                        -0.00414692052,
+                        -0.0136705786
+                      ],
+                      "outTangent": [
+                        0.00414692052,
+                        0.0136705786
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "3893238984c646c79481d902e4b79661",
+                      "position": [
+                        0.990392745,
+                        0.402454883
+                      ],
+                      "inTangent": [
+                        -0.00278700353,
+                        -0.014011221
+                      ],
+                      "outTangent": [
+                        0.00278700353,
+                        0.014011221
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "c572f32cdb88486db1c3ad730a7618b7",
+                      "position": [
+                        0.997592449,
+                        0.450991631
+                      ],
+                      "inTangent": [
+                        -0.00140023977,
+                        -0.0142169269
+                      ],
+                      "outTangent": [
+                        0.00140023977,
+                        0.0142169269
+                      ],
+                      "tangentMode": "Mirrored"
+                    }
+                  ]
+                },
+                {
+                  "id": "0ac00b708b1048c685686c076d80a035",
+                  "closed": true,
+                  "points": [
+                    {
+                      "id": "2b37ebcd55694b249afb14cc872d2825",
+                      "position": [
+                        0.916666746,
+                        0.50000006
+                      ],
+                      "inTangent": [
+                        0.0,
+                        -0.0130952392
+                      ],
+                      "outTangent": [
+                        0.0,
+                        0.0130952392
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "69f2046a7e514b17a8d064810e7175a3",
+                      "position": [
+                        0.9146604,
+                        0.5408405
+                      ],
+                      "inTangent": [
+                        0.001283558,
+                        -0.0130321821
+                      ],
+                      "outTangent": [
+                        -0.001283558,
+                        0.0130321821
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "1736b735af8b4473b8f5833a1b64983c",
+                      "position": [
+                        0.9086606,
+                        0.5812876
+                      ],
+                      "inTangent": [
+                        0.00255475449,
+                        -0.0128436182
+                      ],
+                      "outTangent": [
+                        -0.00255475449,
+                        0.0128436182
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "3c6547531e5645c2a07e4e422ce23edf",
+                      "position": [
+                        0.8987252,
+                        0.620952
+                      ],
+                      "inTangent": [
+                        0.003801347,
+                        -0.0125313634
+                      ],
+                      "outTangent": [
+                        -0.003801347,
+                        0.0125313634
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "b9ee30a50b83465986c41db4f8686898",
+                      "position": [
+                        0.884949863,
+                        0.6594515
+                      ],
+                      "inTangent": [
+                        0.00501133129,
+                        -0.0120984232
+                      ],
+                      "outTangent": [
+                        -0.00501133129,
+                        0.0120984232
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "f94619564b2d41dd85714f0ec32d55c1",
+                      "position": [
+                        0.8674672,
+                        0.696415365
+                      ],
+                      "inTangent": [
+                        0.00617305329,
+                        -0.01154897
+                      ],
+                      "outTangent": [
+                        -0.00617305329,
+                        0.01154897
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "149db7385e94418fbf114b85c1b72dbf",
+                      "position": [
+                        0.8464457,
+                        0.7314877
+                      ],
+                      "inTangent": [
+                        0.00727532525,
+                        -0.0108882925
+                      ],
+                      "outTangent": [
+                        -0.00727532525,
+                        0.0108882925
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "f3625fce60334dca98a56ea744f3ac15",
+                      "position": [
+                        0.822087765,
+                        0.7643306
+                      ],
+                      "inTangent": [
+                        0.008307532,
+                        -0.0101227565
+                      ],
+                      "outTangent": [
+                        -0.008307532,
+                        0.0101227565
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "fe42d164f7224856b314227f9fde031a",
+                      "position": [
+                        0.7946279,
+                        0.7946279
+                      ],
+                      "inTangent": [
+                        0.009259732,
+                        -0.009259732
+                      ],
+                      "outTangent": [
+                        -0.009259732,
+                        0.009259732
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "9c99e21d6731406db15aa7521986a687",
+                      "position": [
+                        0.7643306,
+                        0.822087765
+                      ],
+                      "inTangent": [
+                        0.0101227565,
+                        -0.00830753148
+                      ],
+                      "outTangent": [
+                        -0.0101227565,
+                        0.00830753148
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "6ed163e052d34e2d8f3996f0c728f473",
+                      "position": [
+                        0.731487632,
+                        0.846445739
+                      ],
+                      "inTangent": [
+                        0.0108882943,
+                        -0.007275325
+                      ],
+                      "outTangent": [
+                        -0.0108882943,
+                        0.007275325
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "6639732200c44251bab94b5a3b144a2d",
+                      "position": [
+                        0.6964153,
+                        0.8674672
+                      ],
+                      "inTangent": [
+                        0.01154897,
+                        -0.00617305236
+                      ],
+                      "outTangent": [
+                        -0.01154897,
+                        0.00617305236
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "edd9fda970774c9d94a075ec7c18f0c9",
+                      "position": [
+                        0.6594515,
+                        0.884949863
+                      ],
+                      "inTangent": [
+                        0.0120984232,
+                        -0.005011331
+                      ],
+                      "outTangent": [
+                        -0.0120984232,
+                        0.005011331
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "fe078433baa94baa98581c136b979f27",
+                      "position": [
+                        0.620952,
+                        0.8987252
+                      ],
+                      "inTangent": [
+                        0.0125313634,
+                        -0.00380134676
+                      ],
+                      "outTangent": [
+                        -0.0125313634,
+                        0.00380134676
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "631f51e673624a4f83ab804f9afcfcf4",
+                      "position": [
+                        0.5812876,
+                        0.9086606
+                      ],
+                      "inTangent": [
+                        0.0128436182,
+                        -0.00255475333
+                      ],
+                      "outTangent": [
+                        -0.0128436182,
+                        0.00255475333
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "d9b637eda75c4a9dbf8443d26eb62f8c",
+                      "position": [
+                        0.5408405,
+                        0.9146604
+                      ],
+                      "inTangent": [
+                        0.0130321821,
+                        -0.00128355774
+                      ],
+                      "outTangent": [
+                        -0.0130321821,
+                        0.00128355774
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "3ab37c8ae8bb4562885bd06ab3826322",
+                      "position": [
+                        0.5,
+                        0.916666746
+                      ],
+                      "inTangent": [
+                        0.0130952392,
+                        5.724111E-10
+                      ],
+                      "outTangent": [
+                        -0.0130952392,
+                        -5.724111E-10
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "66aa3f946af84d6b93e72e084bb5e274",
+                      "position": [
+                        0.459159523,
+                        0.9146604
+                      ],
+                      "inTangent": [
+                        0.0130321821,
+                        0.001283559
+                      ],
+                      "outTangent": [
+                        -0.0130321821,
+                        -0.001283559
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "dd48eed3173749f5b4eeb30a662dd878",
+                      "position": [
+                        0.418712378,
+                        0.9086606
+                      ],
+                      "inTangent": [
+                        0.0128436182,
+                        0.00255475449
+                      ],
+                      "outTangent": [
+                        -0.0128436182,
+                        -0.00255475449
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "011efc67910c4a8b8e55cff595926b72",
+                      "position": [
+                        0.379048079,
+                        0.8987252
+                      ],
+                      "inTangent": [
+                        0.0125313625,
+                        0.003801348
+                      ],
+                      "outTangent": [
+                        -0.0125313625,
+                        -0.003801348
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "bc348056ed0441fb97f0844c6edd660f",
+                      "position": [
+                        0.340548575,
+                        0.884949863
+                      ],
+                      "inTangent": [
+                        0.0120984232,
+                        0.00501133176
+                      ],
+                      "outTangent": [
+                        -0.0120984232,
+                        -0.00501133176
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "9ab0a0c589624442be1de7f8a61ee089",
+                      "position": [
+                        0.3035847,
+                        0.8674672
+                      ],
+                      "inTangent": [
+                        0.01154897,
+                        0.006173054
+                      ],
+                      "outTangent": [
+                        -0.01154897,
+                        -0.006173054
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "1fefc07aae244070be4e529f5daaa66e",
+                      "position": [
+                        0.2685124,
+                        0.8464457
+                      ],
+                      "inTangent": [
+                        0.0108882925,
+                        0.007275327
+                      ],
+                      "outTangent": [
+                        -0.0108882925,
+                        -0.007275327
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "59a14fd5106e4d75a8ba978b9c208437",
+                      "position": [
+                        0.235669479,
+                        0.8220878
+                      ],
+                      "inTangent": [
+                        0.0101227574,
+                        0.00830753148
+                      ],
+                      "outTangent": [
+                        -0.0101227574,
+                        -0.00830753148
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "79906d57fdfc4f0eb53fed932f4ff497",
+                      "position": [
+                        0.205372185,
+                        0.7946279
+                      ],
+                      "inTangent": [
+                        0.009259732,
+                        0.009259732
+                      ],
+                      "outTangent": [
+                        -0.009259732,
+                        -0.009259732
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "eaecd2b9a9794eb6ac14ced112404161",
+                      "position": [
+                        0.1779123,
+                        0.7643306
+                      ],
+                      "inTangent": [
+                        0.00830753148,
+                        0.0101227574
+                      ],
+                      "outTangent": [
+                        -0.00830753148,
+                        -0.0101227574
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "4c71f86def4f4e9d839247003cc745dc",
+                      "position": [
+                        0.15355432,
+                        0.731487632
+                      ],
+                      "inTangent": [
+                        0.007275325,
+                        0.0108882943
+                      ],
+                      "outTangent": [
+                        -0.007275325,
+                        -0.0108882943
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "2c13312266094cc6bbbd9b1dad783150",
+                      "position": [
+                        0.13253279,
+                        0.6964153
+                      ],
+                      "inTangent": [
+                        0.006173052,
+                        0.0115489708
+                      ],
+                      "outTangent": [
+                        -0.006173052,
+                        -0.0115489708
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "9850ba52fb144ab7802420d93bde5175",
+                      "position": [
+                        0.115050174,
+                        0.6594514
+                      ],
+                      "inTangent": [
+                        0.00501132943,
+                        0.0120984251
+                      ],
+                      "outTangent": [
+                        -0.00501132943,
+                        -0.0120984251
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "17ac2c4e6ca04e6ea5b0f0ffd2f500db",
+                      "position": [
+                        0.101274863,
+                        0.620952
+                      ],
+                      "inTangent": [
+                        0.003801348,
+                        0.0125313634
+                      ],
+                      "outTangent": [
+                        -0.003801348,
+                        -0.0125313634
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "2dd784b605b94a21ad699a4791ea4a0f",
+                      "position": [
+                        0.09133945,
+                        0.5812876
+                      ],
+                      "inTangent": [
+                        0.00255475426,
+                        0.0128436182
+                      ],
+                      "outTangent": [
+                        -0.00255475426,
+                        -0.0128436182
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "da584c6c0c6b4ef8b9ce15a4cc462be3",
+                      "position": [
+                        0.0853397,
+                        0.5408405
+                      ],
+                      "inTangent": [
+                        0.00128355739,
+                        0.0130321821
+                      ],
+                      "outTangent": [
+                        -0.00128355739,
+                        -0.0130321821
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "5f1cd5fb147b4372bce3306bf2c28739",
+                      "position": [
+                        0.0833333358,
+                        0.5
+                      ],
+                      "inTangent": [
+                        -1.14482224E-09,
+                        0.0130952392
+                      ],
+                      "outTangent": [
+                        1.14482224E-09,
+                        -0.0130952392
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "efa476b11c384c9d9c4b888d35f4ed59",
+                      "position": [
+                        0.0853397,
+                        0.4591595
+                      ],
+                      "inTangent": [
+                        -0.0012835596,
+                        0.0130321821
+                      ],
+                      "outTangent": [
+                        0.0012835596,
+                        -0.0130321821
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "e7caa89eaf2e48ee8d46c238f9c60909",
+                      "position": [
+                        0.09133948,
+                        0.418712318
+                      ],
+                      "inTangent": [
+                        -0.00255475659,
+                        0.0128436182
+                      ],
+                      "outTangent": [
+                        0.00255475659,
+                        -0.0128436182
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "f508989134ae4219a8ba27944da38ce3",
+                      "position": [
+                        0.101274863,
+                        0.37904802
+                      ],
+                      "inTangent": [
+                        -0.00380134978,
+                        0.0125313625
+                      ],
+                      "outTangent": [
+                        0.00380134978,
+                        -0.0125313625
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "57ac5bc4a9f54d1f8b93cd4008b6af89",
+                      "position": [
+                        0.115050212,
+                        0.340548575
+                      ],
+                      "inTangent": [
+                        -0.005011331,
+                        0.0120984232
+                      ],
+                      "outTangent": [
+                        0.005011331,
+                        -0.0120984232
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "eb3aa3d72e8749ba86fa1850e85b3c9a",
+                      "position": [
+                        0.13253282,
+                        0.3035847
+                      ],
+                      "inTangent": [
+                        -0.00617305329,
+                        0.01154897
+                      ],
+                      "outTangent": [
+                        0.00617305329,
+                        -0.01154897
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "0cc50cdd6b944527a0bd00a198d8ba89",
+                      "position": [
+                        0.15355435,
+                        0.2685124
+                      ],
+                      "inTangent": [
+                        -0.007275326,
+                        0.0108882925
+                      ],
+                      "outTangent": [
+                        0.007275326,
+                        -0.0108882925
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "e3e21a1bbac8483fae8c109b5f2c079b",
+                      "position": [
+                        0.177912354,
+                        0.235669449
+                      ],
+                      "inTangent": [
+                        -0.008307533,
+                        0.0101227555
+                      ],
+                      "outTangent": [
+                        0.008307533,
+                        -0.0101227555
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "628ef76f40ad454d9dd448ab9d78a27f",
+                      "position": [
+                        0.205372259,
+                        0.205372125
+                      ],
+                      "inTangent": [
+                        -0.009259734,
+                        0.00925973151
+                      ],
+                      "outTangent": [
+                        0.009259734,
+                        -0.00925973151
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "8838068e51bf4810932ccec8cf68045c",
+                      "position": [
+                        0.235669449,
+                        0.177912325
+                      ],
+                      "inTangent": [
+                        -0.0101227565,
+                        0.008307532
+                      ],
+                      "outTangent": [
+                        0.0101227565,
+                        -0.008307532
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "fc6ad0ed45a84a1eab285816897f4965",
+                      "position": [
+                        0.268512517,
+                        0.153554276
+                      ],
+                      "inTangent": [
+                        -0.0108882962,
+                        0.007275322
+                      ],
+                      "outTangent": [
+                        0.0108882962,
+                        -0.007275322
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "9721484925ef4b92a5b740ffd6f7f4fa",
+                      "position": [
+                        0.303584754,
+                        0.13253279
+                      ],
+                      "inTangent": [
+                        -0.01154897,
+                        0.00617305236
+                      ],
+                      "outTangent": [
+                        0.01154897,
+                        -0.00617305236
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "7c622836c2924fd28a9c936b57f7213a",
+                      "position": [
+                        0.340548724,
+                        0.115050137
+                      ],
+                      "inTangent": [
+                        -0.012098426,
+                        0.005011327
+                      ],
+                      "outTangent": [
+                        0.012098426,
+                        -0.005011327
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "996a073ec438438383e0380b6e497d1e",
+                      "position": [
+                        0.379048139,
+                        0.101274863
+                      ],
+                      "inTangent": [
+                        -0.0125313634,
+                        0.00380134559
+                      ],
+                      "outTangent": [
+                        0.0125313634,
+                        -0.00380134559
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "d2b3db93c24b4b53baef52a8ab528be6",
+                      "position": [
+                        0.418712348,
+                        0.09133948
+                      ],
+                      "inTangent": [
+                        -0.0128436182,
+                        0.00255475519
+                      ],
+                      "outTangent": [
+                        0.0128436182,
+                        -0.00255475519
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "11039ac5f2ab4051b1b764bc78548ae8",
+                      "position": [
+                        0.459159642,
+                        0.0853397
+                      ],
+                      "inTangent": [
+                        -0.0130321821,
+                        0.00128355518
+                      ],
+                      "outTangent": [
+                        0.0130321821,
+                        -0.00128355518
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "9f71bebedb1d417383ed5a0fa29438b7",
+                      "position": [
+                        0.50000006,
+                        0.0833333358
+                      ],
+                      "inTangent": [
+                        -0.0130952392,
+                        -1.56159169E-10
+                      ],
+                      "outTangent": [
+                        0.0130952392,
+                        1.56159169E-10
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "60ddb98b480b490193c00f99e092a206",
+                      "position": [
+                        0.5408406,
+                        0.0853397
+                      ],
+                      "inTangent": [
+                        -0.0130321821,
+                        -0.00128356181
+                      ],
+                      "outTangent": [
+                        0.0130321821,
+                        0.00128356181
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "51da84c9414a4a68b217e91bfc4c396d",
+                      "position": [
+                        0.581287742,
+                        0.09133948
+                      ],
+                      "inTangent": [
+                        -0.0128436182,
+                        -0.00255475566
+                      ],
+                      "outTangent": [
+                        0.0128436182,
+                        0.00255475566
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "23417dd34c8b41a49680f861eccba748",
+                      "position": [
+                        0.6209521,
+                        0.1012749
+                      ],
+                      "inTangent": [
+                        -0.0125313615,
+                        -0.00380135165
+                      ],
+                      "outTangent": [
+                        0.0125313615,
+                        0.00380135165
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "8c1b5fdbc8d349fb8bc6bdbf7188c3bf",
+                      "position": [
+                        0.659451544,
+                        0.115050249
+                      ],
+                      "inTangent": [
+                        -0.0120984223,
+                        -0.00501133362
+                      ],
+                      "outTangent": [
+                        0.0120984223,
+                        0.00501133362
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "8c3fbd80439843ce8c5d4b8246a01c95",
+                      "position": [
+                        0.696415365,
+                        0.13253279
+                      ],
+                      "inTangent": [
+                        -0.01154897,
+                        -0.006173053
+                      ],
+                      "outTangent": [
+                        0.01154897,
+                        0.006173053
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "6a0b72dc3af04391abea777b464ab005",
+                      "position": [
+                        0.731487751,
+                        0.1535544
+                      ],
+                      "inTangent": [
+                        -0.0108882915,
+                        -0.00727532757
+                      ],
+                      "outTangent": [
+                        0.0108882915,
+                        0.00727532757
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "914869c9cc64404a8aed09de317ebfbb",
+                      "position": [
+                        0.7643306,
+                        0.177912325
+                      ],
+                      "inTangent": [
+                        -0.0101227565,
+                        -0.008307532
+                      ],
+                      "outTangent": [
+                        0.0101227565,
+                        0.008307532
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "64d61bce03b94d27bf3ce32c288a2758",
+                      "position": [
+                        0.794627964,
+                        0.205372289
+                      ],
+                      "inTangent": [
+                        -0.00925973,
+                        -0.009259735
+                      ],
+                      "outTangent": [
+                        0.00925973,
+                        0.009259735
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "57c225b5be7146189be9f5c917b82f65",
+                      "position": [
+                        0.8220878,
+                        0.235669523
+                      ],
+                      "inTangent": [
+                        -0.008307531,
+                        -0.0101227574
+                      ],
+                      "outTangent": [
+                        0.008307531,
+                        0.0101227574
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "a9925c922f6946d387902ef8c5a1310a",
+                      "position": [
+                        0.8464457,
+                        0.2685124
+                      ],
+                      "inTangent": [
+                        -0.007275326,
+                        -0.0108882925
+                      ],
+                      "outTangent": [
+                        0.007275326,
+                        0.0108882925
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "841509350a024a93a33ed0cfe82528d4",
+                      "position": [
+                        0.8674672,
+                        0.303584784
+                      ],
+                      "inTangent": [
+                        -0.0061730505,
+                        -0.0115489708
+                      ],
+                      "outTangent": [
+                        0.0061730505,
+                        0.0115489708
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "0fb927f06da746e2b0ab02b05c5943ee",
+                      "position": [
+                        0.884949863,
+                        0.340548575
+                      ],
+                      "inTangent": [
+                        -0.005011331,
+                        -0.0120984232
+                      ],
+                      "outTangent": [
+                        0.005011331,
+                        0.0120984232
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "16427c0ca75a4bc68b04d9aaf45a7959",
+                      "position": [
+                        0.8987252,
+                        0.3790482
+                      ],
+                      "inTangent": [
+                        -0.00380134373,
+                        -0.0125313634
+                      ],
+                      "outTangent": [
+                        0.00380134373,
+                        0.0125313634
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "bbafb8c02e714e049033203a919f050d",
+                      "position": [
+                        0.9086606,
+                        0.4187124
+                      ],
+                      "inTangent": [
+                        -0.00255475333,
+                        -0.0128436182
+                      ],
+                      "outTangent": [
+                        0.00255475333,
+                        0.0128436182
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "06ed647af7e84803ad125b9d2539af18",
+                      "position": [
+                        0.9146604,
+                        0.4591597
+                      ],
+                      "inTangent": [
+                        -0.00128355308,
+                        -0.0130321831
+                      ],
+                      "outTangent": [
+                        0.00128355308,
+                        0.0130321831
+                      ],
+                      "tangentMode": "Mirrored"
+                    }
+                  ]
+                },
+                {
+                  "id": "4c0c99a61efa48d7be5de8e7fe958613",
+                  "closed": true,
+                  "points": [
+                    {
+                      "id": "83b56d91efbb4d94bd6a924fefeec7d0",
+                      "position": [
+                        0.8333334,
+                        0.50000006
+                      ],
+                      "inTangent": [
+                        0.0,
+                        -0.0119047631
+                      ],
+                      "outTangent": [
+                        0.0,
+                        0.0119047631
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "87beb8918cb243a9a282a777828aadba",
+                      "position": [
+                        0.8317283,
+                        0.5326724
+                      ],
+                      "inTangent": [
+                        0.00116687082,
+                        -0.0118474374
+                      ],
+                      "outTangent": [
+                        -0.00116687082,
+                        0.0118474374
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "525dc81d74fa4ca698b48e2bf9c9d020",
+                      "position": [
+                        0.826928437,
+                        0.565030158
+                      ],
+                      "inTangent": [
+                        0.002322504,
+                        -0.0116760153
+                      ],
+                      "outTangent": [
+                        -0.002322504,
+                        0.0116760153
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "2d0e42dcc9734e6190642df1b4fe9a51",
+                      "position": [
+                        0.818980157,
+                        0.5967616
+                      ],
+                      "inTangent": [
+                        0.00345577,
+                        -0.0113921482
+                      ],
+                      "outTangent": [
+                        -0.00345577,
+                        0.0113921482
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "89be4543ce0540e0a05e53452e543194",
+                      "position": [
+                        0.807959855,
+                        0.6275612
+                      ],
+                      "inTangent": [
+                        0.00455575576,
+                        -0.0109985657
+                      ],
+                      "outTangent": [
+                        -0.00455575576,
+                        0.0109985657
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "1ae904355aa149c19222eadf346b37c1",
+                      "position": [
+                        0.7939738,
+                        0.6571323
+                      ],
+                      "inTangent": [
+                        0.00561186671,
+                        -0.0104990629
+                      ],
+                      "outTangent": [
+                        -0.00561186671,
+                        0.0104990629
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "6c0384759fc5421fadeaceefe03ad858",
+                      "position": [
+                        0.777156532,
+                        0.685190141
+                      ],
+                      "inTangent": [
+                        0.006613932,
+                        -0.009898448
+                      ],
+                      "outTangent": [
+                        -0.006613932,
+                        0.009898448
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "435cb35427214f28b130320c0235c512",
+                      "position": [
+                        0.757670164,
+                        0.711464465
+                      ],
+                      "inTangent": [
+                        0.00755230244,
+                        -0.009202505
+                      ],
+                      "outTangent": [
+                        -0.00755230244,
+                        0.009202505
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "c1c7eb67925d483e8ff5a061cece33dd",
+                      "position": [
+                        0.7357023,
+                        0.7357023
+                      ],
+                      "inTangent": [
+                        0.008417939,
+                        -0.008417939
+                      ],
+                      "outTangent": [
+                        -0.008417939,
+                        0.008417939
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "2488bd9f482441b591ad34031163deb6",
+                      "position": [
+                        0.7114644,
+                        0.757670164
+                      ],
+                      "inTangent": [
+                        0.009202505,
+                        -0.007552302
+                      ],
+                      "outTangent": [
+                        -0.009202505,
+                        0.007552302
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "c21506f6659a4bbababc38081206c732",
+                      "position": [
+                        0.685190141,
+                        0.777156532
+                      ],
+                      "inTangent": [
+                        0.009898448,
+                        -0.00661393162
+                      ],
+                      "outTangent": [
+                        -0.009898448,
+                        0.00661393162
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "91c1805eee7f40f8979ca0bae28fe1b5",
+                      "position": [
+                        0.6571322,
+                        0.7939738
+                      ],
+                      "inTangent": [
+                        0.0104990639,
+                        -0.00561186532
+                      ],
+                      "outTangent": [
+                        -0.0104990639,
+                        0.00561186532
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "a9b741f9eed24ea8bf9b08da382e6636",
+                      "position": [
+                        0.627561152,
+                        0.807959855
+                      ],
+                      "inTangent": [
+                        0.0109985657,
+                        -0.00455575576
+                      ],
+                      "outTangent": [
+                        -0.0109985657,
+                        0.00455575576
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "804015328c7b405d88d2607b0c3dd75e",
+                      "position": [
+                        0.5967616,
+                        0.818980157
+                      ],
+                      "inTangent": [
+                        0.0113921482,
+                        -0.00345576974
+                      ],
+                      "outTangent": [
+                        -0.0113921482,
+                        0.00345576974
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "1d84984c48e04558b64514c449d9ce6e",
+                      "position": [
+                        0.565030158,
+                        0.826928437
+                      ],
+                      "inTangent": [
+                        0.0116760163,
+                        -0.002322503
+                      ],
+                      "outTangent": [
+                        -0.0116760163,
+                        0.002322503
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "eb593358470148ba8e5b1270a8725da5",
+                      "position": [
+                        0.5326724,
+                        0.8317283
+                      ],
+                      "inTangent": [
+                        0.0118474374,
+                        -0.0011668707
+                      ],
+                      "outTangent": [
+                        -0.0118474374,
+                        0.0011668707
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "e1f11ec43013415ea765738d6c4bcf52",
+                      "position": [
+                        0.50000006,
+                        0.8333334
+                      ],
+                      "inTangent": [
+                        0.0119047631,
+                        5.203737E-10
+                      ],
+                      "outTangent": [
+                        -0.0119047631,
+                        -5.203737E-10
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "4477812695664b32a9df2061ad822644",
+                      "position": [
+                        0.467327654,
+                        0.8317283
+                      ],
+                      "inTangent": [
+                        0.0118474374,
+                        0.00116687175
+                      ],
+                      "outTangent": [
+                        -0.0118474374,
+                        -0.00116687175
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "b0b3e1970bcc43b88d20fc7c2af5cac6",
+                      "position": [
+                        0.434969932,
+                        0.826928437
+                      ],
+                      "inTangent": [
+                        0.0116760153,
+                        0.002322504
+                      ],
+                      "outTangent": [
+                        -0.0116760153,
+                        -0.002322504
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "fb6919e686384d44a26fd0a6e2634fa3",
+                      "position": [
+                        0.403238446,
+                        0.818980157
+                      ],
+                      "inTangent": [
+                        0.0113921473,
+                        0.003455771
+                      ],
+                      "outTangent": [
+                        -0.0113921473,
+                        -0.003455771
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "05e328510bbd40799af1dfdd03b827e7",
+                      "position": [
+                        0.372438848,
+                        0.807959855
+                      ],
+                      "inTangent": [
+                        0.0109985657,
+                        0.004555756
+                      ],
+                      "outTangent": [
+                        -0.0109985657,
+                        -0.004555756
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "123cc18cb4c940fab66f01fd15663846",
+                      "position": [
+                        0.342867762,
+                        0.7939738
+                      ],
+                      "inTangent": [
+                        0.0104990629,
+                        0.00561186764
+                      ],
+                      "outTangent": [
+                        -0.0104990629,
+                        -0.00561186764
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "b611c24ac3ba465c909b1261bcce887e",
+                      "position": [
+                        0.314809918,
+                        0.777156532
+                      ],
+                      "inTangent": [
+                        0.009898447,
+                        0.006613933
+                      ],
+                      "outTangent": [
+                        -0.009898447,
+                        -0.006613933
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "5c1fb0973f96477bb4d18865c0dde98c",
+                      "position": [
+                        0.288535625,
+                        0.7576702
+                      ],
+                      "inTangent": [
+                        0.009202506,
+                        0.007552302
+                      ],
+                      "outTangent": [
+                        -0.009202506,
+                        -0.007552302
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "d2e05a351fff47e3a45b25f4d8cd1fb2",
+                      "position": [
+                        0.264297783,
+                        0.7357023
+                      ],
+                      "inTangent": [
+                        0.008417939,
+                        0.008417939
+                      ],
+                      "outTangent": [
+                        -0.008417939,
+                        -0.008417939
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "46908e72178a425a9e353bf69f5deb7a",
+                      "position": [
+                        0.242329881,
+                        0.7114644
+                      ],
+                      "inTangent": [
+                        0.007552302,
+                        0.009202506
+                      ],
+                      "outTangent": [
+                        -0.007552302,
+                        -0.009202506
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "53d4f68aa17b49be9a5b0d20afd3b3d9",
+                      "position": [
+                        0.222843483,
+                        0.685190141
+                      ],
+                      "inTangent": [
+                        0.00661393162,
+                        0.009898448
+                      ],
+                      "outTangent": [
+                        -0.00661393162,
+                        -0.009898448
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "bcf4dfe1a9d746a2bbade849bd14eb56",
+                      "position": [
+                        0.206026241,
+                        0.6571322
+                      ],
+                      "inTangent": [
+                        0.005611865,
+                        0.0104990639
+                      ],
+                      "outTangent": [
+                        -0.005611865,
+                        -0.0104990639
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "3580a06274234b3b8ae54580aed261e5",
+                      "position": [
+                        0.19204016,
+                        0.627561152
+                      ],
+                      "inTangent": [
+                        0.00455575343,
+                        0.0109985685
+                      ],
+                      "outTangent": [
+                        -0.00455575343,
+                        -0.0109985685
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "754d5414dcb24166af2630cada4a9c1e",
+                      "position": [
+                        0.181019932,
+                        0.5967616
+                      ],
+                      "inTangent": [
+                        0.003455771,
+                        0.0113921482
+                      ],
+                      "outTangent": [
+                        -0.003455771,
+                        -0.0113921482
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "142b777b32ed4665b0c8115ff050b6c8",
+                      "position": [
+                        0.173071608,
+                        0.565030158
+                      ],
+                      "inTangent": [
+                        0.00232250383,
+                        0.0116760163
+                      ],
+                      "outTangent": [
+                        -0.00232250383,
+                        -0.0116760163
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "f972bb0e21de4db5a96de59f4d266d28",
+                      "position": [
+                        0.16827181,
+                        0.5326724
+                      ],
+                      "inTangent": [
+                        0.00116687024,
+                        0.0118474374
+                      ],
+                      "outTangent": [
+                        -0.00116687024,
+                        -0.0118474374
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "2493cb1364e24774a3eae9f19fc53a05",
+                      "position": [
+                        0.1666667,
+                        0.5
+                      ],
+                      "inTangent": [
+                        -1.04074738E-09,
+                        0.0119047631
+                      ],
+                      "outTangent": [
+                        1.04074738E-09,
+                        -0.0119047631
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "434019f9117747d7b664cd036ba200cb",
+                      "position": [
+                        0.16827181,
+                        0.4673276
+                      ],
+                      "inTangent": [
+                        -0.00116687233,
+                        0.0118474374
+                      ],
+                      "outTangent": [
+                        0.00116687233,
+                        -0.0118474374
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "a39494b4b0e94b5fb1891d436fa2e064",
+                      "position": [
+                        0.173071608,
+                        0.434969872
+                      ],
+                      "inTangent": [
+                        -0.002322506,
+                        0.0116760153
+                      ],
+                      "outTangent": [
+                        0.002322506,
+                        -0.0116760153
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "b33259b542644e47958f34dc37b4e340",
+                      "position": [
+                        0.181019932,
+                        0.403238416
+                      ],
+                      "inTangent": [
+                        -0.00345577253,
+                        0.0113921473
+                      ],
+                      "outTangent": [
+                        0.00345577253,
+                        -0.0113921473
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "8a1cd9d633a64a3fa50f0811198dc3f4",
+                      "position": [
+                        0.19204019,
+                        0.372438878
+                      ],
+                      "inTangent": [
+                        -0.00455575576,
+                        0.0109985657
+                      ],
+                      "outTangent": [
+                        0.00455575576,
+                        -0.0109985657
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "6110fec9d8da446bbe4b466c3d71eb4c",
+                      "position": [
+                        0.206026286,
+                        0.342867762
+                      ],
+                      "inTangent": [
+                        -0.00561186671,
+                        0.0104990629
+                      ],
+                      "outTangent": [
+                        0.00561186671,
+                        -0.0104990629
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "21197157f3d14e37983bc6c1454c5dab",
+                      "position": [
+                        0.222843513,
+                        0.314809948
+                      ],
+                      "inTangent": [
+                        -0.00661393255,
+                        0.009898447
+                      ],
+                      "outTangent": [
+                        0.00661393255,
+                        -0.009898447
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "ec4a7feb786543bc8fe4fcdb45d6a488",
+                      "position": [
+                        0.24232991,
+                        0.288535565
+                      ],
+                      "inTangent": [
+                        -0.007552303,
+                        0.009202505
+                      ],
+                      "outTangent": [
+                        0.007552303,
+                        -0.009202505
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "3b6656ccd08049ca9ff7388e5e391fe4",
+                      "position": [
+                        0.264297843,
+                        0.264297724
+                      ],
+                      "inTangent": [
+                        -0.00841794,
+                        0.008417937
+                      ],
+                      "outTangent": [
+                        0.00841794,
+                        -0.008417937
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "d2ec9f244f1345a3afa11026ec6713b7",
+                      "position": [
+                        0.288535565,
+                        0.24232991
+                      ],
+                      "inTangent": [
+                        -0.009202505,
+                        0.00755230244
+                      ],
+                      "outTangent": [
+                        0.009202505,
+                        -0.00755230244
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "c827bdcc20ec426293e96d1e66c34182",
+                      "position": [
+                        0.31481,
+                        0.222843453
+                      ],
+                      "inTangent": [
+                        -0.009898451,
+                        0.00661392929
+                      ],
+                      "outTangent": [
+                        0.009898451,
+                        -0.00661392929
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "a4ec297839284c6f858ccdf90b3b4a86",
+                      "position": [
+                        0.342867821,
+                        0.206026286
+                      ],
+                      "inTangent": [
+                        -0.0104990639,
+                        0.00561186532
+                      ],
+                      "outTangent": [
+                        0.0104990639,
+                        -0.00561186532
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "d42529b0260d45529d19a1897b7b0607",
+                      "position": [
+                        0.372439,
+                        0.19204016
+                      ],
+                      "inTangent": [
+                        -0.0109985685,
+                        0.004555752
+                      ],
+                      "outTangent": [
+                        0.0109985685,
+                        -0.004555752
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "e4fdb5a0ca09424d96909c51c538518e",
+                      "position": [
+                        0.4032385,
+                        0.181019932
+                      ],
+                      "inTangent": [
+                        -0.0113921482,
+                        0.00345576857
+                      ],
+                      "outTangent": [
+                        0.0113921482,
+                        -0.00345576857
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "f1defb2ce3c149968cd0c9e0d434b698",
+                      "position": [
+                        0.4349699,
+                        0.173071608
+                      ],
+                      "inTangent": [
+                        -0.0116760153,
+                        0.00232250476
+                      ],
+                      "outTangent": [
+                        0.0116760153,
+                        -0.00232250476
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "5284a1b1c9554669834d6180e4f27931",
+                      "position": [
+                        0.4673277,
+                        0.16827181
+                      ],
+                      "inTangent": [
+                        -0.0118474374,
+                        0.00116686826
+                      ],
+                      "outTangent": [
+                        0.0118474374,
+                        -0.00116686826
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "a3d02bac56ae4f7ebfef0617091cac0c",
+                      "position": [
+                        0.50000006,
+                        0.1666667
+                      ],
+                      "inTangent": [
+                        -0.0119047631,
+                        -1.41962872E-10
+                      ],
+                      "outTangent": [
+                        0.0119047631,
+                        1.41962872E-10
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "6b908572c59248b5ab6ac4678102143e",
+                      "position": [
+                        0.5326725,
+                        0.16827181
+                      ],
+                      "inTangent": [
+                        -0.0118474374,
+                        -0.00116687431
+                      ],
+                      "outTangent": [
+                        0.0118474374,
+                        0.00116687431
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "b79756a7acb64423a0355244cabeea6e",
+                      "position": [
+                        0.5650302,
+                        0.173071608
+                      ],
+                      "inTangent": [
+                        -0.0116760153,
+                        -0.00232250523
+                      ],
+                      "outTangent": [
+                        0.0116760153,
+                        0.00232250523
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "8564b1f573d34c77bf2782fff5275c58",
+                      "position": [
+                        0.5967617,
+                        0.181019962
+                      ],
+                      "inTangent": [
+                        -0.0113921463,
+                        -0.00345577416
+                      ],
+                      "outTangent": [
+                        0.0113921463,
+                        0.00345577416
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "59938b77606b427cb31a0664cd384919",
+                      "position": [
+                        0.6275612,
+                        0.19204022
+                      ],
+                      "inTangent": [
+                        -0.0109985657,
+                        -0.00455575762
+                      ],
+                      "outTangent": [
+                        0.0109985657,
+                        0.00455575762
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "25faadd0db4a4488b5b7e36359e943c5",
+                      "position": [
+                        0.6571323,
+                        0.206026286
+                      ],
+                      "inTangent": [
+                        -0.0104990639,
+                        -0.00561186625
+                      ],
+                      "outTangent": [
+                        0.0104990639,
+                        0.00561186625
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "5d07ba692673468fb0a3472804f4334e",
+                      "position": [
+                        0.6851902,
+                        0.222843513
+                      ],
+                      "inTangent": [
+                        -0.0098984465,
+                        -0.00661393441
+                      ],
+                      "outTangent": [
+                        0.0098984465,
+                        0.00661393441
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "a6655a3208a7441ba05d51535939ed81",
+                      "position": [
+                        0.711464465,
+                        0.24232991
+                      ],
+                      "inTangent": [
+                        -0.009202505,
+                        -0.00755230244
+                      ],
+                      "outTangent": [
+                        0.009202505,
+                        0.00755230244
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "1bcbe5bb353f44928bca2c2267c05d95",
+                      "position": [
+                        0.7357024,
+                        0.264297843
+                      ],
+                      "inTangent": [
+                        -0.008417936,
+                        -0.008417942
+                      ],
+                      "outTangent": [
+                        0.008417936,
+                        0.008417942
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "819b5a07ba1f419a83a76d0a039ad550",
+                      "position": [
+                        0.7576702,
+                        0.288535655
+                      ],
+                      "inTangent": [
+                        -0.0075523,
+                        -0.009202507
+                      ],
+                      "outTangent": [
+                        0.0075523,
+                        0.009202507
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "19e4cbc7ceaf49559ffa0c0ad0c783d2",
+                      "position": [
+                        0.777156532,
+                        0.314809948
+                      ],
+                      "inTangent": [
+                        -0.00661393255,
+                        -0.009898448
+                      ],
+                      "outTangent": [
+                        0.00661393255,
+                        0.009898448
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "460164c018aa4a7c8917cfa5dae20a38",
+                      "position": [
+                        0.793973863,
+                        0.342867851
+                      ],
+                      "inTangent": [
+                        -0.005611864,
+                        -0.0104990639
+                      ],
+                      "outTangent": [
+                        0.005611864,
+                        0.0104990639
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "9b7b6f994ab04b59bd5d9aa7702f3f7e",
+                      "position": [
+                        0.807959855,
+                        0.372438878
+                      ],
+                      "inTangent": [
+                        -0.00455575576,
+                        -0.0109985666
+                      ],
+                      "outTangent": [
+                        0.00455575576,
+                        0.0109985666
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "6dff277f807c4a5d900d52ffd3b63670",
+                      "position": [
+                        0.818980157,
+                        0.403238565
+                      ],
+                      "inTangent": [
+                        -0.003455767,
+                        -0.0113921482
+                      ],
+                      "outTangent": [
+                        0.003455767,
+                        0.0113921482
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "48661c19ddee4da99489258d69bcfcbf",
+                      "position": [
+                        0.826928437,
+                        0.434969932
+                      ],
+                      "inTangent": [
+                        -0.002322503,
+                        -0.0116760163
+                      ],
+                      "outTangent": [
+                        0.002322503,
+                        0.0116760163
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "f1ad970fdd3b44abbe5b2da390d1d7bc",
+                      "position": [
+                        0.8317283,
+                        0.467327774
+                      ],
+                      "inTangent": [
+                        -0.00116686639,
+                        -0.0118474392
+                      ],
+                      "outTangent": [
+                        0.00116686639,
+                        0.0118474392
+                      ],
+                      "tangentMode": "Mirrored"
+                    }
+                  ]
+                },
+                {
+                  "id": "64e5e775413d4016b49fe5143f3e9b2c",
+                  "closed": false,
+                  "points": [
+                    {
+                      "id": "831d22caee164c5cb2a64833f5199a40",
+                      "position": [
+                        0.75000006,
+                        0.50000006
+                      ],
+                      "inTangent": [
+                        0.0,
+                        -0.010714286
+                      ],
+                      "outTangent": [
+                        0.0,
+                        0.010714286
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "a3d9a5c3f8d34c4dab7bc53f33e0c923",
+                      "position": [
+                        0.7487962,
+                        0.5245043
+                      ],
+                      "inTangent": [
+                        0.00105018367,
+                        -0.0106626945
+                      ],
+                      "outTangent": [
+                        -0.00105018367,
+                        0.0106626945
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "e6da02ee03a14781bcf9f7b3fe180844",
+                      "position": [
+                        0.745196342,
+                        0.548772633
+                      ],
+                      "inTangent": [
+                        0.00209025363,
+                        -0.0105084144
+                      ],
+                      "outTangent": [
+                        -0.00209025363,
+                        0.0105084144
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "ee5f675a080642a99c165d579a88937a",
+                      "position": [
+                        0.7392351,
+                        0.572571158
+                      ],
+                      "inTangent": [
+                        0.00311019318,
+                        -0.0102529339
+                      ],
+                      "outTangent": [
+                        -0.00311019318,
+                        0.0102529339
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "dbe87c191e4b40b8b23437b0f58d28f7",
+                      "position": [
+                        0.7309699,
+                        0.5956709
+                      ],
+                      "inTangent": [
+                        0.00410018,
+                        -0.009898709
+                      ],
+                      "outTangent": [
+                        -0.00410018,
+                        0.009898709
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "b68d71e67c5f4d43a37523d3fac81e07",
+                      "position": [
+                        0.7204803,
+                        0.617849231
+                      ],
+                      "inTangent": [
+                        0.00505067967,
+                        -0.009449157
+                      ],
+                      "outTangent": [
+                        -0.00505067967,
+                        0.009449157
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "b8c9c3c8d43342889e4bb735cf42c9df",
+                      "position": [
+                        0.707867444,
+                        0.6388926
+                      ],
+                      "inTangent": [
+                        0.005952539,
+                        -0.008908603
+                      ],
+                      "outTangent": [
+                        -0.005952539,
+                        0.008908603
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "f13eaa0d68dc43bab6ddcd15ddb51378",
+                      "position": [
+                        0.6932526,
+                        0.658598363
+                      ],
+                      "inTangent": [
+                        0.00679707155,
+                        -0.008282255
+                      ],
+                      "outTangent": [
+                        -0.00679707155,
+                        0.008282255
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "805dc07ff2664d8eaf22aa2b88b87d5b",
+                      "position": [
+                        0.6767767,
+                        0.6767767
+                      ],
+                      "inTangent": [
+                        0.0075761443,
+                        -0.0075761443
+                      ],
+                      "outTangent": [
+                        -0.0075761443,
+                        0.0075761443
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "0fa4789267574a4fb45fcfe23f370e6b",
+                      "position": [
+                        0.658598363,
+                        0.6932526
+                      ],
+                      "inTangent": [
+                        0.008282255,
+                        -0.006797071
+                      ],
+                      "outTangent": [
+                        -0.008282255,
+                        0.006797071
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "a4c921c3ea2b49f4b8c61911d8a16747",
+                      "position": [
+                        0.6388926,
+                        0.707867444
+                      ],
+                      "inTangent": [
+                        0.008908604,
+                        -0.00595253846
+                      ],
+                      "outTangent": [
+                        -0.008908604,
+                        0.00595253846
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "53f77ae50fc041b08caced98c71a7baa",
+                      "position": [
+                        0.617849231,
+                        0.7204803
+                      ],
+                      "inTangent": [
+                        0.009449158,
+                        -0.00505067874
+                      ],
+                      "outTangent": [
+                        -0.009449158,
+                        0.00505067874
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "9b818ef2999b40d9b3ded2a083748a3f",
+                      "position": [
+                        0.5956709,
+                        0.7309699
+                      ],
+                      "inTangent": [
+                        0.009898709,
+                        -0.00410017977
+                      ],
+                      "outTangent": [
+                        -0.009898709,
+                        0.00410017977
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "558f07378fef4458a9d7c7b511bad338",
+                      "position": [
+                        0.572571158,
+                        0.7392351
+                      ],
+                      "inTangent": [
+                        0.0102529339,
+                        -0.00311019272
+                      ],
+                      "outTangent": [
+                        -0.0102529339,
+                        0.00311019272
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "5a987e25dc1746a88470bd64cbb52ebe",
+                      "position": [
+                        0.548772633,
+                        0.7451964
+                      ],
+                      "inTangent": [
+                        0.0105084144,
+                        -0.0020902527
+                      ],
+                      "outTangent": [
+                        -0.0105084144,
+                        0.0020902527
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "5628a4893b1a4114bb2940ae7cd59194",
+                      "position": [
+                        0.5245043,
+                        0.7487962
+                      ],
+                      "inTangent": [
+                        0.0106626945,
+                        -0.00105018367
+                      ],
+                      "outTangent": [
+                        -0.0106626945,
+                        0.00105018367
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "1221a0ae23324199a53ec6cad7699871",
+                      "position": [
+                        0.50000006,
+                        0.75000006
+                      ],
+                      "inTangent": [
+                        0.010714286,
+                        4.683363E-10
+                      ],
+                      "outTangent": [
+                        -0.010714286,
+                        -4.683363E-10
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "b496dc7ca42a4b5ebf80dcce0bb5f189",
+                      "position": [
+                        0.475495726,
+                        0.7487962
+                      ],
+                      "inTangent": [
+                        0.0106626945,
+                        0.0010501846
+                      ],
+                      "outTangent": [
+                        -0.0106626945,
+                        -0.0010501846
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "3fb16323ecaa4b5282ff1181df93d42b",
+                      "position": [
+                        0.451227456,
+                        0.745196342
+                      ],
+                      "inTangent": [
+                        0.0105084144,
+                        0.00209025363
+                      ],
+                      "outTangent": [
+                        -0.0105084144,
+                        -0.00209025363
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "fc304879327747d9bc47f4eb35f0a765",
+                      "position": [
+                        0.427428842,
+                        0.7392351
+                      ],
+                      "inTangent": [
+                        0.0102529321,
+                        0.00311019365
+                      ],
+                      "outTangent": [
+                        -0.0102529321,
+                        -0.00311019365
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "29d708eceaa84e5d92bbe747b3f98bc2",
+                      "position": [
+                        0.404329181,
+                        0.7309699
+                      ],
+                      "inTangent": [
+                        0.009898709,
+                        0.0041001807
+                      ],
+                      "outTangent": [
+                        -0.009898709,
+                        -0.0041001807
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "08e958218cd74efc8c67274227949b77",
+                      "position": [
+                        0.382150829,
+                        0.7204803
+                      ],
+                      "inTangent": [
+                        0.009449157,
+                        0.005050681
+                      ],
+                      "outTangent": [
+                        -0.009449157,
+                        -0.005050681
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "206fff515d6d4077b9739f8d060d9c86",
+                      "position": [
+                        0.361107439,
+                        0.707867444
+                      ],
+                      "inTangent": [
+                        0.008908602,
+                        0.00595254
+                      ],
+                      "outTangent": [
+                        -0.008908602,
+                        -0.00595254
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "3f2bc03ce334439a9d6643f5589e5cab",
+                      "position": [
+                        0.3414017,
+                        0.6932526
+                      ],
+                      "inTangent": [
+                        0.008282255,
+                        0.006797071
+                      ],
+                      "outTangent": [
+                        -0.008282255,
+                        -0.006797071
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "2e975e0499e744bd9f7fb7647fcd829d",
+                      "position": [
+                        0.323223352,
+                        0.6767767
+                      ],
+                      "inTangent": [
+                        0.0075761443,
+                        0.0075761443
+                      ],
+                      "outTangent": [
+                        -0.0075761443,
+                        -0.0075761443
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "b2786f48f10644d1b1fdeb0406283528",
+                      "position": [
+                        0.306747437,
+                        0.658598363
+                      ],
+                      "inTangent": [
+                        0.006797071,
+                        0.008282255
+                      ],
+                      "outTangent": [
+                        -0.006797071,
+                        -0.008282255
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "70a3d5bd9bbb4ceab7ba70e72f489810",
+                      "position": [
+                        0.292132646,
+                        0.6388926
+                      ],
+                      "inTangent": [
+                        0.00595253846,
+                        0.008908604
+                      ],
+                      "outTangent": [
+                        -0.00595253846,
+                        -0.008908604
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "e1de4afc4c494a87b47736846f47ea57",
+                      "position": [
+                        0.2795197,
+                        0.617849231
+                      ],
+                      "inTangent": [
+                        0.00505067874,
+                        0.009449158
+                      ],
+                      "outTangent": [
+                        -0.00505067874,
+                        -0.009449158
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "aa5b0c8c429c46edb503e4837b612abf",
+                      "position": [
+                        0.269030124,
+                        0.5956709
+                      ],
+                      "inTangent": [
+                        0.00410017837,
+                        0.00989871
+                      ],
+                      "outTangent": [
+                        -0.00410017837,
+                        -0.00989871
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "3a8ecf3e7db14756b109247126b4fdf0",
+                      "position": [
+                        0.260764956,
+                        0.5725713
+                      ],
+                      "inTangent": [
+                        0.00311019365,
+                        0.0102529339
+                      ],
+                      "outTangent": [
+                        -0.00311019365,
+                        -0.0102529339
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "7779e32b467d4707bc0199ebc39fc805",
+                      "position": [
+                        0.254803717,
+                        0.548772633
+                      ],
+                      "inTangent": [
+                        0.0020902534,
+                        0.0105084144
+                      ],
+                      "outTangent": [
+                        -0.0020902534,
+                        -0.0105084144
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "956d9faf6be0445d9c622b744f589724",
+                      "position": [
+                        0.251203835,
+                        0.5245043
+                      ],
+                      "inTangent": [
+                        0.0010501832,
+                        0.0106626945
+                      ],
+                      "outTangent": [
+                        -0.0010501832,
+                        -0.0106626945
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "e5ea2461ab2147c8be3f972d6dccfdff",
+                      "position": [
+                        0.25000003,
+                        0.5
+                      ],
+                      "inTangent": [
+                        -9.366726E-10,
+                        0.010714286
+                      ],
+                      "outTangent": [
+                        9.366726E-10,
+                        -0.010714286
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "fc367b6f41494e7c943e7111a95d4e59",
+                      "position": [
+                        0.251203835,
+                        0.475495726
+                      ],
+                      "inTangent": [
+                        -0.00105018506,
+                        0.0106626945
+                      ],
+                      "outTangent": [
+                        0.00105018506,
+                        -0.0106626945
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "f7afd4771ee447adbb2609d8df608d18",
+                      "position": [
+                        0.254803747,
+                        0.4512274
+                      ],
+                      "inTangent": [
+                        -0.00209025526,
+                        0.0105084144
+                      ],
+                      "outTangent": [
+                        0.00209025526,
+                        -0.0105084144
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "e24f7cf384f94ca084444f4a291b4a9e",
+                      "position": [
+                        0.260764956,
+                        0.4274288
+                      ],
+                      "inTangent": [
+                        -0.00311019528,
+                        0.0102529321
+                      ],
+                      "outTangent": [
+                        0.00311019528,
+                        -0.0102529321
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "9b3b24d8a69b47538da1b65f393a6097",
+                      "position": [
+                        0.269030154,
+                        0.404329181
+                      ],
+                      "inTangent": [
+                        -0.00410017977,
+                        0.009898709
+                      ],
+                      "outTangent": [
+                        0.00410017977,
+                        -0.009898709
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "aa14e1ef08b04de1afc29415dce20113",
+                      "position": [
+                        0.279519737,
+                        0.382150859
+                      ],
+                      "inTangent": [
+                        -0.00505067967,
+                        0.009449157
+                      ],
+                      "outTangent": [
+                        0.00505067967,
+                        -0.009449157
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "642a91343b7c4b678190be2dce797b09",
+                      "position": [
+                        0.292132646,
+                        0.361107469
+                      ],
+                      "inTangent": [
+                        -0.00595253939,
+                        0.008908602
+                      ],
+                      "outTangent": [
+                        0.00595253939,
+                        -0.008908602
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "72efcd8f59d54cdca451ab3dd9379f44",
+                      "position": [
+                        0.306747437,
+                        0.3414017
+                      ],
+                      "inTangent": [
+                        -0.006797072,
+                        0.008282254
+                      ],
+                      "outTangent": [
+                        0.006797072,
+                        -0.008282254
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "0229148961f5493388f3db84c8277334",
+                      "position": [
+                        0.323223352,
+                        0.323223323
+                      ],
+                      "inTangent": [
+                        -0.0075761457,
+                        0.007576143
+                      ],
+                      "outTangent": [
+                        0.0075761457,
+                        -0.007576143
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "d5ae59b327b544ea984761389517ad61",
+                      "position": [
+                        0.3414017,
+                        0.306747437
+                      ],
+                      "inTangent": [
+                        -0.008282255,
+                        0.00679707155
+                      ],
+                      "outTangent": [
+                        0.008282255,
+                        -0.00679707155
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "1690c935ae294c0c9438cf6d6b99b30b",
+                      "position": [
+                        0.361107528,
+                        0.2921326
+                      ],
+                      "inTangent": [
+                        -0.008908605,
+                        0.005952536
+                      ],
+                      "outTangent": [
+                        0.008908605,
+                        -0.005952536
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "df0e6d0594224e618cb6a9b6c1491ecc",
+                      "position": [
+                        0.382150859,
+                        0.279519737
+                      ],
+                      "inTangent": [
+                        -0.009449158,
+                        0.005050679
+                      ],
+                      "outTangent": [
+                        0.009449158,
+                        -0.005050679
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "85ec6f096f144fe591e638df96416926",
+                      "position": [
+                        0.40432924,
+                        0.2690301
+                      ],
+                      "inTangent": [
+                        -0.009898712,
+                        0.00410017651
+                      ],
+                      "outTangent": [
+                        0.009898712,
+                        -0.00410017651
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "2052cb3815b8436ab32f6759c60c9aae",
+                      "position": [
+                        0.4274289,
+                        0.260764956
+                      ],
+                      "inTangent": [
+                        -0.0102529339,
+                        0.00311019178
+                      ],
+                      "outTangent": [
+                        0.0102529339,
+                        -0.00311019178
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "01368eea32f44121bc77f82de11811a8",
+                      "position": [
+                        0.451227427,
+                        0.254803747
+                      ],
+                      "inTangent": [
+                        -0.0105084144,
+                        0.00209025433
+                      ],
+                      "outTangent": [
+                        0.0105084144,
+                        -0.00209025433
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "3c001cc76226434794532dae9377b81a",
+                      "position": [
+                        0.475495815,
+                        0.251203835
+                      ],
+                      "inTangent": [
+                        -0.0106626945,
+                        0.00105018145
+                      ],
+                      "outTangent": [
+                        0.0106626945,
+                        -0.00105018145
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "e2236f43d74d44478543b7342ecae9b1",
+                      "position": [
+                        0.50000006,
+                        0.25000003
+                      ],
+                      "inTangent": [
+                        -0.010714286,
+                        -1.27766589E-10
+                      ],
+                      "outTangent": [
+                        0.010714286,
+                        1.27766589E-10
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "94abd63398a54330a8404eb56eb14b78",
+                      "position": [
+                        0.524504364,
+                        0.251203835
+                      ],
+                      "inTangent": [
+                        -0.0106626945,
+                        -0.00105018681
+                      ],
+                      "outTangent": [
+                        0.0106626945,
+                        0.00105018681
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "f0fb7e7af0f34f799ce78e57f4ba195e",
+                      "position": [
+                        0.5487727,
+                        0.254803747
+                      ],
+                      "inTangent": [
+                        -0.0105084144,
+                        -0.00209025457
+                      ],
+                      "outTangent": [
+                        0.0105084144,
+                        0.00209025457
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "0830b80d48e34c03aaae2b8f4093df25",
+                      "position": [
+                        0.572571337,
+                        0.260765
+                      ],
+                      "inTangent": [
+                        -0.0102529312,
+                        -0.003110197
+                      ],
+                      "outTangent": [
+                        0.0102529312,
+                        0.003110197
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "fd1beba2950842ffae482c1f628d711e",
+                      "position": [
+                        0.595670938,
+                        0.269030154
+                      ],
+                      "inTangent": [
+                        -0.009898709,
+                        -0.00410018163
+                      ],
+                      "outTangent": [
+                        0.009898709,
+                        0.00410018163
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "f466fdb7662e4f7cb742ca4868e0594e",
+                      "position": [
+                        0.617849231,
+                        0.279519737
+                      ],
+                      "inTangent": [
+                        -0.009449158,
+                        -0.005050679
+                      ],
+                      "outTangent": [
+                        0.009449158,
+                        0.005050679
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "abfe97ce54ce45fea75452c47684ec88",
+                      "position": [
+                        0.638892651,
+                        0.292132646
+                      ],
+                      "inTangent": [
+                        -0.00890860148,
+                        -0.00595254032
+                      ],
+                      "outTangent": [
+                        0.00890860148,
+                        0.00595254032
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "6eaaf4159ae448a7aefd7b7bd85db6ca",
+                      "position": [
+                        0.658598363,
+                        0.306747437
+                      ],
+                      "inTangent": [
+                        -0.008282255,
+                        -0.00679707155
+                      ],
+                      "outTangent": [
+                        0.008282255,
+                        0.00679707155
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "730931bb9d264ee0ac5f3d31140d6a4c",
+                      "position": [
+                        0.676776767,
+                        0.3232234
+                      ],
+                      "inTangent": [
+                        -0.007576142,
+                        -0.007576147
+                      ],
+                      "outTangent": [
+                        0.007576142,
+                        0.007576147
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "d3046c9dcea54b28862257b482c0138b",
+                      "position": [
+                        0.6932526,
+                        0.341401756
+                      ],
+                      "inTangent": [
+                        -0.00679707,
+                        -0.008282256
+                      ],
+                      "outTangent": [
+                        0.00679707,
+                        0.008282256
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "359a518c917a4fa1b87627615e0ce2fd",
+                      "position": [
+                        0.707867444,
+                        0.361107469
+                      ],
+                      "inTangent": [
+                        -0.00595253939,
+                        -0.008908603
+                      ],
+                      "outTangent": [
+                        0.00595253939,
+                        0.008908603
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "81820fd9e67445af81b7296e4fe0c42d",
+                      "position": [
+                        0.7204803,
+                        0.3821509
+                      ],
+                      "inTangent": [
+                        -0.005050678,
+                        -0.009449158
+                      ],
+                      "outTangent": [
+                        0.005050678,
+                        0.009449158
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "dd5549e418714ae1a1af3d5587fb6a27",
+                      "position": [
+                        0.7309699,
+                        0.404329181
+                      ],
+                      "inTangent": [
+                        -0.00410017977,
+                        -0.00989871
+                      ],
+                      "outTangent": [
+                        0.00410017977,
+                        0.00989871
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "0766756e7b2d47c9a2385f5c4852cf0a",
+                      "position": [
+                        0.739235163,
+                        0.427428931
+                      ],
+                      "inTangent": [
+                        -0.00311019,
+                        -0.0102529339
+                      ],
+                      "outTangent": [
+                        0.00311019,
+                        0.0102529339
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "e8df7daf3460403685f782bfd4787349",
+                      "position": [
+                        0.7451964,
+                        0.451227456
+                      ],
+                      "inTangent": [
+                        -0.0020902527,
+                        -0.0105084144
+                      ],
+                      "outTangent": [
+                        0.0020902527,
+                        0.0105084144
+                      ],
+                      "tangentMode": "Mirrored"
+                    },
+                    {
+                      "id": "8adf5854ec2c4a80b7efa6ce0837b9ab",
+                      "position": [
+                        0.7487962,
+                        0.475495845
+                      ],
+                      "inTangent": [
+                        -0.00105017971,
+                        -0.0106626945
+                      ],
+                      "outTangent": [
+                        0.00105017971,
+                        0.0106626945
+                      ],
+                      "tangentMode": "Mirrored"
+                    }
+                  ]
+                }
+              ],
+              "fillMode": "RadialGradient",
+              "fillColor": [
+                0.4,
+                0.3,
+                0.7,
+                0.8
+              ],
+              "gradient": {
+                "customKeys": null,
+                "customCurveFormat": 0,
+                "customColorMode": "Perceptual",
+                "customApproximationError": 0.0,
+                "colors": [
+                  {
+                    "color": [
+                      0.0,
+                      0.0,
+                      0.0,
+                      1.0
+                    ],
+                    "time": 0.0,
+                    "midpoint": 0.5
+                  },
+                  {
+                    "color": [
+                      1.0,
+                      1.0,
+                      1.0,
+                      1.0
+                    ],
+                    "time": 1.0,
+                    "midpoint": 0.5
+                  }
+                ],
+                "alphas": [
+                  {
+                    "alpha": 1.0,
+                    "time": 0.0,
+                    "midpoint": 0.5
+                  },
+                  {
+                    "alpha": 1.0,
+                    "time": 1.0,
+                    "midpoint": 0.5
+                  }
+                ],
+                "colorMode": "Perceptual",
+                "interpolation": "Balanced",
+                "huePath": "Shortest",
+                "chromaCorrection": 0.0,
+                "wrapMode": "Clamp",
+                "colorSpace": "Gamma",
+                "smoothness": 1.0
+              },
+              "freeform": {
+                "colorMode": "Perceptual",
+                "points": [
+                  {
+                    "position": [
+                      0.25,
+                      0.3
+                    ],
+                    "color": [
+                      0.95,
+                      0.35,
+                      0.2,
+                      1.0
+                    ],
+                    "influence": 0.35
+                  },
+                  {
+                    "position": [
+                      0.75,
+                      0.3
+                    ],
+                    "color": [
+                      0.2,
+                      0.5,
+                      0.95,
+                      1.0
+                    ],
+                    "influence": 0.35
+                  },
+                  {
+                    "position": [
+                      0.5,
+                      0.75
+                    ],
+                    "color": [
+                      0.7,
+                      0.25,
+                      0.85,
+                      1.0
+                    ],
+                    "influence": 0.35
+                  }
+                ]
+              },
+              "gradientStart": [
+                0.142857149,
+                0.261904776
+              ],
+              "gradientEnd": [
+                0.8571429,
+                0.9761905
+              ],
+              "gradientRepetitions": 1.75,
+              "fillRule": "EvenOdd",
+              "stroke": true,
+              "strokeColor": [
+                0.0,
+                0.0,
+                0.0,
+                1.0
+              ],
+              "strokeMode": "Freeform",
+              "strokeGradient": {
+                "customKeys": null,
+                "customCurveFormat": 0,
+                "customColorMode": "Perceptual",
+                "customApproximationError": 0.0,
+                "colors": [
+                  {
+                    "color": [
+                      0.0,
+                      0.0,
+                      0.0,
+                      1.0
+                    ],
+                    "time": 0.0,
+                    "midpoint": 0.5
+                  },
+                  {
+                    "color": [
+                      1.0,
+                      1.0,
+                      1.0,
+                      1.0
+                    ],
+                    "time": 1.0,
+                    "midpoint": 0.5
+                  }
+                ],
+                "alphas": [
+                  {
+                    "alpha": 1.0,
+                    "time": 0.0,
+                    "midpoint": 0.5
+                  },
+                  {
+                    "alpha": 1.0,
+                    "time": 1.0,
+                    "midpoint": 0.5
+                  }
+                ],
+                "colorMode": "Perceptual",
+                "interpolation": "Balanced",
+                "huePath": "Shortest",
+                "chromaCorrection": 0.0,
+                "wrapMode": "Clamp",
+                "colorSpace": "Gamma",
+                "smoothness": 1.0
+              },
+              "strokeFreeform": {
+                "colorMode": "Perceptual",
+                "points": [
+                  {
+                    "position": [
+                      0.25,
+                      0.3
+                    ],
+                    "color": [
+                      0.95,
+                      0.35,
+                      0.2,
+                      1.0
+                    ],
+                    "influence": 0.35
+                  },
+                  {
+                    "position": [
+                      0.75,
+                      0.3
+                    ],
+                    "color": [
+                      0.2,
+                      0.5,
+                      0.95,
+                      1.0
+                    ],
+                    "influence": 0.35
+                  },
+                  {
+                    "position": [
+                      0.5,
+                      0.75
+                    ],
+                    "color": [
+                      0.7,
+                      0.25,
+                      0.85,
+                      1.0
+                    ],
+                    "influence": 0.35
+                  }
+                ]
+              },
+              "strokeGradientStart": [
+                0.0238095131,
+                0.142857149
+              ],
+              "strokeGradientEnd": [
+                0.9761905,
+                0.6190477
+              ],
+              "strokeGradientRepetitions": 2.25,
+              "strokeWidth": 0.7,
+              "strokePosition": "Center",
+              "join": "Round",
+              "cap": "Butt",
+              "miterLimit": 4.0,
+              "dashPattern": [
+                3.0,
+                1.5
+              ],
+              "dashPatternRelative": true,
+              "dashOffset": 0.3
+            }
+          ],
+          "referenceSize": [
+            53.7599945,
+            40.3199959
+          ],
+          "edgeMode": "Antialiased",
+          "feather": 0.35,
+          "featherPosition": "Centered",
+          "brushDraft": {
+            "width": 32,
+            "height": 24,
+            "coverage": "ABEiM0RVZneImaq7zN3u/xAhMkNUZXaHmKm6y9zt/g8gMUJTZHWGl6i5ytvs/Q4fMEFSY3SFlqe4ydrr/A0eL0BRYnOElaa3yNnq+wwdLj9QYXKDlKW2x9jp+gscLT5PYHGCk6S1xtfo+QobLD1OX3CBkqO0xdbn+AkaKzxNXm+AkaKzxNXm9wgZKjtMXW5/kKGyw9Tl9gcYKTpLXG1+j6CxwtPk9QYXKDlKW2x9jp+wwdLj9AUWJzhJWmt8jZ6vwNHi8wQVJjdIWWp7jJ2uv9Dh8gMUJTZHWGl6i5ytvs/g8QITJDVGV2h5ipusvc7f8AESIzRFVmd4iZqrvM3e7wARIjNEVWZ3iJmqu8zd7v8QITJDVGV2h5ipusvc7f4PIDFCU2R1hpeoucrb7P0OHzBBUmN0hZanuMna6/wNHi9AUWJzhJWmt8jZ6vsMHS4/UGFyg5SltsfY6foLHC0+T2BxgpOktcbX6PkKGyw9Tl9wgZKjtMXW5/gJGis8TV5vgJGis8TV5vcIGSo7TF1uf5ChssPU5fYHGCk6S1xtfo+gscLT5PUGFyg5SltsfY6fsMHS4/QFFic4SVprfI2er8DR4vMEFSY3SFlqe4ydrr/Q4fIDFCU2R1hpeoucrb7P4PECEyQ1RldoeYqbrL3O3/ABEiM0RVZneImaq7zN3u8AESIzRFVmd4iZqrvM3e7/ECEyQ1RldoeYqbrL3O3+DyAxQlNkdYaXqLnK2+z9Dh8wQVJjdIWWp7jJ2uv8DR4vQFFic4SVprfI2er7DB0uP1BhcoOUpbbH2On6CxwtPk9gcYKTpLXG1+j5ChssPU5fcIGSo7TF1uf4CRorPE1eb4CRorPE1eb3CBkqO0xdbn+QobLD1OX2BxgpOktcbX6PoLHC0+T1BhcoOUpbbH2On7DB0uP0BRYnOElaa3yNnq/A0eLzBBUmN0hZanuMna6/0OHyAxQlNkdYaXqLnK2+z+DxAhMkNUZXaHmKm6y9zt/wARIjNEVWZ3iJmqu8zd7v",
+            "tolerance": 1.25,
+            "expansion": 0.5,
+            "frame": [
+              0.0238095131,
+              0.142857149,
+              0.9523811,
+              0.833333433
+            ],
+            "shapeId": "ca5536dea51142ed9be3d2d1e9c6f2b1"
+          },
+          "recoveryId": "1e0242af199c429095d08bfceffba3ef"
+        },
+        "behaviourVersion": 1
+      },
+      "behaviourId": "1e0242af199c429095d08bfceffba3ef",
+      "children": null,
+      "group": false,
+      "groupFxInLayerSpace": false,
+      "rendering": {
+        "opacity": 1.0,
+        "blendMode": "Normal",
+        "colorRange": "Standard",
+        "blendRange": "Standard",
+        "channelMapping": {
+          "packed": 0
+        },
+        "compositing": "PassThrough"
+      }
+    }
+  ],
+  "writeMode": "Full"
+}

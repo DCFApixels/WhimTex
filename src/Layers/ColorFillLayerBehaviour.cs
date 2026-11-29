@@ -4,7 +4,7 @@ using UnityEngine;
 namespace DCFApixels.WhimTex
 {
     [Serializable]
-    public sealed class ColorFillLayerBehaviour : LayerBehaviour
+    public sealed partial class ColorFillLayerBehaviour : LayerBehaviour
     {
         public enum FillMode { Color, UV, Pattern }
         public FillMode mode = FillMode.Color;

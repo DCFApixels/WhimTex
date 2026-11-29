@@ -127,6 +127,8 @@ namespace DCFApixels.WhimTex
                 list.Remove(pin);
                 var removed = new HashSet<string>(definition.nodes.Where(n => n.kind == ShaderGraphNodeKind.SubGraphInput && n.parameterId == pin.id).Select(n => n.id));
                 definition.nodes.RemoveAll(n => removed.Contains(n.id));
+                if (!output) foreach (var node in definition.nodes)
+                    if (node.kind == ShaderGraphNodeKind.BranchOnInputConnection && node.parameterId == pin.id) node.parameterId = null;
                 definition.edges.RemoveAll(edge => removed.Contains(edge.outputNode) || edge.inputPort == pin.id);
                 if (output) foreach (var node in definition.nodes)
                     if (node.kind == ShaderGraphNodeKind.SubGraphOutput) node.inputs.RemoveAll(i => i.port == pin.id);
@@ -178,6 +180,8 @@ namespace DCFApixels.WhimTex
             if (graph.subGraphs.Count >= 128) { ShowError("A Shader graph supports up to 128 Sub Graph definitions."); return; }
             selection.RemoveWhere(id => graph.FindNode(id) == null || graph.FindNode(id).kind == ShaderGraphNodeKind.Output || ShaderGraphNodes.IsSubGraphInterface(graph.FindNode(id).kind));
             if (selection.Count == 0) return;
+            if (graph.nodes.Exists(node => selection.Contains(node.id) && node.kind == ShaderGraphNodeKind.BranchOnInputConnection && !string.IsNullOrEmpty(node.parameterId)))
+            { ShowError("Keep Branch On Input Connection in the Sub Graph that declares its selected input."); return; }
             ShaderGraphLoops.IncludePartners(graph, selection);
             var pending = new Stack<string>(); var visited = new HashSet<string>();
             foreach (var edge in graph.edges) if (selection.Contains(edge.outputNode) && !selection.Contains(edge.inputNode)) pending.Push(edge.inputNode);

@@ -1,0 +1,1675 @@
+{
+  "documentVersion": 1,
+  "format": "whimtex.document",
+  "document": {
+    "colorHistory": [],
+    "lights": [],
+    "ambientColor": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ],
+    "layerNameCounters": [
+      {
+        "prefix": "Shader",
+        "next": 1
+      }
+    ],
+    "nextCopyNumber": 1,
+    "width": 8,
+    "height": 8,
+    "pixelScale": 1.0,
+    "outputFilter": "Bilinear",
+    "outputPrecision": "Auto",
+    "outputSrgb": true,
+    "uvReferenceMesh": null,
+    "uvReferenceChannel": 0,
+    "uvReferenceSubmesh": -1
+  },
+  "layers": [
+    {
+      "layerVersion": 1,
+      "id": "61421b22269641979c100f6efcc97f32",
+      "layerName": "Texture references",
+      "enabled": true,
+      "clippingMask": false,
+      "fx": [
+        {
+          "id": "81afa90d9360488db50c3e4900fc1f2b",
+          "name": "Texture FX",
+          "active": true,
+          "program": {
+            "mode": "Graph",
+            "draftGraph": {
+              "version": 1,
+              "parameters": [
+                {
+                  "id": "0754313818fb4d3699fc4a152e485a05",
+                  "name": "_Tint",
+                  "type": "Color",
+                  "valueType": null,
+                  "integerValues": [
+                    0,
+                    0,
+                    0,
+                    0
+                  ],
+                  "floatValue": 1.0,
+                  "colorValue": [
+                    1.0,
+                    1.0,
+                    1.0,
+                    1.0
+                  ],
+                  "vectorValue": [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  "textureValue": null,
+                  "textureArrayValue": null,
+                  "textureSource": "Texture",
+                  "textureLayerId": null,
+                  "gradientValue": null,
+                  "curveValue": null,
+                  "transformValue": {
+                    "position": {
+                      "x": 0.5,
+                      "y": 0.5
+                    },
+                    "size": {
+                      "x": 1.0,
+                      "y": 1.0
+                    },
+                    "rotation": 0.0,
+                    "storage": "TRS",
+                    "matrix": {
+                      "m00": 0.0,
+                      "m01": 0.0,
+                      "m02": 0.0,
+                      "m10": 0.0,
+                      "m11": 0.0,
+                      "m12": 0.0,
+                      "m20": 0.0,
+                      "m21": 0.0,
+                      "m22": 0.0
+                    }
+                  },
+                  "hasMinimum": false,
+                  "hasMaximum": false,
+                  "softMinimum": false,
+                  "softMaximum": false,
+                  "cyclicRange": false,
+                  "pixelUnits": false,
+                  "minimum": 0.0,
+                  "maximum": 0.0,
+                  "controls": []
+                },
+                {
+                  "id": "embedded",
+                  "name": "_embedded",
+                  "type": "Texture2D",
+                  "valueType": null,
+                  "integerValues": [
+                    0,
+                    0,
+                    0,
+                    0
+                  ],
+                  "floatValue": 1.0,
+                  "colorValue": [
+                    1.0,
+                    1.0,
+                    1.0,
+                    1.0
+                  ],
+                  "vectorValue": [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  "textureValue": {
+                    "width": 4,
+                    "height": 4,
+                    "format": "RGBA32",
+                    "mips": 1,
+                    "linear": true,
+                    "filter": "Trilinear",
+                    "u": "Mirror",
+                    "v": "Clamp",
+                    "w": "Repeat",
+                    "aniso": 3,
+                    "bias": 0.25,
+                    "sha256": "9DC905ADBD8AA11E9D63870B7730D9EDE83ED990C79C928112D16623B8A7A063"
+                  },
+                  "textureArrayValue": null,
+                  "textureSource": "Texture",
+                  "textureLayerId": null,
+                  "gradientValue": null,
+                  "curveValue": null,
+                  "transformValue": {
+                    "position": {
+                      "x": 0.5,
+                      "y": 0.5
+                    },
+                    "size": {
+                      "x": 1.0,
+                      "y": 1.0
+                    },
+                    "rotation": 0.0,
+                    "storage": "TRS",
+                    "matrix": {
+                      "m00": 0.0,
+                      "m01": 0.0,
+                      "m02": 0.0,
+                      "m10": 0.0,
+                      "m11": 0.0,
+                      "m12": 0.0,
+                      "m20": 0.0,
+                      "m21": 0.0,
+                      "m22": 0.0
+                    }
+                  },
+                  "hasMinimum": false,
+                  "hasMaximum": false,
+                  "softMinimum": false,
+                  "softMaximum": false,
+                  "cyclicRange": false,
+                  "pixelUnits": false,
+                  "minimum": 0.0,
+                  "maximum": 0.0,
+                  "controls": []
+                }
+              ],
+              "parameterLayout": [
+                {
+                  "id": "0754313818fb4d3699fc4a152e485a05",
+                  "parameterId": "0754313818fb4d3699fc4a152e485a05",
+                  "kind": "Group",
+                  "containerId": 0,
+                  "title": null,
+                  "hideTitle": false,
+                  "headerParameterId": null,
+                  "children": []
+                },
+                {
+                  "id": "embedded",
+                  "parameterId": "embedded",
+                  "kind": "Group",
+                  "containerId": 0,
+                  "title": null,
+                  "hideTitle": false,
+                  "headerParameterId": null,
+                  "children": []
+                }
+              ],
+              "nodes": [
+                {
+                  "id": "76f22b2b10af4b36bb3c4c3370f86950",
+                  "kind": "Parameter",
+                  "position": [
+                    40.0,
+                    80.0
+                  ],
+                  "valueType": "Float",
+                  "literal": null,
+                  "matrixRows": null,
+                  "constant": "PI",
+                  "swizzle": "xxxx",
+                  "expression": "A",
+                  "loopPartnerId": null,
+                  "parameterId": "0754313818fb4d3699fc4a152e485a05",
+                  "option": 0,
+                  "filterQuality": "Standard",
+                  "floorPredicate": true,
+                  "adaptiveSharpen": false,
+                  "kuwaharaHighPrecision": false,
+                  "paletteKeys": false,
+                  "rangeLuminance": false,
+                  "switchCases": null,
+                  "fractal": "None",
+                  "noiseDimensions": "TwoD",
+                  "noiseDistribution": "Uniform",
+                  "noiseMetric": "Euclidean",
+                  "noiseOutput": "F1",
+                  "noiseFiltering": false,
+                  "noisePeriodic": false,
+                  "scatterPeriodic": false,
+                  "halftoneFixedShape": false,
+                  "halftoneInverted": false,
+                  "noiseInverted": false,
+                  "causticsWhiteBalance": true,
+                  "inputAngleUnit": "Degrees",
+                  "outputAngleUnit": "Radians",
+                  "rotationOrder": "ZXY",
+                  "inputColorSpace": "LinearRGB",
+                  "outputColorSpace": "SRGB",
+                  "channel": "Luminance",
+                  "derivative": "Scharr",
+                  "heightSource": "Texture",
+                  "hdr": true,
+                  "wrap": "Clamp",
+                  "filter": "Bilinear",
+                  "bufferResolution": "Canvas",
+                  "bufferSize": [
+                    512,
+                    512
+                  ],
+                  "inputs": [],
+                  "functionId": null,
+                  "subGraphId": null,
+                  "codeSize": [
+                    0.0,
+                    0.0
+                  ],
+                  "codeExpanded": true,
+                  "previewExpanded": true,
+                  "previewHeight": false,
+                  "previewOutput": null,
+                  "userColor": null
+                },
+                {
+                  "id": "2f354e3895e44071a708eda534e7d558",
+                  "kind": "Output",
+                  "position": [
+                    360.0,
+                    80.0
+                  ],
+                  "valueType": "Float",
+                  "literal": null,
+                  "matrixRows": null,
+                  "constant": "PI",
+                  "swizzle": "xxxx",
+                  "expression": "A",
+                  "loopPartnerId": null,
+                  "parameterId": null,
+                  "option": 0,
+                  "filterQuality": "Standard",
+                  "floorPredicate": true,
+                  "adaptiveSharpen": false,
+                  "kuwaharaHighPrecision": false,
+                  "paletteKeys": false,
+                  "rangeLuminance": false,
+                  "switchCases": null,
+                  "fractal": "None",
+                  "noiseDimensions": "TwoD",
+                  "noiseDistribution": "Uniform",
+                  "noiseMetric": "Euclidean",
+                  "noiseOutput": "F1",
+                  "noiseFiltering": false,
+                  "noisePeriodic": false,
+                  "scatterPeriodic": false,
+                  "halftoneFixedShape": false,
+                  "halftoneInverted": false,
+                  "noiseInverted": false,
+                  "causticsWhiteBalance": true,
+                  "inputAngleUnit": "Degrees",
+                  "outputAngleUnit": "Radians",
+                  "rotationOrder": "ZXY",
+                  "inputColorSpace": "LinearRGB",
+                  "outputColorSpace": "SRGB",
+                  "channel": "Luminance",
+                  "derivative": "Scharr",
+                  "heightSource": "Texture",
+                  "hdr": true,
+                  "wrap": "Clamp",
+                  "filter": "Bilinear",
+                  "bufferResolution": "Canvas",
+                  "bufferSize": [
+                    512,
+                    512
+                  ],
+                  "inputs": [
+                    {
+                      "port": "RGBA",
+                      "type": "Color",
+                      "value": [
+                        1.0,
+                        1.0,
+                        1.0,
+                        1.0
+                      ],
+                      "source": "Value",
+                      "resource": null
+                    },
+                    {
+                      "port": "AlphaScale",
+                      "type": "Float",
+                      "value": [
+                        1.0,
+                        1.0,
+                        1.0,
+                        1.0
+                      ],
+                      "source": "Value",
+                      "resource": null
+                    }
+                  ],
+                  "functionId": null,
+                  "subGraphId": null,
+                  "codeSize": [
+                    0.0,
+                    0.0
+                  ],
+                  "codeExpanded": true,
+                  "previewExpanded": true,
+                  "previewHeight": false,
+                  "previewOutput": null,
+                  "userColor": null
+                }
+              ],
+              "edges": [
+                {
+                  "outputNode": "76f22b2b10af4b36bb3c4c3370f86950",
+                  "outputPort": "Out",
+                  "inputNode": "2f354e3895e44071a708eda534e7d558",
+                  "inputPort": "RGBA"
+                }
+              ],
+              "functions": [],
+              "sources": [],
+              "notes": [],
+              "groups": [],
+              "subGraphs": []
+            },
+            "workingGraph": null,
+            "draftCode": {
+              "$code": "shader-source:sha256:b76e2a89cf11199065499f484b41a36587f6c4aba52c01fd92c7fbb069543434"
+            },
+            "workingCode": {
+              "$code": "shader-source:sha256:b76e2a89cf11199065499f484b41a36587f6c4aba52c01fd92c7fbb069543434"
+            },
+            "draftCodeParameters": [
+              {
+                "id": "embedded",
+                "name": "_embedded",
+                "type": "Texture2D",
+                "valueType": null,
+                "integerValues": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "floatValue": 1.0,
+                "colorValue": [
+                  1.0,
+                  1.0,
+                  1.0,
+                  1.0
+                ],
+                "vectorValue": [
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "textureValue": {
+                  "width": 4,
+                  "height": 4,
+                  "format": "RGBA32",
+                  "mips": 1,
+                  "linear": true,
+                  "filter": "Trilinear",
+                  "u": "Mirror",
+                  "v": "Clamp",
+                  "w": "Repeat",
+                  "aniso": 3,
+                  "bias": 0.25,
+                  "sha256": "9DC905ADBD8AA11E9D63870B7730D9EDE83ED990C79C928112D16623B8A7A063"
+                },
+                "textureArrayValue": null,
+                "textureSource": "Texture",
+                "textureLayerId": null,
+                "gradientValue": null,
+                "curveValue": null,
+                "transformValue": {
+                  "position": {
+                    "x": 0.5,
+                    "y": 0.5
+                  },
+                  "size": {
+                    "x": 1.0,
+                    "y": 1.0
+                  },
+                  "rotation": 0.0,
+                  "storage": "TRS",
+                  "matrix": {
+                    "m00": 0.0,
+                    "m01": 0.0,
+                    "m02": 0.0,
+                    "m10": 0.0,
+                    "m11": 0.0,
+                    "m12": 0.0,
+                    "m20": 0.0,
+                    "m21": 0.0,
+                    "m22": 0.0
+                  }
+                },
+                "hasMinimum": false,
+                "hasMaximum": false,
+                "softMinimum": false,
+                "softMaximum": false,
+                "cyclicRange": false,
+                "pixelUnits": false,
+                "minimum": 0.0,
+                "maximum": 0.0,
+                "controls": []
+              },
+              {
+                "id": "missingTexture2D",
+                "name": "_missingTexture2D",
+                "type": "Texture2D",
+                "valueType": null,
+                "integerValues": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "floatValue": 1.0,
+                "colorValue": [
+                  1.0,
+                  1.0,
+                  1.0,
+                  1.0
+                ],
+                "vectorValue": [
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "textureValue": {
+                  "$asset": {
+                    "guid": "78787878787878787878787878787878",
+                    "path": "Assets/MissingShaderTexture2D.asset",
+                    "localId": "2800000",
+                    "type": "UnityEngine.Texture2D"
+                  }
+                },
+                "textureArrayValue": null,
+                "textureSource": "Texture",
+                "textureLayerId": null,
+                "gradientValue": null,
+                "curveValue": null,
+                "transformValue": {
+                  "position": {
+                    "x": 0.5,
+                    "y": 0.5
+                  },
+                  "size": {
+                    "x": 1.0,
+                    "y": 1.0
+                  },
+                  "rotation": 0.0,
+                  "storage": "TRS",
+                  "matrix": {
+                    "m00": 0.0,
+                    "m01": 0.0,
+                    "m02": 0.0,
+                    "m10": 0.0,
+                    "m11": 0.0,
+                    "m12": 0.0,
+                    "m20": 0.0,
+                    "m21": 0.0,
+                    "m22": 0.0
+                  }
+                },
+                "hasMinimum": false,
+                "hasMaximum": false,
+                "softMinimum": false,
+                "softMaximum": false,
+                "cyclicRange": false,
+                "pixelUnits": false,
+                "minimum": 0.0,
+                "maximum": 0.0,
+                "controls": []
+              },
+              {
+                "id": "missingTexture2DArray",
+                "name": "_missingTexture2DArray",
+                "type": "Texture2DArray",
+                "valueType": null,
+                "integerValues": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "floatValue": 1.0,
+                "colorValue": [
+                  1.0,
+                  1.0,
+                  1.0,
+                  1.0
+                ],
+                "vectorValue": [
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "textureValue": null,
+                "textureArrayValue": {
+                  "$asset": {
+                    "guid": "78787878787878787878787878787878",
+                    "path": "Assets/MissingShaderTexture2DArray.asset",
+                    "localId": "2800000",
+                    "type": "UnityEngine.Texture2DArray"
+                  }
+                },
+                "textureSource": "Texture",
+                "textureLayerId": null,
+                "gradientValue": null,
+                "curveValue": null,
+                "transformValue": {
+                  "position": {
+                    "x": 0.5,
+                    "y": 0.5
+                  },
+                  "size": {
+                    "x": 1.0,
+                    "y": 1.0
+                  },
+                  "rotation": 0.0,
+                  "storage": "TRS",
+                  "matrix": {
+                    "m00": 0.0,
+                    "m01": 0.0,
+                    "m02": 0.0,
+                    "m10": 0.0,
+                    "m11": 0.0,
+                    "m12": 0.0,
+                    "m20": 0.0,
+                    "m21": 0.0,
+                    "m22": 0.0
+                  }
+                },
+                "hasMinimum": false,
+                "hasMaximum": false,
+                "softMinimum": false,
+                "softMaximum": false,
+                "cyclicRange": false,
+                "pixelUnits": false,
+                "minimum": 0.0,
+                "maximum": 0.0,
+                "controls": []
+              },
+              {
+                "id": "missingTexture3D",
+                "name": "_missingTexture3D",
+                "type": "Texture3D",
+                "valueType": null,
+                "integerValues": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "floatValue": 1.0,
+                "colorValue": [
+                  1.0,
+                  1.0,
+                  1.0,
+                  1.0
+                ],
+                "vectorValue": [
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "textureValue": null,
+                "textureArrayValue": null,
+                "texture3DValue": {
+                  "$asset": {
+                    "guid": "78787878787878787878787878787878",
+                    "path": "Assets/MissingShaderTexture3D.asset",
+                    "localId": "2800000",
+                    "type": "UnityEngine.Texture3D"
+                  }
+                },
+                "textureSource": "Texture",
+                "textureLayerId": null,
+                "gradientValue": null,
+                "curveValue": null,
+                "transformValue": {
+                  "position": {
+                    "x": 0.5,
+                    "y": 0.5
+                  },
+                  "size": {
+                    "x": 1.0,
+                    "y": 1.0
+                  },
+                  "rotation": 0.0,
+                  "storage": "TRS",
+                  "matrix": {
+                    "m00": 0.0,
+                    "m01": 0.0,
+                    "m02": 0.0,
+                    "m10": 0.0,
+                    "m11": 0.0,
+                    "m12": 0.0,
+                    "m20": 0.0,
+                    "m21": 0.0,
+                    "m22": 0.0
+                  }
+                },
+                "hasMinimum": false,
+                "hasMaximum": false,
+                "softMinimum": false,
+                "softMaximum": false,
+                "cyclicRange": false,
+                "pixelUnits": false,
+                "minimum": 0.0,
+                "maximum": 0.0,
+                "controls": []
+              },
+              {
+                "id": "empty",
+                "name": "_empty",
+                "type": "Texture2D",
+                "valueType": null,
+                "integerValues": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "floatValue": 1.0,
+                "colorValue": [
+                  1.0,
+                  1.0,
+                  1.0,
+                  1.0
+                ],
+                "vectorValue": [
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "textureValue": null,
+                "textureArrayValue": null,
+                "textureSource": "Texture",
+                "textureLayerId": null,
+                "gradientValue": null,
+                "curveValue": null,
+                "transformValue": {
+                  "position": {
+                    "x": 0.5,
+                    "y": 0.5
+                  },
+                  "size": {
+                    "x": 1.0,
+                    "y": 1.0
+                  },
+                  "rotation": 0.0,
+                  "storage": "TRS",
+                  "matrix": {
+                    "m00": 0.0,
+                    "m01": 0.0,
+                    "m02": 0.0,
+                    "m10": 0.0,
+                    "m11": 0.0,
+                    "m12": 0.0,
+                    "m20": 0.0,
+                    "m21": 0.0,
+                    "m22": 0.0
+                  }
+                },
+                "hasMinimum": false,
+                "hasMaximum": false,
+                "softMinimum": false,
+                "softMaximum": false,
+                "cyclicRange": false,
+                "pixelUnits": false,
+                "minimum": 0.0,
+                "maximum": 0.0,
+                "controls": []
+              }
+            ],
+            "workingCodeParameters": [
+              {
+                "id": "embedded",
+                "name": "_embedded",
+                "type": "Texture2D",
+                "valueType": null,
+                "integerValues": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "floatValue": 1.0,
+                "colorValue": [
+                  1.0,
+                  1.0,
+                  1.0,
+                  1.0
+                ],
+                "vectorValue": [
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "textureValue": {
+                  "width": 4,
+                  "height": 4,
+                  "format": "RGBA32",
+                  "mips": 1,
+                  "linear": true,
+                  "filter": "Trilinear",
+                  "u": "Mirror",
+                  "v": "Clamp",
+                  "w": "Repeat",
+                  "aniso": 3,
+                  "bias": 0.25,
+                  "sha256": "9DC905ADBD8AA11E9D63870B7730D9EDE83ED990C79C928112D16623B8A7A063"
+                },
+                "textureArrayValue": null,
+                "textureSource": "Texture",
+                "textureLayerId": null,
+                "gradientValue": null,
+                "curveValue": null,
+                "transformValue": {
+                  "position": {
+                    "x": 0.5,
+                    "y": 0.5
+                  },
+                  "size": {
+                    "x": 1.0,
+                    "y": 1.0
+                  },
+                  "rotation": 0.0,
+                  "storage": "TRS",
+                  "matrix": {
+                    "m00": 0.0,
+                    "m01": 0.0,
+                    "m02": 0.0,
+                    "m10": 0.0,
+                    "m11": 0.0,
+                    "m12": 0.0,
+                    "m20": 0.0,
+                    "m21": 0.0,
+                    "m22": 0.0
+                  }
+                },
+                "hasMinimum": false,
+                "hasMaximum": false,
+                "softMinimum": false,
+                "softMaximum": false,
+                "cyclicRange": false,
+                "pixelUnits": false,
+                "minimum": 0.0,
+                "maximum": 0.0,
+                "controls": []
+              }
+            ],
+            "presetId": null,
+            "presetVersion": 0
+          }
+        }
+      ],
+      "transform": {
+        "pivot": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "position": {
+          "x": 0.0,
+          "y": 0.0
+        },
+        "scale": {
+          "x": 1.0,
+          "y": 1.0
+        },
+        "rotation": 0.0,
+        "storage": "TRS",
+        "matrix": {
+          "m00": 0.0,
+          "m01": 0.0,
+          "m02": 0.0,
+          "m10": 0.0,
+          "m11": 0.0,
+          "m12": 0.0,
+          "m20": 0.0,
+          "m21": 0.0,
+          "m22": 0.0
+        },
+        "tiling": "Source"
+      },
+      "booleanOperation": "Union",
+      "sourceCanvasSize": [
+        0,
+        0
+      ],
+      "sourcePixelScale": 0.0,
+      "sourceCanvasScale": [
+        1.0,
+        1.0
+      ],
+      "filterMode": "Source",
+      "behaviour": {
+        "type": "whimtex.shader",
+        "data": {
+          "program": {
+            "mode": "Graph",
+            "draftGraph": {
+              "version": 1,
+              "parameters": [
+                {
+                  "id": "0754313818fb4d3699fc4a152e485a05",
+                  "name": "_Tint",
+                  "type": "Color",
+                  "valueType": null,
+                  "integerValues": [
+                    0,
+                    0,
+                    0,
+                    0
+                  ],
+                  "floatValue": 1.0,
+                  "colorValue": [
+                    1.0,
+                    1.0,
+                    1.0,
+                    1.0
+                  ],
+                  "vectorValue": [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  "textureValue": null,
+                  "textureArrayValue": null,
+                  "textureSource": "Texture",
+                  "textureLayerId": null,
+                  "gradientValue": null,
+                  "curveValue": null,
+                  "transformValue": {
+                    "position": {
+                      "x": 0.5,
+                      "y": 0.5
+                    },
+                    "size": {
+                      "x": 1.0,
+                      "y": 1.0
+                    },
+                    "rotation": 0.0,
+                    "storage": "TRS",
+                    "matrix": {
+                      "m00": 0.0,
+                      "m01": 0.0,
+                      "m02": 0.0,
+                      "m10": 0.0,
+                      "m11": 0.0,
+                      "m12": 0.0,
+                      "m20": 0.0,
+                      "m21": 0.0,
+                      "m22": 0.0
+                    }
+                  },
+                  "hasMinimum": false,
+                  "hasMaximum": false,
+                  "softMinimum": false,
+                  "softMaximum": false,
+                  "cyclicRange": false,
+                  "pixelUnits": false,
+                  "minimum": 0.0,
+                  "maximum": 0.0,
+                  "controls": []
+                },
+                {
+                  "id": "embedded",
+                  "name": "_embedded",
+                  "type": "Texture2D",
+                  "valueType": null,
+                  "integerValues": [
+                    0,
+                    0,
+                    0,
+                    0
+                  ],
+                  "floatValue": 1.0,
+                  "colorValue": [
+                    1.0,
+                    1.0,
+                    1.0,
+                    1.0
+                  ],
+                  "vectorValue": [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  "textureValue": {
+                    "width": 4,
+                    "height": 4,
+                    "format": "RGBA32",
+                    "mips": 1,
+                    "linear": true,
+                    "filter": "Trilinear",
+                    "u": "Mirror",
+                    "v": "Clamp",
+                    "w": "Repeat",
+                    "aniso": 3,
+                    "bias": 0.25,
+                    "sha256": "9DC905ADBD8AA11E9D63870B7730D9EDE83ED990C79C928112D16623B8A7A063"
+                  },
+                  "textureArrayValue": null,
+                  "textureSource": "Texture",
+                  "textureLayerId": null,
+                  "gradientValue": null,
+                  "curveValue": null,
+                  "transformValue": {
+                    "position": {
+                      "x": 0.5,
+                      "y": 0.5
+                    },
+                    "size": {
+                      "x": 1.0,
+                      "y": 1.0
+                    },
+                    "rotation": 0.0,
+                    "storage": "TRS",
+                    "matrix": {
+                      "m00": 0.0,
+                      "m01": 0.0,
+                      "m02": 0.0,
+                      "m10": 0.0,
+                      "m11": 0.0,
+                      "m12": 0.0,
+                      "m20": 0.0,
+                      "m21": 0.0,
+                      "m22": 0.0
+                    }
+                  },
+                  "hasMinimum": false,
+                  "hasMaximum": false,
+                  "softMinimum": false,
+                  "softMaximum": false,
+                  "cyclicRange": false,
+                  "pixelUnits": false,
+                  "minimum": 0.0,
+                  "maximum": 0.0,
+                  "controls": []
+                }
+              ],
+              "parameterLayout": [
+                {
+                  "id": "0754313818fb4d3699fc4a152e485a05",
+                  "parameterId": "0754313818fb4d3699fc4a152e485a05",
+                  "kind": "Group",
+                  "containerId": 0,
+                  "title": null,
+                  "hideTitle": false,
+                  "headerParameterId": null,
+                  "children": []
+                },
+                {
+                  "id": "embedded",
+                  "parameterId": "embedded",
+                  "kind": "Group",
+                  "containerId": 0,
+                  "title": null,
+                  "hideTitle": false,
+                  "headerParameterId": null,
+                  "children": []
+                }
+              ],
+              "nodes": [
+                {
+                  "id": "76f22b2b10af4b36bb3c4c3370f86950",
+                  "kind": "Parameter",
+                  "position": [
+                    40.0,
+                    80.0
+                  ],
+                  "valueType": "Float",
+                  "literal": null,
+                  "matrixRows": null,
+                  "constant": "PI",
+                  "swizzle": "xxxx",
+                  "expression": "A",
+                  "loopPartnerId": null,
+                  "parameterId": "0754313818fb4d3699fc4a152e485a05",
+                  "option": 0,
+                  "filterQuality": "Standard",
+                  "floorPredicate": true,
+                  "adaptiveSharpen": false,
+                  "kuwaharaHighPrecision": false,
+                  "paletteKeys": false,
+                  "rangeLuminance": false,
+                  "switchCases": null,
+                  "fractal": "None",
+                  "noiseDimensions": "TwoD",
+                  "noiseDistribution": "Uniform",
+                  "noiseMetric": "Euclidean",
+                  "noiseOutput": "F1",
+                  "noiseFiltering": false,
+                  "noisePeriodic": false,
+                  "scatterPeriodic": false,
+                  "halftoneFixedShape": false,
+                  "halftoneInverted": false,
+                  "noiseInverted": false,
+                  "causticsWhiteBalance": true,
+                  "inputAngleUnit": "Degrees",
+                  "outputAngleUnit": "Radians",
+                  "rotationOrder": "ZXY",
+                  "inputColorSpace": "LinearRGB",
+                  "outputColorSpace": "SRGB",
+                  "channel": "Luminance",
+                  "derivative": "Scharr",
+                  "heightSource": "Texture",
+                  "hdr": true,
+                  "wrap": "Clamp",
+                  "filter": "Bilinear",
+                  "bufferResolution": "Canvas",
+                  "bufferSize": [
+                    512,
+                    512
+                  ],
+                  "inputs": [],
+                  "functionId": null,
+                  "subGraphId": null,
+                  "codeSize": [
+                    0.0,
+                    0.0
+                  ],
+                  "codeExpanded": true,
+                  "previewExpanded": true,
+                  "previewHeight": false,
+                  "previewOutput": null,
+                  "userColor": null
+                },
+                {
+                  "id": "2f354e3895e44071a708eda534e7d558",
+                  "kind": "Output",
+                  "position": [
+                    360.0,
+                    80.0
+                  ],
+                  "valueType": "Float",
+                  "literal": null,
+                  "matrixRows": null,
+                  "constant": "PI",
+                  "swizzle": "xxxx",
+                  "expression": "A",
+                  "loopPartnerId": null,
+                  "parameterId": null,
+                  "option": 0,
+                  "filterQuality": "Standard",
+                  "floorPredicate": true,
+                  "adaptiveSharpen": false,
+                  "kuwaharaHighPrecision": false,
+                  "paletteKeys": false,
+                  "rangeLuminance": false,
+                  "switchCases": null,
+                  "fractal": "None",
+                  "noiseDimensions": "TwoD",
+                  "noiseDistribution": "Uniform",
+                  "noiseMetric": "Euclidean",
+                  "noiseOutput": "F1",
+                  "noiseFiltering": false,
+                  "noisePeriodic": false,
+                  "scatterPeriodic": false,
+                  "halftoneFixedShape": false,
+                  "halftoneInverted": false,
+                  "noiseInverted": false,
+                  "causticsWhiteBalance": true,
+                  "inputAngleUnit": "Degrees",
+                  "outputAngleUnit": "Radians",
+                  "rotationOrder": "ZXY",
+                  "inputColorSpace": "LinearRGB",
+                  "outputColorSpace": "SRGB",
+                  "channel": "Luminance",
+                  "derivative": "Scharr",
+                  "heightSource": "Texture",
+                  "hdr": true,
+                  "wrap": "Clamp",
+                  "filter": "Bilinear",
+                  "bufferResolution": "Canvas",
+                  "bufferSize": [
+                    512,
+                    512
+                  ],
+                  "inputs": [
+                    {
+                      "port": "RGBA",
+                      "type": "Color",
+                      "value": [
+                        1.0,
+                        1.0,
+                        1.0,
+                        1.0
+                      ],
+                      "source": "Value",
+                      "resource": null
+                    },
+                    {
+                      "port": "AlphaScale",
+                      "type": "Float",
+                      "value": [
+                        1.0,
+                        1.0,
+                        1.0,
+                        1.0
+                      ],
+                      "source": "Value",
+                      "resource": null
+                    }
+                  ],
+                  "functionId": null,
+                  "subGraphId": null,
+                  "codeSize": [
+                    0.0,
+                    0.0
+                  ],
+                  "codeExpanded": true,
+                  "previewExpanded": true,
+                  "previewHeight": false,
+                  "previewOutput": null,
+                  "userColor": null
+                }
+              ],
+              "edges": [
+                {
+                  "outputNode": "76f22b2b10af4b36bb3c4c3370f86950",
+                  "outputPort": "Out",
+                  "inputNode": "2f354e3895e44071a708eda534e7d558",
+                  "inputPort": "RGBA"
+                }
+              ],
+              "functions": [],
+              "sources": [],
+              "notes": [],
+              "groups": [],
+              "subGraphs": []
+            },
+            "workingGraph": null,
+            "draftCode": {
+              "$code": "shader-source:sha256:b76e2a89cf11199065499f484b41a36587f6c4aba52c01fd92c7fbb069543434"
+            },
+            "workingCode": {
+              "$code": "shader-source:sha256:b76e2a89cf11199065499f484b41a36587f6c4aba52c01fd92c7fbb069543434"
+            },
+            "draftCodeParameters": [
+              {
+                "id": "embedded",
+                "name": "_embedded",
+                "type": "Texture2D",
+                "valueType": null,
+                "integerValues": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "floatValue": 1.0,
+                "colorValue": [
+                  1.0,
+                  1.0,
+                  1.0,
+                  1.0
+                ],
+                "vectorValue": [
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "textureValue": {
+                  "width": 4,
+                  "height": 4,
+                  "format": "RGBA32",
+                  "mips": 1,
+                  "linear": true,
+                  "filter": "Trilinear",
+                  "u": "Mirror",
+                  "v": "Clamp",
+                  "w": "Repeat",
+                  "aniso": 3,
+                  "bias": 0.25,
+                  "sha256": "9DC905ADBD8AA11E9D63870B7730D9EDE83ED990C79C928112D16623B8A7A063"
+                },
+                "textureArrayValue": null,
+                "textureSource": "Texture",
+                "textureLayerId": null,
+                "gradientValue": null,
+                "curveValue": null,
+                "transformValue": {
+                  "position": {
+                    "x": 0.5,
+                    "y": 0.5
+                  },
+                  "size": {
+                    "x": 1.0,
+                    "y": 1.0
+                  },
+                  "rotation": 0.0,
+                  "storage": "TRS",
+                  "matrix": {
+                    "m00": 0.0,
+                    "m01": 0.0,
+                    "m02": 0.0,
+                    "m10": 0.0,
+                    "m11": 0.0,
+                    "m12": 0.0,
+                    "m20": 0.0,
+                    "m21": 0.0,
+                    "m22": 0.0
+                  }
+                },
+                "hasMinimum": false,
+                "hasMaximum": false,
+                "softMinimum": false,
+                "softMaximum": false,
+                "cyclicRange": false,
+                "pixelUnits": false,
+                "minimum": 0.0,
+                "maximum": 0.0,
+                "controls": []
+              },
+              {
+                "id": "missingTexture2D",
+                "name": "_missingTexture2D",
+                "type": "Texture2D",
+                "valueType": null,
+                "integerValues": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "floatValue": 1.0,
+                "colorValue": [
+                  1.0,
+                  1.0,
+                  1.0,
+                  1.0
+                ],
+                "vectorValue": [
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "textureValue": {
+                  "$asset": {
+                    "guid": "78787878787878787878787878787878",
+                    "path": "Assets/MissingShaderTexture2D.asset",
+                    "localId": "2800000",
+                    "type": "UnityEngine.Texture2D"
+                  }
+                },
+                "textureArrayValue": null,
+                "textureSource": "Texture",
+                "textureLayerId": null,
+                "gradientValue": null,
+                "curveValue": null,
+                "transformValue": {
+                  "position": {
+                    "x": 0.5,
+                    "y": 0.5
+                  },
+                  "size": {
+                    "x": 1.0,
+                    "y": 1.0
+                  },
+                  "rotation": 0.0,
+                  "storage": "TRS",
+                  "matrix": {
+                    "m00": 0.0,
+                    "m01": 0.0,
+                    "m02": 0.0,
+                    "m10": 0.0,
+                    "m11": 0.0,
+                    "m12": 0.0,
+                    "m20": 0.0,
+                    "m21": 0.0,
+                    "m22": 0.0
+                  }
+                },
+                "hasMinimum": false,
+                "hasMaximum": false,
+                "softMinimum": false,
+                "softMaximum": false,
+                "cyclicRange": false,
+                "pixelUnits": false,
+                "minimum": 0.0,
+                "maximum": 0.0,
+                "controls": []
+              },
+              {
+                "id": "missingTexture2DArray",
+                "name": "_missingTexture2DArray",
+                "type": "Texture2DArray",
+                "valueType": null,
+                "integerValues": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "floatValue": 1.0,
+                "colorValue": [
+                  1.0,
+                  1.0,
+                  1.0,
+                  1.0
+                ],
+                "vectorValue": [
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "textureValue": null,
+                "textureArrayValue": {
+                  "$asset": {
+                    "guid": "78787878787878787878787878787878",
+                    "path": "Assets/MissingShaderTexture2DArray.asset",
+                    "localId": "2800000",
+                    "type": "UnityEngine.Texture2DArray"
+                  }
+                },
+                "textureSource": "Texture",
+                "textureLayerId": null,
+                "gradientValue": null,
+                "curveValue": null,
+                "transformValue": {
+                  "position": {
+                    "x": 0.5,
+                    "y": 0.5
+                  },
+                  "size": {
+                    "x": 1.0,
+                    "y": 1.0
+                  },
+                  "rotation": 0.0,
+                  "storage": "TRS",
+                  "matrix": {
+                    "m00": 0.0,
+                    "m01": 0.0,
+                    "m02": 0.0,
+                    "m10": 0.0,
+                    "m11": 0.0,
+                    "m12": 0.0,
+                    "m20": 0.0,
+                    "m21": 0.0,
+                    "m22": 0.0
+                  }
+                },
+                "hasMinimum": false,
+                "hasMaximum": false,
+                "softMinimum": false,
+                "softMaximum": false,
+                "cyclicRange": false,
+                "pixelUnits": false,
+                "minimum": 0.0,
+                "maximum": 0.0,
+                "controls": []
+              },
+              {
+                "id": "missingTexture3D",
+                "name": "_missingTexture3D",
+                "type": "Texture3D",
+                "valueType": null,
+                "integerValues": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "floatValue": 1.0,
+                "colorValue": [
+                  1.0,
+                  1.0,
+                  1.0,
+                  1.0
+                ],
+                "vectorValue": [
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "textureValue": null,
+                "textureArrayValue": null,
+                "texture3DValue": {
+                  "$asset": {
+                    "guid": "78787878787878787878787878787878",
+                    "path": "Assets/MissingShaderTexture3D.asset",
+                    "localId": "2800000",
+                    "type": "UnityEngine.Texture3D"
+                  }
+                },
+                "textureSource": "Texture",
+                "textureLayerId": null,
+                "gradientValue": null,
+                "curveValue": null,
+                "transformValue": {
+                  "position": {
+                    "x": 0.5,
+                    "y": 0.5
+                  },
+                  "size": {
+                    "x": 1.0,
+                    "y": 1.0
+                  },
+                  "rotation": 0.0,
+                  "storage": "TRS",
+                  "matrix": {
+                    "m00": 0.0,
+                    "m01": 0.0,
+                    "m02": 0.0,
+                    "m10": 0.0,
+                    "m11": 0.0,
+                    "m12": 0.0,
+                    "m20": 0.0,
+                    "m21": 0.0,
+                    "m22": 0.0
+                  }
+                },
+                "hasMinimum": false,
+                "hasMaximum": false,
+                "softMinimum": false,
+                "softMaximum": false,
+                "cyclicRange": false,
+                "pixelUnits": false,
+                "minimum": 0.0,
+                "maximum": 0.0,
+                "controls": []
+              },
+              {
+                "id": "empty",
+                "name": "_empty",
+                "type": "Texture2D",
+                "valueType": null,
+                "integerValues": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "floatValue": 1.0,
+                "colorValue": [
+                  1.0,
+                  1.0,
+                  1.0,
+                  1.0
+                ],
+                "vectorValue": [
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "textureValue": null,
+                "textureArrayValue": null,
+                "textureSource": "Texture",
+                "textureLayerId": null,
+                "gradientValue": null,
+                "curveValue": null,
+                "transformValue": {
+                  "position": {
+                    "x": 0.5,
+                    "y": 0.5
+                  },
+                  "size": {
+                    "x": 1.0,
+                    "y": 1.0
+                  },
+                  "rotation": 0.0,
+                  "storage": "TRS",
+                  "matrix": {
+                    "m00": 0.0,
+                    "m01": 0.0,
+                    "m02": 0.0,
+                    "m10": 0.0,
+                    "m11": 0.0,
+                    "m12": 0.0,
+                    "m20": 0.0,
+                    "m21": 0.0,
+                    "m22": 0.0
+                  }
+                },
+                "hasMinimum": false,
+                "hasMaximum": false,
+                "softMinimum": false,
+                "softMaximum": false,
+                "cyclicRange": false,
+                "pixelUnits": false,
+                "minimum": 0.0,
+                "maximum": 0.0,
+                "controls": []
+              }
+            ],
+            "workingCodeParameters": [
+              {
+                "id": "embedded",
+                "name": "_embedded",
+                "type": "Texture2D",
+                "valueType": null,
+                "integerValues": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "floatValue": 1.0,
+                "colorValue": [
+                  1.0,
+                  1.0,
+                  1.0,
+                  1.0
+                ],
+                "vectorValue": [
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "textureValue": {
+                  "width": 4,
+                  "height": 4,
+                  "format": "RGBA32",
+                  "mips": 1,
+                  "linear": true,
+                  "filter": "Trilinear",
+                  "u": "Mirror",
+                  "v": "Clamp",
+                  "w": "Repeat",
+                  "aniso": 3,
+                  "bias": 0.25,
+                  "sha256": "9DC905ADBD8AA11E9D63870B7730D9EDE83ED990C79C928112D16623B8A7A063"
+                },
+                "textureArrayValue": null,
+                "textureSource": "Texture",
+                "textureLayerId": null,
+                "gradientValue": null,
+                "curveValue": null,
+                "transformValue": {
+                  "position": {
+                    "x": 0.5,
+                    "y": 0.5
+                  },
+                  "size": {
+                    "x": 1.0,
+                    "y": 1.0
+                  },
+                  "rotation": 0.0,
+                  "storage": "TRS",
+                  "matrix": {
+                    "m00": 0.0,
+                    "m01": 0.0,
+                    "m02": 0.0,
+                    "m10": 0.0,
+                    "m11": 0.0,
+                    "m12": 0.0,
+                    "m20": 0.0,
+                    "m21": 0.0,
+                    "m22": 0.0
+                  }
+                },
+                "hasMinimum": false,
+                "hasMaximum": false,
+                "softMinimum": false,
+                "softMaximum": false,
+                "cyclicRange": false,
+                "pixelUnits": false,
+                "minimum": 0.0,
+                "maximum": 0.0,
+                "controls": []
+              }
+            ],
+            "presetId": null,
+            "presetVersion": 0
+          },
+          "inputMode": "None",
+          "inputTexture": {
+            "width": 4,
+            "height": 4,
+            "format": "RGBA32",
+            "mips": 1,
+            "linear": true,
+            "filter": "Trilinear",
+            "u": "Mirror",
+            "v": "Clamp",
+            "w": "Repeat",
+            "aniso": 3,
+            "bias": 0.25,
+            "sha256": "9DC905ADBD8AA11E9D63870B7730D9EDE83ED990C79C928112D16623B8A7A063"
+          },
+          "inputLayerId": null,
+          "recoveryId": "d541a03a4c8d404980a746f0e7d06e03"
+        },
+        "behaviourVersion": 1
+      },
+      "behaviourId": "d541a03a4c8d404980a746f0e7d06e03",
+      "children": null,
+      "group": false,
+      "groupFxInLayerSpace": false,
+      "rendering": {
+        "opacity": 1.0,
+        "blendMode": "Normal",
+        "colorRange": "HDR",
+        "blendRange": "HDR",
+        "channelMapping": {
+          "packed": 0
+        },
+        "compositing": "PassThrough"
+      }
+    }
+  ],
+  "writeMode": "Full"
+}

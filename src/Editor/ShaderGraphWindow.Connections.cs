@@ -217,6 +217,7 @@ namespace DCFApixels.WhimTex
                 foreach (var kind in ShaderGraphNodes.Kinds)
                 {
                     if (kind is ShaderGraphNodeKind.Output or ShaderGraphNodeKind.Parameter or ShaderGraphNodeKind.Value or ShaderGraphNodeKind.Reroute or ShaderGraphNodeKind.SubGraph || ShaderGraphNodes.IsSubGraphInterface(kind)) continue;
+                    if (!ShaderGraphNodes.CanPlaceInGraph(kind, graph)) continue;
                     if (window.svmNodesOnly && !ShaderGraphPreviewVM.SupportsDefaultNode(kind)) continue;
                     var node = ShaderGraphNodes.Create(kind, default);
                     if (kind == ShaderGraphNodeKind.MatrixTranspose && current.direction == Direction.Input)
@@ -273,6 +274,7 @@ namespace DCFApixels.WhimTex
             {
                 if (!CanAddConnection(source) || !CurrentSource(graph, source, out var currentPort)) return false;
                 if (choice.kind is ShaderGraphNodeKind.Output or ShaderGraphNodeKind.Reroute) return false;
+                if (!ShaderGraphNodes.CanPlaceInGraph(choice.kind, graph)) return false;
                 if (choice.kind == ShaderGraphNodeKind.Parameter &&
                     (currentPort.direction != Direction.Input || graph.FindParameter(choice.parameterId) == null)) return false;
                 var node = ShaderGraphNodes.Create(choice.kind, position);
@@ -362,6 +364,8 @@ namespace DCFApixels.WhimTex
                     ShaderGraphValueType.Float4 => ShaderParameterType.Vector,
                     ShaderGraphValueType.Boolean => ShaderParameterType.Toggle,
                     ShaderGraphValueType.Texture => ShaderParameterType.Texture2D,
+                    ShaderGraphValueType.Texture2DArray => ShaderParameterType.Texture2DArray,
+                    ShaderGraphValueType.Texture3D => ShaderParameterType.Texture3D,
                     ShaderGraphValueType.Gradient => ShaderParameterType.Gradient,
                     ShaderGraphValueType.Curve => ShaderParameterType.Curve,
                     ShaderGraphValueType.Color => ShaderParameterType.Color,

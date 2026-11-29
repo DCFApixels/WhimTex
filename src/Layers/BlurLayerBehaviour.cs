@@ -5,7 +5,7 @@ namespace DCFApixels.WhimTex
 {
     public enum BlurType { Gaussian, Linear, Circular }
     [Serializable]
-    public sealed class BlurLayerBehaviour : TargetedLayerBehaviour
+    public sealed partial class BlurLayerBehaviour : TargetedLayerBehaviour
     {
         public enum EdgeMode { Transparent, Clamp, Repeat, Mirror }
         public enum MotionDirection { Centered, Forward, Backward }

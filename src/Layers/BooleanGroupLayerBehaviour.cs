@@ -11,7 +11,7 @@ namespace DCFApixels.WhimTex
 
     /// <summary>Editable operands resolve a Boolean region or retain separate figures in Combine mode.</summary>
     [Serializable]
-    public sealed class BooleanGroupLayerBehaviour : LayerBehaviour
+    public sealed partial class BooleanGroupLayerBehaviour : LayerBehaviour
     {
         public VectorShape style = new VectorShape { name = "Boolean Result" };
         public Vector2 referenceSize = Vector2.one * 256;

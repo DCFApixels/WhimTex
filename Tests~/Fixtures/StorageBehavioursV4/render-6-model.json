@@ -1,0 +1,468 @@
+{
+  "documentVersion": 1,
+  "format": "whimtex.document",
+  "document": {
+    "colorHistory": [],
+    "lights": [],
+    "ambientColor": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ],
+    "layerNameCounters": [
+      {
+        "prefix": "Shape",
+        "next": 1
+      },
+      {
+        "prefix": "Sharpen",
+        "next": 1
+      }
+    ],
+    "nextCopyNumber": 1,
+    "width": 32,
+    "height": 24,
+    "pixelScale": 1.0,
+    "outputFilter": "Bilinear",
+    "outputPrecision": "Auto",
+    "outputSrgb": false,
+    "uvReferenceMesh": null,
+    "uvReferenceChannel": 0,
+    "uvReferenceSubmesh": -1
+  },
+  "layers": [
+    {
+      "layerVersion": 1,
+      "id": "6c602f86fc4446559c5346790fce4532",
+      "layerName": "Input 0/6",
+      "enabled": true,
+      "clippingMask": false,
+      "fx": [],
+      "transform": {
+        "pivot": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "position": {
+          "x": 0.0,
+          "y": 0.0
+        },
+        "scale": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "rotation": 0.0,
+        "storage": "TRS",
+        "matrix": {
+          "m00": 0.0,
+          "m01": 0.0,
+          "m02": 0.0,
+          "m10": 0.0,
+          "m11": 0.0,
+          "m12": 0.0,
+          "m20": 0.0,
+          "m21": 0.0,
+          "m22": 0.0
+        },
+        "tiling": "Source"
+      },
+      "booleanOperation": "Union",
+      "sourceCanvasSize": [
+        0,
+        0
+      ],
+      "sourcePixelScale": 0.0,
+      "sourceCanvasScale": [
+        1.0,
+        1.0
+      ],
+      "filterMode": "Source",
+      "behaviour": {
+        "type": "whimtex.shape",
+        "data": {
+          "kind": "Polygon",
+          "fillColor": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "fillMode": "RadialGradient",
+          "gradient": {
+            "customKeys": null,
+            "customCurveFormat": 0,
+            "customColorMode": "Perceptual",
+            "customApproximationError": 0.0,
+            "colors": [
+              {
+                "color": [
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "time": 0.0,
+                "midpoint": 0.5
+              },
+              {
+                "color": [
+                  1.0,
+                  1.0,
+                  1.0,
+                  1.0
+                ],
+                "time": 1.0,
+                "midpoint": 0.5
+              }
+            ],
+            "alphas": [
+              {
+                "alpha": 1.0,
+                "time": 0.0,
+                "midpoint": 0.5
+              },
+              {
+                "alpha": 1.0,
+                "time": 1.0,
+                "midpoint": 0.5
+              }
+            ],
+            "colorMode": "Perceptual",
+            "interpolation": "Balanced",
+            "huePath": "Shortest",
+            "chromaCorrection": 0.0,
+            "wrapMode": "Clamp",
+            "colorSpace": "Gamma",
+            "smoothness": 1.0
+          },
+          "freeform": {
+            "colorMode": "Perceptual",
+            "points": [
+              {
+                "position": [
+                  0.25,
+                  0.3
+                ],
+                "color": [
+                  0.95,
+                  0.35,
+                  0.2,
+                  1.0
+                ],
+                "influence": 0.35
+              },
+              {
+                "position": [
+                  0.75,
+                  0.3
+                ],
+                "color": [
+                  0.2,
+                  0.5,
+                  0.95,
+                  1.0
+                ],
+                "influence": 0.35
+              },
+              {
+                "position": [
+                  0.5,
+                  0.75
+                ],
+                "color": [
+                  0.7,
+                  0.25,
+                  0.85,
+                  1.0
+                ],
+                "influence": 0.35
+              }
+            ]
+          },
+          "gradientStart": [
+            0.3,
+            0.4
+          ],
+          "gradientEnd": [
+            0.85,
+            0.7
+          ],
+          "gradientRepetitions": 1.7,
+          "fill": true,
+          "stroke": true,
+          "strokeColor": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "strokeMode": "Freeform",
+          "strokeGradient": {
+            "customKeys": null,
+            "customCurveFormat": 0,
+            "customColorMode": "Perceptual",
+            "customApproximationError": 0.0,
+            "colors": [
+              {
+                "color": [
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "time": 0.0,
+                "midpoint": 0.5
+              },
+              {
+                "color": [
+                  1.0,
+                  1.0,
+                  1.0,
+                  1.0
+                ],
+                "time": 1.0,
+                "midpoint": 0.5
+              }
+            ],
+            "alphas": [
+              {
+                "alpha": 1.0,
+                "time": 0.0,
+                "midpoint": 0.5
+              },
+              {
+                "alpha": 1.0,
+                "time": 1.0,
+                "midpoint": 0.5
+              }
+            ],
+            "colorMode": "Perceptual",
+            "interpolation": "Balanced",
+            "huePath": "Shortest",
+            "chromaCorrection": 0.0,
+            "wrapMode": "Clamp",
+            "colorSpace": "Gamma",
+            "smoothness": 1.0
+          },
+          "strokeFreeform": {
+            "colorMode": "Perceptual",
+            "points": [
+              {
+                "position": [
+                  0.25,
+                  0.3
+                ],
+                "color": [
+                  0.95,
+                  0.35,
+                  0.2,
+                  1.0
+                ],
+                "influence": 0.35
+              },
+              {
+                "position": [
+                  0.75,
+                  0.3
+                ],
+                "color": [
+                  0.2,
+                  0.5,
+                  0.95,
+                  1.0
+                ],
+                "influence": 0.35
+              },
+              {
+                "position": [
+                  0.5,
+                  0.75
+                ],
+                "color": [
+                  0.7,
+                  0.25,
+                  0.85,
+                  1.0
+                ],
+                "influence": 0.35
+              }
+            ]
+          },
+          "strokeGradientStart": [
+            0.0,
+            0.0
+          ],
+          "strokeGradientEnd": [
+            1.0,
+            0.0
+          ],
+          "strokeGradientRepetitions": 2.25,
+          "strokeWidth": 1.5,
+          "arcThickness": 8.0,
+          "strokePosition": "Inside",
+          "strokeJoin": "Round",
+          "strokeCap": "Butt",
+          "miterLimit": 4.0,
+          "dashPattern": [
+            2.0,
+            1.0
+          ],
+          "dashOffset": 0.25,
+          "lineCap": "Round",
+          "edgeMode": "Antialiased",
+          "feather": 0.3,
+          "featherPosition": "Centered",
+          "rectangleCorners": [
+            {
+              "style": "Round",
+              "amount": 0.1
+            },
+            {
+              "style": "Round",
+              "amount": 0.2
+            },
+            {
+              "style": "Round",
+              "amount": 0.3
+            },
+            {
+              "style": "Round",
+              "amount": 0.4
+            }
+          ],
+          "polygonCorners": [
+            {
+              "style": "Round",
+              "amount": 0.0
+            },
+            {
+              "style": "Round",
+              "amount": 0.0
+            },
+            {
+              "style": "Round",
+              "amount": 0.0
+            },
+            {
+              "style": "Round",
+              "amount": 0.0
+            },
+            {
+              "style": "Round",
+              "amount": 0.0
+            }
+          ],
+          "outerCorner": {
+            "style": "Round",
+            "amount": 0.12
+          },
+          "innerCorner": {
+            "style": "Round",
+            "amount": 0.0
+          },
+          "linkCorners": true,
+          "sides": 5,
+          "innerRadius": 0.5,
+          "startAngle": 0.0,
+          "sweepAngle": 90.0,
+          "recoveryId": "7cf822a3a19045a5bf2c8211134732b8"
+        },
+        "behaviourVersion": 1
+      },
+      "behaviourId": "7cf822a3a19045a5bf2c8211134732b8",
+      "children": null,
+      "group": false,
+      "groupFxInLayerSpace": false,
+      "rendering": {
+        "opacity": 1.0,
+        "blendMode": "Normal",
+        "colorRange": "Standard",
+        "blendRange": "Standard",
+        "channelMapping": {
+          "packed": 0
+        },
+        "compositing": "PassThrough"
+      }
+    },
+    {
+      "layerVersion": 1,
+      "id": "3fd5c8389ea64ea2923593ac6a03e7a2",
+      "layerName": "Typed owner 0/6",
+      "enabled": true,
+      "clippingMask": false,
+      "fx": [],
+      "transform": {
+        "pivot": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "position": {
+          "x": 0.0,
+          "y": 0.0
+        },
+        "scale": {
+          "x": 1.0,
+          "y": 1.0
+        },
+        "rotation": 0.0,
+        "storage": "TRS",
+        "matrix": {
+          "m00": 0.0,
+          "m01": 0.0,
+          "m02": 0.0,
+          "m10": 0.0,
+          "m11": 0.0,
+          "m12": 0.0,
+          "m20": 0.0,
+          "m21": 0.0,
+          "m22": 0.0
+        },
+        "tiling": "Source"
+      },
+      "booleanOperation": "Union",
+      "sourceCanvasSize": [
+        0,
+        0
+      ],
+      "sourcePixelScale": 0.0,
+      "sourceCanvasScale": [
+        1.0,
+        1.0
+      ],
+      "filterMode": "Source",
+      "behaviour": {
+        "type": "whimtex.sharpen",
+        "data": {
+          "algorithm": "Adaptive",
+          "strength": 0.7,
+          "radius": 2.5,
+          "threshold": 0.03,
+          "noiseReduction": 0.2,
+          "haloSuppression": 0.4,
+          "channelMode": "RGB",
+          "edges": "Clamp",
+          "targetLayerId": "6c602f86fc4446559c5346790fce4532",
+          "inputMode": "Specific",
+          "recoveryId": "ba435d0661d4497d9e223cbc3f8f6da5"
+        },
+        "behaviourVersion": 1
+      },
+      "behaviourId": "ba435d0661d4497d9e223cbc3f8f6da5",
+      "children": null,
+      "group": false,
+      "groupFxInLayerSpace": false,
+      "rendering": {
+        "opacity": 0.85,
+        "blendMode": "Normal",
+        "colorRange": "Standard",
+        "blendRange": "Standard",
+        "channelMapping": {
+          "packed": 0
+        },
+        "compositing": "PassThrough"
+      }
+    }
+  ],
+  "writeMode": "Full"
+}

@@ -11,7 +11,10 @@ namespace DCFApixels.WhimTex
             EnsureCommentNumbers();
             if (comments == null || comments.Count == 0) return null;
             if (container == null) throw CommentError("A document container is required to preserve comments.");
-            byte[] bytes = WhimTexDocumentSerializer.Serialize(comments, container);
+            // A layout-one document must remain readable by the same older reader,
+            // including its separate comments block.
+            byte[] bytes = SettingsRecord.CanCapture(this) ? CommentStorage.Encode(comments) :
+                WhimTexDocumentSerializer.Serialize(comments,container);
             if (bytes.Length > MaximumCommentsBlockBytes) throw CommentError("The comments block exceeds 16 MiB.");
             return bytes;
         }
@@ -34,6 +37,14 @@ namespace DCFApixels.WhimTex
             byte[] bytes = container.Get(CommentsBlockName);
             if (bytes.Length > MaximumCommentsBlockBytes) throw CommentError("The comments block exceeds 16 MiB.");
             if (bytes.Length < sizeof(int)) throw CommentError("The comments block is incomplete.");
+            if(CommentStorage.IsEncoded(bytes))
+            {
+                try { comments=CommentStorage.Decode(bytes); }
+                catch(System.Exception error) when (!(error is System.OperationCanceledException))
+                { throw new WhimTexDocumentException("Cannot read the comments block: " + error.Message,error); }
+                EnsureCommentNumbers();
+                return;
+            }
             WhimTexDocumentSerializer.ModelReadResult read;
             try { read = WhimTexDocumentSerializer.Deserialize(bytes, container, typeof(List<WhimTexComment>)); }
             catch (System.Exception error) when (!(error is System.OperationCanceledException))

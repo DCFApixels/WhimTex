@@ -1,0 +1,41 @@
+using System;
+using DCFApixels.WhimTex.Storage;
+using UnityEngine;
+
+namespace DCFApixels.WhimTex
+{
+    // Model contracts, deliberately outside the general-purpose streaming serializer.
+    // Preserve each FieldID and wire kind; a changed interpretation needs a new layout.
+    internal static class OwnerStorage
+    {
+        internal static void Field(ReadWriter rw, ref float value)
+        { rw.Field(ref value); Finite(value); }
+        internal static void Field(ReadWriter rw, ref double value)
+        { rw.Field(ref value); if (double.IsNaN(value) || double.IsInfinity(value)) Invalid(); }
+        internal static void Field(ReadWriter rw, ref Vector2 value)
+        { rw.Field(ref value); Finite(value.x); Finite(value.y); }
+        internal static void Field(ReadWriter rw, ref Vector3 value)
+        { rw.Field(ref value); Finite(value.x); Finite(value.y); Finite(value.z); }
+        internal static void Field(ReadWriter rw, ref Vector4 value)
+        { rw.Field(ref value); Finite(value.x); Finite(value.y); Finite(value.z); Finite(value.w); }
+        internal static void Field(ReadWriter rw, ref Color value)
+        { rw.Field(ref value); Finite(value.r); Finite(value.g); Finite(value.b); Finite(value.a); }
+        internal static void Enum<T>(ReadWriter rw, ref T value) where T : struct, Enum
+        {
+            int number = Convert.ToInt32(value);
+            rw.Field(ref number);
+            if (!System.Enum.IsDefined(typeof(T), number))
+                throw new WhimTexDocumentException("Unsupported stored " + typeof(T).Name + ": " + number);
+            if (rw.IsReading) value = (T)System.Enum.ToObject(typeof(T), number);
+        }
+        internal static void Tangent(ReadWriter rw, ref float value)
+        { rw.Field(ref value); if (float.IsNaN(value)) Invalid(); }
+        static void Finite(float value) { if (!float.IsFinite(value)) Invalid(); }
+        static void Invalid() => throw new WhimTexDocumentException("A stored numeric value must be finite (only curve tangents allow infinity).");
+    }
+
+    internal abstract class LayerBehaviourRecord : StorageObject
+    {
+        internal abstract LayerBehaviour Value { get; }
+    }
+}

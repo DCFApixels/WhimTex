@@ -103,7 +103,14 @@ namespace DCFApixels.WhimTex
             map[ShaderGraphNodeKind.VectorDisplacement] = new[] { UV(), P("Displacement", ShaderGraphValueType.Float2), P("Strength", ShaderGraphValueType.Float2, .1f) };
             map[ShaderGraphNodeKind.Twirl] = new[] { UV(), Center(), N("Strength", .25f), N("Radius", .5f) };
             map[ShaderGraphNodeKind.BulgePinch] = new[] { UV(), Center(), N("Strength", .5f), N("Radius", .5f) };
+            map[ShaderGraphNodeKind.Spherize] = new[] { UV(), Center(), N("Radius", .5f), N("Strength", .5f) };
             map[ShaderGraphNodeKind.Wave] = new[] { UV(), N("Strength", .03f), N("Frequency", 4), N("Direction"), N("Phase") };
+            var flowMap = new[] { UV(), P2("Flow", 0, 0), N("Strength", 16), N("Phase") };
+            map[ShaderGraphNodeKind.FlowMap] = flowMap;
+            var sampleFlowMap = new ShaderGraphPort[flowMap.Length + 1];
+            sampleFlowMap[0] = P("Texture", ShaderGraphValueType.Texture);
+            flowMap.CopyTo(sampleFlowMap, 1);
+            map[ShaderGraphNodeKind.SampleFlowMap] = sampleFlowMap;
             map[ShaderGraphNodeKind.Ripple] = new[] { UV(), Center(), N("Strength", .03f), N("Frequency", 8), N("Radius", .5f), N("Phase") };
         }
         internal static bool TryProceduralOutputType(ShaderGraphNodeKind kind, string port, out ShaderGraphValueType type)
@@ -113,6 +120,12 @@ namespace DCFApixels.WhimTex
             {
                 case ShaderGraphNodeKind.Halftone:
                     if (port is "CellUV" or "CellCenterUV") type = ShaderGraphValueType.Float2;
+                    return true;
+                case ShaderGraphNodeKind.FlowMap:
+                    if (port != "Blend") type = ShaderGraphValueType.Float2;
+                    return true;
+                case ShaderGraphNodeKind.Spherize:
+                    if (port == "UV") type = ShaderGraphValueType.Float2;
                     return true;
                 case ShaderGraphNodeKind.Shape:
                 case ShaderGraphNodeKind.Random: case ShaderGraphNodeKind.RandomRange:

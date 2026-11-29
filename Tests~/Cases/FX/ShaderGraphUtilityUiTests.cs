@@ -105,4 +105,62 @@ public static class ShaderGraphUtilityUiTests
             if (document != null) { Undo.ClearUndo(document); UnityEngine.Object.DestroyImmediate(document); }
         }
     }
+    public static async Task<object> RunConnectionBranch()
+    {
+        ShaderGraphWindow window = null;
+        WhimTexDocument document = null;
+        int checks = 0;
+        void Check(bool condition, string message)
+        {
+            checks++;
+            if (!condition) throw new InvalidOperationException(message);
+        }
+        try
+        {
+            document = ScriptableObject.CreateInstance<WhimTexDocument>();
+            document.hideFlags = HideFlags.HideAndDontSave;
+            document.width = document.height = 16;
+            document.layers.Add(new ShaderLayerBehaviour());
+            Call(document, "NormalizeModel");
+            window = ScriptableObject.CreateInstance<ShaderGraphWindow>();
+            window.titleContent = new GUIContent("Connection Branch Check");
+            Set(window, "document", document); Set(window, "layerId", document.layers[0].Id);
+            window.ShowUtility(); window.CreateGUI();
+            var sub = new ShaderGraphSubGraph();
+            var pin = new ShaderGraphInterfacePort { name = "Mask" };
+            var branch = (ShaderGraphNode)T("ShaderGraphNodes").GetMethod("Create", F).Invoke(null,
+                new object[] { ShaderGraphNodeKind.BranchOnInputConnection, new Vector2(100, 100) });
+            branch.previewExpanded = false;
+            sub.inputs.Add(pin); sub.outputs.Add(new ShaderGraphInterfacePort());
+            sub.nodes.Add(branch); sub.nodes.Add(new ShaderGraphNode { kind = ShaderGraphNodeKind.SubGraphOutput });
+            Call(window, "Edit", "Add test Sub Graph", (Action<ShaderGraph>)(g => g.subGraphs.Add(sub)), true, true, false);
+            bool HasBranchEntry() => ((System.Collections.Generic.List<SearchTreeEntry>)typeof(ShaderGraphWindow)
+                .GetMethod("CreateNodeSearchTree", BindingFlags.NonPublic | BindingFlags.Static)
+                .Invoke(null, new[] { typeof(ShaderGraphWindow).GetProperty("Graph", F).GetValue(window), (object)false, true, null }))
+                .Any(e => e.userData is ShaderGraphNodeKind kind && kind == ShaderGraphNodeKind.BranchOnInputConnection);
+            Check(!HasBranchEntry(), "Branch is absent from root Create Node");
+            Call(window, "OpenSubGraph", sub.id); await Task.Delay(180);
+            var canvas = (GraphView)Get(window, "canvas");
+            Check(HasBranchEntry(), "Branch is available inside a Sub Graph with SVM Nodes Only on");
+            var view = canvas.nodes.First(n => n.viewDataKey == branch.id);
+            var selector = view.Query<DropdownField>().ToList().Single(f => f.label == "Input");
+            Check(selector.formatListItemCallback(pin.id) == "Mask", "Selector displays the interface label");
+            selector.value = pin.id; await Task.Delay(120);
+            Check(((ShaderLayerBehaviour)document.layers[0].Behaviour).draftGraph.FindSubGraph(sub.id).nodes
+                .Find(n => n.id == branch.id).parameterId == pin.id, "Selector stores the stable interface ID");
+
+            return new { status = "passed", checks, failures = Array.Empty<string>(),
+                message = "Branch On Input Connection scope, SVM catalog and stable input picker." };
+        }
+        catch (Exception error)
+        {
+            return new { status = "failed", checks, failures = new[] { error.ToString() }, message = "Connection branch UI" };
+        }
+        finally
+        {
+            if (window != null) window.Close();
+            if (document != null) { Undo.ClearUndo(document); UnityEngine.Object.DestroyImmediate(document); }
+        }
+    }
+
 }

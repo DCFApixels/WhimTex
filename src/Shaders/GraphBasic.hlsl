@@ -13,6 +13,11 @@ float2 GraphTransform(float2 uv, float2 offset, float2 scale, float rotation, fl
     float s, c; sincos(radians(rotation), s, c); float2 p = (uv-center)*scale;
     return float2(c*p.x-s*p.y,s*p.x+c*p.y)+center+offset;
 }
+float4 GraphGatherFootprint(float2 uv, float2 size, float2 offset)
+{
+    float2 lower = floor(uv * size - 0.5) + trunc(offset);
+    return float4(lower, lower + 1.0);
+}
 float4 GraphVectorProjection(float4 a, float4 b)
 {
     float scale = max(max(abs(b.x), abs(b.y)), max(abs(b.z), abs(b.w)));

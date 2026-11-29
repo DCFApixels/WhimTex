@@ -268,7 +268,8 @@ namespace DCFApixels.WhimTex
                 {
                     ShaderGraphValueType.Float => "1", ShaderGraphValueType.Float2 => "2",
                     ShaderGraphValueType.Float3 => "3", ShaderGraphValueType.Float4 => "4",
-                    ShaderGraphValueType.Texture => "T2", ShaderGraphValueType.Gradient => "G",
+                    ShaderGraphValueType.Texture => "T2", ShaderGraphValueType.Texture2DArray => "T2A", ShaderGraphValueType.Texture3D => "T3",
+                    ShaderGraphValueType.Gradient => "G",
                     ShaderGraphValueType.Curve => "C", ShaderGraphValueType.Color => "col", ShaderGraphValueType.Transform2D => "TR2",
                     ShaderGraphValueType.Matrix2x2 => "2x2", ShaderGraphValueType.Matrix3x3 => "3x3", ShaderGraphValueType.Matrix4x4 => "4x4",
                     ShaderGraphValueType.Boolean => "bool", _ => type.ToString()
@@ -279,7 +280,8 @@ namespace DCFApixels.WhimTex
             {
                 ShaderGraphValueType.Float2 => typeof(Vector2), ShaderGraphValueType.Float3 => typeof(Vector3),
                 ShaderGraphValueType.Float4 => typeof(Vector4), ShaderGraphValueType.Color => typeof(Color), ShaderGraphValueType.Boolean => typeof(bool),
-                ShaderGraphValueType.Texture => typeof(Texture2D), ShaderGraphValueType.Gradient => typeof(WhimTexGradient),
+                ShaderGraphValueType.Texture => typeof(Texture2D), ShaderGraphValueType.Texture2DArray => typeof(Texture2DArray),
+                ShaderGraphValueType.Texture3D => typeof(Texture3D), ShaderGraphValueType.Gradient => typeof(WhimTexGradient),
                 ShaderGraphValueType.Curve => typeof(AnimationCurve), ShaderGraphValueType.Transform2D => typeof(ShaderTransform),
                 ShaderGraphValueType.Matrix2x2 or ShaderGraphValueType.Matrix3x3 or ShaderGraphValueType.Matrix4x4 => typeof(Matrix4x4), _ => typeof(float)
             };
@@ -287,7 +289,8 @@ namespace DCFApixels.WhimTex
             {
                 ShaderGraphValueType.Float => new Color32(132, 228, 231, 255), ShaderGraphValueType.Float2 => new Color32(154, 239, 146, 255),
                 ShaderGraphValueType.Float3 => new Color32(246, 255, 154, 255), ShaderGraphValueType.Float4 or ShaderGraphValueType.Color => new Color32(251, 203, 244, 255),
-                ShaderGraphValueType.Boolean => new Color32(148, 129, 230, 255), ShaderGraphValueType.Texture => new Color32(255, 139, 139, 255),
+                ShaderGraphValueType.Boolean => new Color32(148, 129, 230, 255),
+                ShaderGraphValueType.Texture or ShaderGraphValueType.Texture2DArray or ShaderGraphValueType.Texture3D => new Color32(255, 139, 139, 255),
                 ShaderGraphValueType.Gradient => new Color(.5f, .8f, .9f), _ => new Color(.85f, .65f, .55f)
             };
             private static string TypeName(ShaderGraphValueType type) => type switch
@@ -310,6 +313,20 @@ namespace DCFApixels.WhimTex
                         value => Change(n => n.paletteKeys = value == 1));
                 if (node.kind == ShaderGraphNodeKind.Value) BuildValueEditor(node);
                 if (node.kind == ShaderGraphNodeKind.Switch) BuildSwitchEditor(node);
+                if (node.kind == ShaderGraphNodeKind.BranchOnInputConnection)
+                {
+                    var labels = new Dictionary<string, string> { [string.Empty] = "None" };
+                    if (node.subGraph?.inputs != null)
+                        foreach (var pin in node.subGraph.inputs) labels.TryAdd(pin.id, pin.name);
+                    var choices = new List<string>(labels.Keys);
+                    var field = new DropdownField("Input", choices, Mathf.Max(0, choices.IndexOf(node.parameterId)))
+                    {
+                        formatSelectedValueCallback = id => labels.TryGetValue(id ?? string.Empty, out string label) ? label : "None",
+                        formatListItemCallback = id => labels[id]
+                    };
+                    field.RegisterValueChangedCallback(e => Change(n => n.parameterId = string.IsNullOrEmpty(e.newValue) ? null : e.newValue));
+                    AddOption(field);
+                }
                 if (ShaderGraphNodes.UsesChannelMask(node.kind))
                 {
                     var channels = new MaskField("Channels", new List<string> { "R", "G", "B", "A" }, node.option)
@@ -369,7 +386,10 @@ namespace DCFApixels.WhimTex
                         ShaderGraphNodes.IsParallax(node.kind) ? null : "Value evaluates the connected branch at neighboring UV coordinates. Radius uses output pixels; Texture uses source texels.");
                 if (node.kind == ShaderGraphNodeKind.RangeMask)
                     Choice("Input", new[] { "Components", "Luminance" }, node.rangeLuminance ? 1 : 0, value => Change(n => n.rangeLuminance = value == 1));
-                if (ShaderGraphNodes.UsesChannel(node.kind))
+                if (node.kind == ShaderGraphNodeKind.GatherTexture2D)
+                    Choice("Channel", ShaderGraphNodes.GatherChannelNames, ShaderGraphNodes.GatherChannelLane(node),
+                        value => Change(n => n.channel = (ShaderGraphChannel)(value + 1)));
+                else if (ShaderGraphNodes.UsesChannel(node.kind))
                     Choice("Channel", ShaderGraphNodes.ChannelNames, (int)node.channel, value => Change(n => n.channel = (ShaderGraphChannel)value));
                 if (ShaderGraphNodes.UsesHeightDerivative(node.kind))
                     Choice("Derivative", ShaderGraphNodes.DerivativeNames, (int)node.derivative, value => Change(n => n.derivative = (ShaderGraphDerivative)value));
@@ -447,14 +467,23 @@ namespace DCFApixels.WhimTex
                     case ShaderGraphNodeKind.HeightToNormal:
                     case ShaderGraphNodeKind.HeightToDistortion:
                     case ShaderGraphNodeKind.SampleTexture:
+                    case ShaderGraphNodeKind.SampleTexture2DArray:
+                    case ShaderGraphNodeKind.SampleTexture3D:
+                    case ShaderGraphNodeKind.GatherTexture2D:
                     case ShaderGraphNodeKind.SampleFlipbookBlending:
+                    case ShaderGraphNodeKind.SampleFlowMap:
                     case ShaderGraphNodeKind.SampleInput:
                     case ShaderGraphNodeKind.Buffer:
                     case ShaderGraphNodeKind.Caustics:
                         if (ShaderGraphNodes.UsesHeightTexture(node.kind) && node.heightSource == ShaderGraphHeightSource.Value) break;
                         var wrap = new EnumField("Wrap", node.wrap);
                         wrap.RegisterValueChangedCallback(e => Change(n => n.wrap = (ShaderGraphWrap)e.newValue)); AddOption(wrap);
-                        if (ShaderGraphNodes.IsCaustics(node.kind)) break;
+                        if (ShaderGraphNodes.IsCaustics(node.kind) || node.kind == ShaderGraphNodeKind.GatherTexture2D) break;
+                        if (node.kind == ShaderGraphNodeKind.SampleTexture3D)
+                        {
+                            Choice("Filter", new[] { "Point", "Trilinear" }, (int)node.filter, value => Change(n => n.filter = (ShaderGraphFilter)value));
+                            break;
+                        }
                         var filter = new EnumField("Filter", node.filter);
                         filter.RegisterValueChangedCallback(e => Change(n => n.filter = (ShaderGraphFilter)e.newValue)); AddOption(filter); break;
                 }
@@ -700,7 +729,8 @@ namespace DCFApixels.WhimTex
             {
                 ShaderParameterType.Float, ShaderParameterType.Vector2, ShaderParameterType.Vector3,
                 ShaderParameterType.Vector, ShaderParameterType.Color, ShaderParameterType.Toggle,
-                ShaderParameterType.Texture2D, ShaderParameterType.Gradient, ShaderParameterType.Curve,
+                ShaderParameterType.Texture2D, ShaderParameterType.Texture2DArray, ShaderParameterType.Texture3D,
+                ShaderParameterType.Gradient, ShaderParameterType.Curve,
                 ShaderParameterType.Transform2D
             };
 
@@ -720,7 +750,7 @@ namespace DCFApixels.WhimTex
                     ShaderParameterType.Vector => ValueVectorLayout(4),
                     ShaderParameterType.Color or ShaderParameterType.Gradient or ShaderParameterType.Curve => "whimtex-shader-graph-value--swatch",
                     ShaderParameterType.Enum or ShaderParameterType.Seed => "whimtex-shader-graph-value--options",
-                    ShaderParameterType.Texture2D => "whimtex-shader-graph-value--texture",
+                    ShaderParameterType.Texture2D or ShaderParameterType.Texture2DArray or ShaderParameterType.Texture3D => "whimtex-shader-graph-value--texture",
                     ShaderParameterType.Transform2D => "whimtex-shader-graph-value--transform",
                     _ => "whimtex-shader-graph-value--scalar"
                 });
@@ -918,6 +948,18 @@ namespace DCFApixels.WhimTex
                         texture.RegisterValueChangedCallback(e => Write(p => p.SetTextureValue((Texture2D)e.newValue)));
                         refresh.Add(() => texture.SetValueWithoutNotify(Read().textureValue));
                         field = texture; break;
+                    case ShaderGraphValueType.Texture2DArray:
+                        var array = new ObjectField { objectType = typeof(Texture2DArray), allowSceneObjects = false };
+                        array.SetValueWithoutNotify(Read().textureArrayValue);
+                        array.RegisterValueChangedCallback(e => Write(p => p.SetTextureArrayValue(e.newValue as Texture2DArray)));
+                        refresh.Add(() => array.SetValueWithoutNotify(Read().textureArrayValue));
+                        field = array; break;
+                    case ShaderGraphValueType.Texture3D:
+                        var volume = new ObjectField { objectType = typeof(Texture3D), allowSceneObjects = false };
+                        volume.SetValueWithoutNotify(Read().texture3DValue);
+                        volume.RegisterValueChangedCallback(e => Write(p => p.SetTexture3DValue(e.newValue as Texture3D)));
+                        refresh.Add(() => volume.SetValueWithoutNotify(Read().texture3DValue));
+                        field = volume; break;
                     case ShaderGraphValueType.Gradient:
                         var gradient = new WhimTexGradientValueField(null);
                         gradient.SetValueWithoutNotify(Read().gradientValue ?? fallback.gradientValue);

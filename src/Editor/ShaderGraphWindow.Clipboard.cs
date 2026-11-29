@@ -155,6 +155,8 @@ namespace DCFApixels.WhimTex
                         throw new FormatException("Output cannot be pasted; a graph has one Output node.");
 
                     var current = window.Graph;
+                    if (fragment.nodes.Exists(node => !ShaderGraphNodes.CanPlaceInGraph(node.kind, current)))
+                        throw new FormatException("Branch On Input Connection can only be pasted into a Sub Graph.");
                     var next = new ShaderGraph
                     {
                         version = current.version,
@@ -222,6 +224,8 @@ namespace DCFApixels.WhimTex
                             if (!parameterIds.TryGetValue(node.parameterId ?? "", out var id)) throw new FormatException("Shader clipboard parameter is missing.");
                             node.parameterId = id;
                         }
+                        if (node.kind == ShaderGraphNodeKind.BranchOnInputConnection &&
+                            !current.activeSubGraph.inputs.Exists(pin => pin.id == node.parameterId)) node.parameterId = null;
                         if (node.kind == ShaderGraphNodeKind.CustomFunction)
                         {
                             var source = fragment.FindFunction(node.functionId);

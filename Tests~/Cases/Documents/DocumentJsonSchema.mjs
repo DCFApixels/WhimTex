@@ -192,7 +192,7 @@ context.case('DocumentJsonSchema original assertions and branches', async () => 
       assert.throws(() => validate({ strokeGradientStart: [0] }, rule));
       assert.throws(() => validate({ strokeGradientEnd: [0,Infinity] }, rule));
     }
-    const identities = new Set(['$type', '$id', '$name', 'contentOmitted', 'id', 'recoveryId', 'shaderKey', 'layerVersion']);
+    const identities = new Set(['$type', '$id', '$name', 'contentOmitted', 'id', 'recoveryId', 'shaderKey', 'formerIds', 'layerVersion']);
     // These models have no DefaultsFor table: the reader retains their constructors.
     // Mesh additionally requires its explicit lattice; Shader graphs validate their stored structure.
     const constructorDefaults = new Set(['MeshGradient', 'ShaderLayerBehaviour', 'ShaderProgram', 'ShaderGraph', 'ShaderGraphNode', 'ShaderGraphInput', 'ShaderGraphEdge',
@@ -248,12 +248,22 @@ context.case('DocumentJsonSchema original assertions and branches', async () => 
     const layerFx = fields => ({ format: 'whimtex.document', documentVersion: 1,
       layers: [{ id: 'fx', behaviour: behaviourRecord('ColorFillLayerBehaviour'), ...fields }] });
     validate(layerFx({ fx: [] }), schema);
-    assert.deepEqual(Object.keys(schema.$defs.ShaderFX.properties).sort(), ['active', 'id', 'name', 'program']);
+    assert.deepEqual(Object.keys(schema.$defs.ShaderFX.properties).sort(), ['active', 'formerIds', 'id', 'name', 'program']);
     assert.equal(schema.$defs.ShaderFX.properties.fxVersion, undefined);
     const fxRecord = { id: 'stable-fx', name: 'Editable display name', active: true, program: { mode: 'Graph' } };
-    validate(layerFx({ fx: [fxRecord, { ref: 'stable-fx' }] }), schema);
+    validate(layerFx({ layerVersion: 1, fx: [fxRecord, { ref: 'stable-fx' }] }), schema);
     validate(layerFx({ fx: [{ program: { mode: 'Graph' } }] }), schema);
-    validate(layerFx({ fx: [{ ...fxRecord, id: 'a'.repeat(128) }, { ref: 'a'.repeat(128) }] }), schema);
+    validate(layerFx({ layerVersion: 2, fx: [{ ...fxRecord, formerIds: ['old-fx'] }] }), schema);
+    validate(layerFx({ fx: [{ ...fxRecord, formerIds: ['old-fx'] }] }), schema);
+    assert.throws(() => validate(layerFx({ layerVersion: 1, fx: [{ ...fxRecord, formerIds: ['old-fx'] }] }), schema));
+    for (const layerVersion of [undefined, 2, 3, 4]) {
+      const fields = { fx: [{ ref: 'old-fx' }] };
+      if (layerVersion !== undefined) fields.layerVersion = layerVersion;
+      assert.throws(() => validate(layerFx(fields), schema));
+    }
+    for (const formerIds of [[], ['x','x'], [''], ['a'.repeat(129)], Array.from({length:129}, (_,i) => String(i))])
+      assert.throws(() => validate(layerFx({ layerVersion: 2, fx: [{ ...fxRecord, formerIds }] }), schema));
+    validate(layerFx({ layerVersion: 1, fx: [{ ...fxRecord, id: 'a'.repeat(128) }, { ref: 'a'.repeat(128) }] }), schema);
     for (const metadata of ['$type', '$id', '$name', '$ref', 'shaderKey', 'fxVersion'])
       assert.throws(() => validate(layerFx({ fx: [{ ...fxRecord, [metadata]: metadata === 'fxVersion' ? 1 : 'old' }] }), schema));
     const invalidFxIds = ['', ' ', null, 5, 'a'.repeat(129), 'a\nb', 'a\r', '\ta', 'a\0'];
@@ -269,7 +279,7 @@ context.case('DocumentJsonSchema original assertions and branches', async () => 
     assert.match(generator, /GetMethod\("StorageFieldName"/);
     assert.match(generator, /properties\[fieldName\]/, 'Schema keys come from the codec storage descriptor');
 
-    validate(layerFx({ fx: [{ id: 'owned', name: 'Owned FX', active: true, program: { mode: 'Code', draftCode: 'float4 ApplyFX(PinnedUV _pinnedUv, float4 c){ float2 uv = _pinnedUv;return c;}' } }, { ref: 'owned' }, null] }), schema);
+    validate(layerFx({ layerVersion: 1, fx: [{ id: 'owned', name: 'Owned FX', active: true, program: { mode: 'Code', draftCode: 'float4 ApplyFX(PinnedUV _pinnedUv, float4 c){ float2 uv = _pinnedUv;return c;}' } }, { ref: 'owned' }, null] }), schema);
     for (const type of ['UnityEngine.Material', 'UnityEngine.Shader', 'DCFApixels.WhimTex.ShaderFX'])
       assert.throws(() => validate(layerFx({ fx: [{ $asset: { guid: 'missing', path: 'Assets/RemovedFX.asset', localId: '0', type } }] }), schema), 'Only HLSL model entries and internal identities are allowed');
     assert.throws(() => validate(layerFx({ modifiers: [] }), schema));
@@ -291,7 +301,7 @@ context.case('DocumentJsonSchema original assertions and branches', async () => 
     for (const documentVersion of [0, 2, 3, null, '1']) assert.throws(() => validate({ ...empty, documentVersion }, schema));
     for (const version of [1, 3]) assert.throws(() => validate({ ...empty, version }, schema));
     const gradient = { type: 'whimtex.gradient', behaviourVersion: 1, data: { gradientType: 'Linear' } };
-    for (const layerVersion of [0, 2, null, '1'])
+    for (const layerVersion of [0, 5, null, '1'])
       assert.throws(() => validate({ ...empty, layers: [{ layerVersion, behaviour: gradient }] }, schema));
     for (const behaviourVersion of [0, 2, null, '1'])
       assert.throws(() => validate({ ...empty, layers: [{ behaviour: { ...gradient, behaviourVersion } }] }, schema));

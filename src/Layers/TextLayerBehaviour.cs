@@ -28,7 +28,7 @@ namespace DCFApixels.WhimTex
         public override int GetHashCode() => HashCode.Combine(character, word, line, paragraph);
     }
     [Serializable]
-    public sealed class TextLayerBehaviour : LayerBehaviour
+    public sealed partial class TextLayerBehaviour : LayerBehaviour
     {
         public const int MaxCharacters = 8192;
         public string text = "Text";

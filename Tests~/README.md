@@ -4,7 +4,43 @@
 roundtrips, unknown data, polymorphism, migrations, frozen wire bytes and malformed
 input. `streaming-storage-benchmark` separately measures first-call cost and the
 known binary numeric path, including allocation checks. These scenarios use only
-synthetic records and do not exercise or replace the current document serializer.
+synthetic records. `document-storage` separately checks the production document
+adapter, legacy/current reads, native Undo/Redo and TIFF save/reopen through Temp
+without creating assets. `fx-independent-storage` checks ownership migration, common minimum
+versions, parameter aliases, native Undo and full Save/import/Open on owned temporary assets;
+`fx-identity-render` compares active Code/Graph pixels. See [scope and evidence](../Context~/STORAGE_MIGRATION_REPORT.md).
+
+`typed-owner-storage` adds direct Layer/Color/Noise records, nested pattern/gradient/
+curve/double-transform data, authenticated pre-change binary fixtures, malformed
+typed fields and native Undo/Redo. First-call and repeated-call diagnostics remain
+opt-in; [measurement limits](RUNNING_TESTS.md#typed-layer-owners) distinguish a
+confirmed domain reset from a merely ready Editor.
+
+`typed-shader-storage` extends this to FX, Shader programs and typed Code values/
+metadata. It verifies an authenticated pre-change v3 file, all Draft/Working data,
+resource descriptors, malformed inputs, native Undo and the existing save/open
+checks. `fx-identity-render` additionally compares active pixels. Measurements
+`typed-shader-before/after` remain opt-in; their first-session rows are not cold
+unless a separate domain reset was proven.
+
+`typed-graph-storage` adds typed Draft/Working graphs and a frozen pre-change
+program-layout-1 fixture. It checks every saved field, resources, native Undo/Redo,
+active functions/Sub Graphs, TIFF reopen and pixel parity. The four
+`typed-graph-before/after` and `typed-graph-cold-before/after` diagnostics measure
+model codec time and allocations separately from file IO/rendering.
+
+`typed-vector-storage` adds Vector, SDF, Outline and Pending contracts to the
+preceding migration profiles. Frozen files/pixels authenticate the previous
+implementation; checks cover geometry, 1024×1024 masks, aliases, checked byte
+fields, copy, Undo/Redo, references and production TIFF reopen. Benchmark evidence
+is retained in `Temp/WhimTex/TypedVectorStorage`.
+
+`typed-behaviour-storage` extends these checks to Gradient/Shape, all three groups
+and Blur/Sharpen/NormalMap/MakeSeamless. Frozen pre-transfer binary/JSON/pixel files
+are authenticated by a SHA-256 manifest. It covers inactive nested state, native
+Undo/Redo, copy, target validation, malformed corners/Freeform/Mesh, oversized-list
+fallback and nine production TIFF save/reopen/render cases. `typed-behaviour-before/after`
+measure the model codec on 57 layers; session-first samples are not cold measurements.
 
 `shader-axis-jitter` checks Cellular 1D/2D/3D and Triangle Voronoi axis amplitudes,
 native/SVM parity, authenticated scalar references, periodic translations, Evolution,
@@ -164,6 +200,29 @@ Error/Exception/Assert останавливают тест.
 для запуска тестов не нужны Git, прежняя папка Legacy или проектная папка `output`.
 
 ## История
+
+Профиль `direct-document-storage` проверяет прямое восстановление текущих records,
+побайтовое совпадение с `Fixtures/DirectDocumentV2`, смешанные старые владельцы и
+освобождение объектов при ошибке. Включает полную регрессию `typed-document-storage`.
+
+Профиль `typed-document-storage` добавляет настройки документа и комментарии:
+старые файлы, вложения и маски, Undo/Redo, TIFF, отсутствующие ассеты и общие
+текстуры света/слоя. Исходные данные до переноса — `Fixtures/StorageDocumentV1`.
+Методика замеров и границы покрытия описаны в RUNNING_TESTS.md.
+
+Профиль `typed-text-storage` добавляет Text: старые записи, оформление, Undo/Redo,
+TIFF и резервное изображение без шрифта. `Fixtures/StorageTextV4` содержит данные
+и рендеры до переноса; требования к шрифту и методика замеров — в RUNNING_TESTS.md.
+
+Профиль `typed-raster-storage` проверяет перенос Drawing/File и описаний текстур:
+старые файлы, SDR/HDR, mipmaps, sparse tiles, связи, Undo/Redo и TIFF. Эталонные
+данные — `Fixtures/StorageRasterOwnersV4`; подробности запуска — в RUNNING_TESTS.md.
+
+Перенос старых тестов завершён; инструменты его сверки удалены из рабочей системы.
+Профиль `shader-texture-storage` проверяет типизированные ссылки Shader records:
+старые строки, реальные GUID Texture2D/Array/3D, общие и отсутствующие ресурсы,
+пустые и неактивные поля, копирование, Undo/Redo, TIFF и правила WTRW.
+Замороженные входы — `Fixtures/ShaderTextureStrings`; запуск — RUNNING_TESTS.md.
 
 Перенос старых тестов завершён; инструменты его сверки удалены из рабочей системы.
 Оригиналы восстанавливаются из Git-коммита `ca8603c0961ce36064280f952259f8a6142d46cc`,

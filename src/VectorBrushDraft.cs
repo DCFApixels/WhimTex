@@ -5,7 +5,7 @@ namespace DCFApixels.WhimTex
 {
     /// <summary>The figure's editable source mask, owned and serialized by its vector layer.</summary>
     [Serializable]
-    public sealed class VectorBrushDraft
+    public sealed partial class VectorBrushDraft
     {
         public const int MaxDimension = 1024;
         public const int MaxPixels = 1048576;
