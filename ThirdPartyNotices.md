@@ -8,6 +8,43 @@ The Unity package dependencies listed below are resolved by Package
 Manager; selected graph data and formulas are adapted as noted separately. Installed packages supply their
 own licenses and any transitive third-party notices.
 
+## MessagePack for C#
+
+`src/Experimental/StreamingStorage/AttributedStorage.ContractCache.cs` adapts the
+append-only type-key cache from [MessagePack for C#](https://github.com/MessagePack-CSharp/MessagePack-CSharp/blob/c633b45a2274c7a047a9e6664d039cd34607bd5a/src/MessagePack/Internal/ThreadsafeTypeKeyHashTable.cs),
+revision `c633b45a2274c7a047a9e6664d039cd34607bd5a`.
+The local version retains lock-free reads and exclusive insertion, publishes
+immutable head-inserted chains with acquire/release operations, fixes the load
+factor at 0.75, and omits unused mutation/debug APIs. Failed factories publish
+no entry; recursive factory misses fail explicitly. The private table is
+specialized for `AttributedStorage.Contract` rather than a generic value type.
+Attribution-layer failures are cached separately. No MessagePack serialization
+format or package is included.
+
+MessagePack for C#
+
+MIT License
+
+Copyright (c) 2017 Yoshifumi Kawai and contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
 ## Optional MARCO matcher
 
 The local analysis worker loads [MARCO](https://github.com/visinf/MARCO) at revision `1ec16b9382d8`, its v1.0 adapter weights, and [DINOv2](https://github.com/facebookresearch/dinov2) at revision `7764ea0f912e` with the [ViT-L/14 register checkpoint](https://huggingface.co/timm/vit_large_patch14_reg4_dinov2.lvd142m). The optional installer keeps upstream code, licenses and model files in the project's local Library. Saved matches can be rendered independently of those components.

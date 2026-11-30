@@ -32,7 +32,8 @@
       "streaming-storage-json-limits",
       "streaming-storage-attributes-roundtrip",
       "streaming-storage-attributes-compatibility",
-      "streaming-storage-attributes-validation"
+      "streaming-storage-attributes-validation",
+      "streaming-storage-attributes-cache"
     ],
     "fx-identity-v1": [
       "fx-identity-json",
@@ -1778,7 +1779,8 @@
       "streaming-storage-layouts-mathematics",
       "streaming-storage-concurrency",
       "streaming-storage-dispatch",
-      "streaming-storage-collection-fast-path"
+      "streaming-storage-collection-fast-path",
+      "streaming-storage-attributes-cache"
     ],
     "regressions": [
       "streaming-storage-roundtrip",
@@ -2720,7 +2722,8 @@
       "streaming-storage-layouts-mathematics",
       "streaming-storage-concurrency",
       "streaming-storage-dispatch",
-      "streaming-storage-collection-fast-path"
+      "streaming-storage-collection-fast-path",
+      "streaming-storage-attributes-cache"
     ],
     "source-guards": [
       "agent-command-inventory-v2",
@@ -4430,7 +4433,8 @@
       "streaming-storage-layouts-mathematics",
       "streaming-storage-concurrency",
       "streaming-storage-dispatch",
-      "streaming-storage-collection-fast-path"
+      "streaming-storage-collection-fast-path",
+      "streaming-storage-attributes-cache"
     ],
     "color": [
       "freeform-figure-v1",
@@ -5290,12 +5294,14 @@
     "streaming-attributes-focused": [
       "streaming-storage-attributes-roundtrip",
       "streaming-storage-attributes-compatibility",
-      "streaming-storage-attributes-validation"
+      "streaming-storage-attributes-validation",
+      "streaming-storage-attributes-cache"
     ],
     "streaming-attributes": [
       "streaming-storage-attributes-roundtrip",
       "streaming-storage-attributes-compatibility",
       "streaming-storage-attributes-validation",
+      "streaming-storage-attributes-cache",
       "streaming-storage-roundtrip",
       "streaming-storage-compatibility",
       "streaming-storage-migrations",
@@ -5321,6 +5327,7 @@
       "streaming-storage-attributes-roundtrip",
       "streaming-storage-attributes-compatibility",
       "streaming-storage-attributes-validation",
+      "streaming-storage-attributes-cache",
       "streaming-storage-roundtrip",
       "streaming-storage-compatibility",
       "streaming-storage-migrations",
@@ -5349,6 +5356,7 @@
       "streaming-storage-attributes-roundtrip",
       "streaming-storage-attributes-compatibility",
       "streaming-storage-attributes-validation",
+      "streaming-storage-attributes-cache",
       "streaming-storage-roundtrip",
       "streaming-storage-compatibility",
       "streaming-storage-migrations",
@@ -5386,6 +5394,7 @@
       "streaming-storage-attributes-roundtrip",
       "streaming-storage-attributes-compatibility",
       "streaming-storage-attributes-validation",
+      "streaming-storage-attributes-cache",
       "large-collections-contracts",
       "large-collections-boundaries",
       "large-collections-file",
@@ -5417,6 +5426,7 @@
       "streaming-storage-attributes-roundtrip",
       "streaming-storage-attributes-compatibility",
       "streaming-storage-attributes-validation",
+      "streaming-storage-attributes-cache",
       "streaming-storage-roundtrip",
       "streaming-storage-compatibility",
       "streaming-storage-migrations",
@@ -5448,6 +5458,7 @@
       "streaming-storage-attributes-roundtrip",
       "streaming-storage-attributes-compatibility",
       "streaming-storage-attributes-validation",
+      "streaming-storage-attributes-cache",
       "streaming-storage-roundtrip",
       "streaming-storage-compatibility",
       "streaming-storage-migrations",
@@ -64446,7 +64457,8 @@
         "src/Experimental/StreamingStorage/ReadWriter.Collections.cs",
         "src/Experimental/StreamingStorage/ReadWriter.Native.cs",
         "src/Experimental/StreamingStorage/ReadWriter.Rectangular.cs",
-        "src/Experimental/StreamingStorage/DCFApixels.WhimTex.StreamingStorage.asmdef"
+        "src/Experimental/StreamingStorage/DCFApixels.WhimTex.StreamingStorage.asmdef",
+        "src/Experimental/StreamingStorage/AttributedStorage.ContractCache.cs"
       ],
       "effects": [],
       "result": {
@@ -64490,7 +64502,8 @@
         "src/Experimental/StreamingStorage/ReadWriter.Collections.cs",
         "src/Experimental/StreamingStorage/ReadWriter.Native.cs",
         "src/Experimental/StreamingStorage/ReadWriter.Rectangular.cs",
-        "src/Experimental/StreamingStorage/DCFApixels.WhimTex.StreamingStorage.asmdef"
+        "src/Experimental/StreamingStorage/DCFApixels.WhimTex.StreamingStorage.asmdef",
+        "src/Experimental/StreamingStorage/AttributedStorage.ContractCache.cs"
       ],
       "effects": [],
       "result": {
@@ -64534,7 +64547,8 @@
         "src/Experimental/StreamingStorage/ReadWriter.Collections.cs",
         "src/Experimental/StreamingStorage/ReadWriter.Native.cs",
         "src/Experimental/StreamingStorage/ReadWriter.Rectangular.cs",
-        "src/Experimental/StreamingStorage/DCFApixels.WhimTex.StreamingStorage.asmdef"
+        "src/Experimental/StreamingStorage/DCFApixels.WhimTex.StreamingStorage.asmdef",
+        "src/Experimental/StreamingStorage/AttributedStorage.ContractCache.cs"
       ],
       "effects": [],
       "result": {
@@ -64578,7 +64592,8 @@
         "src/Experimental/StreamingStorage/ReadWriter.Collections.cs",
         "src/Experimental/StreamingStorage/ReadWriter.Native.cs",
         "src/Experimental/StreamingStorage/ReadWriter.Rectangular.cs",
-        "src/Experimental/StreamingStorage/DCFApixels.WhimTex.StreamingStorage.asmdef"
+        "src/Experimental/StreamingStorage/DCFApixels.WhimTex.StreamingStorage.asmdef",
+        "src/Experimental/StreamingStorage/AttributedStorage.ContractCache.cs"
       ],
       "effects": [],
       "result": {
@@ -64622,7 +64637,8 @@
         "src/Experimental/StreamingStorage/ReadWriter.Collections.cs",
         "src/Experimental/StreamingStorage/ReadWriter.Native.cs",
         "src/Experimental/StreamingStorage/ReadWriter.Rectangular.cs",
-        "src/Experimental/StreamingStorage/DCFApixels.WhimTex.StreamingStorage.asmdef"
+        "src/Experimental/StreamingStorage/DCFApixels.WhimTex.StreamingStorage.asmdef",
+        "src/Experimental/StreamingStorage/AttributedStorage.ContractCache.cs"
       ],
       "effects": [],
       "result": {
@@ -64666,7 +64682,8 @@
         "src/Experimental/StreamingStorage/ReadWriter.Collections.cs",
         "src/Experimental/StreamingStorage/ReadWriter.Native.cs",
         "src/Experimental/StreamingStorage/ReadWriter.Rectangular.cs",
-        "src/Experimental/StreamingStorage/DCFApixels.WhimTex.StreamingStorage.asmdef"
+        "src/Experimental/StreamingStorage/DCFApixels.WhimTex.StreamingStorage.asmdef",
+        "src/Experimental/StreamingStorage/AttributedStorage.ContractCache.cs"
       ],
       "effects": [],
       "result": {
@@ -64710,7 +64727,8 @@
         "src/Experimental/StreamingStorage/ReadWriter.Collections.cs",
         "src/Experimental/StreamingStorage/ReadWriter.Native.cs",
         "src/Experimental/StreamingStorage/ReadWriter.Rectangular.cs",
-        "src/Experimental/StreamingStorage/DCFApixels.WhimTex.StreamingStorage.asmdef"
+        "src/Experimental/StreamingStorage/DCFApixels.WhimTex.StreamingStorage.asmdef",
+        "src/Experimental/StreamingStorage/AttributedStorage.ContractCache.cs"
       ],
       "effects": [],
       "result": {
@@ -64754,7 +64772,8 @@
         "src/Experimental/StreamingStorage/ReadWriter.Collections.cs",
         "src/Experimental/StreamingStorage/ReadWriter.Native.cs",
         "src/Experimental/StreamingStorage/ReadWriter.Rectangular.cs",
-        "src/Experimental/StreamingStorage/DCFApixels.WhimTex.StreamingStorage.asmdef"
+        "src/Experimental/StreamingStorage/DCFApixels.WhimTex.StreamingStorage.asmdef",
+        "src/Experimental/StreamingStorage/AttributedStorage.ContractCache.cs"
       ],
       "effects": [],
       "result": {
@@ -64798,7 +64817,8 @@
         "src/Experimental/StreamingStorage/ReadWriter.Collections.cs",
         "src/Experimental/StreamingStorage/ReadWriter.Native.cs",
         "src/Experimental/StreamingStorage/ReadWriter.Rectangular.cs",
-        "src/Experimental/StreamingStorage/DCFApixels.WhimTex.StreamingStorage.asmdef"
+        "src/Experimental/StreamingStorage/DCFApixels.WhimTex.StreamingStorage.asmdef",
+        "src/Experimental/StreamingStorage/AttributedStorage.ContractCache.cs"
       ],
       "effects": [],
       "result": {
@@ -64842,7 +64862,8 @@
         "src/Experimental/StreamingStorage/ReadWriter.Collections.cs",
         "src/Experimental/StreamingStorage/ReadWriter.Native.cs",
         "src/Experimental/StreamingStorage/ReadWriter.Rectangular.cs",
-        "src/Experimental/StreamingStorage/DCFApixels.WhimTex.StreamingStorage.asmdef"
+        "src/Experimental/StreamingStorage/DCFApixels.WhimTex.StreamingStorage.asmdef",
+        "src/Experimental/StreamingStorage/AttributedStorage.ContractCache.cs"
       ],
       "effects": [],
       "result": {
@@ -65266,7 +65287,8 @@
         "src/Experimental/StreamingStorage/ReadWriter.Rectangular.cs",
         "src/Experimental/StreamingStorage/DCFApixels.WhimTex.StreamingStorage.asmdef",
         "src/Experimental/StreamingStorage/StorageAdapter.cs",
-        "src/Experimental/StreamingStorage/ReadWriter.Adapters.cs"
+        "src/Experimental/StreamingStorage/ReadWriter.Adapters.cs",
+        "src/Experimental/StreamingStorage/AttributedStorage.ContractCache.cs"
       ],
       "effects": [],
       "result": {
@@ -65312,7 +65334,8 @@
         "src/Experimental/StreamingStorage/ReadWriter.Rectangular.cs",
         "src/Experimental/StreamingStorage/DCFApixels.WhimTex.StreamingStorage.asmdef",
         "src/Experimental/StreamingStorage/StorageAdapter.cs",
-        "src/Experimental/StreamingStorage/ReadWriter.Adapters.cs"
+        "src/Experimental/StreamingStorage/ReadWriter.Adapters.cs",
+        "src/Experimental/StreamingStorage/AttributedStorage.ContractCache.cs"
       ],
       "effects": [],
       "result": {
@@ -65358,7 +65381,8 @@
         "src/Experimental/StreamingStorage/ReadWriter.Rectangular.cs",
         "src/Experimental/StreamingStorage/DCFApixels.WhimTex.StreamingStorage.asmdef",
         "src/Experimental/StreamingStorage/StorageAdapter.cs",
-        "src/Experimental/StreamingStorage/ReadWriter.Adapters.cs"
+        "src/Experimental/StreamingStorage/ReadWriter.Adapters.cs",
+        "src/Experimental/StreamingStorage/AttributedStorage.ContractCache.cs"
       ],
       "effects": [],
       "result": {
@@ -65408,7 +65432,8 @@
         "src/Experimental/StreamingStorage/StorageSerializer.cs",
         "src/Experimental/StreamingStorage/StorageValueTransfer.cs",
         "src/Experimental/StreamingStorage/StorageWire.cs",
-        "src/Experimental/StreamingStorage/Throw.cs"
+        "src/Experimental/StreamingStorage/Throw.cs",
+        "src/Experimental/StreamingStorage/AttributedStorage.ContractCache.cs"
       ],
       "effects": [],
       "result": {
@@ -65458,7 +65483,8 @@
         "src/Experimental/StreamingStorage/StorageSerializer.cs",
         "src/Experimental/StreamingStorage/StorageValueTransfer.cs",
         "src/Experimental/StreamingStorage/StorageWire.cs",
-        "src/Experimental/StreamingStorage/Throw.cs"
+        "src/Experimental/StreamingStorage/Throw.cs",
+        "src/Experimental/StreamingStorage/AttributedStorage.ContractCache.cs"
       ],
       "effects": [],
       "result": {
@@ -65508,7 +65534,8 @@
         "src/Experimental/StreamingStorage/StorageSerializer.cs",
         "src/Experimental/StreamingStorage/StorageValueTransfer.cs",
         "src/Experimental/StreamingStorage/StorageWire.cs",
-        "src/Experimental/StreamingStorage/Throw.cs"
+        "src/Experimental/StreamingStorage/Throw.cs",
+        "src/Experimental/StreamingStorage/AttributedStorage.ContractCache.cs"
       ],
       "effects": [],
       "result": {
@@ -65558,7 +65585,8 @@
         "src/Experimental/StreamingStorage/StorageSerializer.cs",
         "src/Experimental/StreamingStorage/StorageValueTransfer.cs",
         "src/Experimental/StreamingStorage/StorageWire.cs",
-        "src/Experimental/StreamingStorage/Throw.cs"
+        "src/Experimental/StreamingStorage/Throw.cs",
+        "src/Experimental/StreamingStorage/AttributedStorage.ContractCache.cs"
       ],
       "effects": [],
       "result": {
@@ -65608,7 +65636,8 @@
         "src/Experimental/StreamingStorage/StorageSerializer.cs",
         "src/Experimental/StreamingStorage/StorageValueTransfer.cs",
         "src/Experimental/StreamingStorage/StorageWire.cs",
-        "src/Experimental/StreamingStorage/Throw.cs"
+        "src/Experimental/StreamingStorage/Throw.cs",
+        "src/Experimental/StreamingStorage/AttributedStorage.ContractCache.cs"
       ],
       "effects": [
         "temp-files"
@@ -65660,7 +65689,8 @@
         "src/Experimental/StreamingStorage/StorageSerializer.cs",
         "src/Experimental/StreamingStorage/StorageValueTransfer.cs",
         "src/Experimental/StreamingStorage/StorageWire.cs",
-        "src/Experimental/StreamingStorage/Throw.cs"
+        "src/Experimental/StreamingStorage/Throw.cs",
+        "src/Experimental/StreamingStorage/AttributedStorage.ContractCache.cs"
       ],
       "effects": [],
       "result": {
@@ -65710,7 +65740,8 @@
         "src/Experimental/StreamingStorage/StorageSerializer.cs",
         "src/Experimental/StreamingStorage/StorageValueTransfer.cs",
         "src/Experimental/StreamingStorage/StorageWire.cs",
-        "src/Experimental/StreamingStorage/Throw.cs"
+        "src/Experimental/StreamingStorage/Throw.cs",
+        "src/Experimental/StreamingStorage/AttributedStorage.ContractCache.cs"
       ],
       "effects": [
         "temp-files"
@@ -65762,7 +65793,8 @@
         "src/Experimental/StreamingStorage/StorageSerializer.cs",
         "src/Experimental/StreamingStorage/StorageValueTransfer.cs",
         "src/Experimental/StreamingStorage/StorageWire.cs",
-        "src/Experimental/StreamingStorage/Throw.cs"
+        "src/Experimental/StreamingStorage/Throw.cs",
+        "src/Experimental/StreamingStorage/AttributedStorage.ContractCache.cs"
       ],
       "effects": [],
       "result": {
@@ -65812,7 +65844,8 @@
         "src/Experimental/StreamingStorage/StorageSerializer.cs",
         "src/Experimental/StreamingStorage/StorageValueTransfer.cs",
         "src/Experimental/StreamingStorage/StorageWire.cs",
-        "src/Experimental/StreamingStorage/Throw.cs"
+        "src/Experimental/StreamingStorage/Throw.cs",
+        "src/Experimental/StreamingStorage/AttributedStorage.ContractCache.cs"
       ],
       "effects": [],
       "result": {
@@ -65821,6 +65854,51 @@
       "prerequisites": "Idle Test6.6 Editor with the isolated DCFApixels.WhimTex.StreamingStorage assembly compiled and loaded.",
       "setup": "Synthetic numeric sequences, independent binary oracle, fragmented streams and boundary/diagnostic validation.",
       "teardown": "Dispose owned memory streams; no assets or user state."
+    },
+    {
+      "id": "streaming-storage-attributes-cache",
+      "file": "Tests~/Cases/Documents/AttributedTypeCacheTests.cs",
+      "runner": "run_script",
+      "entry": "AttributedTypeCacheTests.Run",
+      "args": [],
+      "timeoutMs": 60000,
+      "category": "regression",
+      "groups": [
+        "documents",
+        "streaming-storage"
+      ],
+      "supportFiles": [
+        "Tests~/Framework/TestApi.cs"
+      ],
+      "reviewFiles": [
+        "src/Experimental/StreamingStorage/StorageContract.cs",
+        "src/Experimental/StreamingStorage/StorageWire.cs",
+        "src/Experimental/StreamingStorage/BinaryStorageWire.cs",
+        "src/Experimental/StreamingStorage/JsonStorageWire.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Values.cs",
+        "src/Experimental/StreamingStorage/StorageSerializer.cs",
+        "src/Experimental/StreamingStorage/Throw.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Json.cs",
+        "src/Experimental/StreamingStorage/StorageAttributes.cs",
+        "src/Experimental/StreamingStorage/AttributedStorage.cs",
+        "src/Experimental/StreamingStorage/AttributedStorage.Values.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Lists.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Diagnostics.cs",
+        "src/Experimental/StreamingStorage/StorageValueTransfer.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Collections.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Native.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Rectangular.cs",
+        "src/Experimental/StreamingStorage/DCFApixels.WhimTex.StreamingStorage.asmdef",
+        "src/Experimental/StreamingStorage/AttributedStorage.ContractCache.cs"
+      ],
+      "effects": [],
+      "result": {
+        "kind": "structured"
+      },
+      "prerequisites": "Idle Test6.6 Editor with the isolated DCFApixels.WhimTex.StreamingStorage assembly compiled and loaded.",
+      "setup": "Owned append-only caches, synthetic colliding Type keys, bounded worker tasks and independent binary/JSON sessions; reflection only on the module internal cache. No assets or documents.",
+      "teardown": "Release owned events and join workers in finally; no project or registration changes."
     }
   ]
 }

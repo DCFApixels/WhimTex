@@ -149,6 +149,7 @@ https://github.com/DCFApixels/WhimTex.git
 
 感谢为 WhimTex 提供部分功能基础的库作者和维护者：
 
+- **[MessagePack for C#](https://github.com/MessagePack-CSharp/MessagePack-CSharp)** — Yoshifumi Kawai 及贡献者；用于序列化契约的仅追加类型缓存。
 - **[Typography.OpenFont](https://github.com/LayoutFarm/Typography)** — WinterDev 及贡献者；
   以托管 C# 读取原始字体轮廓。[附带许可证与声明](src/ThirdParty/Typography/NOTICE.md)。
 - **[Cascadia Mono](https://github.com/microsoft/cascadia-code)** — Microsoft 及贡献者；

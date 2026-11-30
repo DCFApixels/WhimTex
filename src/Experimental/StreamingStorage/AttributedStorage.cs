@@ -1,8 +1,8 @@
 using System;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq.Expressions;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Runtime.ExceptionServices;
 using System.Threading;
 
@@ -11,7 +11,10 @@ namespace DCFApixels.WhimTex.Storage
     /// <summary>Attribute contracts compiled once to typed transfers over the ordinary ReadWriter.</summary>
     public static partial class AttributedStorage
     {
-        static readonly ConcurrentDictionary<Type, Lazy<Contract>> Contracts = new ConcurrentDictionary<Type, Lazy<Contract>>();
+        static readonly ContractCache Contracts = new ContractCache();
+        static readonly Func<Type, Contract> BuildContract = Build;
+        // Accessed only by Build, under the table's writer lock. No failure map on successful lookups.
+        static Dictionary<Type, ExceptionDispatchInfo> failedContracts;
 
         public static RecordSchema<T> Schema<T>() where T : ITransferable => Get<T>().DefaultSchema;
 
@@ -52,16 +55,30 @@ namespace DCFApixels.WhimTex.Storage
             // Publish only completed contracts. Failed construction keeps its original exception type.
             internal static Contract<T> Value;
         }
-        static Contract Get(Type type) => Contracts.GetOrAdd(type,
-            key => new Lazy<Contract>(() => Build(key), LazyThreadSafetyMode.ExecutionAndPublication)).Value;
+        static Contract Get(Type type) => Contracts.GetOrAdd(type, BuildContract);
 
         static Contract Build(Type type)
         {
-            if (type.IsAbstract || type.ContainsGenericParameters || typeof(UnityEngine.Object).IsAssignableFrom(type) || !typeof(ITransferable).IsAssignableFrom(type))
-                Throw.Argument("Attribute records must be concrete ITransferable types: " + type);
-            try { return (Contract)Activator.CreateInstance(typeof(Contract<>).MakeGenericType(type)); }
-            catch (TargetInvocationException error) when (error.InnerException != null)
-            { ExceptionDispatchInfo.Capture(error.InnerException).Throw(); return null; }
+            if (failedContracts != null) ThrowCachedFailure(type);
+            try
+            {
+                if (type.IsAbstract || type.ContainsGenericParameters || typeof(UnityEngine.Object).IsAssignableFrom(type) || !typeof(ITransferable).IsAssignableFrom(type))
+                    Throw.Argument("Attribute records must be concrete ITransferable types: " + type);
+                return (Contract)Activator.CreateInstance(typeof(Contract<>).MakeGenericType(type));
+            }
+            catch (Exception error) { return RememberFailure(type, error); }
+        }
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        static void ThrowCachedFailure(Type type)
+        { if (failedContracts.TryGetValue(type, out var failure)) failure.Throw(); }
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        static Contract RememberFailure(Type type, Exception error)
+        {
+            if (error is TargetInvocationException invocation && invocation.InnerException != null) error = invocation.InnerException;
+            var saved = ExceptionDispatchInfo.Capture(error);
+            if (failedContracts == null) failedContracts = new Dictionary<Type, ExceptionDispatchInfo>();
+            failedContracts.Add(type, saved);
+            saved.Throw(); return null;
         }
 
         abstract class Contract

@@ -1,5 +1,180 @@
 # Streaming storage verification and measurements
 
+## Contract cache specialization — 2026-12-01
+
+The production cache is now the private `AttributedStorage.ContractCache`, in
+`AttributedStorage.ContractCache.cs`. Keys remain `Type`, values are `Contract`.
+Only the table's generic parameter is removed; typed contracts, factory/error
+behavior, growth and immutable acquire/release publication are unchanged. There
+are no object-valued entries or casts on the table's lookup path.
+
+The baseline is the exact generic-cache working-tree snapshot before this change,
+retained with hashes in `Temp/WhimTex/contract-cache-before-snapshot.json`, rather
+than the earlier ConcurrentDictionary commit. The final-source manifest is
+`contract-cache-final-sources.json`. Both complete module snapshots and the same
+three-field attributed fixture are compiled through public Unity AssemblyBuilder
+in Release, with verified optimization metadata. The shared harness is Debug.
+No project setting, asset or user document is changed.
+
+Four fresh assembly pairs alternate preparation order (each implementation first
+twice), without a serializer warm-up before preparation. Each pair then measures
+nine alternating warm pairs per operation. This remains an already running Unity
+6000.7.0a6 Editor/Mono, not a cold Editor process or document IO benchmark.
+
+| Operation | Calls/sample | Generic cache median, ms | ContractCache median, ms | Median paired change | Faster pairs |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| First schema preparation | 1 | 97.2494 | 82.6881 | -16.87% | 4/4 |
+| Cached contract lookup | 1,000,000 | 44.6311 | 42.8386 | -3.35% | 23/36 |
+| Binary write | 10,000 | 15.3642 | 15.1378 | -0.50% | 20/36 |
+| Binary read | 10,000 | 18.3591 | 18.8739 | -0.30% | 22/36 |
+
+Preparation ranges do not overlap: 94.6717–109.5912 ms before versus
+78.2405–90.4276 ms after. The ratio of preparation medians improves by **14.97%**;
+it is distinct from the median of paired percentage changes. Lookup's previous
+gain is retained; the small additional improvement is less important than cold
+preparation. Warm read/write ranges overlap and are not evidence of a general IO
+speedup or regression. A median ratio can differ in sign from the median paired
+change because samples have different baseline durations.
+
+Calibrated current-thread `GC.Alloc` events are unchanged:
+
+- Preparation: **1,302 → 1,302** events in every fresh sample.
+- First write after preparation: 34 → 34; first read after write: 21 → 21.
+- Warm cached lookup and binary write: **0 → 0** events.
+- Warm binary read: one returned class instance per operation in both versions.
+
+First write medians are 36.6859 → 37.5108 ms; first read 2.2627 → 2.1895 ms,
+with overlapping ranges and mixed pair directions. First read follows first write
+and is not an independently cold reader. Allocation events are not byte sizes.
+
+All four runs verify matching exported API signatures, identical binary/JSON and
+restored values. The unchanged source files also retain their before-snapshot
+hashes. The production Unity compilation succeeds. The complete `streaming-layouts`
+profile passes **31 scenarios / 4,316 assertions**, including the adapted 359-check
+cache test: forced collisions, growth, concurrent creation, blocked writer with
+non-blocking readers, failed/recursive factories, retained validation exceptions
+and parallel independent serialization. The test bridge binds the private
+Contract signatures only in test code; it is not used by the performance harness.
+
+Authoritative receipt: `Temp/WhimTex/test-runs/contract-cache-final-2.json`. The first
+profile attempt stopped after eight passing cases because the module README was
+edited during the run; the complete second pass used fixed inputs. Measurement
+evidence: `contract-cache-final-timing-{0,1,2,3}.txt`,
+`contract-cache-final-paired-result-{0,1,2,3}.txt`,
+`contract-cache-final-summary.json`, `prepare-contract-cache-final.py`,
+`ContractCachePairedEditorCheck.cs` and `ContractCachePairedCheck.cs` under
+`Temp/WhimTex`. Historical sections below describe earlier experiments, not the
+current production cache.
+
+## Attribute type cache — 2026-12-01
+
+Only the shared `AttributedStorage` contract cache changes: an adapted
+`ThreadsafeTypeKeyHashTable<Contract>` replaces `ConcurrentDictionary<Type,
+Lazy<Contract>>`. Generic typed slots, factory/schema `Lazy` instances, reflection,
+expression compilation and the separate value-transfer cache remain unchanged.
+Readers acquire the published table/head and traverse immutable chains. A writer
+constructs once under a lock; validation failures retain the original exception
+in a failure-only dictionary. No binary, JSON or public API change.
+
+Baseline is commit `1f148ece690f529b8d7adaa4a8fe0a566c7a3f57`. Both complete module
+copies and identical three-field attributed fixtures were compiled with public
+Unity AssemblyBuilder, `CodeOptimization.Release`. Assembly metadata confirms
+optimization enabled for both. The common measurement harness is Debug; no
+project setting was changed. Reflection binds the module's own private lookup
+once outside measurements; no Unity internal API is used.
+
+Final samples are runs 6, 7 and 8: fresh isolated assemblies for each run, nine
+alternating before/after pairs for each warm operation. This is an already running
+Unity 6000.7.0a6 Editor/Mono, **not a cold Editor process**. Preparation includes the
+first call into a fresh module and schema creation, without a serializer warm-up.
+First read follows first write and is not an independently cold reader.
+
+| Operation | Iterations per sample | Before median, ms | After median, ms | Median paired change | Faster pairs |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Cached dynamic contract lookup | 1,000,000 | 64.0882 | 44.0626 | -31.78% | 27/27 |
+| Binary write, three-field class | 10,000 | 16.6299 | 16.0495 | -0.82% | 15/27 |
+| Binary read, three-field class | 10,000 | 20.0984 | 18.9336 | -3.44% | 21/27 |
+
+The isolated lookup improves consistently. The write change is within run
+variation; it is not evidence of a general serialization speedup. Read has a small
+observed improvement. These are synthetic records, not document save/open timings.
+
+Fresh-module schema preparation regresses: median **81.4250 → 96.8148 ms**;
+before range 77.0032–82.6413, after 94.6701–98.3641, all three pairs slower.
+First write after setup is 37.6546 → 37.9145 ms; first read 2.0796 → 2.0448 ms,
+both with overlapping ranges. Diagnostic-only runs 3 and 5 locate most extra
+preparation time before entering the new cache constructor/body; attribute
+inspection and transfer-expression compilation remain comparable. This does not
+isolate JIT cost from all runtime type-initialization costs. Moving the failure and
+growth helpers out of line did not remove the first-use regression. The change is
+retained as the requested cache experiment, not presented as a cold-start win.
+
+Calibrated `GC.Alloc` events on the measurement thread:
+
+- Initial schema preparation: **1,343 → 1,302 events** in each final run.
+- First write: 34 → 34; first read: 21 → 21.
+- Warm lookup and binary write: **0 → 0** events.
+- Warm binary read: **1 → 1** event per operation, the returned class instance.
+
+These are allocation event counts, not byte sizes. All pairs check identical
+binary/JSON and correct restored field values. Temporary source snapshots, hashes,
+driver and reports are under `Temp/WhimTex`: `type-cache-benchmark-sources.json`,
+`type-cache-timing-{6,7,8}.txt`, `type-cache-paired-result-{6,7,8}.txt`,
+`type-cache-paired-pipeline-{6,7,8}.json` and `type-cache-final-summary.json`.
+Earlier runs 0–2 are the initial implementation; 3/5 contain instrumentation and
+4 is an intermediate check. They are excluded from the final aggregate.
+
+### First-use regression investigation — 2026-12-01
+
+The extra cost follows the runtime's first activation of the new generic cache,
+not the table's search or writer-lock work. Diagnostic timestamps in run 9 split
+the new cache initialization into 18.5262 ms before constructor entry, 0.2079 ms
+for the first entry-array allocation, and 0.0041 ms for the lock object. The
+locked path before invoking the factory takes 0.0056 ms. Contract construction,
+attribute inspection and expression compilation remain comparable to baseline.
+
+A small independent Release assembly reproduces roughly 18–19 ms before entering
+constructors involving additional generic entry types; ordinary classes and
+simple generic classes take roughly 0.1–0.3 ms in the same Editor. No assembly
+resolution event occurs. This localizes the issue to first-use generic runtime
+preparation; it does **not** distinguish Mono's JIT time from generic metadata/type
+initialization, or establish a universal cost for generic classes.
+
+Two controls failed to solve the issue: moving entries to a non-generic class
+merely moved the delay to first insertion (run 11), and adding `where TValue :
+class` retained it (run 13). A third control specializes the entire unchanged
+table algorithm for `Contract`: no type parameter, typed entries, no object casts,
+the same lock, publication barriers, immutable chains and capacity policy. This
+prototype exists **only in Temp**, not in production sources.
+
+Three fresh-assembly trials compare all three implementations with a rotating
+preparation order. Every implementation runs first once; no serializer warm-up
+precedes preparation. All module copies are Release in the same running
+Editor/Mono. The lookup column contains 18 samples of one million warm lookups.
+
+| Cache | First preparation median, ms (range) | Preparation GC.Alloc events | Cached lookup median, ms |
+| --- | ---: | ---: | ---: |
+| Original ConcurrentDictionary + Lazy | 83.7922 (77.0897–87.2436) | 1,343 | 61.9313 |
+| Current generic type-key table | 100.3044 (96.8770–125.7302) | 1,302 | 44.2799 |
+| Concrete Contract-table prototype | 81.5205 (77.8100–91.1112) | 1,302 | 43.4157 |
+
+All three current-generic preparations are slower than their baseline and concrete
+controls. The concrete prototype is back within the baseline range while keeping
+the lookup improvement; the small difference between the two new tables' warm
+lookup medians is not a claimed speedup. All lookups allocate zero events. Each
+trial verifies identical binary/JSON and restored values. These are synthetic
+fresh-module tests, not cold Editor startup or document IO measurements. Full
+cache concurrency/failure regressions must be rerun if the concrete prototype is
+adopted; this investigation changes no production code or public API.
+
+Evidence/reproduction in `Temp/WhimTex`: `type-cache-cold-trio-{0,1,2}.txt`,
+`type-cache-cold-trio-summary.json` (source hashes and all samples),
+`prepare-type-cache-cold-trio.py`, `TypeCacheColdTrio.cs`,
+`TypeCacheColdTrioEditorCheck.cs`, `prototype-type-cache-specialized.py` and
+`cache-ctor-fields-pipeline.json`. Earlier diagnostic runs 9–13 are controls and
+are excluded from the three-way aggregate. The original timing fixture remains
+available in `TypeCachePairedCheck.uninstrumented.txt`.
+
 ## Collection dispatch and contiguous components — 2026-12-01
 
 Three changes in the existing optimized module: targeted, lazy binding of built-in

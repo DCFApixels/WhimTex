@@ -1,5 +1,12 @@
 # Карта тестов WhimTex
 
+`streaming-storage-attributes-cache` checks forced collisions, resize publication,
+concurrent first creation, readers during a blocked writer, failure recovery and
+cached attribute errors. It is included in attribute/storage profiles; the table
+is accessed through reflection on our own module only. See the
+[cache measurements](Cases/Documents/StreamingStorageMeasurements.md#contract-cache-specialization--2026-12-01),
+including the removal of the generic table's first-use regression.
+
 `streaming-storage-collection-fast-path` adds independent binary oracles for
 component blocks, buffer-edge/fragmented reads, numerical bit preservation,
 65,537-element sequences, malformed items, indexed diagnostics and delegate

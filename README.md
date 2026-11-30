@@ -149,6 +149,7 @@ The guide follows the editing workflow, from the first canvas to painting, effec
 
 Thanks to the authors and maintainers of the libraries that help power WhimTex:
 
+- **[MessagePack for C#](https://github.com/MessagePack-CSharp/MessagePack-CSharp)** — Yoshifumi Kawai and contributors; append-only type cache for storage contracts.
 - **[Typography.OpenFont](https://github.com/LayoutFarm/Typography)** — WinterDev and contributors;
   managed access to original font outlines. [Included licenses and notices](src/ThirdParty/Typography/NOTICE.md).
 - **[Cascadia Mono](https://github.com/microsoft/cascadia-code)** — Microsoft and contributors;

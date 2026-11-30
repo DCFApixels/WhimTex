@@ -1,5 +1,20 @@
 # Running WhimTex tests
 
+## Attribute type cache
+
+On 2026-12-01, Unity 6000.7.0a6 passed the final `streaming-layouts` profile:
+31 scenarios / 4,316 assertions, including 359 cache-publication checks.
+Receipt: `Temp/WhimTex/test-runs/contract-cache-final-2.json`. Ordinary compilation also
+completed without errors. The scenarios create no assets or user documents.
+
+Four fresh paired module loads and 36 warm pairs compare the preceding generic
+table with the private ContractCache in equally optimized assemblies. Preparation
+improves from 97.25 to 82.69 ms by median, with no added allocations; fast lookup is
+retained. See the complete
+[measurement report](Cases/Documents/StreamingStorageMeasurements.md#contract-cache-specialization--2026-12-01)
+for scope, distributions and limitations. These are module checks, not a full
+document save/open or cold Editor benchmark.
+
 
 ## Collection and component fast paths
 

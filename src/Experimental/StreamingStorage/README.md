@@ -320,6 +320,17 @@ serializer.WriteBinary(stream, ref settings, schema);
 ```
 
 `AttributedStorage.Schema<T>()` returns the cached default schema.
+The shared attribute-contract cache is an append-only type-key table adapted from
+[MessagePack for C#](https://github.com/MessagePack-CSharp/MessagePack-CSharp).
+Its private `ContractCache` stores `Contract` directly, avoiding a separate generic
+table's first-use preparation in Mono. It still holds contracts for all record
+types; `Contract<T>` and the typed static slots retain their existing roles.
+Reads do not lock; first construction and publication use an exclusive writer lock.
+It does not allocate `Lazy<Contract>` wrappers. Validation failures retain their
+original exception in a separate failure-only cache. Generic callers retain their
+typed static cache; schema/factory laziness and the value-handler cache are unchanged.
+See the package's `ThirdPartyNotices.md` for the pinned revision and MIT license.
+
 `CreateSchema<T>(factory, canWrite, afterRead)` creates a schema with the existing
 explicit factory, minimum-lossless-version and migration delegates. The same
 optional arguments are available on `RegisterAttributed<T>()`. Registries do not

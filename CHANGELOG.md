@@ -1204,6 +1204,13 @@ All notable changes to WhimTex are documented in this file.
 
 ### Changed
 
+- Attributed storage contracts use an append-only type cache with lock-free reads
+  and exclusive first construction, replacing ConcurrentDictionary/Lazy contract
+  entries. Its private ContractCache stores Contract directly to avoid the extra
+  first-use preparation of a generic table in Mono. Failed validation remains
+  cached with the original exception; typed static caches, schema/factory laziness,
+  serializer APIs and binary/JSON encoding remain.
+
 - Streaming storage resolves only the requested built-in value and collection
   handlers, without scanning all ReadWriter methods or compiling collection
   expressions. Binary numeric sequences avoid per-element record frames for the

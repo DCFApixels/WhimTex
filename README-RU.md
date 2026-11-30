@@ -149,6 +149,7 @@ https://github.com/DCFApixels/WhimTex.git
 
 Спасибо авторам и разработчикам библиотек, на которых основана часть возможностей WhimTex:
 
+- **[MessagePack for C#](https://github.com/MessagePack-CSharp/MessagePack-CSharp)** — Yoshifumi Kawai и участники проекта; кеш типов с добавлением записей для контрактов сериализации.
 - **[Typography.OpenFont](https://github.com/LayoutFarm/Typography)** — WinterDev и участники проекта;
   чтение исходных контуров шрифтов на C#. [Приложенные лицензии и уведомления](src/ThirdParty/Typography/NOTICE.md).
 - **[Cascadia Mono](https://github.com/microsoft/cascadia-code)** — Microsoft и участники проекта;
