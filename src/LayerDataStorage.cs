@@ -378,15 +378,14 @@ namespace DCFApixels.WhimTex
                 guides = new()
             };
             internal static readonly RecordSchema<MorphTransitionRecord> Schema = new RecordSchema<MorphTransitionRecord>(
-                "whimtex.morph-transition", _ => new MorphTransitionRecord(CreateV1()), StorageSequences.Layouts(new[] {
-                    new FieldKey(0,"fromId"),
+                "whimtex.morph-transition", _ => new MorphTransitionRecord(CreateV1()), new[] { new RecordLayout(2, 2,new FieldKey(0,"fromId"),
                     new FieldKey(1,"toId"),
                     new FieldKey(2,"duration"),
-                    new FieldKey(3,"segments"),
-                    new FieldKey(4,"anchors"),
                     new FieldKey(5,"marcoAnchors"),
-                    new FieldKey(6,"nodes"),
-                    new FieldKey(7,"guides") }, (3, 8, "segmentChunks"), (4, 9, "anchorChunks"), (6, 10, "nodeChunks"), (7, 11, "guideChunks")), versionKey: "recordVersion", canWrite: (in MorphTransitionRecord value, int version) => version >= 2 || StorageSequences.Fits(value.Data.segments) && StorageSequences.Fits(value.Data.anchors) && StorageSequences.Fits(value.Data.nodes) && StorageSequences.Fits(value.Data.guides));
+                    new FieldKey(8,"segmentChunks"),
+                    new FieldKey(9,"anchorChunks"),
+                    new FieldKey(10,"nodeChunks"),
+                    new FieldKey(11,"guideChunks")) }, versionKey: "recordVersion");
             internal static readonly TransferItem<MorphTransition> Item = TransferValue;
             internal static void TransferValue(ReadWriter rw, ref MorphTransition value)
             {
@@ -401,15 +400,15 @@ namespace DCFApixels.WhimTex
                     case 0: rw.Field(ref Data.fromId); break;
                     case 1: rw.Field(ref Data.toId); break;
                     case 2: OwnerStorage.Field(rw, ref Data.duration); break;
-                    case 3: if (rw.Version == 1) LayerDataStorage.List(rw, ref Data.segments, LayerDataStorage.MorphSegmentRecord.Item); break;
-                    case 4: if (rw.Version == 1) LayerDataStorage.List(rw, ref Data.anchors, LayerDataStorage.MorphAnchorRecord.Item); break;
+                    case 3: break;
+                    case 4: break;
                     case 5: LayerDataStorage.List(rw, ref Data.marcoAnchors, LayerDataStorage.MorphAnchorRecord.Item); break;
-                    case 6: if (rw.Version == 1) LayerDataStorage.List(rw, ref Data.nodes, LayerDataStorage.MorphGuideNodeRecord.Item); break;
-                    case 7: if (rw.Version == 1) LayerDataStorage.List(rw, ref Data.guides, LayerDataStorage.MorphGuidePathRecord.Item); break;
-                    case 8: if (rw.Version >= 2) StorageSequences.List(rw, ref Data.segments, LayerDataStorage.MorphSegmentRecord.Item); else rw.EndWrite(); break;
-                    case 9: if (rw.Version >= 2) StorageSequences.List(rw, ref Data.anchors, LayerDataStorage.MorphAnchorRecord.Item); else rw.EndWrite(); break;
-                    case 10: if (rw.Version >= 2) StorageSequences.List(rw, ref Data.nodes, LayerDataStorage.MorphGuideNodeRecord.Item); else rw.EndWrite(); break;
-                    case 11: if (rw.Version >= 2) StorageSequences.List(rw, ref Data.guides, LayerDataStorage.MorphGuidePathRecord.Item); else rw.EndWrite(); break;
+                    case 6: break;
+                    case 7: break;
+                    case 8: StorageSequences.List(rw, ref Data.segments, LayerDataStorage.MorphSegmentRecord.Item); break;
+                    case 9: StorageSequences.List(rw, ref Data.anchors, LayerDataStorage.MorphAnchorRecord.Item); break;
+                    case 10: StorageSequences.List(rw, ref Data.nodes, LayerDataStorage.MorphGuideNodeRecord.Item); break;
+                    case 11: StorageSequences.List(rw, ref Data.guides, LayerDataStorage.MorphGuidePathRecord.Item); break;
                     default: rw.EndWrite(); break;
                 }
             }
@@ -439,8 +438,7 @@ namespace DCFApixels.WhimTex
                 marks = new()
             };
             internal static readonly RecordSchema<MorphSegmentRecord> Schema = new RecordSchema<MorphSegmentRecord>(
-                "whimtex.morph-segment", _ => new MorphSegmentRecord(CreateV1()), StorageSequences.Layouts(new[] {
-                    new FieldKey(0,"fromStart"),
+                "whimtex.morph-segment", _ => new MorphSegmentRecord(CreateV1()), new[] { new RecordLayout(2, 2,new FieldKey(0,"fromStart"),
                     new FieldKey(1,"fromEnd"),
                     new FieldKey(2,"toStart"),
                     new FieldKey(3,"toEnd"),
@@ -455,7 +453,7 @@ namespace DCFApixels.WhimTex
                     new FieldKey(12,"fromIn"),
                     new FieldKey(13,"toOut"),
                     new FieldKey(14,"toIn"),
-                    new FieldKey(15,"marks") }, (15, 16, "markChunks")), versionKey: "recordVersion", canWrite: (in MorphSegmentRecord value, int version) => version >= 2 || StorageSequences.Fits(value.Data.marks));
+                    new FieldKey(16,"markChunks")) }, versionKey: "recordVersion");
             internal static readonly TransferItem<MorphSegment> Item = TransferValue;
             internal static void TransferValue(ReadWriter rw, ref MorphSegment value)
             {
@@ -482,8 +480,8 @@ namespace DCFApixels.WhimTex
                     case 12: OwnerStorage.Field(rw, ref Data.fromIn); break;
                     case 13: OwnerStorage.Field(rw, ref Data.toOut); break;
                     case 14: OwnerStorage.Field(rw, ref Data.toIn); break;
-                    case 15: if (rw.Version == 1) LayerDataStorage.List(rw, ref Data.marks, LayerDataStorage.Vector2Item); break;
-                    case 16: if (rw.Version >= 2) StorageSequences.List(rw, ref Data.marks, LayerDataStorage.Vector2Item); else rw.EndWrite(); break;
+                    case 15: break;
+                    case 16: StorageSequences.List(rw, ref Data.marks, LayerDataStorage.Vector2Item); break;
                     default: rw.EndWrite(); break;
                 }
             }
@@ -614,15 +612,14 @@ namespace DCFApixels.WhimTex
                 marks = new()
             };
             internal static readonly RecordSchema<MorphGuidePathRecord> Schema = new RecordSchema<MorphGuidePathRecord>(
-                "whimtex.morph-path", _ => new MorphGuidePathRecord(CreateV1()), StorageSequences.Layouts(new[] {
-                    new FieldKey(0,"from"),
-                    new FieldKey(1,"to"),
-                    new FieldKey(2,"closed"),
+                "whimtex.morph-path", _ => new MorphGuidePathRecord(CreateV1()), new[] { new RecordLayout(2, 2,new FieldKey(2,"closed"),
                     new FieldKey(3,"boundary"),
                     new FieldKey(4,"foreground"),
                     new FieldKey(5,"radius"),
                     new FieldKey(6,"correction"),
-                    new FieldKey(7,"marks") }, (0, 8, "fromChunks"), (1, 9, "toChunks"), (7, 10, "markChunks")), versionKey: "recordVersion", canWrite: (in MorphGuidePathRecord value, int version) => version >= 2 || StorageSequences.Fits(value.Data.from) && StorageSequences.Fits(value.Data.to) && StorageSequences.Fits(value.Data.marks));
+                    new FieldKey(8,"fromChunks"),
+                    new FieldKey(9,"toChunks"),
+                    new FieldKey(10,"markChunks")) }, versionKey: "recordVersion");
             internal static readonly TransferItem<MorphGuidePath> Item = TransferValue;
             internal static void TransferValue(ReadWriter rw, ref MorphGuidePath value)
             {
@@ -634,17 +631,17 @@ namespace DCFApixels.WhimTex
             {
                 while (rw.Next()) switch (rw.FieldID)
                 {
-                    case 0: if (rw.Version == 1) LayerDataStorage.List(rw, ref Data.from, LayerDataStorage.MorphPathKnotRecord.Item); break;
-                    case 1: if (rw.Version == 1) LayerDataStorage.List(rw, ref Data.to, LayerDataStorage.MorphPathKnotRecord.Item); break;
+                    case 0: break;
+                    case 1: break;
                     case 2: rw.Field(ref Data.closed); break;
                     case 3: rw.Field(ref Data.boundary); break;
                     case 4: rw.Field(ref Data.foreground); break;
                     case 5: OwnerStorage.Field(rw, ref Data.radius); break;
                     case 6: LayerDataStorage.MorphGuideCorrectionRecord.TransferValue(rw, ref Data.correction); break;
-                    case 7: if (rw.Version == 1) LayerDataStorage.List(rw, ref Data.marks, LayerDataStorage.Vector2Item); break;
-                    case 8: if (rw.Version >= 2) StorageSequences.List(rw, ref Data.from, LayerDataStorage.MorphPathKnotRecord.Item); else rw.EndWrite(); break;
-                    case 9: if (rw.Version >= 2) StorageSequences.List(rw, ref Data.to, LayerDataStorage.MorphPathKnotRecord.Item); else rw.EndWrite(); break;
-                    case 10: if (rw.Version >= 2) StorageSequences.List(rw, ref Data.marks, LayerDataStorage.Vector2Item); else rw.EndWrite(); break;
+                    case 7: break;
+                    case 8: StorageSequences.List(rw, ref Data.from, LayerDataStorage.MorphPathKnotRecord.Item); break;
+                    case 9: StorageSequences.List(rw, ref Data.to, LayerDataStorage.MorphPathKnotRecord.Item); break;
+                    case 10: StorageSequences.List(rw, ref Data.marks, LayerDataStorage.Vector2Item); break;
                     default: rw.EndWrite(); break;
                 }
             }

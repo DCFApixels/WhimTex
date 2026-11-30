@@ -142,11 +142,10 @@ namespace DCFApixels.WhimTex
             => ReadCore(json, prepareEffects, new Vector2Int(width, height));
 
         internal static WhimTexJsonReadResult ReadCore(string json, bool prepareEffects, Vector2Int? fallbackCanvas, StorageContext storage = null)
-            => ReadPreparedCore(Parse(json), prepareEffects, fallbackCanvas, storage, null);
+            => ReadPreparedCore(Parse(json), prepareEffects, fallbackCanvas, storage);
 
         private static WhimTexJsonReadResult ReadPreparedCore(JObject root, bool prepareEffects, Vector2Int? fallbackCanvas,
-            StorageContext storage, Dictionary<string, WhimTexDocumentStorage.LayerRecord> typedLayers,
-            WhimTexDocument.SettingsRecord typedSettings = null)
+            StorageContext storage)
         {
             using var profile = WhimTexProfiler.Measure("storage.deserialize_json");
             if (root.ContainsKey("version"))
@@ -168,7 +167,7 @@ namespace DCFApixels.WhimTex
                 throw new WhimTexDocumentException("Expected " + Format + ".");
             // The caller selects open, insert or replace; file content never selects an action.
             ValidateLayerReferences(root);
-            var context = new Reader(storage) { TypedLayers = typedLayers };
+            var context = new Reader(storage);
             var result = new WhimTexJsonReadResult();
             try
             {
@@ -193,7 +192,6 @@ namespace DCFApixels.WhimTex
                 result.Document.jsonWriteMode = mode;
                 result.Effects = context.Effects;
                 ValidateCanvasSize(result.Document.width, result.Document.height);
-                if(typedSettings!=null) context.RestoreTypedSettings(result.Document,typedSettings);
                 return FinishRead(context, result, prepareEffects);
             }
             catch
@@ -278,7 +276,6 @@ namespace DCFApixels.WhimTex
             root.RemoveAll();
             foreach (var property in upgraded.Properties()) root.Add(property.Name, property.Value.DeepClone());
             root["documentVersion"] = registry.Document.CurrentVersion;
-            MigrateEffectOwnership(root["layers"] as JArray);
             int count = 0;
             void Visit(JArray layers)
             {
@@ -489,13 +486,14 @@ namespace DCFApixels.WhimTex
                         continue;
                     }
                     object item = field.GetValue(value);
-                    if (value is ShaderGraphNode dropdownNode && (field.Name switch
+                    if (value is ShaderGraphNode storedNode && (field.Name switch
                     {
-                        nameof(ShaderGraphNode.dropdownName) => string.IsNullOrEmpty(dropdownNode.dropdownName),
-                        nameof(ShaderGraphNode.dropdownDefault) => string.IsNullOrEmpty(dropdownNode.dropdownDefault),
-                        nameof(ShaderGraphNode.dropdownOptions) => dropdownNode.dropdownOptions == null ||
-                            dropdownNode.kind != ShaderGraphNodeKind.Dropdown && dropdownNode.dropdownOptions.Count == 0,
-                        nameof(ShaderGraphNode.dropdownSelections) => !(dropdownNode.dropdownSelections?.Count > 0),
+                        nameof(ShaderGraphNode.dropdownName) => string.IsNullOrEmpty(storedNode.dropdownName),
+                        nameof(ShaderGraphNode.dropdownDefault) => string.IsNullOrEmpty(storedNode.dropdownDefault),
+                        nameof(ShaderGraphNode.dropdownOptions) => storedNode.dropdownOptions == null ||
+                            storedNode.kind != ShaderGraphNodeKind.Dropdown && storedNode.dropdownOptions.Count == 0,
+                        nameof(ShaderGraphNode.dropdownSelections) => !(storedNode.dropdownSelections?.Count > 0),
+                        nameof(ShaderGraphNode.portsCollapsed) => !storedNode.portsCollapsed,
                         _ => false
                     })) continue;
                     if (field.Name == nameof(ShaderParameter.texture3DValue) && value is ShaderParameter volumeParameter &&
@@ -647,9 +645,6 @@ namespace DCFApixels.WhimTex
                     return list;
                 }
                 var node = token as JObject ?? throw new WhimTexDocumentException("Expected object: " + token.Path);
-                if (declared == typeof(Layer) && TypedLayers != null &&
-                    TypedLayers.TryGetValue((string)node["id"], out var typedLayer))
-                    return RestoreTypedLayer(node, typedLayer);
                 if (declared == typeof(ShaderFX)) return ReadEffect(node);
                 Type behaviourType = null;
                 if (typeof(LayerBehaviour).IsAssignableFrom(declared))

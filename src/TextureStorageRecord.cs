@@ -113,7 +113,6 @@ namespace DCFApixels.WhimTex
             using var stream=new MemoryStream();var record=this;
             new StorageSerializer(Registry,Limits).WriteBinary(stream,ref record,Schema);return stream.ToArray();
         }
-        internal static bool IsRecord(byte[] bytes)=>bytes.Length>=5 && bytes[0]=='W' && bytes[1]=='T' && bytes[2]=='R' && bytes[3]=='W';
         internal static TextureStorageRecord Decode(byte[] bytes)
         {
             using var stream=new MemoryStream(bytes,false);var serializer=new StorageSerializer(Registry,Limits);
@@ -136,7 +135,7 @@ namespace DCFApixels.WhimTex
             {
                 var file=new FileInfo(path);
                 if(!file.Exists)throw new WhimTexDocumentException("The TIFF disappeared while loading its Drawing metadata.");
-                deferred.SetDeferredTexture(new WhimTexDocumentSerializer.DeferredTextureInfo(path,Block,Width,Height,format,MipCount,Linear,file.Length,file.LastWriteTimeUtc.Ticks));
+                deferred.SetDeferredTexture(new TextureStorageRecord.DeferredTextureInfo(path,Block,Width,Height,format,MipCount,Linear,file.Length,file.LastWriteTimeUtc.Ticks));
                 return null;
             }
             WhimTexDocumentOperation.Report("Reading and verifying Drawing pixels",.25f);
@@ -154,5 +153,73 @@ namespace DCFApixels.WhimTex
             }
             catch {UnityEngine.Object.DestroyImmediate(texture);throw;}
         }
+        internal readonly struct DeferredTextureInfo
+        {
+            internal readonly string sourcePath, block;
+            internal readonly long sourceLength, sourceWriteTicksUtc;
+            internal readonly int width, height, mipCount;
+            internal readonly TextureFormat format;
+            internal readonly bool linear;
+
+            internal DeferredTextureInfo(string sourcePath, string block, int width, int height,
+                TextureFormat format, int mipCount, bool linear, long sourceLength, long sourceWriteTicksUtc)
+            {
+                this.sourcePath = sourcePath;
+                this.block = block;
+                this.sourceLength = sourceLength;
+                this.sourceWriteTicksUtc = sourceWriteTicksUtc;
+                this.width = width;
+                this.height = height;
+                this.format = format;
+                this.mipCount = mipCount;
+                this.linear = linear;
+            }
+        }
+
+        internal static Texture2D MaterializeDeferredTexture(DeferredTextureInfo info)
+        {
+            var file = new FileInfo(info.sourcePath);
+            if (!file.Exists || file.Length != info.sourceLength || file.LastWriteTimeUtc.Ticks != info.sourceWriteTicksUtc)
+                throw new WhimTexDocumentException("The TIFF changed after opening; reopen the document before using its deferred Drawing pixels.");
+            using var container = WhimTexTiffCarrier.OpenContainer(info.sourcePath);
+            long length = container.LengthOf(info.block);
+            long total = 0;
+            WhimTexDocumentLimits.CheckTexture(length, ref total, "Deferred Drawing block '" + info.block + "'");
+            if (WhimTexDocumentLimits.ExpectedBytes(info.width, info.height, info.format, info.mipCount, info.linear) != length)
+                throw new WhimTexDocumentException("Embedded texture byte count does not match its dimensions.");
+            byte[] raw = container.Get(info.block);
+            var texture = new Texture2D(info.width, info.height, info.format, info.mipCount, info.linear)
+            {
+                hideFlags = HideFlags.HideAndDontSave
+            };
+            try
+            {
+                if (texture.GetRawTextureData<byte>().Length != raw.Length)
+                    throw new WhimTexDocumentException("Embedded texture byte count does not match its dimensions.");
+                texture.LoadRawTextureData(raw);
+                texture.Apply(false, false);
+                string sampling = info.block + ":sampling";
+                if (container.LengthOf(sampling) == 24)
+                {
+
+                    using var stream = new MemoryStream(container.Get(sampling), false);
+                    using var settings = new BinaryReader(stream);
+                    texture.filterMode = (FilterMode)settings.ReadInt32();
+                    texture.wrapModeU = (TextureWrapMode)settings.ReadInt32();
+                    texture.wrapModeV = (TextureWrapMode)settings.ReadInt32();
+                    texture.wrapModeW = (TextureWrapMode)settings.ReadInt32();
+                    texture.anisoLevel = settings.ReadInt32();
+                    texture.mipMapBias = settings.ReadSingle();
+                }
+                else throw new WhimTexDocumentException("Invalid texture sampling settings.");
+                return texture;
+            }
+            catch
+            {
+                UnityEngine.Object.DestroyImmediate(texture);
+                throw;
+            }
+        }
+
     }
 }

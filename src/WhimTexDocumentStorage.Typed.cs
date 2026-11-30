@@ -1,30 +1,11 @@
 using System;
 using System.Collections.Generic;
 using DCFApixels.WhimTex.Storage;
-using Newtonsoft.Json;
-using Newtonsoft.Json.Linq;
 
 namespace DCFApixels.WhimTex
 {
     internal static partial class WhimTexDocumentStorage
     {
-        // Read-only bridge for historical records; current owners require a typed contract.
-        internal sealed class JsonBehaviourRecord : LayerBehaviourRecord
-        {
-            internal string Json;
-            internal override LayerBehaviour Value => null;
-            internal static readonly RecordSchema<JsonBehaviourRecord> Schema = new RecordSchema<JsonBehaviourRecord>(
-                "whimtex.behaviour-json", _ => new JsonBehaviourRecord(), new[] { new RecordLayout(1, 1,
-                    new FieldKey(0, "behaviourV1")) });
-            public override void Transfer(ReadWriter rw)
-            {
-                if (!rw.IsReading) throw new WhimTexDocumentException("Legacy JSON behaviour records must be migrated before saving.");
-                while (rw.Next())
-                    switch (rw.FieldID)
-                    { case 0: rw.Field(ref Json); break; default: rw.EndWrite(); break; }
-            }
-        }
-
         internal static DocumentRecord CaptureTyped(WhimTexDocument document, WhimTexDocument.SettingsRecord typedSettings,
             Func<ShaderFX, ShaderFX.StorageRecord> effect,
             Func<ShaderLayerBehaviour, ShaderLayerBehaviour.StorageRecord> shaderOwner,
@@ -64,19 +45,16 @@ namespace DCFApixels.WhimTex
                     else if (layer.Behaviour is TextLayerBehaviour text) generator = textOwner(text);
                     else throw new WhimTexDocumentException("No typed storage contract for layer behaviour: " +
                         (layer.Behaviour?.GetType().FullName ?? "null") + ".");
-                    bool shaderLayout = layer.Behaviour is ShaderLayerBehaviour || layer.fx?.Count > 0;
                     ShaderFX.StorageRecord[] effects = null;
-                    if(shaderLayout && layer.fx != null)
+                    if(layer.fx != null)
                     {
                         effects=new ShaderFX.StorageRecord[layer.fx.Count];
                         for(int f=0;f<effects.Length;f++) effects[f]=layer.fx[f]==null ? null : effect(layer.fx[f]);
                     }
                     records[i] = new LayerRecord
                     {
-                        Version = shaderLayout ? 4 : 3, Id = layer.Id, Name = layer.layerName, Enabled = layer.enabled, ClippingMask = layer.clippingMask,
+                        Id = layer.Id, Name = layer.layerName, Enabled = layer.enabled, ClippingMask = layer.clippingMask,
                         Common = new Layer.StorageRecord(layer), Generator = generator,
-                        // Preserve the exact v3 empty-envelope bytes and minimum compatible layout.
-                        Effects = shaderLayout ? null : layer.fx == null ? "{\"fx\":null}" : "{\"fx\":[]}",
                         TypedEffects = effects,
                         Children = Layers(layer.children, depth + 1)
                     };
@@ -88,85 +66,5 @@ namespace DCFApixels.WhimTex
                 WriteMode = document.jsonWriteMode.ToString(), Layers = Layers(document.layers, 0) };
         }
 
-        internal static JObject ReadTree(DocumentRecord record, out Dictionary<string, LayerRecord> typedLayers)
-        {
-            var typed = new Dictionary<string, LayerRecord>(StringComparer.Ordinal);
-            int count = 0;
-            JToken Layers(LayerRecord[] layers)
-            {
-                if (layers == null) return JValue.CreateNull();
-                var result = new JArray();
-                foreach (var layer in layers)
-                {
-                    CountLayer(ref count);
-                    if (layer == null || string.IsNullOrEmpty(layer.Id)) throw new WhimTexDocumentException("A layer requires a permanent ID.");
-                    if (layer.Version >= 3) result.Add(RestoreTypedLayer(layer, Layers(layer.Children), typed));
-                    else
-                    {
-                        var node = Body(layer.Settings, "layerVersion", "id", "layerName", "enabled", "clippingMask", "children", "behaviour");
-                        node["layerVersion"] = layer.Version; node["id"] = layer.Id; node["layerName"] = layer.Name;
-                        node["enabled"] = layer.Enabled; node["clippingMask"] = layer.ClippingMask;
-                        node["behaviour"] = ParseBody(layer.Behaviour); node["children"] = Layers(layer.Children);
-                        result.Add(node);
-                    }
-                }
-                return result;
-            }
-            var settings = record.TypedSettings==null ? Body(record.Settings, "width", "height", "pixelScale", "layers") : new JObject();
-            settings["width"] = record.Width; settings["height"] = record.Height; settings["pixelScale"] = record.PixelScale;
-            var root = new JObject { ["format"] = "whimtex.document", ["documentVersion"] = 1,
-                ["document"] = settings, ["layers"] = Layers(record.Layers), ["writeMode"] = record.WriteMode };
-            typedLayers = typed;
-            return root;
-        }
-
-        static JObject RestoreTypedLayer(LayerRecord record, JToken children, Dictionary<string, LayerRecord> typed)
-        {
-            if (record.Common == null || record.Generator == null) throw new WhimTexDocumentException("Incomplete typed layer record.");
-            JObject node;
-            if (typed != null)
-            {
-                if (!typed.TryAdd(record.Id, record)) throw new WhimTexDocumentException("Duplicate layer ID: " + record.Id);
-                node = new JObject();
-            }
-            else node = WhimTexDocumentJson.StorageOwnerFields(record.Common.Value);
-            node["layerVersion"] = record.Version; node["id"] = record.Id; node["layerName"] = record.Name;
-            node["enabled"] = record.Enabled; node["clippingMask"] = record.ClippingMask; node["children"] = children;
-            if (record.Generator is JsonBehaviourRecord json) node["behaviour"] = ParseBody(json.Json);
-            else if(record.Generator is ShaderLayerBehaviour.StorageRecord shader)
-                node["behaviour"] = new JObject { ["type"]="whimtex.shader", ["behaviourVersion"]=1,
-                    ["data"]=typed == null ? ShaderLayerJson(shader) : new JObject() };
-            else
-            {
-                var value = record.Generator.Value;
-                var contract = WhimTexDocumentTypes.Default.ForType(value.GetType());
-                // Reference validation runs before binding owners. Retain its sparse input contract.
-                var data = typed == null ? RasterOwnerJson(record.Generator) : new JObject();
-                if (typed != null && value is TargetedLayerBehaviour target)
-                {
-                    data["inputMode"] = target.inputMode.ToString();
-                    data["targetLayerId"] = target.TargetLayerId;
-                }
-                node["behaviour"] = new JObject { ["type"] = contract.Id, ["behaviourVersion"] = 1,
-                    ["data"] = data };
-            }
-            if(record.Version == 4)
-            {
-                JArray entries=null;
-                if(record.TypedEffects != null)
-                {
-                    entries=new JArray();
-                    foreach(var fx in record.TypedEffects) entries.Add(fx==null ? JValue.CreateNull() : EffectJson(fx, typed==null));
-                }
-                node["fx"]=(JToken)entries ?? JValue.CreateNull();
-                return node;
-            }
-            var effects = ParseBody(record.Effects);
-            RequireKeys(effects, "fx");
-            if (!effects.TryGetValue("fx", out var list) || list.Type != JTokenType.Null && list is not JArray)
-                throw new WhimTexDocumentException("Layer effects must be an array or null.");
-            node["fx"] = list;
-            return node;
-        }
     }
 }

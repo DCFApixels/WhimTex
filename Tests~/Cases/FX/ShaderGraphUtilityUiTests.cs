@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -17,7 +18,8 @@ public static class ShaderGraphUtilityUiTests
     static Type T(string name) => typeof(ShaderGraph).Assembly.GetType("DCFApixels.WhimTex." + name, true);
     static object Get(object o, string name) => o.GetType().GetField(name, F).GetValue(o);
     static void Set(object o, string name, object value) => o.GetType().GetField(name, F).SetValue(o, value);
-    static object Call(object o, string name, params object[] args) => o.GetType().GetMethods(F).Single(m => m.Name == name && m.GetParameters().Length == args.Length).Invoke(o, args);
+    static object Call(object o, string name, params object[] args) => (o as Type ?? o.GetType()).GetMethods(F)
+        .Single(m => m.Name == name && m.GetParameters().Length == args.Length).Invoke(o is Type ? null : o, args);
     public static async Task<object> Run()
     {
         System.IO.Directory.CreateDirectory("Temp/WhimTex/UtilityNodes");
@@ -160,6 +162,233 @@ public static class ShaderGraphUtilityUiTests
         finally
         {
             if (window != null) window.Close();
+            if (document != null) { Undo.ClearUndo(document); UnityEngine.Object.DestroyImmediate(document); }
+        }
+    }
+
+    sealed class MenuCapture : ContextualMenuManager
+    {
+        public override void DisplayMenuIfEventMatches(EventBase evt, IEventHandler handler) { }
+        protected override void DoDisplayMenu(DropdownMenu menu, EventBase triggerEvent) { }
+    }
+
+    static DropdownMenu CanvasMenu(GraphView canvas)
+    {
+        var menu = new DropdownMenu();
+        using var trigger = MouseUpEvent.GetPooled(new Event { type = EventType.MouseUp, button = 1 });
+        using var evt = ContextualMenuPopulateEvent.GetPooled(trigger, menu, canvas, new MenuCapture());
+        canvas.SendEvent(evt);
+        return menu;
+    }
+
+    public static async Task<object> RunSelectUnused()
+    {
+        var test = new WhimTex.Tests.TestContext();
+        WhimTexDocument document = null;
+        ShaderGraphWindow window = null;
+        var previousWindow = EditorWindow.focusedWindow;
+        try
+        {
+            document = ScriptableObject.CreateInstance<WhimTexDocument>(); document.hideFlags = HideFlags.HideAndDontSave;
+            document.width = document.height = 32;
+            var shader = new ShaderLayerBehaviour { mode = ShaderProgramMode.Graph };
+            document.layers.Add(shader); Call(document, "NormalizeModel");
+            var graph = shader.draftGraph;
+            graph.nodes.Clear(); graph.edges.Clear();
+
+            ShaderGraphNode Add(List<ShaderGraphNode> nodes, ShaderGraphNodeKind kind)
+            {
+                var node = new ShaderGraphNode { kind = kind, previewExpanded = false,
+                    position = new Vector2(50 + nodes.Count % 4 * 230, 70 + nodes.Count / 4 * 160) };
+                nodes.Add(node); return node;
+            }
+            void Wire(List<ShaderGraphEdge> edges, ShaderGraphNode from, ShaderGraphNode to, string input, string output = "Out") =>
+                edges.Add(new ShaderGraphEdge { outputNode = from.id, outputPort = output, inputNode = to.id, inputPort = input });
+            var inner = new ShaderGraphSubGraph { name = "Inner" };
+            var innerIn = new ShaderGraphInterfacePort(); var innerOut = new ShaderGraphInterfacePort();
+            inner.inputs.Add(innerIn); inner.outputs.Add(innerOut);
+            var innerValue = Add(inner.nodes, ShaderGraphNodeKind.SubGraphInput); innerValue.parameterId = innerIn.id;
+            Wire(inner.edges, innerValue, Add(inner.nodes, ShaderGraphNodeKind.SubGraphOutput), innerOut.id);
+            graph.subGraphs.Add(inner);
+
+            var definition = new ShaderGraphSubGraph { name = "Modes" }; graph.subGraphs.Add(definition);
+            var a = new ShaderGraphInterfacePort(); var b = new ShaderGraphInterfacePort();
+            var tested = new ShaderGraphInterfacePort(); var ignored = new ShaderGraphInterfacePort();
+            var primary = new ShaderGraphInterfacePort(); var secondary = new ShaderGraphInterfacePort();
+            definition.inputs.AddRange(new[] { a, b, tested, ignored }); definition.outputs.AddRange(new[] { primary, secondary });
+            var terminal = Add(definition.nodes, ShaderGraphNodeKind.SubGraphOutput);
+            var dropdown = Add(definition.nodes, ShaderGraphNodeKind.Dropdown);
+            dropdown.dropdownOptions = new() { new() { id = "A", name = "A" }, new() { id = "B", name = "B" } };
+            var inputA = Add(definition.nodes, ShaderGraphNodeKind.SubGraphInput); inputA.parameterId = a.id;
+            var inputB = Add(definition.nodes, ShaderGraphNodeKind.SubGraphInput); inputB.parameterId = b.id;
+            var nested = Add(definition.nodes, ShaderGraphNodeKind.SubGraph); nested.subGraphId = inner.id;
+            Wire(definition.edges, inputA, dropdown, "A"); Wire(definition.edges, inputB, nested, innerIn.id);
+            Wire(definition.edges, nested, dropdown, "B", innerOut.id); Wire(definition.edges, dropdown, terminal, primary.id);
+            var optional = Add(definition.nodes, ShaderGraphNodeKind.BranchOnInputConnection); optional.parameterId = tested.id;
+            Wire(definition.edges, Add(definition.nodes, ShaderGraphNodeKind.Value), optional, "Connected");
+            Wire(definition.edges, Add(definition.nodes, ShaderGraphNodeKind.Value), optional, "NotConnected");
+            Wire(definition.edges, optional, terminal, secondary.id);
+            var detachedInSub = Add(definition.nodes, ShaderGraphNodeKind.Value);
+
+            var instance = Add(graph.nodes, ShaderGraphNodeKind.SubGraph); instance.subGraphId = definition.id;
+            instance.dropdownSelections = new() { new() { nodeId = dropdown.id, optionId = "B" } };
+            foreach (var pin in new[] { a, b, tested }) Wire(graph.edges, Add(graph.nodes, ShaderGraphNodeKind.Value), instance, pin.id);
+            var unusedArgument = Add(graph.nodes, ShaderGraphNodeKind.Value); Wire(graph.edges, unusedArgument, instance, ignored.id);
+            var output = Add(graph.nodes, ShaderGraphNodeKind.Output); Wire(graph.edges, instance, output, "RGBA", primary.id);
+            var detachedSource = Add(graph.nodes, ShaderGraphNodeKind.Value);
+            var detachedEffect = Add(graph.nodes, ShaderGraphNodeKind.Add); Wire(graph.edges, detachedSource, detachedEffect, "A");
+
+            var begin = Add(graph.nodes, ShaderGraphNodeKind.ForBegin);
+            var end = Add(graph.nodes, ShaderGraphNodeKind.ForEnd); begin.loopPartnerId = end.id; end.loopPartnerId = begin.id;
+            Wire(graph.edges, Add(graph.nodes, ShaderGraphNodeKind.Value), begin, "Initial");
+            Wire(graph.edges, end, output, "AlphaScale", "Result");
+            var unusedBegin = Add(graph.nodes, ShaderGraphNodeKind.ForBegin);
+            var unusedEnd = Add(graph.nodes, ShaderGraphNodeKind.ForEnd); unusedBegin.loopPartnerId = unusedEnd.id; unusedEnd.loopPartnerId = unusedBegin.id;
+
+            window = ScriptableObject.CreateInstance<ShaderGraphWindow>(); window.titleContent = new GUIContent("Unused Nodes Check");
+            Set(window, "document", document); Set(window, "layerId", document.layers[0].Id);
+            window.ShowUtility(); window.position = new Rect(40, 80, 1120, 700); window.CreateGUI(); await Task.Delay(220);
+            void Select(params ShaderGraphNode[] expected)
+            {
+                var canvas = (GraphView)Get(window, "canvas");
+                var menu = CanvasMenu(canvas);
+                var action = menu.MenuItems().OfType<DropdownMenuAction>().SingleOrDefault(item => item.name == "Select Unused Nodes");
+                test.True(action != null, "Canvas context menu offers Select Unused Nodes");
+                action.UpdateActionStatus(null);
+                test.Equal(DropdownMenuAction.Status.Normal, action.status, "Select Unused Nodes is enabled");
+                string before = JsonUtility.ToJson(graph);
+                action.Execute();
+                var selected = canvas.selection.OfType<Node>().Select(node => node.viewDataKey).ToHashSet();
+                test.True(selected.SetEquals(expected.Select(node => node.id)), "Exactly the expected nodes are selected");
+                test.Equal(before, JsonUtility.ToJson(graph), "Selection leaves all graph data untouched");
+            }
+            var rootCanvas = (GraphView)Get(window, "canvas");
+            rootCanvas.AddToSelection(rootCanvas.nodes.Single(node => node.viewDataKey == instance.id));
+            Select(unusedArgument, detachedSource, detachedEffect, unusedBegin, unusedEnd);
+            Call(window, "OpenSubGraph", definition.id); await Task.Delay(180); Select(detachedInSub);
+            Call(window, "OpenSubGraph", inner.id); await Task.Delay(180); Select();
+            return WhimTex.Tests.TestContext.Result("passed", test.Checks,
+                "Root and nested context menus, detached branches, all outputs, inactive Dropdown alternatives, connection-tested input and loop pairs.");
+        }
+        catch (Exception error) { return WhimTex.Tests.TestContext.Result("failed", test.Checks, "Select Unused Nodes", error.ToString()); }
+        finally
+        {
+            if (window != null) window.Close();
+            if (previousWindow != null) previousWindow.Focus();
+            if (document != null) { Undo.ClearUndo(document); UnityEngine.Object.DestroyImmediate(document); }
+        }
+    }
+
+    public static async Task<object> RunNodeDisplay()
+    {
+        var test = new WhimTex.Tests.TestContext();
+        WhimTexDocument document = null, nativeDocument = null;
+        ShaderGraphWindow window = null;
+        var previousWindow = EditorWindow.focusedWindow;
+        try
+        {
+            document = ScriptableObject.CreateInstance<WhimTexDocument>(); document.hideFlags = HideFlags.HideAndDontSave;
+            document.width = document.height = 32;
+            var shader = new ShaderLayerBehaviour { mode = ShaderProgramMode.Graph };
+            document.layers.Add(shader); Call(document, "NormalizeModel");
+            var graph = shader.draftGraph;
+            ShaderGraphNode Add(ShaderGraphNodeKind kind, float x, float y)
+            {
+                var node = (ShaderGraphNode)Call(T("ShaderGraphNodes"), "Create", kind, new Vector2(x, y));
+                graph.nodes.Add(node); return node;
+            }
+            var shape = Add(ShaderGraphNodeKind.Shape, 40, 60);
+            var sum = Add(ShaderGraphNodeKind.Add, 320, 60);
+            var other = Add(ShaderGraphNodeKind.Multiply, 320, 420);
+            sum.FindInput("B").value = Vector4.one * .375f;
+            var terminal = graph.nodes.Single(node => node.kind == ShaderGraphNodeKind.Output);
+            graph.edges.Clear();
+            graph.edges.Add(new ShaderGraphEdge { outputNode = shape.id, inputNode = sum.id, inputPort = "A" });
+            graph.edges.Add(new ShaderGraphEdge { outputNode = sum.id, inputNode = terminal.id, inputPort = "RGBA" });
+            window = ScriptableObject.CreateInstance<ShaderGraphWindow>(); window.titleContent = new GUIContent("Node Display Check");
+            Set(window, "document", document); Set(window, "layerId", document.layers[0].Id);
+            window.ShowUtility(); window.position = new Rect(40, 80, 1120, 700); window.CreateGUI(); await Task.Delay(240);
+
+            ShaderGraph Current() => (ShaderGraph)typeof(ShaderGraphWindow).GetProperty("RootGraph", F).GetValue(window);
+            GraphView Canvas() => (GraphView)Get(window, "canvas");
+            Node View(ShaderGraphNode node) => Canvas().nodes.Single(view => view.viewDataKey == node.id);
+            Port PortOf(ShaderGraphNode node, string key) => View(node).Query<Port>().ToList().Single(port => (string)Get(port.userData, "name") == key);
+            bool Visible(Port port) => port.resolvedStyle.display != DisplayStyle.None && port.parent.resolvedStyle.display != DisplayStyle.None;
+            ulong Code() => (ulong)Call(T("ShaderGraphCompiler"), "CodeFingerprint", Current());
+            int Preparation() => (int)Canvas().GetType().GetProperty("PreparationGeneration", F).GetValue(Canvas());
+            bool PreviewExpanded(ShaderGraphNode node) => Current().FindNode(node.id).previewExpanded &&
+                !View(node).Q(className: "whimtex-shader-graph-preview").ClassListContains("whimtex-shader-graph-preview--collapsed");
+            async Task Action(string label)
+            {
+                var action = CanvasMenu(Canvas()).MenuItems().OfType<DropdownMenuAction>().SingleOrDefault(item => item.name == "View/" + label);
+                test.True(action != null, "Canvas context menu offers " + label);
+                action.UpdateActionStatus(null);
+                test.Equal(DropdownMenuAction.Status.Normal, action.status, label + " is enabled");
+                Undo.IncrementCurrentGroup(); action.Execute(); Undo.FlushUndoRecordObjects(); await Task.Delay(120);
+            }
+            void Select(ShaderGraphNode node, ShaderGraphNode second)
+            {
+                Canvas().ClearSelection(); Canvas().AddToSelection(View(node)); Canvas().AddToSelection(View(second));
+            }
+
+            ulong code = Code(); int generation = Preparation();
+            var shapeView = View(shape); var edgeView = Canvas().edges.Single(edge => edge.output == PortOf(shape, "Out"));
+            await Action("Collapse All Previews");
+            test.True(new[] { shape, sum, other }.All(node => !Current().FindNode(node.id).previewExpanded &&
+                View(node).Q(className: "whimtex-shader-graph-preview--collapsed") != null), "All node previews collapse");
+            Select(shape, sum);
+            await Action("Expand Previews");
+            test.True(PreviewExpanded(shape) && PreviewExpanded(sum) && !PreviewExpanded(other), "Expand applies to selection");
+            await Action("Collapse Previews");
+            test.True(!PreviewExpanded(shape) && !PreviewExpanded(sum), "Collapse applies to selection");
+            await Action("Expand All Previews");
+            test.True(PreviewExpanded(shape) && PreviewExpanded(sum) && PreviewExpanded(other), "Expand All restores all three previews");
+            await Action("Collapse Ports");
+            test.True(Visible(PortOf(shape, "Out")) && Visible(PortOf(sum, "A")), "Both ends of a connected wire stay visible");
+            test.True(!Visible(PortOf(shape, "Distance")) && !Visible(PortOf(sum, "B")) && Visible(PortOf(other, "B")), "Only unconnected ports on selected nodes collapse");
+            test.True(!Canvas().GetCompatiblePorts(PortOf(shape, "Out"), null).Contains(PortOf(sum, "B")), "Collapsed port is excluded from connection targets");
+            test.True(ReferenceEquals(shapeView, View(shape)) && Canvas().edges.Contains(edgeView), "View and wire are retained");
+            test.Equal(code, Code(), "Every display command leaves the generated code key unchanged");
+            test.Equal(generation, Preparation(), "Display commands keep the shared preview preparation");
+            test.Equal(.375f, Current().FindNode(sum.id).FindInput("B").value.x, "Hidden input keeps its literal");
+
+            Undo.PerformUndo(); await Task.Delay(160); Call(window, "RefreshInterface"); await Task.Delay(80);
+            test.True(Visible(PortOf(shape, "Distance")) && Visible(PortOf(sum, "B")), "One Undo expands both nodes' ports");
+            Undo.PerformRedo(); await Task.Delay(160); Call(window, "RefreshInterface"); await Task.Delay(80);
+            test.True(!Visible(PortOf(shape, "Distance")) && !Visible(PortOf(sum, "B")), "One Redo collapses both nodes' ports");
+
+            void CheckSaved(WhimTexDocument saved, string format)
+            {
+                var savedGraph = ((ShaderLayerBehaviour)saved.layers[0].Behaviour).draftGraph;
+                test.True(savedGraph.FindNode(shape.id).portsCollapsed && savedGraph.FindNode(sum.id).portsCollapsed &&
+                    !savedGraph.FindNode(other.id).portsCollapsed, format + " preserves per-node display state");
+            }
+            using (var reopened = WhimTexDocumentJson.Read(WhimTexDocumentJson.Write(document).Json, prepareEffects: false)) CheckSaved(reopened.Document, "JSON");
+            using (var container = new WhimTexDocumentContainer())
+            {
+                byte[] bytes = (byte[])Call(T("WhimTexDocumentSerializer"), "Serialize", document, container);
+                var decoded = Call(T("WhimTexDocumentSerializer"), "Deserialize", bytes, container, typeof(WhimTexDocument), null, false);
+                nativeDocument = (WhimTexDocument)decoded.GetType().GetProperty("Model", F).GetValue(decoded);
+                CheckSaved(nativeDocument, "Native document payload");
+            }
+
+            var newEdge = new ShaderGraphEdge { outputNode = shape.id, outputPort = "Distance", inputNode = sum.id, inputPort = "B" };
+            Call(window, "Edit", "Add connection", (Action<ShaderGraph>)(g => g.edges.Add(newEdge)), true, true, false); await Task.Delay(150);
+            test.True(Visible(PortOf(shape, "Distance")) && Visible(PortOf(sum, "B")), "A new connection exposes both collapsed ports");
+            Call(window, "Edit", "Remove connection", (Action<ShaderGraph>)(g => g.edges.Remove(newEdge)), true, true, false); await Task.Delay(150);
+            test.True(!Visible(PortOf(shape, "Distance")) && !Visible(PortOf(sum, "B")), "Disconnect restores the collapsed view");
+            Select(shape, sum); await Action("Expand Ports");
+            test.True(Visible(PortOf(shape, "Distance")) && Visible(PortOf(sum, "B")), "Expand Ports reveals hidden ports");
+            test.True(Canvas().GetCompatiblePorts(PortOf(shape, "Out"), null).Contains(PortOf(sum, "B")), "Expanded ports can accept new wires");
+            test.Equal(.375f, Current().FindNode(sum.id).FindInput("B").value.x, "Expansion shows the saved literal again");
+            return WhimTex.Tests.TestContext.Result("passed", test.Checks, "Bulk preview and port presentation, stable connections and preparation, native Undo/Redo, JSON and binary roundtrips.");
+        }
+        catch (Exception error) { return WhimTex.Tests.TestContext.Result("failed", test.Checks, "Bulk node display", error.ToString()); }
+        finally
+        {
+            if (window != null) window.Close();
+            if (previousWindow != null) previousWindow.Focus();
+            if (nativeDocument != null) UnityEngine.Object.DestroyImmediate(nativeDocument);
             if (document != null) { Undo.ClearUndo(document); UnityEngine.Object.DestroyImmediate(document); }
         }
     }

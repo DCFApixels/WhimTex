@@ -1,11 +1,9 @@
-using System.Collections.Generic;
-using Newtonsoft.Json.Linq;
 
 namespace DCFApixels.WhimTex
 {
     public static partial class WhimTexDocumentJson
     {
-        private static byte[] WriteTypedStorage(WhimTexDocument document, StorageContext storage)
+        private static byte[] WriteTypedStorage(WhimTexDocument document, StorageContext storage, bool? outputSrgb = null)
         {
             RestoreMissingAssets(document);
             document.EnsureCommentNumbers();
@@ -13,18 +11,11 @@ namespace DCFApixels.WhimTex
             var context = new Writer(new WhimTexJsonWriteOptions
                 { Mode = WhimTexJsonWriteMode.Full, Storage = storage, AllowDataLoss = true }, document);
             var typedSettings = context.CaptureSettings(document);
+            if (outputSrgb.HasValue) typedSettings.OutputSrgb = outputSrgb.Value;
             var record = WhimTexDocumentStorage.CaptureTyped(document, typedSettings, context.CaptureEffect, context.CaptureShaderLayer,
                 context.CaptureDrawing, context.CaptureFile, context.CaptureText);
             ValidateTypedReferences(record.Layers);
             return WhimTexDocumentStorage.EncodePreserving(record, document.storagePreservation);
-        }
-
-        // Full diagnostic materialization only; production loading uses the sparse tree.
-        internal static JObject StorageOwnerFields(object owner, bool allowDrawingOmission = false)
-        {
-            var writer = new Writer(new WhimTexJsonWriteOptions { Mode = WhimTexJsonWriteMode.Full,
-                AllowDrawingOmission = allowDrawingOmission }, null);
-            return owner is Layer layer ? (JObject)writer.Value(layer, typeof(Layer)) : writer.ObjectFields(owner);
         }
 
         private sealed partial class Writer
@@ -56,8 +47,7 @@ namespace DCFApixels.WhimTex
                 var mesh=record.UvMesh==null ? null : (UnityEngine.Mesh)Value(record.UvMesh.Json(),typeof(UnityEngine.Mesh),document,nameof(document.uvReferenceMesh));
                 record.Restore(document,mesh,RestoreTexture);
             }
-            internal Dictionary<string, WhimTexDocumentStorage.LayerRecord> TypedLayers;
-            internal Layer RestoreTypedLayer(JObject node, WhimTexDocumentStorage.LayerRecord record)
+            internal Layer RestoreTypedLayer(WhimTexDocumentStorage.LayerRecord record)
             {
                 // A shared deferred Drawing texture may materialize while restoring
                 // its brush tip. Bind the real owner before that can access Owner.
@@ -66,9 +56,9 @@ namespace DCFApixels.WhimTex
                 var generator = record.Generator is ShaderLayerBehaviour.StorageRecord shader ? RestoreShaderLayer(shader) :
                     record.Generator is DrawingLayerBehaviour.StorageRecord drawing ? drawing.Restore(RestoreTexture,RestoreParameterTexture) :
                     record.Generator is FileLayerBehaviour.StorageRecord file ? file.Restore(RestoreTexture) :
-                    record.Generator.Value ?? (LayerBehaviour)Value(node["behaviour"], typeof(LayerBehaviour));
-                var effects = node == null ? RestoreTypedEffects(record) : (List<ShaderFX>)Value(node["fx"], typeof(List<ShaderFX>));
-                var children = node == null ? RestoreTypedLayers(record.Children) : (List<Layer>)Value(node["children"], typeof(List<Layer>));
+                    record.Generator.Value;
+                var effects = RestoreTypedEffects(record);
+                var children = RestoreTypedLayers(record.Children);
                 var layer = record.Common.Restore(record.Id, record.Name, record.Enabled, record.ClippingMask, generator, effects, children);
                 if (record.Generator is TextLayerBehaviour.StorageRecord && generator is TextLayerBehaviour text && text.Notice != null)
                     Warnings.Add(text.Notice);

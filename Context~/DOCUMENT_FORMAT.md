@@ -19,117 +19,29 @@
 
 ## Текущий формат и снятые контракты
 
-Допустимые большие коллекции текущих typed records сохраняются порциями до 65 536
-элементов без JSON fallback. Меняются только версии затронутых записей, WTRW/API
-сохранены; прежние данные читаются. Подробные FieldID и границы — в
-[контракте хранения](../Documentation~/TIFF_FORMAT.md), проверки —
-`large-collections-storage`. Ограничения геометрии не расширены.
+После очистки до релиза поддерживается один текущий путь: типизированные records →
+WTRW encoding 1 → блоки контейнера `WHIMTXV1`. Корень документа имеет layout/minimum
+reader 3, слой — 4. ShaderProgram — 2, ShaderParameter — 4, Shader layer — 2,
+Graph node — 3. Коллекции с chunking используют layout 2 независимо от длины.
+FieldID не перенумерованы, снятые номера зарезервированы.
 
-Текущий формат — **v1**: `documentVersion`, `layerVersion` и `behaviourVersion` описывают
-три контракта. TIFF и JSON используют общие записи и registry `WhimTexDocumentTypes.Default`.
-TIFF узнаётся по новому маркеру `WHIMTXV1`; версия бинарного framing фиксирована на 1
-независимо от будущей documentVersion, чтобы контейнер читался до миграции модели.
-Вспомогательный tagged codec тоже имеет фиксированную версию 1. Дополнительного публичного
-JSON-поля версии контейнера нет: три семантические версии относятся к модели.
-Прежний `WHIMTEXD`, tagged document model и JSON с корневым `version` отклоняются явно.
-Форматы кистей и градиентов отдельные и пока не изменялись.
+Старый tagged reader/writer, `WTDocument\0` JSON, промежуточные layouts, JSON-мосты
+поведений/графов/текстур и пустой JSON-конверт FX удалены. Открытие старого файла
+заканчивается явной ошибкой, исходник не меняется. Автоматического переезда
+пользовательских документов нет. Для них нужен соответствующий старый checkout.
 
-- Mapping записывается как `Layer.channelMapping` / `LayerChannelMapping`, список FX — как `fx`.
-  Алиасов `swizzle` и `modifiers` нет.
-- Адаптер 0.12.5 удалён: нет allowlist снятых полей, наследования осей через нулевой Y,
-  переноса общего roundness в углы, восстановления manual FX через `@param` или специальных
-  обновлений старых связанных Polar Coordinates/Displacement Map.
-- `WhimTexJsonDefaultsV1` задаёт defaults текущего Compact-контракта. Оси и углы хранятся явно;
-  отсутствующее поле получает фиксированный default, а не значение соседнего поля.
-- Авторский JSON отвергает неизвестные поля. TIFF сохраняет необязательные неизвестные поля
-  известных записей с совместимым minimum reader; неизвестные типы и несовместимые версии
-  отклоняются. Неразрешённые внешние asset-ссылки сохраняют identity и дают предупреждение.
-  Защита от подтверждённой потери данных при Save сохраняется.
-- `@formerlyserializedas` удалён из парсера FX/кистей, встроенных пресетов, экспорта и VS Code.
-  `@param` остаётся единственным способом объявления параметров. Сохранение значений при
-  редактировании существующего объявления — authoring-логика, не файловый алиас старого имени.
-- Общий HLSL uniform — `_RenderScale`, без алиаса `_PreviewScale`.
-- Applied snapshot и неприменённый черновик остаются раздельными. Reader не меняет внешние
-  HLSL-пресеты. `Layer.fx` — `List<ShaderFX>`: принадлежащие документу HLSL-экземпляры с
-  независимыми значениями; проектные и пользовательские `.hlsl` связываются по объявленному ID
-  и точной версии, сохраняя embedded program для fallback.
-  `Code → Embed Copy` отключает HLSL-связь и делает код редактируемым внутри документа.
-  ShaderFX preset `.asset`, внешние Material/Shader FX и документы `.asset` не поддерживаются.
-  JSON-элементы `fx` — независимые записи `{id,name,active,program}` или `null`, но не `$asset`.
-  Старые `{ref:id}` принимаются только при явном layerVersion 1 и до создания объектов
-  превращаются в отдельные экземпляры. Старый ID сохраняется как formerIds в layerVersion 2;
-  адрес разрешается по каноническому ID, затем по уникальному алиасу внутри указанного слоя.
-  `id` сохраняет ShaderFX.Id (существующий ShaderKey экземпляра); parameter.id сохраняется отдельно в каждой ветке
-  программы. ShaderParameterAddress(layerId,fxId,parameterId) хранит LayerId/FxId/ParameterId;
-  TryResolve(document,out) выбирает активный режим, overload с ShaderProgramMode — draft заданного
-  режима. Документ передаётся отдельно; пустой FxId выбирает программу Shader-слоя.
-  Имена и позиции не являются постоянным адресом.
-  Сохранение и обычный set оставляют ID; обычная копия переназначает ID и внутренние ссылки.
-  Миграция владения меняет только FX ID: parameter IDs, значения и связи сохраняются. Старые `$type/$id/$name/$ref/shaderKey` в FX явно
-  отклоняются. Запись FX и её program версионируются через layerVersion; `fxVersion` нет.
-  ShaderProgram, ShaderParameter, ShaderParameterControl,
-  ShaderLayoutContainer и ShaderEnableCondition имеют явные списки сохраняемых полей; фиксированные
-  file keys через StorageFieldName общие для JSON и генератора схемы.
-  Внешние FX-ссылки в текущем JSON/TIFF явно отклоняются строгим общим reader, включая неразрешимые.
-  Старые TIFF-контейнеры отклоняются до чтения модели.
-  Миграций, пропуска таких FX и перезаписи исходных документов нет; подробности — в
-  [контракте FX](../Documentation~/ShaderFX.md#document-owned-hlsl-effects).
-- Drawing brush settings обслуживают API-рисование по слою, `PaintToolSettings` —
-  интерактивное окно. Это действующие разные контексты, не забытая совместимость.
-- [Замороженные образцы](../Tests~/Fixtures/Compatibility0125/README.md) не переписываются:
-  прежние документы — отрицательные входы, а не обещание совместимости.
+Публичный authoring JSON остаётся отдельным действующим форматом с версиями
+документа/слоя/поведения 1. Общие механизмы миграций, type aliases, minimum reader,
+выбора минимальной совместимой версии и сохранения неизвестных полей остаются
+для дальнейшего развития. StreamingStorage и его wire/API не изменены.
 
-Подробная инвентаризация: [аудит переименований и легаси](RENAME_CLEANUP_AUDIT.ru.md).
+Все встроенные поведения, Shader Graph, FX, настройки, комментарии и вложения
+типизированы. FX независимы; `{ref:id}` больше не преобразуется в новый экземпляр.
+Ссылки на ресурсы, deferred Drawing и резервное изображение Text сохранены.
+Большие коллекции пишутся chunked-последовательностями без JSON fallback.
 
-## Форматы градиентов
-
-Документ JSON — `whimtex.document` v1; модель внутри TIFF использует те же записи.
-Контейнер обозначен `WHIMTXV1`; новый блок `document` начинается с `WTRW` + байта 1
-и содержит явные записи документа/слоёв. Старый `WTDocument\0` + UTF-8 JSON v1
-читается и меняет кодирование только при явном Save. Общие настройки слоя и поведения Color/Noise
-сохраняются прямыми typed records (layerVersion 3). Shader layers и слои с FX
-используют layerVersion 4: FX, ShaderProgram и Code-параметры с метаданными тоже
-типизированы. Draft/Working Graph тоже используют прямые записи (ShaderProgram layout 2,
-минимальный reader 2; записи графа layout 1). Описания Texture2D теперь используют
-typed `whimtex.texture` layout 1; старые дескрипторы продолжают читаться.
-Reader v1/v2/v3 сохранён. Gradient, Shape, Group/BooleanGroup/MorphGroup и простые
-обработки Blur/Sharpen/NormalMap/MakeSeamless тоже имеют typed behaviour layout 1,
-включая вложенные Mesh/Freeform и Morph-направляющие. Ссылки и прежняя валидация
-сохранены. Для списков Shape/Boolean/Morph длиннее лимита 65 536 оставлен строгий
-JSON-мост без усечения. Vector/SDF/Outline/Pending тоже используют typed behaviour
-layout 1; геометрия Vector переиспользует вложенные записи, brushDraft хранит маску
-байтовым блоком до 1024×1024. Ссылки, IDs, Undo/Redo и пиксели проверяет профиль
-`typed-vector-storage`. Drawing/File и brush dynamics тоже перенесены на typed layout 1:
-байты пикселей, sampling, тайлы, внешние ссылки и deferred-loading сохранены.
-Профиль `typed-raster-storage` проверяет миграцию, Undo/Redo, TIFF и рендер.
-Text также использует typed `whimtex.text` layout 1: оформление и резервные маска/цвет
-сохраняются вместе с ключами и размерами; вычисление текста не менялось. Проверки —
-`typed-text-storage`, включая недоступный шрифт и Undo/Redo.
-Корневые settings используют document layout 2, minimum reader 2: field 6 вместо
-прежнего JSON field 3. Public authoring JSON остаётся v1, WTRW encoding — 1.
-Текущие records восстанавливают иерархию напрямую, без промежуточного JSON-дерева;
-проверки модели и очистка после ошибки общие с JSON reader. Старые и смешанные
-представления сохраняют миграционный путь. Этот прямой reader не меняет байты/API.
-Ссылки текстур Shader records типизированы: параметр v4 хранит Texture2D в поле 25
-(`whimtex.texture`), Texture2DArray/Texture3D в 26/27 (`whimtex.asset`); поведение
-Shader v2 хранит входную текстуру в поле 5. Старые JSON-слоты не переиспользуются.
-Пустые ссылки допускают минимальные прежние версии; непустые требуют reader 4/2.
-Профиль `shader-texture-storage` проверяет миграцию, GUID и потерянные ассеты,
-общие ресурсы, Undo/Redo, копирование и TIFF. WTRW/API не изменены.
-Comments/messages/attachments/masks тоже имеют typed records layout 1; прежние
-tagged comments читаются. Ресурсы, ссылки и сжатые маски сохраняют свои данные.
-Длинные неподдерживаемые последовательности и oversized истории остаются на JSON-мосте;
-для документа layout 1 при этом сохраняется прежнее tagged-кодирование comments.
-Неизвестные поля/будущие записи отклоняются до
-создания модели: перенос их ресурсов и состояния Undo ещё не реализован.
-Этот reader предыдущего v1 сохранён по отдельному поручению о миграциях;
-общая политика снятия произвольных старых форматов этим не отменяется.
-[Контракт и результаты первого среза](STORAGE_MIGRATION_REPORT.md).
-Gradient clipboard/user presets — v2,
-бинарные brush presets — v2. Прежние версии отклоняются явно, без миграции и перезаписи.
-Модель сохраняет ColorMode, Interpolation, HuePath, ChromaCorrection, Smoothness,
-WrapMode и техническое ColorSpace; неактивные настройки тоже сохраняются.
-Defaults компактного JSON находятся в WhimTexJsonDefaultsV1.
+Подробности и таблица контрактов: [TIFF_FORMAT.md](../Documentation~/TIFF_FORMAT.md#streaming-model-records).
+Публичные JSON и градиенты: [JSON_FORMAT.md](../Documentation~/JSON_FORMAT.md).
 
 ## Файл и импорт
 
@@ -196,40 +108,13 @@ Manifest обязателен: текущий writer всегда записыв
 
 ## Модель
 
-Apply FX сохраняет в Drawing необязательные `hasBakedPixelFrame` / `bakedCanvasToLayer`, а для конвертированной группы также `hasBakedFxFrame` / `bakedLayerToFx`. Это привязка canvas-sized snapshot к неизменённому логическому Transform и пространству оставшихся FX. При отсутствии флагов поведение старых Drawing неизменно. Эти поля проходят обычную сериализацию модели, native clipboard и Undo; они не являются GPU-кешем. Старые версии пакета диагностируют неизвестные поля и блокируют сохранение, поэтому новые документы следует открывать совместимой версией.
-
-После Apply на Shader Processor Drawing также хранит `processorSnapshot` и `processorNormalBlend`: Normal отображается как Overwrite, но сохраняет premultiplied-смешивание по Opacity. Изначальный Overwrite и другие blend modes не меняют математику. Снимок сохраняет границу цепочек clipping; явное включение clipping на Drawing переводит его в обычную цепочку. Нижние слои не удаляются и не входят в сериализованную зависимость снимка.
-
-`WhimTexDocumentSerializer` направляет документы в общий codec v1 `WhimTexDocumentJson.Storage`.
-Tagged binary остаётся только для вспомогательных payload, включая comments и texture descriptors. Обход публичных,
-`[SerializeField]` и `[SerializeReference]` полей; static/readonly/NonSerialized исключены.
-Unity-типы обрабатываются явно. Поведения определяются registry ID (`whimtex.gradient`),
-а не CLR-именем. Допустим короткий lowercase alias (`gradient`); коллизии разрешает общий registry.
-Double остаётся double. `rendering` группирует opacity, blend/color range, mapping и compositing.
-
-- До создания runtime objects reader обновляет клоны root/layer/behaviour records. Отсутствующая
-  JSON-версия означает текущую; неподдерживаемая явная версия отклоняется. Отсутствующий layer ID
-  получает GUID, явно пустой/null ID недопустим.
-- Writer сначала собирает все постоянные поля, включая неактивные значения. Общий SelectVersions
-  выбирает минимальную lossless-версию behaviour, вложенных/родительских layer и затем document.
-  Документ и встроенные поведения пока v1; слой без formerIds выбирает v1, с ними — v2.
-  Compact удаляет совпавшие v1 defaults только после выбора версий; FullOptimized сохраняет неактивное.
-- Короткие float-vector массивы дополняются нулями общим reader JSON/TIFF. Вспомогательные tagged
-  payload требуют точного совпадения типов. Scalar/int-vector coercion не поддерживается.
-- Неизвестные поля/поведения/версии отклоняются. Неразрешённые внешние assets сохраняют GUID/local ID
-  и предупреждение. Существующая защита от подтверждённой потери данных при Save сохраняется;
-  отмена совместимости не разрешает переписывать оригиналы.
-- Ошибка загрузки освобождает уже созданные transient Unity objects.
-- Внешний asset хранится как GUID/local ID; отсутствующий subasset не заменяется случайным главным asset.
-- Drawing: сырые пиксели, размеры, формат, mip count, linear-флаг. Обязательный блок
-  `texture:n:sampling` сохраняет фильтр, wrap U/V/W, aniso и mip bias без изменения версии payload.
-- Владение Drawing определяется обходом слоёв модели в памяти; пиксели записываются в контейнер.
-- Незавершённая GPU-рисовка синхронизируется перед сериализацией. Окно завершает активный жест перед Save.
-- Встроенные Shader FX принадлежат документу в памяти.
-  После загрузки owner восстанавливается; относительные include в записываемом коде нормализуются к
-  project/package paths без inline методов. Внешние FX остаются ссылками и не мутируются при загрузке.
-  Окно подготавливает встроенные шейдеры; независимая build-сессия — лениво при Render/Save.
-  Производные GPU-кеши не записываются. Неприменённый/ошибочный HLSL блокирует Save.
+`WhimTexDocumentSerializer` — тонкий фасад действующего typed пути, не универсальный
+reflection-сериализатор. Capture и Restore работают с явными contracts документа,
+слоя, поведения, программы и ресурсов. JSON-дерево всей модели не строится.
+Ссылки на слои, FX и параметры используют постоянные ID; списки FX принадлежат
+своим слоям, общий исполняемый код не означает общие изменяемые параметры.
+Native Undo/Redo обслуживает живую модель; persistence records — временные данные.
+Производные GPU-кеши не сохраняются. Сохранение требует валидной working-программы.
 
 ## Сохранение и окна
 
@@ -323,47 +208,12 @@ Double остаётся double. `rendering` группирует opacity, blend/
 
 ## Проверки
 
-Запускать независимые сценарии через [общий runner](../Tests~/RUNNING_TESTS.md) и подключённый
-Unity Editor, не отдельный сборщик. Для каждого выбранного ID нужны прочитанные исходники,
-текущий fingerprint, явный project path и разрешение на заявленные effects.
-Архивные исходники больше не являются точками запуска.
-
-- `document-vector-types-smoke-v2`.
-  In-memory проверки точных Vector/VectorInt тегов и отказа от исторических coercion, ручного/автоматического чтения,
-  сохранения целевого типа и компонентов, защиты от сужения, потери точности и неизвестных полей.
-  Assets не создаёт.
-- `document-reliability-smoke-v2`.
-  Уникальная временная папка Assets, cleanup в finally. Проверяет контейнер, Bounds, лимиты,
-  sRGB/alpha/HDR, незавершённую рисовку, FX ownership, sampling, GUID/окна и lifecycle Live Update.
-- `document-payload-coverage-smoke-v2`: payload всех исходных поведений.
-  Уникальные временные assets удаляются в finally.
-- `document-reload-smoke-v2`: единый GUID workflow с настоящим reload; привязка окна,
-  несохранённое содержимое, Read/Write и Save после reload. Не запускать отдельные фазы вручную.
-- `document-preparation-smoke-v2`: checksum,
-  streaming, external-write conflict, Undo/disk revision, independent authoring, Drawing round-trip,
-  external FX, pending code, relative includes, Live→Save→Live.
-- `agent-api-v2`: TIFF batch API, рисование, группы, рендер и Undo/Redo.
-  Использует уникальную папку, удаляет свои assets и временные PNG в finally.
-- `tiff-agent-api-v2`: создание/inspect/render TIFF через path-based API, metadata-only
-  storage inspection, validation/status, dry-run и отказ от `.asset` document paths.
-- `tiff-live-v2`: независимая TIFF live-сессия без окна: begin/preview/status/render,
-  atomic complete, создание нового TIFF и внешний revision conflict.
-- `document-round-trip-smoke-v2` и `document-live-update-smoke-v2`: round-trip и Live Update.
-  Изменения ограничены GUID-папками `Assets/WhimTexTestMigration`; cleanup выполняется в `finally`.
-
-- `player-release-workflow-v2`: отдельно разрешённые build/runtime/artifact проверки Player.
-  `fault-release-workflow-v2`: staged-запись, импорт, deferred/retry и journal с native fixture.
-- `document-performance-probe-ldr-random-v2` и соседние варианты: замеры Drawing LDR/HDR,
-  first/unchanged/changed Save и Open; наблюдения не равны performance acceptance thresholds.
-
-Команды и текущие prerequisites принадлежат каталогу, не прежним журналам запусков.
-Проверен Windows64 Mono/DX12 Player; не проверены все платформенные компрессоры, AssetBundles/Addressables,
-все режимы Sprite Editor, реальный hard crash/power loss и все варианты import worker.
-Новый Player build по-прежнему требует запроса пользователя.
-
-Независимая сборка и адаптер path-based агентских команд: [TIFF_AUTHORING.md](TIFF_AUTHORING.md)
-и [TIFF_AGENT_COMMANDS.md](TIFF_AGENT_COMMANDS.md). Новые batch-документы используют `.tiff` или `.json`;
-документы `.asset` отвергаются, включая чтение и `dryRun`. Для прежних форматов нужен соответствующий старый checkout.
+Профиль `current-storage` в `Tests~/scripts/test-catalog.json` проверяет текущие
+records, TIFF Save/reopen, независимое копирование, native Undo/Redo, ресурсы,
+большие коллекции и механизмы миграций StreamingStorage. Исторические переходные
+тесты сняты; замороженный DirectDocumentV2 используется только для проверки отказа.
+Раннер запускается последовательно в указанном Unity-проекте, временные документы
+принадлежат тесту. Реальные документы не конвертируются.
 
 ## История
 
@@ -374,12 +224,3 @@ Unity Editor, не отдельный сборщик. Для каждого вы
 ## Optional unknown fields in typed records
 
 The current preservation contract is in [TIFF_FORMAT.md](../Documentation~/TIFF_FORMAT.md#unknown-fields-of-known-binary-records). `StoragePreservation` keeps validated unknown fields by owner identity, guards anonymous sequence items, and retains compressed resource blocks through native Undo and copies. No public serializer API, field IDs or binary framing changed. The ordinary path stays free of preservation metadata. Fully unknown types and incompatible minimum readers remain rejected.
-
-## Retired tagged writer
-
-Current document saving requires typed owner contracts; unsupported behaviours
-fail explicitly. The generic tagged writer is removed and `JsonBehaviourRecord`
-is read-only. Legacy readers and public authoring JSON remain. The v3 empty FX
-envelope retains its original bytes; WTRW and the public ReadWriter API are unchanged.
-The `typed-writer-only` profile covers all current built-in behaviours and frozen
-legacy inputs; the technical contract is in [TIFF_FORMAT.md](../Documentation~/TIFF_FORMAT.md#typed-only-document-writes).

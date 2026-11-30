@@ -42,11 +42,11 @@ public static class RemainingLegacyCleanupTests
             typeof(WhimTexWindow).GetField("documentFileGuid", F) == null &&
             typeof(WhimTexWindow).GetField("documentFileOwner", F) == null, "No duplicated window binding");
         foreach (string kind in new[] { "document", "fragment", "layers" })
-            Reject(() => WhimTexDocumentJson.Read("{\"format\":\"whimtex.document\",\"version\":3,\"kind\":\"" + kind + "\",\"layers\":[]}", false).Dispose(), "Root kind accepted");
-        const string explicitAxes = "{\"format\":\"whimtex.document\",\"version\":3,\"layers\":[" +
-            "{\"id\":\"noise\",\"behaviour\":{\"$type\":\"NoiseLayerBehaviour\",\"scale\":23,\"scaleY\":23,\"warpScale\":3,\"warpScaleY\":3}}," +
-            "{\"id\":\"pattern\",\"behaviour\":{\"$type\":\"ColorFillLayerBehaviour\",\"pattern\":{\"size\":37,\"sizeY\":37}}}," +
-            "{\"id\":\"shape\",\"behaviour\":{\"$type\":\"ShapeLayerBehaviour\",\"rectangleCorners\":[{\"amount\":0.4},{\"amount\":0.2},{\"amount\":0.4},{}]}}]}";
+            Reject(() => WhimTexDocumentJson.Read("{\"format\":\"whimtex.document\",\"documentVersion\":1,\"kind\":\"" + kind + "\",\"layers\":[]}", false).Dispose(), "Root kind accepted");
+        const string explicitAxes = "{\"format\":\"whimtex.document\",\"documentVersion\":1,\"layers\":[" +
+            "{\"layerVersion\":1,\"id\":\"noise\",\"behaviour\":{\"type\":\"whimtex.noise\",\"behaviourVersion\":1,\"data\":{\"scale\":23,\"scaleY\":23,\"warpScale\":3,\"warpScaleY\":3}}}," +
+            "{\"layerVersion\":1,\"id\":\"pattern\",\"behaviour\":{\"type\":\"whimtex.color\",\"behaviourVersion\":1,\"data\":{\"pattern\":{\"size\":37,\"sizeY\":37}}}}," +
+            "{\"layerVersion\":1,\"id\":\"shape\",\"behaviour\":{\"type\":\"whimtex.shape\",\"behaviourVersion\":1,\"data\":{\"rectangleCorners\":[{\"amount\":0.4},{\"amount\":0.2},{\"amount\":0.4},{}]}}}]}";
         using (var read = WhimTexDocumentJson.Read(explicitAxes, false))
         {
             var noise = (NoiseLayerBehaviour)read.Document.layers[0].Behaviour;
@@ -68,9 +68,9 @@ public static class RemainingLegacyCleanupTests
         Check(new NoiseLayerBehaviour().scaleY == 8 && new NoiseLayerBehaviour().warpScaleY == 1, "New Noise explicit defaults");
         Check(new FillPatternSettings().sizeY == 64 && new ShapeLayerBehaviour().rectangleCorners[0].amount == 0, "New Pattern/Shape explicit defaults");
 
-        using (var omitted = WhimTexDocumentJson.Read("{\"format\":\"whimtex.document\",\"version\":3,\"layers\":[" +
-            "{\"id\":\"n\",\"behaviour\":{\"$type\":\"NoiseLayerBehaviour\",\"scale\":23,\"warpScale\":3}}," +
-            "{\"id\":\"p\",\"behaviour\":{\"$type\":\"ColorFillLayerBehaviour\",\"pattern\":{\"size\":37}}}]}" , false))
+        using (var omitted = WhimTexDocumentJson.Read("{\"format\":\"whimtex.document\",\"documentVersion\":1,\"layers\":[" +
+            "{\"layerVersion\":1,\"id\":\"n\",\"behaviour\":{\"type\":\"whimtex.noise\",\"behaviourVersion\":1,\"data\":{\"scale\":23,\"warpScale\":3}}}," +
+            "{\"layerVersion\":1,\"id\":\"p\",\"behaviour\":{\"type\":\"whimtex.color\",\"behaviourVersion\":1,\"data\":{\"pattern\":{\"size\":37}}}}]}" , false))
         {
             var noise = (NoiseLayerBehaviour)omitted.Document.layers[0].Behaviour;
             Check(noise.scaleY == 8 && noise.warpScaleY == 1 && noise.scaleZ == 1, "Omitted Noise axes use fixed defaults, not X");
@@ -79,7 +79,9 @@ public static class RemainingLegacyCleanupTests
 
         foreach (bool declared in new[] { false, true })
         {
-            string json = "{\"format\":\"whimtex.document\",\"version\":3,\"layers\":[{\"id\":\"fx-layer\",\"behaviour\":{\"$type\":\"ColorFillLayerBehaviour\"},\"fx\":[{\"$type\":\"ShaderFX\",\"parameters\":[{\"name\":\"_Removed\",\"type\":\"Float\",\"declaredInCode\":" + (declared ? "true" : "false") + "}]}]}]}";
+            string json = "{\"format\":\"whimtex.document\",\"documentVersion\":1,\"layers\":[{\"layerVersion\":1,\"id\":\"fx-layer\",\"behaviour\":{\"type\":\"whimtex.color\",\"behaviourVersion\":1,\"data\":{}},\"fx\":[{\"id\":\"effect\",\"program\":{\"draftCodeParameters\":[{\"name\":\"_Removed\",\"type\":\"Float\",\"declaredInCode\":" + (declared ? "true" : "false") + "}]}}]}]}";
+            using (var valid = WhimTexDocumentJson.Read(json.Replace(",\"declaredInCode\":" + (declared ? "true" : "false"), ""), false))
+                Check(valid.Document.layers[0].fx.Count == 1, "Removed-metadata fixture is otherwise valid");
             Reject(() => WhimTexDocumentJson.Read(json, false).Dispose(), "Removed declaration metadata accepted");
         }
 

@@ -281,11 +281,10 @@ public static class UnityBManualAssets
 public sealed class UnityBSharedState : System.IDisposable
 {
     const System.Reflection.BindingFlags F = System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public;
-    readonly System.Collections.IDictionary cache, nodes, known;
+    readonly System.Collections.IDictionary cache, nodes;
     readonly System.Collections.Generic.LinkedList<string> order;
     readonly System.Collections.Generic.List<System.Collections.DictionaryEntry> savedCache = new System.Collections.Generic.List<System.Collections.DictionaryEntry>();
     readonly System.Collections.Generic.List<System.Collections.DictionaryEntry> savedNodes = new System.Collections.Generic.List<System.Collections.DictionaryEntry>();
-    readonly System.Collections.Generic.List<System.Collections.DictionaryEntry> savedKnown = new System.Collections.Generic.List<System.Collections.DictionaryEntry>();
     readonly System.Collections.Generic.List<System.Collections.Generic.LinkedListNode<string>> savedOrder = new System.Collections.Generic.List<System.Collections.Generic.LinkedListNode<string>>();
     readonly System.Reflection.FieldInfo bytesField;
     readonly System.Reflection.FieldInfo spareField, idleField;
@@ -304,9 +303,6 @@ public sealed class UnityBSharedState : System.IDisposable
             foreach (System.Collections.DictionaryEntry item in nodes) savedNodes.Add(item);
             for (var node = order.First; node != null; node = node.Next) savedOrder.Add(node);
         }
-        var serializer = typeof(DCFApixels.WhimTex.WhimTexDocument).Assembly.GetType("DCFApixels.WhimTex.WhimTexDocumentSerializer", true);
-        known = (System.Collections.IDictionary)serializer.GetField("KnownTypes", F).GetValue(null);
-        foreach (System.Collections.DictionaryEntry item in known) savedKnown.Add(item);
         var histogram = typeof(DCFApixels.WhimTex.WhimTexDocument).Assembly.GetType("DCFApixels.WhimTex.SeamlessHistogramWorkspace", true);
         spareField = histogram.GetField("spare", F); idleField = histogram.GetField("idleSince", F);
         spare = spareField.GetValue(null); idle = idleField.GetValue(null);
@@ -324,7 +320,6 @@ public sealed class UnityBSharedState : System.IDisposable
             foreach (var node in savedOrder) order.AddLast(node);
             bytesField.SetValue(null, bytes);
         }
-        known.Clear(); foreach (var item in savedKnown) known.Add(item.Key, item.Value);
         try { (spareField.GetValue(null) as System.IDisposable)?.Dispose(); }
         finally { spareField.SetValue(null, spare); idleField.SetValue(null, idle); }
     }

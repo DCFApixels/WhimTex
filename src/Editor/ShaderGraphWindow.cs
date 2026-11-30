@@ -16,6 +16,10 @@ namespace DCFApixels.WhimTex
         [SerializeField] private Vector3 viewPosition;
         [SerializeField] private Vector3 viewScale = Vector3.one;
         [SerializeField] private LayerPreviewPanel.ViewState previewState = new LayerPreviewPanel.ViewState();
+        private VisualElement feedbackPlayback;
+        private ToolbarButton feedbackPlay;
+        private Label feedbackTime;
+        private bool feedbackGraph;
         [SerializeField] private ShaderGraphWorkspaceLayout panelLayout;
         private ShaderGraphPanelWorkspace panelWorkspace;
         [SerializeField] private float codeHeight = 220f;
@@ -167,6 +171,15 @@ namespace DCFApixels.WhimTex
             toolbar.Add(svmNodesToggle);
 #endif
             AddColorMode(toolbar);
+            feedbackPlayback = new VisualElement { name = "feedback-playback" };
+            feedbackPlayback.style.flexDirection = FlexDirection.Row;
+            feedbackPlay = new ToolbarButton(() => document?.SetPlayback(!document.IsPlaying)) { text = "Play" };
+            feedbackPlayback.Add(feedbackPlay);
+            feedbackPlayback.Add(new ToolbarButton(() => document?.AdvanceFeedbackStep()) { text = "Step" });
+            feedbackPlayback.Add(new ToolbarButton(() => document?.ResetPlayback()) { text = "Reset" });
+            feedbackTime = new Label();
+            feedbackPlayback.Add(feedbackTime);
+            toolbar.Add(feedbackPlayback);
             rootVisualElement.Add(toolbar);
 
             body = new VisualElement();
@@ -249,6 +262,7 @@ namespace DCFApixels.WhimTex
         {
             paletteDragPreview?.Validate();
             if (!ready) return;
+            UpdateFeedbackPlayback();
 #if WHIMTEX_DEEP_DEBUG
             if (debugGraphLayout != null) return;
 #endif
@@ -272,9 +286,38 @@ namespace DCFApixels.WhimTex
             if (diagnosticsRequested) RefreshDiagnostics();
             if (Target.GraphActive && Graph != null) canvas?.TickPreviews();
         }
+
+        private void UpdateFeedbackPlayback()
+        {
+            bool enabled = Target.GraphActive && feedbackGraph;
+            if (feedbackPlayback == null) return;
+            feedbackPlayback.style.display = enabled ? DisplayStyle.Flex : DisplayStyle.None;
+            if (!enabled) return;
+            document.TickPlayback(EditorApplication.timeSinceStartup);
+            feedbackPlay.text = document.IsPlaying ? "Pause" : "Play";
+            feedbackTime.text = $"{document.PreviewTime:0.00} s";
+        }
+
+        private void BakeFeedback(string nodeId)
+        {
+            if (!Editable) return;
+            // Freeze the time currently shown, including when playback is between UI ticks.
+            double time = document.PreviewTime;
+            document.SetPlayback(false);
+            document.SetPreviewTime(time);
+            var target = Target;
+            var image = target.FeedbackRuntime?.GetFeedbackImage(nodeId, time) ?? canvas?.GetFeedbackPreviewImage(nodeId, time);
+            if (image == null)
+            {
+                ShowError("Open the Feedback Buffer preview or connect Out to the graph result, then wait for the current step before baking.");
+                return;
+            }
+            try { document.BakeFeedbackLayer(target.Layer, image); }
+            catch (Exception error) { ShowError(error.Message); }
+        }
         private ShaderGraphPreviewVM OutputVM()
         {
-            if (!svmPreviews || Target.IsEffect || !Target.GraphActive || Target.HasCompileError)
+            if (!svmPreviews || Target.IsEffect || !Target.GraphActive || Target.HasCompileError || feedbackGraph)
             { outputVM?.Dispose(); outputVM = null; outputVMDirty = true; outputVMStampValid = false; return null; }
             if (outputVMDirty)
             {
@@ -347,6 +390,7 @@ namespace DCFApixels.WhimTex
         }
         private void RefreshInterface()
         {
+            feedbackGraph = ShaderGraphNodes.HasFeedback(RootGraph);
             if (!ready) return;
             refreshRequested = false;
             var host = Target;

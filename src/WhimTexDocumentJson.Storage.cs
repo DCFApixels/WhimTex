@@ -11,15 +11,17 @@ namespace DCFApixels.WhimTex
 {
     public static partial class WhimTexDocumentJson
     {
-        private static readonly byte[] StorageSignature = Encoding.ASCII.GetBytes("WTDocument\0");
-
         internal static byte[] SerializeStorage(WhimTexDocument document, WhimTexDocumentContainer container)
+            => SerializeStorageWithOutputEncoding(document, container, null);
+
+        internal static byte[] SerializeStorageWithOutputEncoding(WhimTexDocument document,
+            WhimTexDocumentContainer container, bool? outputSrgb)
         {
             document.storagePreservation?.ImportResources(container);
             PrepareDrawing(document.layers);
             byte[] comments = document.EncodeCommentsBlock(container);
             using var storage = new StorageContext(container) { PreserveResources = document.storagePreservation?.Any == true };
-            byte[] result = WriteTypedStorage(document, storage);
+            byte[] result = WriteTypedStorage(document, storage, outputSrgb);
             document.WriteCommentsBlock(container, comments);
             return result;
         }
@@ -52,35 +54,17 @@ namespace DCFApixels.WhimTex
                 if (container.LengthOf(WhimTexDocument.CommentsBlockName) > WhimTexDocument.MaximumCommentsBlockBytes)
                     throw new WhimTexDocumentException("The comments block exceeds 16 MiB.");
                 byte[] commentBytes = container.Get(WhimTexDocument.CommentsBlockName);
-                if (CommentStorage.IsEncoded(commentBytes)) typedComments = CommentStorage.ReadPreserving(commentBytes, ref retained);
+                typedComments = CommentStorage.ReadPreserving(commentBytes, ref retained);
             }
-            WhimTexJsonReadResult result;
-            if (bytes[0] == 'W' && bytes[1] == 'T' && bytes[2] == 'R' && bytes[3] == 'W')
-            {
-                var record = WhimTexDocumentStorage.ReadPreserving(bytes, ref retained);
-                retained?.CaptureResources(container);
-                if (CanReadTypedDocument(record)) result = ReadTypedDocument(record, storage);
-                else
-                {
-                    var tree = WhimTexDocumentStorage.ReadTree(record, out var typed);
-                    result = ReadPreparedCore(tree, false, null, storage, typed,record.TypedSettings);
-                }
-            }
-            else
-            {
-                retained?.CaptureResources(container);
-                if (bytes.Length < StorageSignature.Length)
-                    throw new WhimTexDocumentException("Unsupported document model encoding.");
-                for (int i = 0; i < StorageSignature.Length; i++)
-                    if (bytes[i] != StorageSignature[i])
-                        throw new WhimTexDocumentException("Unsupported document model encoding.");
-                string json = new UTF8Encoding(false, true).GetString(bytes, StorageSignature.Length, bytes.Length - StorageSignature.Length);
-                result = ReadCore(json, false, null, storage);
-            }
+            if (bytes[0] != 'W' || bytes[1] != 'T' || bytes[2] != 'R' || bytes[3] != 'W')
+                throw new WhimTexDocumentException("Unsupported document model encoding. Pre-release documents are no longer supported.");
+            var record = WhimTexDocumentStorage.ReadPreserving(bytes, ref retained);
+            retained?.CaptureResources(container);
+            var result = ReadTypedDocument(record, storage);
             using var read = result;
             read.Document.storagePreservation = retained;
             if (typedComments != null) { read.Document.comments = typedComments; read.Document.EnsureCommentNumbers(); }
-            else read.Document.ReadCommentsBlock(container);
+            else read.Document.comments = new List<WhimTexComment>();
             read.Document.ResetUndoTrackingAfterLoad();
             var document = read.TakeDocument();
             storage.TransferOwnership();

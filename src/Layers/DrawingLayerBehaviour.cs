@@ -60,7 +60,7 @@ namespace DCFApixels.WhimTex
             hasBakedPixelFrame = true;
             bakedCanvasToLayer = canvasToLayer;
         }
-        [NonSerialized] private WhimTexDocumentSerializer.DeferredTextureInfo? deferredTexture;
+        [NonSerialized] private TextureStorageRecord.DeferredTextureInfo? deferredTexture;
 
         public PaintToolMode tool = PaintToolMode.Brush;
         public Color brushColor = Color.white;
@@ -977,11 +977,11 @@ namespace DCFApixels.WhimTex
             var info = deferredTexture.Value;
             if (!string.Equals(info.sourcePath, path, StringComparison.Ordinal) ||
                 info.sourceLength != oldLength || info.sourceWriteTicksUtc != oldTicks) return;
-            deferredTexture = new WhimTexDocumentSerializer.DeferredTextureInfo(info.sourcePath, info.block,
+            deferredTexture = new TextureStorageRecord.DeferredTextureInfo(info.sourcePath, info.block,
                 info.width, info.height, info.format, info.mipCount, info.linear, length, ticks);
         }
 
-        internal void SetDeferredTexture(WhimTexDocumentSerializer.DeferredTextureInfo info)
+        internal void SetDeferredTexture(TextureStorageRecord.DeferredTextureInfo info)
         {
             if (pixels != null && !AssetDatabase.Contains(pixels))
                 UnityEngine.Object.DestroyImmediate(pixels);
@@ -994,7 +994,7 @@ namespace DCFApixels.WhimTex
         {
             if (!deferredTexture.HasValue || pixels != null)
                 return;
-            Texture2D loaded = WhimTexDocumentSerializer.MaterializeDeferredTexture(deferredTexture.Value);
+            Texture2D loaded = TextureStorageRecord.MaterializeDeferredTexture(deferredTexture.Value);
             if (loaded == null)
                 return;
             deferredTexture = null;

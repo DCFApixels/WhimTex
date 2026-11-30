@@ -49,6 +49,7 @@ namespace DCFApixels.WhimTex
             private readonly Button expand;
             private readonly NodePreviewSource source;
             private readonly string nodeId;
+            internal RenderTexture FeedbackImage(double time) => source.FeedbackImage(time);
             private VisualElement backendIndicator;
             private bool displayedSVM, channelPreview;
             private uint sourceRevision, messagesRevision;

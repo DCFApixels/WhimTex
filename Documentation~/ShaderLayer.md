@@ -1888,6 +1888,20 @@ NormalUnpack, RadialShear and Shape's Rounded Polygon mode described below.
 
 ### Buffer and Fractal nodes
 
+**Feedback Buffer** keeps RGBA state between fixed simulation steps. **Initial**
+is rendered at time zero. **Previous** can feed its **Next** branch through a
+temporal connection, and **Out** exposes the committed image. Time in the update
+branch is evaluated at the step time. **Canvas** uses the document resolution;
+**Custom** defaults to `512 × 512`.
+
+Graph and Canvas playback use the document clock for Feedback Buffer. Step moves
+to the next 1/30 second boundary; seeking backwards starts again from Initial.
+The HLSL passes are compiled with the graph, and the GPU images are transient.
+Draws at the same step reuse the state. **Bake to Layer** captures the selected
+completed image into a Drawing layer and supports native Undo/Redo. Matching
+inputs and step times produce the same result at different display frame rates.
+External textures supplied by the host are sampled from the current render.
+
 The graph editor marks repeated inputs, including unconnected ones, with an opaque `↻ ` prefix in the native
 port label, sharing its font, spacing and baseline. The repeated-input list
 remains explicit. Unconnected and inactive port labels retain `PickingMode.Ignore` so

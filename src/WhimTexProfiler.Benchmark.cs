@@ -598,7 +598,7 @@ namespace DCFApixels.WhimTex
                 finally { RenderTexture.active = previous; GL.sRGBWrite = srgb; RenderTexture.ReleaseTemporary(straight); }
             }
             else if (source.deferredTexture.HasValue && source.pixels == null)
-                pixels = WhimTexDocumentSerializer.MaterializeDeferredTexture(source.deferredTexture.Value);
+                pixels = TextureStorageRecord.MaterializeDeferredTexture(source.deferredTexture.Value);
             else if (source.pixels != null) pixels = Object.Instantiate(source.pixels);
             if (pixels != null) pixels.hideFlags = HideFlags.HideAndDontSave;
         }

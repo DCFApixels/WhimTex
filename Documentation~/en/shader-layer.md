@@ -737,6 +737,19 @@ custom-function sources refresh each owner render; nested buffers run in depende
 Buffer's Generated HLSL needs intermediate textures and passes managed by the graph;
 copying the code alone does not create them.
 
+**Sampling → Feedback Buffer** keeps an image between updates. **Initial** sets the
+image at time zero and defaults to transparent. Use **Previous** in the branch
+connected to **Next**, and connect **Out** to the rest of the graph. For a fading
+trail, write `Max(Previous × 0.97, moving mask)` to Next. The **Time** node within
+that branch sees the time of each update. Custom size starts at `512 × 512`.
+**Resolution → Canvas** matches the document dimensions across previews.
+
+**Play**, **Pause**, **Step** and **Reset** share the document clock. Step advances
+one update at 30 steps per second. Rewinding replays from Initial. Repainting a
+preview at the same time leaves the simulation on its current step. **Bake to Layer**
+copies the completed Out image to a Drawing layer above the source. The document
+saves the graph; the live image stays in GPU memory until baked.
+
 The passes that fill Buffer and the shader that reads it compile separately. Unchanged
 compiled programs are reused, so editing one side does not by itself recompile the other.
 Changes to inputs or time still redraw affected buffers, even when no shader needs
@@ -1273,6 +1286,15 @@ indirectly. Use ordinary parameters for controls shared by all instances, and in
 for values that should differ between instances.
 
 ## Move and delete nodes
+
+Use **View → Collapse All Previews** or **Expand All Previews** to change the entire canvas.
+**Collapse Previews** and **Expand Previews** apply to selected nodes. **Collapse Ports**
+on the selection hides unconnected inputs, their inline fields, and unconnected outputs.
+Wired ports stay visible. **Expand Ports** shows the fields with their saved values.
+
+Use **Select Unused Nodes** in the canvas context menu to select nodes outside the output
+branches. The command checks every Sub Graph output and every Dropdown option, including
+unselected modes. You can inspect the selection before deleting anything.
 
 Right-click a node and choose **Replace Node** to select a replacement from the creation
 catalog. It opens the current category and subtly highlights the current node. The back

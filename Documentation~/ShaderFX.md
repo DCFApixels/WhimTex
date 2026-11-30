@@ -945,7 +945,7 @@ hash are transient lookup/cache state. Render fallback code expands custom depen
 project/package and user-library sources; engine includes and external texture inputs remain dependencies.
 Icon stripping is deferred and is not part of this change. Stored FX `id` preserves the runtime
 instance identity independently of `program.presetId`; a shared preset does not share mutable values.
-The document record is `{id,name,active,program}`, and repeated instances use `{ref:id}`.
+The document record is `{id,name,active,program}`. Each entry is independent; shared `{ref:id}` entries are rejected.
 The owning layer's `layerVersion` governs FX storage; there is no `fxVersion`, and retired
 CLR serialization metadata is rejected. Public
 `ShaderParameterAddress(layerId,fxId,parameterId)` resolves editable parameters in the active mode

@@ -95,6 +95,7 @@ namespace DCFApixels.WhimTex
             NormalizeModel();
             WhimTexDocumentJson.RestoreMissingAssets(this);
             undoDeserialized = Undo.isProcessing;
+            feedbackInputRevision++;
             CaptureNativeUndoVersions();
         }
 
@@ -615,6 +616,7 @@ namespace DCFApixels.WhimTex
 
         internal void MarkChanged()
         {
+            feedbackInputRevision++;
             if (WhimTexProfiler.Recording) WhimTexProfiler.Changed(this, Undo.GetCurrentGroupName());
             if (documentBinding != null) documentBinding.dirty = true;
             undoDeserialized = false;

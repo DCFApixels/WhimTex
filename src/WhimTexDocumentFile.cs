@@ -130,7 +130,16 @@ namespace DCFApixels.WhimTex
                     using var writeProfile = WhimTexProfiler.Measure("storage.write", document);
                     wrote = WhimTexDocumentContainer.WriteStaged(path, stream =>
                     {
-                        WhimTexTiffCarrier.WriteTo(stream, container, composite, document.outputSrgb, document.outputPrecision);
+                        WhimTexTiffCarrier.WriteDocumentTo(stream, container, composite, document.outputSrgb, document.outputPrecision,
+                            actualSrgb =>
+                            {
+                                if (actualSrgb == document.outputSrgb) return;
+                                // Float output can normalize the pending encoding. Keep the saved model
+                                // consistent without changing the live document if staging is cancelled.
+                                container.Set(WhimTexDocumentContainer.DocumentBlock,
+                                    WhimTexDocumentJson.SerializeStorageWithOutputEncoding(document, container, actualSrgb));
+                                signature = container.HasExternalInputs ? null : container.ContentSignature();
+                            });
                         carrierMs = stopwatch.ElapsedMilliseconds - modelMs;
                         stream.Position = stream.Length - 16;
                         using var reader = new BinaryReader(stream, System.Text.Encoding.UTF8, true);

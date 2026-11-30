@@ -52,6 +52,7 @@ namespace DCFApixels.WhimTex
         }
         internal ShaderCompilationState CompilationStatus => CurrentState;
         ShaderProgramRuntime Runtime => CurrentState.runtime;
+        internal ShaderProgramRuntime FeedbackRuntime => mode == ShaderProgramMode.Graph ? graphState?.runtime : null;
         internal bool HasGraphRuntime => graphState?.runtime != null;
         internal uint RuntimeRevision { get; private set; }
         internal IReadOnlyList<ShaderParameter> ActiveParameters => mode == ShaderProgramMode.Code ? draftCodeParameters : draftGraph?.parameters;

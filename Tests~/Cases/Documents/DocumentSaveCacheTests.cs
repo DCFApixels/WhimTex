@@ -126,24 +126,42 @@ public static class DocumentSaveCacheTests
         var drawing = new DrawingLayerBehaviour { brushColor = Color.red, brushSize = 12, brushHardness = 1 };
         doc.layers.Add(new Layer(drawing));
         Texture2D Pixels() => (Texture2D)typeof(DrawingLayerBehaviour).GetProperty("StoredTexture", Any).GetValue(drawing);
+        Color Center()
+        {
+            using var values = (NativeArray<Color>)Call(drawing, "ReadSourcePixels", Allocator.Temp);
+            return values[(Pixels().height / 2) * Pixels().width + Pixels().width / 2];
+        }
         var owned = new List<Texture2D>();
         string Snapshot(string label)
         {
             Call(doc, "SyncDrawingLayerTextures");
-            var pixels = Pixels(); if (!owned.Contains(pixels)) owned.Add(pixels);
-            byte[] expected = pixels.GetRawTextureData<byte>().ToArray();
-            Check(TextureRoundtrip(pixels, out string signature, out _).SequenceEqual(expected), label + " roundtrip");
-            return signature;
+            var textures = ((IEnumerable<Texture2D>)typeof(DrawingLayerBehaviour).GetProperty("StoredPixelTextures", Any).GetValue(drawing)).ToArray();
+            foreach (var pixels in textures)
+            {
+                if (!owned.Contains(pixels)) owned.Add(pixels);
+                byte[] expected = pixels.GetRawTextureData<byte>().ToArray();
+                Check(TextureRoundtrip(pixels, out _, out _).SequenceEqual(expected), label + " pixel block roundtrip");
+            }
+            using var container = new WhimTexDocumentContainer();
+            byte[] model = (byte[])Serializer.GetMethod("Serialize", Any).Invoke(null, new object[] { doc, container });
+            container.Set("document", model);
+            return Signature(container);
         }
         try
         {
+            Call(doc, "NormalizeModel");
             Call(drawing, "InitializeCanvas", 32, 32);
+            var originalBase = Pixels().GetRawTextureData<byte>().ToArray();
             string empty = Snapshot("empty Drawing");
             Call(drawing, "PaintPoint", new Vector2(.5f, .5f), 32, 32, Call(drawing, "GetStrokeParameters", false));
             string painted = Snapshot("pending GPU stroke");
-            Check(painted != empty && Pixels().GetPixel(16, 16).a > .9f, "GPU readback invalidates pixel identity");
+            Check(painted != empty && Center().a > .9f, "Pending GPU stroke updates the full stored pixel identity");
+            Check(Pixels().GetRawTextureData<byte>().ToArray().SequenceEqual(originalBase), "Sparse paint leaves the base texture unchanged");
+            Check(Snapshot("unchanged painted Drawing") == painted, "Synchronized tile content has a stable identity");
             Call(drawing, "ClearSurface", 32, 32);
-            Check(Snapshot("clear") == empty && Pixels().GetPixel(16, 16).a == 0, "clear reuses only matching empty pixels");
+            string cleared = Snapshot("clear");
+            Check(cleared != painted && Center().a == 0, "Clear cannot reuse the painted tile content");
+            Check(Snapshot("unchanged clear") == cleared, "Cleared storage has a stable identity");
             using (var fill = new NativeArray<Color>(32 * 32, Allocator.Temp))
             {
                 var view = fill; for (int i = 0; i < view.Length; i++) view[i] = Color.green;

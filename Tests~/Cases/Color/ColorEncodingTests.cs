@@ -55,7 +55,7 @@ public static class ColorEncodingTests
                 typeof(ShaderFX).GetMethod("CompileAgentDraft", F).Invoke(fx, null);
                 return fx;
             }
-            List<ShaderParameter> Parameters(ShaderFX fx) => (List<ShaderParameter>)typeof(ShaderFX).GetField("parameters", F).GetValue(fx);
+            IReadOnlyList<ShaderParameter> Parameters(ShaderFX fx) => (IReadOnlyList<ShaderParameter>)typeof(ShaderFX).GetProperty("Parameters", F).GetValue(fx);
             ShaderParameter P(ShaderFX fx, string name) => Parameters(fx).Single(p => p.name == name);
             void Changed(ShaderFX fx) => typeof(ShaderFX).GetMethod("NotifyValuesChanged", F).Invoke(fx, null);
             var lighting = FX("NormalLighting.hlsl"); var normalize = FX("Normalize.hlsl");

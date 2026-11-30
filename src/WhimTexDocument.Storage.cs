@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using DCFApixels.WhimTex.Storage;
-using Newtonsoft.Json.Linq;
 using UnityEngine;
 
 namespace DCFApixels.WhimTex
@@ -21,20 +20,19 @@ namespace DCFApixels.WhimTex
             List<LayerNameCounter> Names=new();
             internal List<WhimTexAgentReceipt> Receipts=new();
             internal static readonly RecordSchema<SettingsRecord> Schema = new RecordSchema<SettingsRecord>(
-                "whimtex.document-settings", _ => new SettingsRecord(),StorageSequences.Layouts(new[] {
-                new FieldKey(0,"outputFilter"),
+                "whimtex.document-settings", _ => new SettingsRecord(),new[] { new RecordLayout(2, 2,new FieldKey(0,"outputFilter"),
                 new FieldKey(1,"outputPrecision"),
                 new FieldKey(2,"outputSrgb"),
                 new FieldKey(3,"uvReferenceMesh"),
                 new FieldKey(4,"uvReferenceChannel"),
                 new FieldKey(5,"uvReferenceSubmesh"),
-                new FieldKey(6,"colorHistory"),
                 new FieldKey(7,"lights"),
                 new FieldKey(8,"ambientColor"),
-                new FieldKey(9,"layerNameCounters"),
                 new FieldKey(10,"nextCopyNumber"),
                 new FieldKey(11,"commentNumberSequence"),
-                new FieldKey(12,"agentReceipts") }, (6, 13, "colorHistoryChunks"), (9, 14, "layerNameCounterChunks")), canWrite: (in SettingsRecord value, int version) => version >= 2 || StorageSequences.Fits(value.ColorHistory) && StorageSequences.Fits(value.Names));
+                new FieldKey(12,"agentReceipts"),
+                    new FieldKey(13,"colorHistoryChunks"),
+                    new FieldKey(14,"layerNameCounterChunks")) });
             internal static SettingsRecord Capture(WhimTexDocument doc, AssetStorageRecord mesh,
                 Func<object,string,Texture2D,TextureStorageRecord> captureTexture)
             {
@@ -61,26 +59,6 @@ namespace DCFApixels.WhimTex
                     item.Data.cookie=texture(item.Cookie,item.Data,nameof(WhimTexLight.cookie));doc.lights.Add(item.Data);
                 }
             }
-            // Diagnostic/public JSON only. Production restoration assigns typed values directly.
-            internal JObject Json()
-            {
-                JToken lights=JValue.CreateNull(),names=JValue.CreateNull(),colors=JValue.CreateNull(),receipts=JValue.CreateNull();
-                if(Lights!=null) {var a=new JArray();foreach(var light in Lights) {
-                    if(light==null){a.Add(JValue.CreateNull());continue;}
-                    var value=WhimTexDocumentJson.StorageOwnerFields(light.Data);
-                    value["cookie"]=light.Cookie==null ? JValue.CreateNull() : light.Cookie.Kind==TextureStorageRecord.SourceKind.Asset ?
-                        light.Cookie.AssetReference() : new JObject {["$texture"]=Convert.ToBase64String(light.Cookie.Encode())};a.Add(value);
-                } lights=a;}
-                if(Names!=null) {var a=new JArray();foreach(var name in Names)a.Add(name==null ? JValue.CreateNull() :
-                    new JObject {["prefix"]=name.prefix,["next"]=name.next});names=a;}
-                if(ColorHistory!=null){var a=new JArray();foreach(var c in ColorHistory)a.Add(new JArray(c.r,c.g,c.b,c.a));colors=a;}
-                if(Receipts!=null){var a=new JArray();foreach(var value in Receipts)a.Add(value==null ? JValue.CreateNull() : WhimTexDocumentJson.StorageOwnerFields(value));receipts=a;}
-                return new JObject { ["outputFilter"]=OutputFilter.ToString(),["outputPrecision"]=OutputPrecision.ToString(),
-                    ["outputSrgb"]=OutputSrgb,["uvReferenceMesh"]=UvMesh==null ? JValue.CreateNull() : UvMesh.Json(),
-                    ["uvReferenceChannel"]=UvChannel,["uvReferenceSubmesh"]=UvSubmesh,["colorHistory"]=colors,
-                    ["lights"]=lights,["ambientColor"]=new JArray(AmbientColor.r,AmbientColor.g,AmbientColor.b,AmbientColor.a),
-                    ["layerNameCounters"]=names,["nextCopyNumber"]=NextCopyNumber,["commentNumberSequence"]=CommentNumberSequence,["agentReceipts"]=receipts };
-            }
             public override void Transfer(ReadWriter rw)
             {
                 while(rw.Next()) switch(rw.FieldID) {
@@ -90,15 +68,15 @@ namespace DCFApixels.WhimTex
                     case 3: rw.Field(ref UvMesh,AssetStorageRecord.Schema); break;
                     case 4: rw.Field(ref UvChannel); break;
                     case 5: rw.Field(ref UvSubmesh); break;
-                    case 6: if (rw.Version == 1) LayerDataStorage.List(rw,ref ColorHistory,LayerDataStorage.ColorItem); break;
+                    case 6: break;
                     case 7: rw.Items(ref Lights,LightRecord.Item); break;
                     case 8: OwnerStorage.Field(rw,ref AmbientColor); break;
-                    case 9: if (rw.Version == 1) LayerDataStorage.List(rw,ref Names,NameRecord.Item); break;
+                    case 9: break;
                     case 10: rw.Field(ref NextCopyNumber); break;
                     case 11: rw.Field(ref CommentNumberSequence); break;
                     case 12: LayerDataStorage.List(rw,ref Receipts,ReceiptRecord.Item); break;
-                    case 13: if (rw.Version >= 2) StorageSequences.List(rw, ref ColorHistory, LayerDataStorage.ColorItem); else rw.EndWrite(); break;
-                    case 14: if (rw.Version >= 2) StorageSequences.List(rw, ref Names, NameRecord.Item); else rw.EndWrite(); break;
+                    case 13: StorageSequences.List(rw, ref ColorHistory, LayerDataStorage.ColorItem); break;
+                    case 14: StorageSequences.List(rw, ref Names, NameRecord.Item); break;
                     default: rw.EndWrite(); break;
                 }
             }

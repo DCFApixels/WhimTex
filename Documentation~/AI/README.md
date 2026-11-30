@@ -863,7 +863,7 @@ Every layer requires `behaviour`. Omitted `id` receives a fresh GUID; explicit n
 | `rendering` | `opacity`, `blendMode`, `colorRange`, `blendRange`, `channelMapping`, `compositing` |
 | `behaviour` | `type` (persistent lowercase ID or alias), optional `behaviourVersion`, and `data` (type-specific fields) |
 | `transform` | Native `TextureTransform` fields; inspect the schema and an exported example |
-| `fx` | FX records with stable `id`, display `name`, `active` and nested `program`; each layer entry owns independent mutable state. Legacy `{ref:id}` input requires explicit layer v1 and migrates to independent instances with layer-v2 `formerIds`. Code parameters live in `program.draftCodeParameters`, Graph parameters in `program.draftGraph.parameters` |
+| `fx` | FX records with stable `id`, display `name`, `active` and nested `program`; each layer entry owns independent mutable state. Shared `{ref:id}` entries are rejected; optional `formerIds` are owner-scoped identity aliases. Code parameters live in `program.draftCodeParameters`, Graph parameters in `program.draftGraph.parameters` |
 | `children` | Group children in top-to-bottom order |
 
 `behaviour.type` resolves through the shared registry: prefer `whimtex.gradient`, `whimtex.shader`, etc.
@@ -878,8 +878,8 @@ this tree. `Previous`, `Specific` and `AllBelow` have their usual stack semantic
 include required sources and clipping bases when copying a selection. Do not use `@aliases`.
 Every FX model instance owns its parameter values and enabled state in the document. Reuse a marked
 Code/Graph preset source or author an embedded program; supply independent FX models for separate effects.
-JSON `fx` items are explicit FX records, `null`, or `{ref:id}` references to a defined
-FX instance in this document. Preserve the stable FX and parameter IDs across saving and normal
+JSON `fx` items are independent explicit FX records or `null`; shared `{ref:id}`
+entries are rejected. Preserve the stable FX and parameter IDs across saving and normal
 edits; independent copies remap them. Names and list order are not addresses. The C#
 `ShaderParameterAddress(layerId,fxId,parameterId)` resolves an editable parameter in the active
 mode, or in an explicitly selected `ShaderProgramMode`; it does not address working snapshots. `$asset` is not allowed

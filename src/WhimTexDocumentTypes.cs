@@ -88,21 +88,7 @@ namespace DCFApixels.WhimTex
         {
             var registry = new WhimTexDocumentTypes();
             registry.Document = registry.Register(typeof(WhimTexDocument), "whimtex.document", WhimTexDocumentJson.Version, builtIn: true);
-            registry.Layer = registry.Register(typeof(Layer), "whimtex.layer", 4, builtIn: true)
-                .UpgradeFrom(1, _ => { })
-                .UpgradeFrom(2, _ => { })
-                .UpgradeFrom(3, _ => { })
-                .ExportTo(3, _ => true)
-                // JSON has no typed-record fields; its v2 representation remains lossless.
-                .ExportTo(2, _ => true)
-                .ExportTo(1, fields =>
-                {
-                    // A v1 reader cannot retain ownership-migration aliases.
-                    if (fields["fx"] is JArray effects)
-                        foreach (var effect in effects)
-                            if (effect is JObject record && record.ContainsKey("formerIds")) return false;
-                    return true;
-                });
+            registry.Layer = registry.Register(typeof(Layer), "whimtex.layer", builtIn: true);
             // Storage IDs are explicit: renaming a menu, API alias or C# class must
             // never silently change an existing document's type identity.
             registry.Register(typeof(DrawingLayerBehaviour), "whimtex.drawing", builtIn: true);

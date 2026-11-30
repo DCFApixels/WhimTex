@@ -54,7 +54,7 @@ namespace DCFApixels.WhimTex
             };
             WhimTexIcons.Kind glyph = kind switch
             {
-                ShaderGraphNodeKind.Buffer => WhimTexIcons.Kind.Buffer,
+                ShaderGraphNodeKind.Buffer or ShaderGraphNodeKind.FeedbackBuffer => WhimTexIcons.Kind.Buffer,
                 ShaderGraphNodeKind.Time => WhimTexIcons.Kind.Time,
                 ShaderGraphNodeKind.Split or ShaderGraphNodeKind.MatrixSplit => WhimTexIcons.Kind.Split,
                 ShaderGraphNodeKind.Combine or ShaderGraphNodeKind.Append => WhimTexIcons.Kind.Combine,

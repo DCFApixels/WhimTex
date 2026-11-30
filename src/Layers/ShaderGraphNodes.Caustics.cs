@@ -7,7 +7,7 @@ namespace DCFApixels.WhimTex
     {
         internal static bool IsCaustics(ShaderGraphNodeKind kind) => kind == ShaderGraphNodeKind.Caustics;
         internal static bool HasCausticsSpectrum(ShaderGraphNodeKind kind) => IsCaustics(kind) || kind == ShaderGraphNodeKind.CausticsNoise;
-        internal static bool IsBuffered(ShaderGraphNodeKind kind) => kind == ShaderGraphNodeKind.Buffer || IsCaustics(kind);
+        internal static bool IsBuffered(ShaderGraphNodeKind kind) => kind is ShaderGraphNodeKind.Buffer or ShaderGraphNodeKind.FeedbackBuffer || IsCaustics(kind);
 
         internal static ShaderParameter DefaultResource(ShaderGraphNode node, string port, ShaderGraphValueType type)
         {

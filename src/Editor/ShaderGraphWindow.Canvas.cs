@@ -130,6 +130,8 @@ namespace DCFApixels.WhimTex
                 AnnotationMenu(e);
                 SubGraphMenu(e);
                 ReplacementMenu(e);
+                if (window.Graph != null) e.menu.AppendAction("Select Unused Nodes", _ => SelectUnusedNodes());
+                NodeDisplayMenu(e);
                 ArrangeMenu(e);
                 NodeColorMenu(e);
                 var edge = EdgeAt(e.target);
@@ -139,6 +141,55 @@ namespace DCFApixels.WhimTex
                     e.menu.AppendAction("Add Reroute", _ => InsertReroute(edge, point),
                         _ => window.Editable ? DropdownMenuAction.Status.Normal : DropdownMenuAction.Status.Disabled);
                 }
+            }
+            private void NodeDisplayMenu(ContextualMenuPopulateEvent e)
+            {
+                var graph = window.Graph;
+                if (graph == null || !window.Editable) return;
+                var target = e.target as VisualElement;
+                var clicked = target as NodeView ?? target?.GetFirstAncestorOfType<NodeView>();
+                var selected = clicked != null && !selection.Contains(clicked)
+                    ? new[] { clicked } : selection.OfType<NodeView>().ToArray();
+
+                Add("Collapse All Previews", nodeViews.Values.OfType<NodeView>(), preview: true, expanded: false);
+                Add("Expand All Previews", nodeViews.Values.OfType<NodeView>(), preview: true, expanded: true);
+                if (selected.Length == 0) return;
+                Add("Collapse Previews", selected, preview: true, expanded: false);
+                Add("Expand Previews", selected, preview: true, expanded: true);
+                Add("Collapse Ports", selected, preview: false, expanded: false);
+                Add("Expand Ports", selected, preview: false, expanded: true);
+
+                void Add(string label, IEnumerable<NodeView> views, bool preview, bool expanded)
+                {
+                    bool Current() => window.Editable && window.canvas == this && ReferenceEquals(window.Graph, graph);
+                    bool CanChange(NodeView view) => nodeViews.TryGetValue(view.Id, out var current) && ReferenceEquals(view, current) &&
+                        view.Data is ShaderGraphNode node && (preview ? previews.ContainsKey(view.Id) && node.previewExpanded != expanded
+                            : node.portsCollapsed == expanded && (expanded || view.HasUnconnectedPorts));
+                    e.menu.AppendAction("View/" + label, _ =>
+                    {
+                        if (!Current()) return;
+                        var changed = views.Where(CanChange).ToArray();
+                        if (changed.Length == 0) return;
+                        window.Target.RecordUndo(label);
+                        foreach (var view in changed)
+                        {
+                            if (preview) { view.Data.previewExpanded = expanded; previews[view.Id].SyncExpanded(); }
+                            else { view.Data.portsCollapsed = !expanded; view.SyncCollapsedPorts(); }
+                        }
+                        window.Target.MarkChanged(layoutOnly: true);
+                        InvalidatePreviewPriorities();
+                    }, _ => Current() && views.Any(CanChange) ? DropdownMenuAction.Status.Normal : DropdownMenuAction.Status.Disabled);
+                }
+            }
+            private void SelectUnusedNodes()
+            {
+                var graph = window.Graph;
+                if (graph == null) return;
+                var unused = ShaderGraphConnections.FindUnusedNodes(graph);
+                Focus();
+                ClearSelection();
+                foreach (var pair in nodeViews)
+                    if (unused.Contains(pair.Key)) AddToSelection(pair.Value);
             }
             internal void Rebuild() => ReconcileNodes();
             internal void HighlightParameter(string id)
@@ -341,6 +392,9 @@ namespace DCFApixels.WhimTex
                     SetMessages("preview:" + pair.Key, null);
                 }
             }
+            internal RenderTexture GetFeedbackPreviewImage(string id, double time) =>
+                previews.TryGetValue(id, out var nodePreview) ? nodePreview.FeedbackImage(time) : null;
+
             internal void TickPreviews()
             {
                 if (previews.Count == 0) return;
@@ -442,13 +496,15 @@ namespace DCFApixels.WhimTex
             public override List<Port> GetCompatiblePorts(Port startPort, NodeAdapter adapter)
             {
                 var result = new List<Port>();
-                if (!startPort.enabledInHierarchy) return result;
+                if (!startPort.enabledInHierarchy || NodeView.IsCollapsedPort(startPort)) return result;
                 foreach (var port in ports)
                 {
-                    if (port.direction == startPort.direction || port.node == startPort.node || !port.enabledInHierarchy) continue;
+                    if (port.direction == startPort.direction || !port.enabledInHierarchy || NodeView.IsCollapsedPort(port)) continue;
                     var input = (PortData)(port.direction == Direction.Input ? port : startPort).userData;
                     var output = (PortData)(port.direction == Direction.Output ? port : startPort).userData;
-                    if (!Accepts(output.type, input) || WouldCycle(output.nodeId, input.nodeId)) continue;
+                    bool feedbackRead = ShaderGraphConnections.IsFeedbackRead(window.Graph.FindNode(output.nodeId), output.name);
+                    if (port.node == startPort.node && (!feedbackRead || input.name != "Next")) continue;
+                    if (!Accepts(output.type, input) || !feedbackRead && WouldCycle(output.nodeId, input.nodeId)) continue;
                     result.Add(port);
                 }
                 return result;
@@ -474,7 +530,9 @@ namespace DCFApixels.WhimTex
                     if (!visited.Add(id)) continue;
                     if (window.Graph.FindNode(id) is ShaderGraphNode node && node.kind == ShaderGraphNodeKind.ForBegin)
                         stack.Push(node.loopPartnerId);
-                    foreach (var edge in window.Graph.edges) if (edge.outputNode == id) stack.Push(edge.inputNode);
+                    var source = window.Graph.FindNode(id);
+                    foreach (var edge in window.Graph.edges)
+                        if (edge.outputNode == id && !ShaderGraphConnections.IsFeedbackRead(source, edge.outputPort)) stack.Push(edge.inputNode);
                 }
                 return false;
             }

@@ -7,6 +7,43 @@ namespace DCFApixels.WhimTex
 {
     public sealed partial class WhimTexDocument
     {
+        internal void BakeFeedbackLayer(Layer source, RenderTexture image)
+        {
+            if (image == null || !TryFindLayer(source, out var container, out int index))
+                throw new InvalidOperationException("The Feedback Buffer image is unavailable.");
+            if (WhimTexApi.IsLayerContentLocked(this, source) || WhimTexApi.ContainsReservation(source))
+                throw new InvalidOperationException("Finish or cancel generation before baking this layer.");
+
+            var texture = HdrUtility.ReadLinear(image);
+            int undoGroup = -1;
+            bool registered = false;
+            const string undoName = "Bake Feedback Buffer to Layer";
+            try
+            {
+                var drawing = DrawingLayerBehaviour.FromMergedTexture(texture);
+                PlaceCanvasTransform(drawing.Owner, container);
+                Undo.IncrementCurrentGroup();
+                undoGroup = Undo.GetCurrentGroup();
+                Undo.SetCurrentGroupName(undoName);
+                Undo.RegisterCreatedObjectUndo(texture, undoName);
+                registered = true;
+                Undo.RegisterCompleteObjectUndo(this, undoName);
+                drawing.layerName = AllocateDuplicateName(source);
+                texture.name = drawing.layerName;
+                container.Insert(index, drawing);
+                MarkChanged();
+                Undo.FlushUndoRecordObjects();
+                Undo.CollapseUndoOperations(undoGroup);
+            }
+            catch
+            {
+                if (undoGroup >= 0) Undo.RevertAllDownToGroup(undoGroup);
+                if (!registered) DestroyImmediate(texture);
+                throw;
+            }
+            finally { if (undoGroup >= 0) Undo.IncrementCurrentGroup(); }
+        }
+
         internal string ApplyFXUnavailable(Layer layer, int lastIndex)
         {
             if (layer?.Behaviour == null || !TryFindLayer(layer, out _, out _))

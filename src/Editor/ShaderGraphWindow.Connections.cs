@@ -171,7 +171,7 @@ namespace DCFApixels.WhimTex
                 else if (!ShaderGraphNodes.Inputs(node).Any(p => p.name == source.name) ||
                     ShaderGraphNodes.InputInactiveReason(node, source.name) != null) return false;
                 var ports = source.direction == Direction.Input ? inputPorts : outputPorts;
-                if (!ports.TryGetValue(source.nodeId + ":" + source.name, out var port) || !port.enabledInHierarchy) return false;
+                if (!ports.TryGetValue(source.nodeId + ":" + source.name, out var port) || !port.enabledInHierarchy || NodeView.IsCollapsedPort(port)) return false;
                 current = (PortData)port.userData;
                 return true;
             }

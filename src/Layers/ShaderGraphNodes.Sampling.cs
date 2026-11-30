@@ -84,6 +84,8 @@ namespace DCFApixels.WhimTex
             map[ShaderGraphNodeKind.RadialBlur] = new[] { P("In"), UV(), Center(), N("Angle", 10), N("Strength", .1f) };
             map[ShaderGraphNodeKind.RGBShift] = new[] { ColorPort("In"), UV(), N("Amount", 2), N("Blend", 1), Center(), N("Falloff", 1), N("Angle") };
             map[ShaderGraphNodeKind.Buffer] = new[] { P("In"), UV() };
+            map[ShaderGraphNodeKind.FeedbackBuffer] = new[]
+                { P("Initial", ShaderGraphValueType.Color), P("Next", ShaderGraphValueType.Color) };
             map[ShaderGraphNodeKind.Fractal] = new[] { P("In"), N("Octaves", 3), N("Lacunarity", 2), N("Gain", .5f),
                 N("WeightedStrength"), N("PingPongStrength", 2), N("Bias", 1), N("Feedback", 2), N("SeedStep", 1) };
         }

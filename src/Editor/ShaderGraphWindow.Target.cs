@@ -18,6 +18,7 @@ namespace DCFApixels.WhimTex
         internal ShaderFX Effect => IsEffect && effect != null && Layer?.fx?.Contains(effect) == true ? effect : null;
         internal ShaderLayerBehaviour Behaviour => !IsEffect ? Layer?.Behaviour as ShaderLayerBehaviour : null;
         internal ShaderProgram Program => IsEffect ? Effect?.Program : Behaviour?.program;
+        internal ShaderProgramRuntime FeedbackRuntime => IsEffect ? Effect?.FeedbackRuntime : Behaviour?.FeedbackRuntime;
         internal ShaderGraph Graph => Program?.draftGraph;
         internal bool Available => Program != null;
         internal bool GraphActive => Available && Program.mode == ShaderProgramMode.Graph;

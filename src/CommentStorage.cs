@@ -10,7 +10,6 @@ namespace DCFApixels.WhimTex
         static readonly StorageLimits Limits = new StorageLimits(maxDepth:128,maxItems:65536,
             maxStringBytes:WhimTexDocument.MaximumCommentsBlockBytes,maxBytes:WhimTexDocument.MaximumCommentsBlockBytes);
         static readonly StorageRegistry Registry = new StorageRegistry().Register(CommentsRecord.Schema).Seal();
-        internal static bool IsEncoded(byte[] bytes) => bytes.Length>=4 && bytes[0]=='W' && bytes[1]=='T' && bytes[2]=='R' && bytes[3]=='W';
         internal static byte[] Encode(List<WhimTexComment> values) => EncodePreserving(values, null);
         internal static byte[] EncodePreserving(List<WhimTexComment> values, StoragePreservation retained)
         {

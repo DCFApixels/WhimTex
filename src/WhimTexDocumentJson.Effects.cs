@@ -45,61 +45,6 @@ namespace DCFApixels.WhimTex
                     throw new WhimTexDocumentException("Invalid or duplicate FX identity alias.");
         }
 
-        // Cross-layer references need the document's definition table. Resolve them as
-        // data before individual layer upgrades and before allocating any Unity objects.
-        private static void MigrateEffectOwnership(JArray layers)
-        {
-            var definitions = new Dictionary<string, JObject>(StringComparer.Ordinal);
-            var references = new List<(JObject layer, JArray effects, int slot, string id)>();
-            var used = new HashSet<string>(StringComparer.Ordinal);
-            int count = 0;
-            void Visit(JArray entries)
-            {
-                if (entries == null) return;
-                foreach (var entry in entries)
-                {
-                    if (++count > 1024) throw JsonError(entries, "At most 1024 layers are supported.");
-                    var layer = entry as JObject ?? throw JsonError(entry, "Expected a layer object.");
-                    int version = RecordVersion(layer, "layerVersion", WhimTexDocumentTypes.Default.Layer);
-                    if (!layer.ContainsKey("id")) layer["id"] = Guid.NewGuid().ToString("N");
-                    if (layer["fx"] is JArray effects) for (int i = 0; i < effects.Count; i++)
-                    {
-                        if (effects[i].Type == JTokenType.Null) continue;
-                        var record = effects[i] as JObject ?? throw JsonError(effects[i], "Expected an FX object.");
-                        if (record.TryGetValue("ref", out var reference))
-                        {
-                            CheckKeys(record, "ref");
-                            if (version != 1) throw JsonError(record, "Shared FX references require legacy layerVersion 1.");
-                            references.Add((layer, effects, i, EffectId(reference)));
-                        }
-                        else
-                        {
-                            CheckKeys(record, "id", "name", "active", "program", "formerIds");
-                            if (version < 2 && record.ContainsKey("formerIds"))
-                                throw JsonError(record, "FX identity aliases require layerVersion 2.");
-                            if (!record.ContainsKey("id")) record["id"] = Guid.NewGuid().ToString("N");
-                            string id = EffectId(record["id"]);
-                            if (!definitions.TryAdd(id, record)) throw JsonError(record, "Duplicate FX id: " + id);
-                            used.Add(id);
-                        }
-                    }
-                    if (layer["children"] is JArray children) Visit(children);
-                }
-            }
-            Visit(layers);
-            foreach (var reference in references)
-            {
-                if (!definitions.TryGetValue(reference.id, out var source))
-                    throw JsonError(reference.effects[reference.slot], "Missing FX definition: " + reference.id);
-                var copy = (JObject)source.DeepClone();
-                var former = EffectFormerIds(source);
-                former.Add(reference.id);
-                copy["id"] = FxOwnership.AllocateId((string)reference.layer["id"], reference.id, reference.slot, used);
-                copy["formerIds"] = new JArray(former);
-                reference.effects[reference.slot] = copy;
-            }
-        }
-
         private sealed partial class Writer
         {
             private string RegisterEffect(ShaderFX fx)
@@ -160,8 +105,7 @@ namespace DCFApixels.WhimTex
                 string id = EffectId(node["id"]);
                 if (!effectDefinitions.TryGetValue(id, out var definition)) throw JsonError(node, "FX definition is outside the layer fx lists.");
                 // Read and validate all managed source data before allocating the owned object.
-                var program = TryTypedEffect(id,out var typed) ? RestoreProgram(typed.Program) :
-                    (ShaderProgram)Value(definition["program"], typeof(ShaderProgram));
+                var program = (ShaderProgram)Value(definition["program"], typeof(ShaderProgram));
                 string title = definition["name"] == null ? "Shader FX" : (string)ReadScalar(definition["name"], typeof(string));
                 bool active = definition["active"] == null || (bool)ReadScalar(definition["active"], typeof(bool));
                 return CreateEffect(id, title, active, program, EffectFormerIds(definition));

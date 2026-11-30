@@ -34,7 +34,7 @@ namespace DCFApixels.WhimTex
         internal IReadOnlyList<ShaderGraphMessage> Messages { get; private set; }
         internal IReadOnlyList<ShaderDiagnostic> DiagnosticMessages { get; private set; }
         internal string Source => compilation.source;
-        internal bool UsesTime => compilation.usesTime;
+        internal bool UsesTime => compilation.usesTime || HasFeedback;
         internal bool UsesLighting => compilation.usesLighting;
         internal bool UsesInstanceIndex => compilation.usesInstanceIndex;
         internal IReadOnlyList<ShaderParameter> Parameters => compilation.parameters;
@@ -70,6 +70,7 @@ namespace DCFApixels.WhimTex
             this.bufferExecutables = bufferExecutables; this.bufferMaterials = bufferMaterials;
             if (bufferExecutables != null) foreach (var entry in bufferExecutables) entry.Retain();
             Material = material; this.compilation = compilation;
+            feedbackCompiled = compilation.buffers.Exists(pass => pass.feedbackSeed != null);
             this.fingerprint = fingerprint;
             BoundGraphParameters = compilation.parameters;
             foreach (var binding in compilation.valueBindings)
@@ -572,7 +573,8 @@ namespace DCFApixels.WhimTex
 
         // Both the graph window and an isolated agent capture use the same layer/FX bindings.
         internal void RenderGraphNodePreview(ShaderGraph graph, Layer layer, bool effect, RenderTexture effectInput,
-            RenderTexture target, in LayerRenderContext context, ShaderGraphBindingState prepared = null)
+            RenderTexture target, in LayerRenderContext context, ShaderGraphBindingState prepared = null,
+            ShaderProgramRuntime feedbackOwner = null)
         {
             var document = context.activeDocument;
             var previous = RenderTexture.active;
@@ -593,7 +595,7 @@ namespace DCFApixels.WhimTex
                 using var textures = document.BindShaderTextureLayers(BoundGraphParameters, layer, context, effectInput);
                 textures?.Apply(Material);
                 GL.sRGBWrite = false;
-                Render(source, target, context);
+                RenderPrepared(source, target, context, true, feedbackOwner);
             }
             finally
             {

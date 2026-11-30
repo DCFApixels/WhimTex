@@ -29,6 +29,7 @@ namespace DCFApixels.WhimTex
             private string compiledPort;
             private ulong fingerprint;
             private ulong renderedFrame;
+            private ulong feedbackTimeRevision;
             private bool dirty = true, attempted, disposed;
             private bool renderError;
             private bool errorSVM;
@@ -36,6 +37,7 @@ namespace DCFApixels.WhimTex
             private int attemptedGeneration;
             private ulong renderedValues;
             internal RenderTexture Texture => texture;
+            internal RenderTexture FeedbackImage(double time) => program?.GetFeedbackImage(nodeId, time);
             internal bool HasImage { get; private set; }
             internal uint ImageRevision { get; private set; }
             internal bool DisplayedSVM { get; private set; }
@@ -94,6 +96,7 @@ namespace DCFApixels.WhimTex
                 if (disposed) return false;
                 ulong next = state.PreviewFingerprint(nodeId, window.accurateLighting);
                 ulong values = state.ValueFingerprint(nodeId);
+                bool feedbackGraph = window.feedbackGraph;
                 // Diagnostics belong to a branch and output, not to the retained image.
                 // This also runs for hidden previews and changes made outside this window.
                 if ((fingerprint != next || compiledPort != port) && Messages.Count != 0)
@@ -108,8 +111,8 @@ namespace DCFApixels.WhimTex
                 bool completed = false;
                 try
                 {
-                    if (visible && window.svmPreviews && TickVM(state, next, port, size, out bool vmChanged)) return vmChanged;
-                    if (!window.svmPreviews && svm != null) { svm.Dispose(); svm = null; svmAttempted = false; dirty = true; }
+                    if (visible && window.svmPreviews && !feedbackGraph && TickVM(state, next, port, size, out bool vmChanged)) return vmChanged;
+                    if ((!window.svmPreviews || feedbackGraph) && svm != null) { svm.Dispose(); svm = null; svmAttempted = false; dirty = true; }
                     if (pending != null &&
                         (fingerprint != next || compiledPort != port || !visible))
                         CancelPending();
@@ -153,6 +156,8 @@ namespace DCFApixels.WhimTex
                     bool resize = texture == null || texture.width != size;
                     bool animated = program.UsesTime || window.Target.IsEffect && window.Target.Layer.UsesTime;
                     double now = EditorApplication.timeSinceStartup;
+                    if (feedbackGraph && animated && feedbackTimeRevision != window.document.TimeRevision) dirty = true;
+                    if (feedbackGraph) animated = false;
                     if (!dirty && !resize && (!animated || now < renderAt || renderedFrame == ShaderGraphClock.Frame)) return completed;
                     using (WhimTexProfiler.Measure("shadergraph.preview.render", window.document))
                     {
@@ -162,12 +167,14 @@ namespace DCFApixels.WhimTex
                             texture = CreateTexture(size);
                         }
                         var host = window.Target;
+                        feedbackTimeRevision = window.document.TimeRevision;
                         var context = new LayerRenderContext(window.document, null, size, size,
                             (float)Mathf.Max(window.document.width, window.document.height) / size, applyTransform: false, applyFx: false,
                             transformFxCoordinates: host.IsEffect && !host.Layer.IsGroup)
-                            .WithShaderGraphPreviewTime(ShaderGraphClock.Seconds);
+                            .WithShaderContext(new ShaderEvaluationContext(feedbackGraph ? window.document.PreviewTime : ShaderGraphClock.Seconds), preview: true);
                         var input = host.IsEffect ? canvas.BorrowFXPreviewInput(context) : null;
-                        program.RenderGraphNodePreview(window.Graph, host.Layer, host.IsEffect, input, texture, context, state.bindings);
+                        program.RenderGraphNodePreview(window.Graph, host.Layer, host.IsEffect, input, texture, context, state.bindings,
+                            host.FeedbackRuntime);
                         PreviewSourceChanged();
                         DisplayedSVM = false;
 

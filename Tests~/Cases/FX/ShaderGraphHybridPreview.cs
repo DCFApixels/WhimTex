@@ -380,9 +380,9 @@ public static partial class ShaderGraphEditingBench
         }
         async Task Compile() {
             (runtime as IDisposable)?.Dispose();runtime=null;Static("ShaderGraphRevision","Invalidate",graph);
-            var compilation=Call(Static("ShaderGraphCompiler","Prepare",graph,false),"Compile",null,"Out",false);
-            request=Activator.CreateInstance(TypeOf("ShaderProgramRuntime+CompilationRequest"),BindingFlags.Instance|BindingFlags.NonPublic,null,
-                new object[]{graph,compilation,Stamp(graph),"Packages/com.dcfapixels.whimtex/ShaderGraph.hlsl",false,false,true,null,null},null);
+            var draft=Enum.Parse(TypeOf("ShaderProgramVersion"),"Draft");
+            request=Static("ShaderProgramRuntime","BeginProgram",fixture.behaviour.program,ShaderProgramMode.Graph,
+                "Packages/com.dcfapixels.whimtex/ShaderGraph.hlsl",false,draft,null,false);
             Call(request,"WithLighting",fixture.document);var clock=Stopwatch.StartNew();
             while(true){object[] done={null};if((bool)Call(request,"TryComplete",done)){runtime=done[0];break;}if(clock.Elapsed.TotalSeconds>90)throw new TimeoutException("Buffer compiler");await NextUpdate(token);}
             ((IDisposable)request).Dispose();request=null;

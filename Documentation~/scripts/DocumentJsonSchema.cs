@@ -31,9 +31,7 @@ const string RbfContract = " Rbf (ID 14, UI RBF Your SDF) is an experimental 2D 
             ("properties", D(("$asset", D(("type", "object"), ("additionalProperties", false),
                 ("properties", D(("guid", D(("type", "string"))), ("path", D(("type", "string"))),
                     ("localId", D(("type", "string"))), ("type", D(("type", "string"))))), ("required", new[] { "guid", "path", "localId", "type" }))))));
-        var reference = D(("type", "object"), ("additionalProperties", false), ("required", new[] { "ref" }),
-            ("properties", D(("ref", D(("type", "string"), ("minLength", 1), ("maxLength", 128),
-                ("pattern", @"\S"), ("not", D(("pattern", @"[\r\n\t\u0000]"))))))));
+
         object Number(Type type) => type == typeof(float) ? D(("type", "number"), ("minimum", -float.MaxValue), ("maximum", float.MaxValue)) :
             type == typeof(int) ? D(("type", "integer"), ("minimum", int.MinValue), ("maximum", int.MaxValue)) :
             type == typeof(byte) ? D(("type", "integer"), ("minimum", 0), ("maximum", 255)) :
@@ -165,7 +163,7 @@ const string RbfContract = " Rbf (ID 14, UI RBF Your SDF) is an experimental 2D 
                 if (type == typeof(ShaderProgram))
                     ((Dictionary<string, object>)definitions[name])["description"] = "Editable program shared by Shader layers and FX. mode selects Graph or Code without conversion. Both branches, parameter values, functions, subgraphs and embedded include sources persist in all write modes. presetId/presetVersion link the same catalog; the full local program remains usable and editable without the preset. Layer input settings and FX activation belong to the host. A Self texture is supported by FX only; layer hosts reject Self in either branch. Code text is limited to 8 MiB UTF-8 per field; TIFF deduplicates/compresses shader source text in a shared table with a 32 MiB budget.";
                 if (type == typeof(ShaderFX))
-                    ((Dictionary<string, object>)definitions[name])["description"] = "Independently owned Shader effect: stable id, display name, active and an editable program. Each layer entry owns its mutable state. Explicit layer v1 references migrate to separate instances; formerIds in layer v2 retain old owner-scoped addresses. Graph and Code modes retain independent data. Graph SampleInput reads the image entering this effect in its chain. active controls application. No fxVersion or CLR serialization metadata. External ShaderFX assets are unsupported.";
+                    ((Dictionary<string, object>)definitions[name])["description"] = "Independently owned Shader effect: stable id, display name, active and an editable program. Each layer entry owns its mutable state. Optional formerIds resolve aliases within the owning layer; shared mutable instances and ref entries are rejected. Graph and Code modes retain independent data. Graph SampleInput reads the image entering this effect in its chain. active controls application. No fxVersion or CLR serialization metadata. External ShaderFX assets are unsupported.";
                 if (type == typeof(GradientLayerBehaviour)) ((Dictionary<string, object>)definitions[name])["required"] = new[] { "gradientType" };
                 if (type == typeof(MeshGradient))
                 {
@@ -181,11 +179,11 @@ const string RbfContract = " Rbf (ID 14, UI RBF Your SDF) is an experimental 2D 
                 {
                     properties["id"] = D(("type", "string"), ("minLength", 1), ("maxLength", 128), ("pattern", @"\S"),
                         ("not", D(("pattern", @"[\r\n\t\u0000]"))),
-                        ("description", "Stable independent FX instance ID, retained across saves. Each layer entry owns its values; shared code does not share instances. Legacy v1 references are migrated. Omission on input assigns a new ID."));
+                        ("description", "Stable independent FX instance ID, retained across saves. Each layer entry owns its values; shared code does not share instances. Omission on input assigns a new ID."));
                     properties["formerIds"] = D(("type", "array"), ("minItems", 1), ("maxItems", 128), ("uniqueItems", true),
                         ("items", D(("type", "string"), ("minLength", 1), ("maxLength", 128), ("pattern", @"\S"),
                             ("not", D(("pattern", @"[\r\n\t\u0000]"))))),
-                        ("description", "Optional legacy identity aliases scoped to the owning layer. Requires layerVersion 2 or newer; aliases preserve parameter addresses after separating formerly shared FX. Canonical IDs take priority."));
+                        ("description", "Optional identity aliases scoped to the owning layer. Canonical IDs take priority."));
                     properties["name"] = D(("type", "string"), ("description", "Editable display name, independent of identity."));
                     properties["active"] = D(("type", "boolean"), ("default", true));
                     properties["program"] = D(("allOf", new[] { Schema(typeof(ShaderProgram)), D(("type", "object")) }));
@@ -297,6 +295,9 @@ const string RbfContract = " Rbf (ID 14, UI RBF Your SDF) is an experimental 2D 
                             type == typeof(ShaderGraphNode) && fieldName == "previewExpanded"
                             ? D(("type", "boolean"), ("default", true),
                                 ("description", "Per-node preview expansion, retained in the document and clipboard, including Sub Graph nodes. Editor layout only; excluded from shader compilation and rendered-image cache fingerprints.")) :
+                            type == typeof(ShaderGraphNode) && fieldName == "portsCollapsed"
+                            ? D(("type", "boolean"), ("default", false),
+                                ("description", "Collapses unconnected inputs and outputs in the node view. Connected ports stay visible. Editor layout only, retained in the document and clipboard.")) :
                             type == typeof(ShaderGraphNode) && fieldName == "userColor"
                             ? D(("type", new[] { "string", "null" }),
                                 ("description", "Optional HTML node-header color, saved by the editor as #RRGGBB. Used only by User Defined Color Mode. Null/empty/unrecognized colors retain the theme default. Presentation only; no effect on shader compilation or rendering.")) :
@@ -918,18 +919,11 @@ const string RbfContract = " Rbf (ID 14, UI RBF Your SDF) is an experimental 2D 
                     properties["rendering"] = D(("type", "object"), ("additionalProperties", false), ("properties", rendering));
                     properties["layerVersion"] = D(("type", "integer"), ("minimum", 1), ("maximum", WhimTexDocumentTypes.Default.Layer.CurrentVersion),
                         ("default", WhimTexDocumentTypes.Default.Layer.CurrentVersion),
-                        ("description", "Owner contract version. Binary layout 3 contains typed settings/behaviours; layout 4 additionally carries typed FX and Shader programs/Code parameters. Each requires its matching minimum reader. Authoring JSON selects lossless v1, or v2 when FX aliases are present."));
-                    var definition = (Dictionary<string, object>)definitions[name];
-                    definition["if"] = D(("required", new[] { "layerVersion" }),
-                        ("properties", D(("layerVersion", D(("const", 1))))));
-                    definition["then"] = D(("properties", D(("fx", D(("items",
-                        D(("not", D(("type", "object"), ("required", new[] { "formerIds" }))))))))));
-                    definition["else"] = D(("properties", D(("fx", D(("items",
-                        D(("not", D(("type", "object"), ("required", new[] { "ref" }))))))))));
+                        ("description", "Authoring JSON owner contract version. Current document, layer and behaviour contracts use version 1. Binary record layouts have independent versions."));
                 }
             }
             object modelRef = D(("$ref", "#/$defs/" + name));
-            if (type == typeof(ShaderFX)) return D(("anyOf", new[] { modelRef, reference, D(("type", "null")) }));
+            if (type == typeof(ShaderFX)) return D(("anyOf", new[] { modelRef, D(("type", "null")) }));
             return !type.IsValueType && type != typeof(WhimTexDocument) && type != typeof(Layer) &&
                 type != typeof(WhimTexComment) && type != typeof(WhimTexCommentMessage) && type != typeof(WhimTexCommentAttachment) && type != typeof(WhimTexAgentReceipt)
                 ? D(("anyOf", new[] { modelRef, D(("type", "null")) })) : modelRef;

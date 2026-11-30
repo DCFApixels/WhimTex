@@ -106,6 +106,17 @@ namespace DCFApixels.WhimTex
         {
             public string Id { get; }
             internal readonly ShaderGraphWindow window;
+            const string UnconnectedPortClass = "whimtex-shader-graph-port--unconnected";
+            const string CollapsedPortsClass = "whimtex-shader-graph-node--ports-collapsed";
+            internal bool HasUnconnectedPorts
+            {
+                get
+                {
+                    foreach (var row in inputContainer.Children()) if (row.ClassListContains(UnconnectedPortClass)) return true;
+                    foreach (var port in outputContainer.Children()) if (port.ClassListContains(UnconnectedPortClass)) return true;
+                    return false;
+                }
+            }
             private readonly List<Action> refresh = new List<Action>();
             private VisualElement previewBackend;
             private VisualElement CreatePreviewBackendIndicator()
@@ -175,6 +186,7 @@ namespace DCFApixels.WhimTex
                     refresh.Add(branch.Refresh);
                     if (ShaderGraphNodes.IsOptionalCurve(node, input.name)) port.tooltip = "Optional curve. Unconnected uses a linear curve.";
                     var row = new VisualElement(); row.AddToClassList("whimtex-shader-graph-port-row");
+                    if (!connected) row.AddToClassList(UnconnectedPortClass);
                     row.Add(port); inputContainer.Add(row);
                     if (presentationTypes == null) canvas.RegisterPort(port, true);
                     if (!connected) BuildInput(node, input, row, port);
@@ -189,13 +201,17 @@ namespace DCFApixels.WhimTex
                 }
                 foreach (string output in ShaderGraphNodes.StoredOutputs(node))
                 {
-                    if (!ShaderGraphNodes.OutputVisible(node, output) &&
-                        !Types.HasOutput(Id, output)) continue;
+                    bool connected = Types.HasOutput(Id, output);
+                    if (!ShaderGraphNodes.OutputVisible(node, output) && !connected) continue;
                     var type = Types.Output(node, output);
                     var port = MakePort(output, Direction.Output, type, false);
                     var branch = new PortBranchLabel(canvas, Id, output, Direction.Output, port.Q<Label>("type"), presentationTypes == null ? null : node);
                     refresh.Add(branch.Refresh);
-                    refresh.Add(() => port.SetEnabled(ShaderGraphNodes.OutputVisible(Data, output)));
+                    refresh.Add(() =>
+                    {
+                        port.SetEnabled(ShaderGraphNodes.OutputVisible(Data, output));
+                        port.EnableInClassList(UnconnectedPortClass, !Types.HasOutput(Id, output));
+                    });
                     if (node.kind == ShaderGraphNodeKind.Split)
                     {
                         string activeTooltip = port.tooltip;
@@ -476,6 +492,7 @@ namespace DCFApixels.WhimTex
                     case ShaderGraphNodeKind.SampleFlowMap:
                     case ShaderGraphNodeKind.SampleInput:
                     case ShaderGraphNodeKind.Buffer:
+                    case ShaderGraphNodeKind.FeedbackBuffer:
                     case ShaderGraphNodeKind.Caustics:
                         if (ShaderGraphNodes.UsesHeightTexture(node.kind) && node.heightSource == ShaderGraphHeightSource.Value) break;
                         var wrap = new EnumField("Wrap", node.wrap);
@@ -489,6 +506,8 @@ namespace DCFApixels.WhimTex
                         var filter = new EnumField("Filter", node.filter);
                         filter.RegisterValueChangedCallback(e => Change(n => n.filter = (ShaderGraphFilter)e.newValue)); AddOption(filter); break;
                 }
+                if (node.kind == ShaderGraphNodeKind.FeedbackBuffer)
+                    AddOption(new Button(() => window.BakeFeedback(Id)) { text = "Bake to Layer", name = "feedback-bake" });
                 if (node.kind == ShaderGraphNodeKind.HeightToNormal)
                 {
                     BuildInputToggle("FlipX", "Flip X");
@@ -1083,10 +1102,14 @@ namespace DCFApixels.WhimTex
             public void RefreshValues()
             {
                 if (Data == null) return;
+                SyncCollapsedPorts();
                 ApplyNodeColor();
                 foreach (var update in refresh) update();
                 if ((GetPosition().position - Data.position).sqrMagnitude > .01f) SetPosition(new Rect(Data.position, GetPosition().size));
             }
+            internal void SyncCollapsedPorts() => EnableInClassList(CollapsedPortsClass, Data?.portsCollapsed == true);
+            internal static bool IsCollapsedPort(Port port) => port.node is NodeView view && view.ClassListContains(CollapsedPortsClass) &&
+                (port.ClassListContains(UnconnectedPortClass) || port.parent?.ClassListContains(UnconnectedPortClass) == true);
             public override void CollectElements(HashSet<GraphElement> collectedElementSet, Func<GraphElement, bool> conditionFunc)
             {
                 base.CollectElements(collectedElementSet, conditionFunc);

@@ -1339,8 +1339,8 @@ for FX value edits. See [HLSL declarations](ShaderFX.md#parameter-declarations)
 for the corresponding source syntax.
 
 `Layer.fx` is a `List<ShaderFX>`; these edits operate on document-owned Graph/Code FX with independent
-values. JSON list items are `{id,name,active,program}` FX records, `null`, or `{ref:id}`
-references to those document-owned instances, never `$asset`; see the [JSON model contract](JSON_FORMAT.md#envelope-and-model).
+values. JSON list items are independent `{id,name,active,program}` FX records or `null`;
+shared `{ref:id}` and `$asset` FX entries are rejected; see the [JSON model contract](JSON_FORMAT.md#envelope-and-model).
 There is no external Material/Shader/ShaderFX `.asset` source mode or
 Material render branch. Compiled Unity Shaders and internal Materials remain HLSL execution
 resources. Old external FX references in JSON/TIFF are rejected with a clear diagnostic before

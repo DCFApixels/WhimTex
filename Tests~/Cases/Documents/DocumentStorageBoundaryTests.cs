@@ -27,18 +27,19 @@ public static class DocumentStorageBoundaryTests
             document.hideFlags = HideFlags.HideAndDontSave;
             document.width = document.height = 16;
             document.layers.Add(new Layer(new ColorFillLayerBehaviour { color = Color.red }));
-            string archived = "Packages/com.dcfapixels.whimtex/Tests~/Fixtures/Compatibility0125/activeDocument.asset";
+            string archived = folder + "/Unsupported.asset";
             Check(!WhimTexDocumentFile.IsDocument(archived), "archived asset is not a document");
             Check(!WhimTexDocumentFile.TryLoad(archived, out unexpected, out _) && unexpected == null, "asset load rejected");
-            byte[] before = File.ReadAllBytes(archived);
             Reject(() => WhimTexDocumentFile.Save(document, folder + "/Rejected.asset"), "asset save rejected");
             Check(!File.Exists(folder + "/Rejected.asset") && !File.Exists(folder + "/Rejected.tiff"), "rejected save writes nothing");
-            Check(File.ReadAllBytes(archived).SequenceEqual(before), "archived source unchanged");
+            Check(!File.Exists(archived), "rejected input is not created or converted");
             string tiff = WhimTexDocumentFile.Save(document, folder + "/Modern.tiff");
             string disguised = folder + "/Disguised.asset";
             File.Copy(tiff, disguised);
+            byte[] before = File.ReadAllBytes(disguised);
             Check(!WhimTexDocumentFile.IsDocument(disguised), "renamed TIFF cannot bypass extension boundary");
             Check(!WhimTexDocumentFile.TryLoad(disguised, out unexpected, out _), "renamed TIFF load rejected");
+            Check(File.ReadAllBytes(disguised).SequenceEqual(before), "rejected source remains unchanged");
             foreach (string response in new[] {
                 WhimTexApi.Inspect(disguised), WhimTexApi.Status(disguised), WhimTexApi.Validate(disguised, false),
                 WhimTexApi.ExecuteJson("{\"apiVersion\":1,\"assetPath\":\"" + disguised + "\",\"dryRun\":true,\"operations\":[]}")

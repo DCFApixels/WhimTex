@@ -222,7 +222,7 @@ namespace DCFApixels.WhimTex
         GatherTexture2D = 240,
         SampleTexture3D = 241,
         Spherize = 242,
-        Preview = 243, Nand = 244, Dropdown = 245,
+        Preview = 243, Nand = 244, Dropdown = 245, FeedbackBuffer = 246,
     }
 
     [Serializable]
@@ -304,6 +304,7 @@ namespace DCFApixels.WhimTex
         public Vector2 codeSize;
         public bool codeExpanded = true;
         public bool previewExpanded = true;
+        public bool portsCollapsed;
         public bool previewHeight;
         public string previewOutput;
         public string userColor;
@@ -444,6 +445,9 @@ namespace DCFApixels.WhimTex
         static ShaderGraphPort UV(string name = "UV", ShaderGraphValueType type = ShaderGraphValueType.Float2)
             => new ShaderGraphPort(name, type, default, true);
         internal static readonly ShaderGraphNodeKind[] Kinds = (ShaderGraphNodeKind[])Enum.GetValues(typeof(ShaderGraphNodeKind));
+        internal static bool HasFeedback(ShaderGraph graph) => graph != null &&
+            (graph.nodes.Exists(n => n?.kind == ShaderGraphNodeKind.FeedbackBuffer) ||
+             graph.subGraphs.Exists(s => s?.nodes?.Exists(n => n?.kind == ShaderGraphNodeKind.FeedbackBuffer) == true));
         static readonly Dictionary<ShaderGraphNodeKind, ShaderGraphPort[]> ports = BuildPorts();
         static readonly ShaderGraphPort[] none = Array.Empty<ShaderGraphPort>();
         static Dictionary<ShaderGraphNodeKind, ShaderGraphPort[]> BuildPorts()
@@ -516,13 +520,14 @@ namespace DCFApixels.WhimTex
             tileOutputs = { "UV", "Cell", "Center", "Random", "Mask" }, uvMaskOutputs = { "UV", "Mask" },
             refractOutputs = { "Refracted", "Intensity" },
             halftoneOutputs = { "Mask", "Coverage", "CellUV", "CellCenterUV" },
-            flowMapOutputs = { "UVA", "UVB", "Blend" };
+            flowMapOutputs = { "UVA", "UVB", "Blend" }, feedbackOutputs = { "Out", "Previous" };
         internal static string[] Outputs(ShaderGraphNode node) => NoiseOutputs(node) ?? node.kind switch
         {
             ShaderGraphNodeKind.Output => Array.Empty<string>(),
             ShaderGraphNodeKind.Refract => refractOutputs,
             ShaderGraphNodeKind.Halftone => halftoneOutputs,
             ShaderGraphNodeKind.FlowMap => flowMapOutputs,
+            ShaderGraphNodeKind.FeedbackBuffer => feedbackOutputs,
             ShaderGraphNodeKind.Spherize => uvMaskOutputs,
             ShaderGraphNodeKind.GatherTexture2D => gatherTextureOutputs,
             ShaderGraphNodeKind.ForBegin => loopBeginOutputs,
@@ -572,7 +577,7 @@ namespace DCFApixels.WhimTex
             ShaderGraphNodeKind.TextureSize or ShaderGraphNodeKind.SampleTexture or ShaderGraphNodeKind.SampleTexture2DArray or
                 ShaderGraphNodeKind.SampleTexture3D or ShaderGraphNodeKind.GatherTexture2D or ShaderGraphNodeKind.SampleInput or ShaderGraphNodeKind.SampleGradient or
                 ShaderGraphNodeKind.SampleCurve or ShaderGraphNodeKind.SampleFlipbookBlending or ShaderGraphNodeKind.SampleFlowMap or
-                ShaderGraphNodeKind.Buffer => "Sampling",
+                ShaderGraphNodeKind.Buffer or ShaderGraphNodeKind.FeedbackBuffer => "Sampling",
             ShaderGraphNodeKind.Split or ShaderGraphNodeKind.Combine or ShaderGraphNodeKind.Swizzle or
                 ShaderGraphNodeKind.ChannelMask or ShaderGraphNodeKind.Flip => "Channel",
             ShaderGraphNodeKind.Distance or ShaderGraphNodeKind.DotProduct => "Math/Vector",
@@ -654,6 +659,8 @@ namespace DCFApixels.WhimTex
                 if (bufferResolution) node.bufferResolution = ShaderGraphBufferResolution.Custom;
                 if (wrap) node.wrap = ShaderGraphWrap.Repeat;
             }
+            if (bufferResolution && node.kind == ShaderGraphNodeKind.FeedbackBuffer)
+                node.bufferResolution = ShaderGraphBufferResolution.Custom;
         }
         internal static void SetFunction(ShaderGraphNode node, ShaderGraphFunction function)
         {

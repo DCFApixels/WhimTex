@@ -78,8 +78,7 @@ namespace DCFApixels.WhimTex
             };
             internal static readonly RecordSchema<StorageRecord> Schema = new RecordSchema<StorageRecord>(
                 "whimtex.brush-dynamics", _ => new StorageRecord {Data=CreateV1(),Parameters=Array.Empty<ShaderParameter.StorageRecord>()},
-                StorageSequences.Layouts(new[] {
-                    new FieldKey(0,"opacity"),
+                new[] { new RecordLayout(2, 2,new FieldKey(0,"opacity"),
                     new FieldKey(1,"flow"),
                     new FieldKey(2,"pressure"),
                     new FieldKey(3,"pressureSize"),
@@ -100,14 +99,14 @@ namespace DCFApixels.WhimTex
                     new FieldKey(18,"source"),
                     new FieldKey(19,"hlslCode"),
                     new FieldKey(20,"hlslResolution"),
-                    new FieldKey(21,"hlslParameters"),
                     new FieldKey(22,"tipChannel"),
                     new FieldKey(23,"tipSdf"),
                     new FieldKey(24,"proceduralMode"),
                     new FieldKey(25,"tipGradient"),
                     new FieldKey(26,"blend"),
                     new FieldKey(27,"blendApplication"),
-                    new FieldKey(28,"seed") }, (21, 29, "parameterChunks")), canWrite: (in StorageRecord value, int version) => version >= 2 || StorageSequences.Fits(value.Parameters));
+                    new FieldKey(28,"seed"),
+                    new FieldKey(29,"parameterChunks")) });
             static readonly TransferItem<ShaderParameter.StorageRecord> Item=(ReadWriter rw,ref ShaderParameter.StorageRecord item)=>rw.Field(ref item,ShaderParameter.StorageRecord.Schema);
             internal static StorageRecord Capture(BrushDynamics value,Func<object,string,Texture2D,TextureStorageRecord> texture,Func<ShaderParameter,ShaderParameter.StorageRecord> parameter)
             {
@@ -156,7 +155,7 @@ namespace DCFApixels.WhimTex
                     case 18: OwnerStorage.Enum(rw,ref Data.source);break;
                     case 19: rw.Field(ref Data.hlslCode);break;
                     case 20: rw.Field(ref Data.hlslResolution);break;
-                    case 21: if (rw.Version == 1) rw.Items(ref Parameters,Item);break;
+                    case 21: break;
                     case 22: OwnerStorage.Enum(rw,ref Data.tipChannel);break;
                     case 23: rw.Field(ref Data.tipSdf);break;
                     case 24: OwnerStorage.Enum(rw,ref Data.proceduralMode);break;
@@ -164,7 +163,7 @@ namespace DCFApixels.WhimTex
                     case 26: OwnerStorage.Enum(rw,ref Data.blend);break;
                     case 27: OwnerStorage.Enum(rw,ref Data.blendApplication);break;
                     case 28: rw.Field(ref Data.seed);break;
-                    case 29: if (rw.Version >= 2) StorageSequences.Items(rw, ref Parameters, Item); else rw.EndWrite(); break;
+                    case 29: StorageSequences.Items(rw, ref Parameters, Item); break;
                     default: rw.EndWrite(); break;
                 }
             }

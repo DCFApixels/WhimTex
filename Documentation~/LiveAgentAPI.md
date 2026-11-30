@@ -526,7 +526,7 @@ program, values and enabled state; use replace to change a preset or include bas
 program-field exclusions and ID-or-name/value parameter formats apply as in [shared FX edits](AgentAPI.md#fx-edits-and-presets).
 
 Non-null `Layer.fx` entries are `ShaderFX` instances. Persistent JSON stores them as
-`{id,name,active,program}` or repeated `{ref:id}` records, never `$asset` FX items.
+independent `{id,name,active,program}` records; `{ref:id}` and `$asset` FX items are rejected.
 The stable stored FX ID is independent of the live operation's current list index. External Material, Shader and ShaderFX `.asset`
 references are unsupported; old JSON/TIFF containing them is rejected with a diagnostic, without
 migration or source-document rewrite. Internal Materials and compiled Unity Shaders still execute

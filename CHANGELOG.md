@@ -36,49 +36,54 @@ All notable changes to WhimTex are documented in this file.
 
 - **Preview** displays a numeric branch in Image or Height mode with RGBA and
   individual channel selection. The branch value passes through unchanged.
+- **Feedback Buffer** feeds an image into the next simulation step at a fixed 30 Hz.
+  Use document playback or **Step** and **Reset**, then **Bake to Layer** to keep
+  the current RGBA image as a Drawing layer.
 - **Nand** returns false only when both Boolean inputs are true.
 - **Dropdown** inside a Sub Graph exposes named modes on each instance.
   HLSL and SVM evaluate only the selected branch, and the document saves each instance's choice.
 - **Convert to Parameter** exposes a Value in the inspector. **Convert to Value**
   makes a single Parameter node independent. Both preserve the existing connections and support Undo/Redo.
+- **Select Unused Nodes** selects nodes outside the output branches in the current graph.
+  The selection accounts for every Sub Graph output and Dropdown option.
+- The node graph **View** menu can collapse or expand all or selected previews, and
+  collapse or expand unconnected ports on selected nodes. The document retains both states.
 
 - Valid large Shape/Morph lists, brush shader parameters, color histories and
-  naming counters now use typed storage chunks instead of JSON fallback. Previous
-  files remain readable; Undo/Redo and TIFF save/reopen retain all elements beyond
-  65,536. Small records keep their earlier layout; serializer APIs, binary encoding
-  and existing geometry limits are unchanged.
+  naming counters use typed storage chunks instead of JSON fallback. Undo/Redo
+  and TIFF save/reopen retain all elements beyond 65,536. Small and large collections
+  share the current layout; serializer APIs, binary encoding and geometry limits
+  are unchanged.
 
 - Shader texture references now use typed records for Texture2D, Texture2DArray,
-  Texture3D and the layer input. Previous records remain readable; shared textures,
-  missing asset identities, inactive values, Undo/Redo and TIFF save/reopen are
-  preserved. Required record versions advance only when needed; serializer APIs,
+  Texture3D and the layer input. Shared textures, missing asset identities,
+  inactive values, Undo/Redo and TIFF save/reopen are preserved. Serializer APIs,
   binary encoding and public authoring JSON remain unchanged.
 
 - Document settings and comments now use explicit typed storage records, including
-  lights, UV-mesh references, attachments and selection masks. Previous files,
-  missing asset references, Undo/Redo and TIFF save/reopen are retained. The
-  serializer API and binary encoding are unchanged; the new document record
-  requires layout reader 2.
+  lights, UV-mesh references, attachments and selection masks. Missing asset
+  references, Undo/Redo and TIFF save/reopen are retained. The serializer API and
+  binary encoding are unchanged.
 
 - Text now uses explicit typed storage records while preserving editable text,
-  layout, gradients and saved appearance when the font is unavailable. Previous
-  files, Undo/Redo and TIFF save/reopen remain supported; the serializer API and
-  binary encoding are unchanged.
+  layout, gradients and saved appearance when the font is unavailable. Undo/Redo
+  and TIFF save/reopen remain supported; the serializer API and binary encoding
+  are unchanged.
 
 - Drawing and File now use explicit typed records, including brush settings and
   texture descriptions. SDR/HDR pixels, mipmaps, sampling, sparse tiles, shared
-  texture references and deferred loading are retained. Previous files remain
-  readable; public APIs and the binary encoding are unchanged.
+  texture references and deferred loading are retained. The serializer API and
+  binary encoding are unchanged.
 
 - Vector, SDF, Outline and Pending now use explicit typed storage records.
   Vector geometry, editable brush masks, processing input links and reservation
-  IDs survive previous-file migration, Undo/Redo and TIFF save/reopen; public
+  IDs survive Undo/Redo and TIFF save/reopen; public
   APIs and binary encoding are unchanged.
 
 - Gradient, Shape, Group, Boolean Group, Morph Group, Blur, Sharpen, Normal Map
-  and Make Seamless now save through explicit typed storage records. Previous
-  files, inactive settings, Morph key links and processing input links remain
-  readable; the binary encoding and public authoring API are unchanged.
+  and Make Seamless now save through explicit typed storage records. Inactive
+  settings, Morph key links and processing input links are retained;
+  the binary encoding and public authoring API are unchanged.
 
 - **Spherize** warps UV around a center and supplies a separate antialiased
   circular mask for lenses, droplets and spherical bulges.
@@ -111,9 +116,8 @@ All notable changes to WhimTex are documented in this file.
   ReadWriter contract for JSON and binary data, stable field/type IDs, versioned
   layouts, minimum compatible export versions and preservation of unknown fields.
   The buffered binary path supports packed numeric arrays and avoids per-field
-  allocations for known numeric records. TIFF document/layer envelopes now use it;
-  oversized legacy collections retain a version-one JSON bridge. Presets, public
-  authoring JSON and native Undo retain their contracts.
+  allocations for known numeric records. TIFF document/layer envelopes now use it.
+  Presets, public authoring JSON and native Undo retain their contracts.
 
 - **Measure** displays length at the midpoint of an editable canvas segment and the angle beside an arc at the first endpoint. The Canvas View header shows the horizontal and vertical offsets. Create a guide from the segment to paint along it with Brush or Pencil.
 
@@ -1187,44 +1191,48 @@ All notable changes to WhimTex are documented in this file.
 
 ### Changed
 
+- Document storage now uses only current typed records. Removed the historical tagged
+  reader, intermediate JSON/model adapters and pre-release record layouts. Old files
+  are rejected without rewriting originals. StreamingStorage APIs, binary encoding,
+  migration/version selection and unknown-field/resource preservation are retained.
+  Current save/reopen, copies and Undo/Redo replace retired transition tests.
+
 - Document saving now requires typed layer contracts. Removed the old generic
-  tagged writer and JSON behaviour fallback; older files still migrate on read.
-  Public serializer APIs and binary layouts remain unchanged.
+  tagged writer and JSON behaviour fallback. StreamingStorage APIs and binary
+  encoding rules remain unchanged.
 
 - Current typed documents restore their layer hierarchy directly, reducing load
-  time and managed allocations. Validation, missing asset references and older-file
-  migrations are retained. Saved bytes and serializer APIs are unchanged by this
+  time and managed allocations. Validation and missing asset references are
+  retained. Saved bytes and serializer APIs are unchanged by this
   change to loading.
 
 - Each layer FX now owns its values, enabled state and Code/Graph snapshots independently.
-  Legacy shared FX references migrate to separate instances without changing parameter IDs
-  or graph links; layer-scoped aliases retain existing parameter addresses. Layers without
-  these aliases still export JSON as v1, while aliases require JSON layer v2. There is no separate FX version.
+  Parameter IDs and graph links are retained; layer-scoped aliases retain existing
+  parameter addresses. Layers without these aliases export JSON as v1, while aliases
+  require JSON layer v2. There is no separate FX version.
 
 - Common layer settings and Color/Noise behaviour data now save directly through
   typed records, including double transforms, patterns, gradients and weighted curves.
-  This reduces model serialization time and allocations. Binary layers use layout 3;
-  earlier layouts remain readable, while older readers reject the new layout explicitly.
+  This reduces model serialization time and allocations. Binary layers use the current
+  layout 4; unsupported readers reject it explicitly.
   The streaming serializer API and binary encoding rules are unchanged.
 
 - FX, Shader-layer programs and Code parameter values/metadata now use direct
   typed records, retaining Draft/Working branches, preset fallback, parameter
-  links and independent FX state. Their binary layers require reader 4; ordinary
-  typed layers remain at 3 and previous layouts still open. Identical HLSL sources
+  links and independent FX state. Binary layers require reader 4. Identical HLSL sources
   keep sharing the immutable archive. Public JSON, the ReadWriter API and the
   binary encoding are unchanged.
 
 - Shader Graph Draft/Working data now uses direct typed storage for nodes, links,
   parameter layouts, functions, source bindings, annotations and Sub Graphs. This
   reduces model size, serialization time and allocations while preserving inactive
-  settings and resource links. Program layout 2 retains a reader for layout 1;
+  settings and resource links. Program records use layout 2;
   the general serializer API, binary encoding and public authoring JSON are unchanged.
 
 - TIFF model blocks now use streaming records with permanent document/layer field
-  IDs. The previous v1 JSON model block remains readable and changes encoding only
-  on an explicit save. Drawing pixels, comments, resources and inactive Code/Graph
-  data retain their existing contracts. Unsupported future records or fields fail
-  before creating a live document, preventing loss of unknown resources on resave.
+  IDs. Drawing pixels, comments, resources and inactive Code/Graph data are retained.
+  Compatible future fields and resources are preserved; unsupported required
+  contracts fail before creating a live document.
 
 - Optimized the experimental binary storage path with block transfer of numeric
   arrays and value components, and direct UTF-8 IO for strings fitting its buffer.
@@ -1240,7 +1248,7 @@ All notable changes to WhimTex are documented in this file.
   special cases. Redundant record bookkeeping and wrapper methods were removed.
 
 - FX document records now use stable `id`, `name`, `active` and `program` fields.
-  Earlier layer-v1 `{ref:id}` input migrates to independent instances. Their storage evolves through `layerVersion`;
+  Shared `{ref:id}` input is rejected. Their storage evolves through `layerVersion`;
   no `fxVersion` is added. Shader programs and parameter metadata use explicit
   persistence descriptors with fixed keys. `ShaderParameterAddress` resolves editable
   parameters by layer/FX/parameter IDs; agent edits accept `fxId`, `sourceFxId` and
@@ -1837,6 +1845,11 @@ All notable changes to WhimTex are documented in this file.
 
 ### Fixed
 
+- Saving an unchanged document no longer rewrites its TIFF after switching to
+  Float32 or Auto HDR output. The stored model and image now agree on linear/sRGB
+  encoding before the file is committed; cancelling a save retains the pending
+  setting and the previous file.
+
 - Test catalog category and feature indexes include all matching scenarios again.
   A check/update command keeps generated indexes and folder groups synchronized
   while preserving curated workflow order and explicit run permissions.
@@ -2279,12 +2292,17 @@ All notable changes to WhimTex are documented in this file.
 
 ### Upgrade notes
 
+- This unreleased version intentionally stops reading earlier tagged, WTDocument JSON
+  and transitional WTRW document layouts. Keep a matching older checkout for those
+  files; opening them here fails without modifying the originals. Future migrations
+  remain supported by StreamingStorage. Its wire format is unchanged.
+
 - New TIFF saves use WTRW model encoding v1 inside the existing container. Builds
   without that decoder cannot reopen the editable model; keep a separate copy
-  when returning to an older build. The prior WTDocument v1 encoding is still
-  accepted. This does not restore pre-v1 or .asset document support.
+  when returning to an older build. WTDocument, pre-v1 and .asset document inputs
+  are unsupported.
 
-- New document saves use format **v1**. Pre-v1 TIFF payloads and JSON documents
+- Public authoring JSON uses format **v1**. Pre-v1 TIFF payloads and JSON documents
   with the root `version` field are rejected explicitly; converting those files
   is a separate task. Existing files are not rewritten automatically. The new
   migration API applies to the versioned contracts introduced by this format.

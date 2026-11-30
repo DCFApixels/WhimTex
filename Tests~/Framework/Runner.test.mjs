@@ -7,7 +7,7 @@ import { syncCatalogIndexes } from '../scripts/sync-test-catalog.mjs';
 import { classifyReply, classifyCompileReply, runScenario, commandArgs, validateCatalog, selectScenarios, reviewFingerprint, bundleSources, entryContracts, root } from '../scripts/run-tests.mjs';
 
 const catalog = JSON.parse(fs.readFileSync(new URL('../scripts/test-catalog.json', import.meta.url), 'utf8'));
-const activeCase = catalog.scenarios.find(s => s.id === 'canonical-reader-v2');
+const activeCase = catalog.scenarios.find(s => s.id === 'current-storage-records');
 const envelope = value => ({ code: 0, stdout: JSON.stringify({ success: true, data: { success: true, result: { success: true, diagnostics: [], result: value } } }), stderr: '' });
 const clone = value => JSON.parse(JSON.stringify(value));
 const base = { id: 'mock-protocol', file: 'Tests~/Framework/TestApi.cs', runner: 'run_script',
@@ -18,7 +18,7 @@ const nodeCase = { ...base, runner: 'node', file: 'Tests~/Framework/test-api.mjs
 
 test('catalog has explicit invocations and valid bounded protocols', () => {
     assert.equal(validateCatalog(catalog), catalog);
-    assert.deepEqual(selectScenarios(catalog, { profile: 'core' }).map(s => s.id), ['display-channels-v2', 'canonical-reader-v2', 'frozen-files-v2']);
+    assert.deepEqual(selectScenarios(catalog, { profile: 'core' }).map(s => s.id), ['display-channels-v2', 'current-storage-records', 'frozen-files-v2']);
     assert.equal(selectScenarios(catalog, { id: activeCase.id })[0], activeCase);
     assert.throws(() => selectScenarios(catalog, { profile: 'missing' }), /Unknown profile/);
     assert.throws(() => selectScenarios(catalog, { id: 'missing' }), /Unknown scenario/);
@@ -219,8 +219,8 @@ test('sync thrown invoker returns infrastructure failure, not pass', async () =>
     assert.equal(result.status, 'transport-error'); assert.equal(result.uncertain, true);
 });
 test('bounded selectors preserve order without adding implicit dependencies', () => {
-    const selected = selectScenarios(catalog, { ids: 'canonical-reader-v2,display-channels-v2' });
-    assert.deepEqual(selected.map(s => s.id), ['canonical-reader-v2', 'display-channels-v2']);
+    const selected = selectScenarios(catalog, { ids: 'current-storage-records,display-channels-v2' });
+    assert.deepEqual(selected.map(s => s.id), ['current-storage-records', 'display-channels-v2']);
     assert.ok(selectScenarios(catalog, { group: 'rendering' }).every(s => s.groups.includes('rendering')));
     assert.throws(() => selectScenarios(catalog, { ids: 'framework,framework' }));
     assert.throws(() => selectScenarios(catalog, { group: 'missing' }));
@@ -228,7 +228,7 @@ test('bounded selectors preserve order without adding implicit dependencies', ()
     assert.equal(selectScenarios(catalog, { all: true }).length, catalog.scenarios.length);
 });
 
-const structuredCase = catalog.scenarios.find(s => s.id === 'canonical-reader-v2');
+const structuredCase = catalog.scenarios.find(s => s.id === 'current-storage-records');
 const structuredAsync = catalog.scenarios.find(s => s.id === 'async-protocol-v2');
 const payload = (status = 'passed', checks = 1, failures = []) => ({ status, checks, failures, message: 'Fixture' });
 test('structured verdicts reject missing, contradictory and malformed data', () => {

@@ -148,7 +148,8 @@ namespace DCFApixels.WhimTex
         { graph = validated.graph; nodes = validated.nodes; incoming = validated.incoming; bufferPrograms = validated.bufferPrograms;
             this.generationBudget = generationBudget ?? validated.generationBudget;
             supportsImageCopies = validated.supportsImageCopies;
-            simplifiedPreviewLighting = validated.simplifiedPreviewLighting; separateLighting = validated.separateLighting; }
+            simplifiedPreviewLighting = validated.simplifiedPreviewLighting; separateLighting = validated.separateLighting;
+            feedbackProducer = validated.feedbackProducer; feedbackNodePreview = validated.feedbackNodePreview; }
         internal static void Validate(ShaderGraph graph, bool effectContext = false) => Compile(graph, effectContext: effectContext);
         internal static void ValidateStorage(ShaderGraph graph, bool effectContext = false)
             => new ShaderGraphCompiler(graph).ValidateStructure(effectContext: effectContext);
@@ -233,10 +234,11 @@ namespace DCFApixels.WhimTex
             var output = graph.nodes.Find(n => n.kind == ShaderGraphNodeKind.Output);
             var sourceNode = bufferNode ?? lightingNode ?? (previewNode == null ? output : nodes[previewNode]);
             compiler.result.isBufferProgram = bufferNode != null;
+            if (previewNode != null) compiler.feedbackNodePreview = true;
             compiler.previewLoopInputs = bufferNode == null && previewNode != null;
             compiler.bufferEvaluation = bufferNode != null;
             // Buffer evaluation starts outside iterative scopes at local UV, with seed zero.
-            compiler.sampledEvaluation = bufferNode != null && bufferNode.kind != ShaderGraphNodeKind.Buffer;
+            compiler.sampledEvaluation = bufferNode != null && bufferNode.kind is not (ShaderGraphNodeKind.Buffer or ShaderGraphNodeKind.FeedbackBuffer);
             compiler.result.lightingProducer = lightingNode != null;
             Value color = lightingNode != null ? compiler.LightingInputs(lightingNode) : bufferNode != null ? (bufferPort != null ? compiler.Input(bufferNode, bufferPort) : compiler.BufferValue(bufferNode, height, causticsColor)) :
                 previewNode == null ? compiler.Input(output, "RGBA") : compiler.Emit(previewNode, previewPort);
@@ -456,7 +458,7 @@ namespace DCFApixels.WhimTex
             {
                 if (complete.Contains(node.id)) return;
                 if (!visiting.Add(node.id)) Error(node, "Cyclic connections are not allowed.");
-                foreach (string dependency in ShaderGraphConnections.Dependencies(node, incoming)) Visit(nodes[dependency]);
+                foreach (string dependency in ShaderGraphConnections.Dependencies(node, incoming, nodes)) Visit(nodes[dependency]);
                 visiting.Remove(node.id); complete.Add(node.id);
             }
             foreach (var node in graph.nodes) Visit(node);
@@ -618,6 +620,7 @@ namespace DCFApixels.WhimTex
                 case ShaderGraphNodeKind.ForBegin: resultValue = EmitForBegin(n, port); break;
                 case ShaderGraphNodeKind.ForEnd: resultValue = EmitForEnd(n); break;
                 case ShaderGraphNodeKind.Buffer: resultValue = EmitBuffer(n); break;
+                case ShaderGraphNodeKind.FeedbackBuffer: resultValue = EmitFeedback(n, port); break;
                 case ShaderGraphNodeKind.Caustics: resultValue = EmitCaustics(n, port); break;
                 case ShaderGraphNodeKind.CausticsNoise: resultValue = EmitCausticsNoise(n, port); break;
                 case ShaderGraphNodeKind.Fractal: resultValue = EmitFractal(n); break;

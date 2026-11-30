@@ -1,5 +1,21 @@
 # Running WhimTex tests
 
+## Current document storage
+
+Use the `current-storage` profile for typed document records, TIFF save/reopen,
+independent copies, native Undo/Redo, missing texture references, large collections,
+unknown-field/resource preservation and generic serializer migrations. The profile
+includes StreamingStorage binary/JSON, attribute, collection and diagnostic checks.
+
+The pre-release tagged/JSON reader and intermediate application layouts are retired.
+Their transition scenarios are removed from the catalog; frozen originals are not
+regenerated. `current-storage-rejection` authenticates an old input and verifies
+rejection without modifying the file. Earlier PASS reports are historical evidence.
+
+Review the selected sources, then use the normal runner with `--profile current-storage`
+and the explicit project path. File tests own isolated temporary assets and clean up
+in `finally`; they never convert user documents.
+
 ## Collection handlers
 
 On 2026-11-30, Unity 6000.7.0a6 passed `streaming-collections`: 20 scenarios and
@@ -101,112 +117,11 @@ metadata-only change; reload tests use mocks and do not claim a real domain relo
 
 ## Large collections
 
-`large-collections-storage` runs five focused cases plus `shader-texture-storage`
-sequentially in the explicitly selected Editor. Effects are `temp-files,user-state,assets`;
-only owned temporary documents/assets are used. Review the selected profile before running.
-
-- `large-collections-migration`: authenticated `Fixtures/LargeCollectionsV1` inputs
-  captured before the change; old JSON owners/settings and tagged comments migrate to
-  typed records. Invalid null/empty/short interior chunks and unsupported readers fail.
-- `large-collections-boundaries`: 0, 1, 65,535, 65,536, 65,537, 131,072 and 131,073
-  values, version selection and every value; existing Boolean geometry limits remain.
-- `large-collections-file`: native Undo/Redo and actual TIFF save/open retain changes
-  after index 65,535, then a second save/open retains the restored original values.
-- `large-collections-nested`: knots/marks and sparse record collections cross the chunk
-  boundary, retaining null items and null versus empty lists. Sparse tests target records
-  directly; they do not claim such data bypasses owner validation.
-- `large-collections-brush`: Drawing stores and restores 65,537 shader parameters with
-  exact values, names and IDs through typed brush records.
-
-The previous-format fixture is frozen and SHA-256 authenticated. Do not regenerate it
-with the current writer. The capture method is provenance, not a catalog test entry.
-WTRW golden-byte and malformed-input checks remain in `streaming-storage`, included
-by this profile. These are correctness tests, not performance benchmarks.
-
-## Typed Shader Graph storage
-
-`typed-graph-storage` adds direct Draft/Working graph records and frozen program-v1
-migration to the owner profiles. On 2026-11-29, all 21 scenarios passed 8,720 checks;
-the unchanged `streaming-storage` suite added 1,838 checks. Tests cover node state,
-resources, source archives, Sub Graphs, native Undo/Redo, owned TIFF files and pixel
-parity. Unknown data is rejected before live restore. See the [report](../Context~/STORAGE_MIGRATION_REPORT.md#типизированный-shader-graph).
-
-The four opt-in `typed-graph-before/after` and `typed-graph-cold-before/after` diagnostics
-measure the model codec, excluding TIFF IO and rendering. Cold runs require a proven
-AppDomain-marker reset and no earlier storage command; session first-call rows are
-not cold. First read: 173.927 → 121.939 ms; warm write/read: 42.957/87.123 →
-6.717/24.703 ms on the frozen 66-node-per-branch fixture. Allocation-byte figures
-are editor-wide deltas, GC.Alloc events are main-thread only. No cold-write comparison
-is claimed. Receipts are under project `Temp/WhimTex/test-runs/`.
-
-## Typed shader owners
-
-`typed-shader-storage` extends typed owners with FX, Shader programs and Code
-parameters/metadata. The current stage passed 19 unique Unity regression scenarios
-with 5,539 assertions, including active Code/Graph pixel parity through ordinary
-Save/import/Open. The benchmark adds two full-roundtrip assertions; JSON Schema
-passed separately. See [scope, receipts and measurements](../Context~/STORAGE_MIGRATION_REPORT.md#типизированные-fx-и-shaderprogram).
-
-`typed-shader-contracts` authenticates the frozen pre-change layer-v3 fixture,
-checks Draft/Working state, private aliases, integer extremes, double transforms,
-weighted curves, embedded/missing textures, independent ownership, native Undo/Redo
-and malformed inputs. Use `--allow-effects temp-files,user-state`; the profile's
-full Save/import cases and separate `fx-identity-render` also require authorized
-`assets`. First-session benchmark rows are warm unless an independent domain reset
-has been confirmed. The retained before/after pair measures repeated calls only.
-
-Receipts: `typed-shader-full-2`, `typed-shader-remaining`,
-`typed-shader-render-measurements-2`, `typed-shader-schema-final` under
-`Temp/WhimTex/test-runs/`. The optional repeat of the unchanged general module did
-not start because two Editors advertised port 7800 and Test6.6 returned 401;
-its preflight failure is not counted as a completed regression.
-
-## Typed layer owners
-
-`typed-owner-storage` adds direct Layer/Color/Noise records to `document-storage`.
-`typed-owner-contracts` authenticates the pre-change fixture, checks all inactive
-fields, private owner state, doubles, custom gradients, weighted/stepped curves,
-nulls, native Undo/Redo, binary/JSON parity and independent malformed wire inputs.
-Use `--allow-effects temp-files,user-state`. Full Save/import/Open remains in
-`fx-independent-storage` and requires the separately authorized `assets` effect.
-
-On 2026-11-29, 25 unique Unity scenarios passed 4,888 checks across typed owners,
-FX/versions and the unchanged streaming module; JSON Schema passed separately.
-Receipts: `typed-owner-all-final`, `typed-fx-final`, `typed-module-final`,
-`typed-schema-final` in project `Temp/WhimTex/test-runs/`.
-
-The opt-in `typed-owner-before/after` and `typed-owner-cold-before/after` diagnostics
-measure an owned 32-layer fixture. They refuse to replace evidence. For a first
-read, use retained bytes from an earlier domain and confirm a cleared AppDomain
-marker with `Cases/Documents/StorageDomainReload.cs`; Editor readiness alone does
-not establish completion of RequestScriptReload. The original before measurement
-did not prove this reset, so it is not a valid paired cold-start baseline.
-See [method, numbers and limits](../Context~/STORAGE_MIGRATION_REPORT.md#замеры-переноса-владельцев).
-
-## Independent FX and minimum versions
-
-`fx-independent-storage` checks independent owners, stable old parameter addresses,
-legacy shared-reference migration, common document/layer/behaviour version selection,
-copying, native Undo/Redo and full Save/import/Open/resave. The file cases create and
-clean up their own temporary JSON/TIFF assets: require explicit asset authorization
-and `--allow-effects temp-files,user-state,assets`. All cases passed in Test6.6 on
-2026-11-29; `fx-identity-render` additionally passed active Code/Graph pixel parity.
-See [scope and receipts](../Context~/STORAGE_MIGRATION_REPORT.md#проверки-независимых-fx-и-версий).
-
-## Document streaming storage
-
-`document-storage` passed six scenarios with 1,432 assertions on 2026-11-29.
-It covers independent frozen wire bytes, JSON/binary parity, aliases, defaults,
-legacy WTDocument v1 reads, malformed/unknown records, native Undo/Redo and
-TIFF pixels/comments/Code/Graph/copy/deferred reopen with identical composites.
-Use `--allow-effects temp-files,user-state`; fixtures remain in Temp and owned
-transient objects. It does not create assets or exercise TextureImporter.
-The existing `document-versioning-tiff` retains full Save/import coverage when
-asset effects are explicitly authorized. [Report and remaining migration](../Context~/STORAGE_MIGRATION_REPORT.md).
-
-Evidence: `Temp/WhimTex/test-runs/storage-migration-wire.json`; after integration,
-all eight isolated module groups passed 1,838 assertions in
-`Temp/WhimTex/test-runs/storage-module-after-integration.json`.
+`large-collections-contracts`, `large-collections-boundaries`, `large-collections-file`,
+`large-collections-nested` and `large-collections-brush` cover current typed chunks:
+65,535 / 65,536 / 65,537 elements, null/empty distinctions, element ordering,
+malformed partitions, semantic limits and save/reopen after native Undo/Redo.
+All collection sizes use the current chunked layout; no JSON fallback is supported.
 
 ## Experimental streaming storage
 
@@ -3951,140 +3866,6 @@ releasing its exact runner lock or retrying. A successful test ends with
 See [implementation, measurements and limits](Cases/Painting/BlurRegionStudy.md).
 
 
-## Typed procedural and processing owners
-
-Use `typed-behaviour-storage` for Gradient, Shape, Group, BooleanGroup, MorphGroup,
-Blur, Sharpen, NormalMap and MakeSeamless plus the preceding storage regression
-profiles. `typed-behaviour-contracts` uses authenticated pre-change files and an
-independent tagged-wire sample; `typed-behaviour-file` owns its temporary TIFF
-assets and compares all nine rendered outputs against frozen float-RGBA pixels.
-The fixture manifest must never be regenerated with the new implementation.
-
-`typed-behaviour-before`, `typed-behaviour-render-before` and
-`typed-behaviour-after` are opt-in diagnostics. They retain immutable evidence
-under `Temp/WhimTex/TypedBehaviourStorage` and refuse to overwrite it. The benchmark
-uses 57 layers; median warm timings exclude allocation instrumentation. First
-session samples do not prove cold-start behavior. The declared cold diagnostics
-require a separately confirmed domain reset and matching retained inputs; they
-were not used for this migration's comparison. See the
-[migration report](../Context~/STORAGE_MIGRATION_REPORT.md#gradient-shape-группы-и-простые-обработки).
-
-
-## Typed vector and distance owners
-
-Use `typed-vector-storage` for Vector, SDF, Outline and Pending plus all preceding
-typed migration profiles. `typed-vector-contracts` authenticates the retained
-`StorageVectorOwnersV4` inputs and checks binary/JSON parity, aliases, geometry,
-brush masks (including 1024×1024), independent copies, Undo/Redo, fixed FieldIDs,
-omitted defaults and malformed input. `typed-vector-file` compares all four
-owners with pre-change float-RGBA pixels, then saves/opens/resaves owned TIFFs.
-Pending must remain transparent. These tests do not touch user documents.
-
-`typed-vector-before`, `typed-vector-render-before` and `typed-vector-after`
-are opt-in diagnostics and refuse to replace evidence. The benchmark uses
-24 layers, 1024 vector anchors and four brush masks. Median warm codec timings
-exclude allocation instrumentation; session-first samples are not cold-start
-measurements. Allocation bytes use an editor-wide counter and are estimates;
-GC.Alloc event counts are captured on the current thread. See the
-[migration report](../Context~/STORAGE_MIGRATION_REPORT.md#vector-sdf-outline-и-pending).
-
-## Typed raster owners
-
-`typed-raster-storage` adds Drawing/File to all previous migration profiles.
-`typed-raster-contracts` authenticates `StorageRasterOwnersV4` and compares complete
-settings, raw SDR/HDR bytes, mipmaps, sampling, shared references, independent
-copies, native Undo/Redo, binary/JSON parity and malformed data rejection.
-`typed-raster-file` uses owned TIFF/assets to verify deferred loading, missing/external
-references, save/reopen/resave and pre-transfer float-RGBA output. Unity's native Undo
-canonicalization of null inline fields is established before the edit under test.
-
-`typed-raster-before` / `typed-raster-after` are opt-in measurements with immutable
-receipts in `Temp/WhimTex/TypedRasterStorage`. The 16-layer fixture includes sparse
-256×256 RGBAHalf tiles. Timings include native pixel copies or inflation/Texture2D
-uploads, but exclude TIFF compression, disk/import and resource disposal. Warm
-timings are the median of five batches of eight calls. First measured calls are
-not comparable cold-start runs; allocation-byte counts are editor-wide estimates.
-The underlying binary encoding and serializer API are covered by `streaming-storage`.
-
-## Typed Text
-
-`typed-text-storage` adds `typed-text-contracts` and `typed-text-file` to the raster
-migration profile. `StorageTextV4` contains authenticated pre-transfer model/state
-and four native/missing-font float-RGBA pairs. The fixture's font (manifest) must
-be installed for the native comparison. Tests temporarily remove only its entry
-from WhimTex's own availability cache, restoring it before returning to the Editor;
-they do not uninstall system fonts or change the user's document.
-
-Tests compare stored fallback data before any possible rebake, binary/JSON parity,
-type aliases, independently encoded fixed FieldIDs/defaults, malformed data,
-independent copies, native Undo/Redo, TIFF save/open/resave, missing-font rendering,
-stale-layout rejection and font return. Owned missing-font file saves explicitly
-acknowledge the existing load warning; this does not change the file API policy.
-Only native-Undo state comparisons treat null and empty optional paint strings as
-equivalent: Unity canonicalizes them. File/migration comparisons retain strict
-field equality, and render comparisons use the pre-transfer pixel references.
-
-`typed-text-before` / `typed-text-after` measure 16 prepared Text layers. Appearance
-preparation is reported separately. Codec timing excludes TIFF compression/import,
-disk and object disposal. Warm medians use five batches of eight calls; allocation
-recorders run separately. Session-first calls are not paired cold-start samples.
-Byte allocation counts are editor-wide estimates; event counts are main-thread.
-
-## Typed document settings and comments
-
-`typed-document-storage` adds `typed-document-contracts`, `typed-document-file`
-and `document-comments-v1` to the Text migration profile. `StorageDocumentV1`
-contains authenticated pre-transfer model/container/state files. Checks cover
-all settings, receipt and comment fields, exact decoded masks, typed/public JSON
-parity, independent copies, native Undo/Redo, TIFF save/open/resave, missing UV mesh
-and texture references, and a texture shared by a light cookie and File layer.
-They also check independent wire FieldIDs/defaults, malformed data, truncated or
-unknown comment fields, and legacy layout/comments fallback for oversized histories.
-Tests own their temporary assets and documents; they do not edit the user's document.
-
-`typed-document-before` / `typed-document-after` measure 32 lights, 64 receipts and
-64 discussions with four messages each, layer/asset attachments and 64 masks.
-Timing includes the model and comments codecs, excluding TIFF/container compression,
-disk/import, rendering and disposal. Warm results are medians of five batches of
-eight calls; allocation measurements run separately. First observed calls are not
-paired cold-start samples. Allocation bytes are editor-wide estimates; allocation
-event counts are main-thread. The generic wire/API contract is covered separately
-by `streaming-storage`.
-## Direct document restoration
-
-`direct-document-storage` adds `direct-document-contracts` to the full typed
-document profile. `Fixtures/DirectDocumentV2` authenticates a pre-change model,
-container and Full JSON snapshot: eight groups, 128 Color layers and 32 independent
-FX. The test verifies exact binary bytes, model equality, direct-path selection,
-mixed JSON owners, noncanonical historical FX bodies, invalid canvas/scale/mode,
-duplicate layer/FX IDs, invalid FX aliases/names and missing code resources.
-Failed loads must leave no owned documents or FX behind, even after partial restore.
-The existing profile supplies migration, native Undo/Redo, TIFF and render coverage.
-
-`direct-document-before` / `direct-document-after` are opt-in diagnostics. They
-refuse to overwrite evidence in `Temp/WhimTex/DirectDocumentStorage`. Warm timings
-are medians of five batches of eight operations, including validation/resource
-restoration but excluding TIFF compression, disk/import, rendering and disposal.
-Allocation recording runs separately; bytes are editor-wide estimates and events
-are main-thread. First observed calls are not a paired cold-start comparison.
-
-## Typed Shader texture references
-
-`shader-texture-storage` runs two focused cases, `direct-document-storage` and
-`streaming-storage`. `Fixtures/ShaderTextureStrings` contains authenticated input
-written before the reference conversion: parameter layouts 1/2/3, Shader behaviour
-layout 1, source/pixel blocks and a value snapshot. Do not regenerate these files
-with the new writer. The old capture entry is retained only as provenance.
-
-`shader-texture-records` checks migration, exact pixels/sampling, null/default and
-inactive fields, mixed old/typed descriptor sharing, minimum reader versions,
-deterministic new writes, binary/JSON parity and malformed records.
-`shader-texture-assets` creates an owned temporary asset folder with Texture2D,
-Texture2DArray and Texture3D, checks actual GUID resolution, independent copies,
-native Undo/Redo and normal TIFF save/open, deletes only its assets and verifies
-missing identities survive resaving. Owned assets and Undo history are cleaned up
-in finally. The current user document is not used or changed.
-
 ## Forward record preservation
 
 Review and run `--profile storage-preservation` sequentially against the explicitly
@@ -4092,17 +3873,6 @@ selected Editor with `--allow-effects temp-files,user-state,assets`. Its three f
 scenarios use in-memory documents and a GUID-owned Assets folder removed in `finally`.
 No open user document is edited. They also exercise the strict diagnostic reader,
 which continues to reject unknown fields rather than generating lossy diagnostic JSON.
-
-## Typed writer only
-
-`typed-writer-only` verifies current built-in contract coverage, frozen tagged inputs,
-mixed JSON-owner migration, unchanged wire bytes, Undo/Redo, copies and TIFF reopen.
-All 53 scenarios passed in Test6.6; the detailed evidence and scope are in
-[the migration report](../Context~/STORAGE_MIGRATION_REPORT.md#удаление-старого-writer-и-json-fallback--2026-11-30).
-`typed-writer-callers` additionally exercises older direct clients. It is NOT a green
-acceptance profile: six legacy smoke cases still have outdated assumptions or cache
-assertions requiring investigation; see the report. Do not remove assertions or mark
-those cases passed without updating/verifying their contracts.
 
 ## Embedded JSON fields
 

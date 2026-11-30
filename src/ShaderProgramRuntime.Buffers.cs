@@ -15,6 +15,7 @@ namespace DCFApixels.WhimTex
             internal RenderTexture[] lightingTargets;
             internal RenderBuffer[] colors;
             internal BufferImage lightingSource, imageSource;
+            internal BufferImage feedbackTarget;
             internal Material material;
             internal BufferProperty[] properties;
             internal int[] vectors;
@@ -31,6 +32,49 @@ namespace DCFApixels.WhimTex
             internal BufferImage dependency;
         }
         BufferImage[] bufferImages;
+        FeedbackState feedback, stillFeedback;
+        internal const int FeedbackStepsPerSecond = 30;
+        private const int FeedbackStepsPerRender = 8;
+        private readonly bool feedbackCompiled;
+        internal bool HasFeedback => feedbackCompiled;
+        internal static long FeedbackStep(double time) =>
+            (long)Math.Min(long.MaxValue / 2, Math.Floor(time * FeedbackStepsPerSecond + 1e-9));
+
+        sealed class FeedbackState : IDisposable
+        {
+            internal readonly Dictionary<BufferImage, FeedbackPair> pairs = new();
+            internal long step = -1;
+            internal ulong stamp;
+            internal void SetSize(BufferImage image, int width, int height, bool doubleBuffered)
+            {
+                if (pairs.TryGetValue(image, out var pair) && pair.current != null && pair.current.IsCreated() &&
+                    (!doubleBuffered || pair.other != null && pair.other.IsCreated()) &&
+                    pair.current.width == width && pair.current.height == height) return;
+                pair?.Dispose();
+                pair = new FeedbackPair();
+                pairs[image] = pair;
+                pair.current = ShaderGraphBufferCache.CreateTexture(width, height);
+                if (doubleBuffered) pair.other = ShaderGraphBufferCache.CreateTexture(width, height);
+                step = -1;
+            }
+            public void Dispose()
+            {
+                foreach (var pair in pairs.Values) pair.Dispose();
+                pairs.Clear();
+            }
+        }
+
+        sealed class FeedbackPair : IDisposable
+        {
+            internal RenderTexture current, other;
+            public void Dispose() { Release(current); Release(other); current = other = null; }
+            static void Release(RenderTexture texture)
+            {
+                if (texture == null) return;
+                WhimTexProfiler.ReleaseTexture(texture);
+                UnityEngine.Object.DestroyImmediate(texture);
+            }
+        }
 
         internal int BufferDrawCount { get; private set; }
         internal int BufferReuseCount { get; private set; }
@@ -62,6 +106,9 @@ namespace DCFApixels.WhimTex
             foreach (var image in bufferImages)
                 if (image.pass.imageSource != null)
                     foreach (var other in bufferImages) if (ReferenceEquals(other.pass, image.pass.imageSource)) image.imageSource = other;
+            foreach (var image in bufferImages)
+                if (image.pass.feedbackSeed != null)
+                    foreach (var other in bufferImages) if (ReferenceEquals(other.pass, image.pass.feedbackSeed)) other.feedbackTarget = image;
             foreach (var image in bufferImages)
             {
                 var properties = new List<BufferProperty>(); var ids = new HashSet<int>();
@@ -102,7 +149,8 @@ namespace DCFApixels.WhimTex
         internal void Render(Texture input, RenderTexture destination, in LayerRenderContext context)
             => RenderPrepared(input, destination, context, true);
 
-        internal void RenderPrepared(Texture input, RenderTexture destination, in LayerRenderContext context, bool drawFinal)
+        internal void RenderPrepared(Texture input, RenderTexture destination, in LayerRenderContext context, bool drawFinal,
+            ShaderProgramRuntime feedbackOwner = null)
         {
             if (drawFinal && compilation.bindingsOnly) throw new InvalidOperationException("A binding carrier cannot render a final image.");
             if (compilation.buffers.Count == 0) { if (drawFinal) Graphics.Blit(input, destination, Material, 0); return; }
@@ -118,79 +166,217 @@ namespace DCFApixels.WhimTex
                 Material.SetTexture(MainTextureId, input);
                 GL.sRGBWrite = false;
                 Material.SetVector(ViewportId, new Vector4(0, 0, 1, 1));
-                // Dependencies become available in topological order. Never bind the image
-                // being written; shared cache entries are immutable after publication.
-                foreach (var image in bufferImages) if (image.pass.scalarBinding == null) Material.SetTexture(image.property, null);
-                for (int i = 0; i < bufferImages.Length; i++)
-                {
-                    var image = bufferImages[i];
-                    if (image.pass.lightingInputs || image.pass.imageInput) continue;
-                    int width = image.pass.resolution == ShaderGraphBufferResolution.Canvas ? destination.width : image.pass.size.x;
-                    int height = image.pass.resolution == ShaderGraphBufferResolution.Canvas ? destination.height : image.pass.size.y;
-                    if (image.imageSource != null)
-                    {
-                        var canvas = BufferVector(Shader.PropertyToID("_CanvasSize"));
-                        width = Mathf.Max(1, Mathf.RoundToInt(canvas.x)); height = Mathf.Max(1, Mathf.RoundToInt(canvas.y));
-                    }
-                    if (image.pass.causticsHeight) { width = Mathf.Clamp(width, 16, 512); height = Mathf.Clamp(height, 16, 512); }
-                    if (width > SystemInfo.maxTextureSize || height > SystemInfo.maxTextureSize)
-                        throw new ShaderGraphException(image.pass.nodeId, "Buffer resolution exceeds this device's maximum texture size.");
-                    ulong stamp = BufferFingerprint(image, viewport, context, out image.volatileInput);
-                    var key = new ShaderGraphBufferCache.Key(bufferExecutables[i],
-                        (image.lightingSource ?? image.imageSource) == null ? null : bufferExecutables[Array.IndexOf(bufferImages, image.lightingSource ?? image.imageSource)],
-                        stamp, width, height, image.pass.wrap, image.pass.caustics);
-                    if (!image.volatileInput)
-                    {
-                        if (image.shared == null || !image.key.Equals(key) || image.texture == null || !image.texture.IsCreated())
-                        {
-                            ReleaseBuffer(image); image.key = key;
-                            image.shared = context.activeDocument.ShaderBuffers.Acquire(key);
-                            image.texture = image.shared.texture;
-                        }
-                    }
-                    else
-                    {
-                        if (image.shared != null || image.texture != null &&
-                            (!image.texture.IsCreated() || image.texture.width != width || image.texture.height != height)) ReleaseBuffer(image);
-                        image.texture ??= ShaderGraphBufferCache.CreateTexture(width, height);
-                    }
-                    if (image.shared?.valid != true)
-                    {
-                        var producer = bufferMaterials[i];
-                        producer.CopyPropertiesFromMaterial(Material);
-                        if (image.pass.program.usesLighting) context.activeDocument.BindLighting(producer);
-                        if (image.pass.screenSpace) producer.SetVector(ViewportId, viewport);
-                        if (image.pass.median) RenderMedian(input, image, context);
-                        else if (image.imageSource != null) RenderKuwahara(input, image, context);
-                        else if (image.pass.lightingSource != null) RenderLighting(input, image, viewport, context);
-                        else if (image.pass.caustics) RenderCaustics(input, image.texture, image.pass, producer);
-                        else Graphics.Blit(input, image.texture, producer, 0);
-                        image.texture.IncrementUpdateCount(); BufferDrawCount++;
-                        if (image.pass.scalarBinding != null)
-                        {
-                            image.scalar = ReadUniformScalar(image.texture);
-                            if (image.shared != null) image.shared.scalar = image.scalar;
-                        }
-                        if (image.shared != null) image.shared.valid = true;
-                    }
-                    else BufferReuseCount++;
-                    if (image.pass.scalarBinding != null)
-                        Material.SetVector(image.pass.scalarBinding, new Vector4(image.shared?.scalar ?? image.scalar, 0, 0, 0));
-                    else Material.SetTexture(image.property, image.texture);
-                }
+                var renderSize = new Vector2Int(destination.width, destination.height);
+                if (HasFeedback && TryBorrowFeedback(feedbackOwner, out var borrowed))
+                    RenderBufferPasses(input, renderSize, context, viewport, borrowed);
+                else if (HasFeedback) RenderFeedback(input, destination, context, viewport);
+                else RenderBufferPasses(input, renderSize, context, viewport);
                 Material.SetVector(ViewportId, viewport);
                 GL.sRGBWrite = srgb;
                 if (drawFinal) Graphics.Blit(input, destination, Material, 0);
             }
             finally
             {
-                foreach (var image in bufferImages) if (image.pass.lightingInputs) ReleaseBuffer(image);
+                foreach (var image in bufferImages)
+                {
+                    if (image.pass.lightingInputs) ReleaseBuffer(image);
+                    if (image.pass.feedbackPrevious != null)
+                    {
+                        SetFeedbackTexture(image.pass.textureName, null);
+                        SetFeedbackTexture(image.pass.feedbackPrevious, null);
+                        image.texture = null;
+                    }
+                }
                 Material.SetVector(ViewportId, viewport);
                 Material.SetTexture(MainTextureId, previousInput);
                 Material.SetVector(BakeSizeId, bakeSize);
                 RenderTexture.active = previous;
                 GL.sRGBWrite = srgb;
             }
+        }
+
+        void SetFeedbackTexture(string property, Texture texture)
+        { if (Material.HasProperty(property)) Material.SetTexture(property, texture); }
+
+        enum FeedbackPhase { Display, Seed, Update }
+
+        bool TryBorrowFeedback(ShaderProgramRuntime owner, out FeedbackState state)
+        {
+            state = null;
+            if (owner?.feedback == null || owner.feedback.step < 0 || owner.fingerprint != fingerprint) return false;
+            var borrowed = new FeedbackState { step = owner.feedback.step };
+            foreach (var image in bufferImages)
+            {
+                if (image.pass.feedbackSeed == null) continue;
+                var source = Array.Find(owner.bufferImages, candidate => candidate.pass.textureName == image.pass.textureName);
+                if (source == null || !owner.feedback.pairs.TryGetValue(source, out var pair) || pair.current == null) return false;
+                borrowed.pairs.Add(image, pair);
+            }
+            state = borrowed;
+            return true;
+        }
+
+        internal RenderTexture GetFeedbackImage(string nodeId, double time)
+        {
+            if (feedback == null || feedback.step != FeedbackStep(time)) return null;
+            foreach (var pair in feedback.pairs)
+                if (pair.Key.pass.nodeId == nodeId) return pair.Value.current;
+            return null;
+        }
+
+        void RenderFeedback(Texture input, RenderTexture destination, in LayerRenderContext context, Vector4 viewport)
+        {
+            var document = context.activeDocument;
+            bool live = context.shaderGraphPreview || document.IsPreviewEvaluation;
+            var state = live ? feedback ??= new FeedbackState() : stillFeedback ??= new FeedbackState();
+            long target = FeedbackStep(context.shaderContext.Seconds);
+            ulong stamp = document.FeedbackInputRevision;
+            stamp = RenderFingerprint.Mix(stamp, context.shaderContext.InstanceIndex);
+            foreach (var image in bufferImages)
+            {
+                if (image.pass.feedbackSeed == null) continue;
+                int w = image.pass.resolution == ShaderGraphBufferResolution.Canvas ? document.width : image.pass.size.x;
+                int h = image.pass.resolution == ShaderGraphBufferResolution.Canvas ? document.height : image.pass.size.y;
+                if (w > SystemInfo.maxTextureSize || h > SystemInfo.maxTextureSize)
+                    throw new ShaderGraphException(image.pass.nodeId, "Feedback Buffer resolution exceeds this device's maximum texture size.");
+                state.SetSize(image, w, h, doubleBuffered: live || target > 0);
+            }
+            if (state.stamp != stamp || target < state.step) state.step = -1;
+            state.stamp = stamp;
+            long before = state.step;
+            try
+            {
+                var canvasSize = new Vector2Int(document.width, document.height);
+                Material.SetFloat("_RenderScale", 1f);
+                if (state.step < 0) RenderStep(0, FeedbackPhase.Seed, input, canvasSize, context, state);
+                long end = Math.Min(target, state.step + FeedbackStepsPerRender);
+                while (state.step < end) RenderStep(state.step + 1, FeedbackPhase.Update, input, canvasSize, context, state);
+                if (live && (state.step != before || state.step < target)) document.RequestFeedbackRefresh();
+            }
+            finally
+            {
+                context.shaderContext.Bind(Material);
+                Material.SetFloat("_RenderScale", context.scaleMultiplier);
+            }
+            RenderBufferPasses(input, new Vector2Int(destination.width, destination.height), context, viewport, state);
+        }
+
+        void RenderStep(long step, FeedbackPhase phase, Texture input, Vector2Int canvasSize,
+            in LayerRenderContext context, FeedbackState state)
+        {
+            var sampleTime = new ShaderEvaluationContext(step / (double)FeedbackStepsPerSecond, context.shaderContext.InstanceIndex);
+            sampleTime.Bind(Material);
+            try
+            {
+                RenderBufferPasses(input, canvasSize, context.WithShaderContext(sampleTime), new Vector4(0, 0, 1, 1), state, phase);
+                state.step = step;
+            }
+            catch { state.step = -1; throw; }
+        }
+
+        void RenderBufferPasses(Texture input, Vector2Int renderSize, in LayerRenderContext context, Vector4 viewport,
+            FeedbackState state = null, FeedbackPhase phase = FeedbackPhase.Display)
+        {
+            // Dependencies become available in topological order. Never bind the image
+            // being written; shared cache entries are immutable after publication.
+            foreach (var image in bufferImages)
+            {
+                if (image.pass.isFeedbackSeed) continue;
+                if (image.pass.feedbackSeed != null)
+                {
+                    var pair = state.pairs[image];
+                    var previous = phase == FeedbackPhase.Display && state.step > 0 ? pair.other : pair.current;
+                    SetFeedbackTexture(image.pass.feedbackPrevious, previous);
+                    SetFeedbackTexture(image.pass.textureName, null);
+                }
+                else if (image.pass.scalarBinding == null) Material.SetTexture(image.property, null);
+            }
+            for (int i = 0; i < bufferImages.Length; i++)
+            {
+                var image = bufferImages[i];
+                if (image.pass.lightingInputs || image.pass.imageInput) continue;
+                if (image.pass.isFeedbackSeed)
+                {
+                    if (phase == FeedbackPhase.Seed) DrawFeedback(input, image, state.pairs[image.feedbackTarget].current, context);
+                    continue;
+                }
+                if (image.pass.feedbackSeed != null)
+                {
+                    var pair = state.pairs[image];
+                    if (phase == FeedbackPhase.Update)
+                    {
+                        DrawFeedback(input, image, pair.other, context);
+                        (pair.current, pair.other) = (pair.other, pair.current);
+                    }
+                    image.texture = pair.current;
+                    image.volatileInput = true;
+                    SetFeedbackTexture(image.pass.textureName, image.texture);
+                    continue;
+                }
+                int width = image.pass.resolution == ShaderGraphBufferResolution.Canvas ? renderSize.x : image.pass.size.x;
+                int height = image.pass.resolution == ShaderGraphBufferResolution.Canvas ? renderSize.y : image.pass.size.y;
+                if (image.imageSource != null)
+                {
+                    var canvas = BufferVector(Shader.PropertyToID("_CanvasSize"));
+                    width = Mathf.Max(1, Mathf.RoundToInt(canvas.x)); height = Mathf.Max(1, Mathf.RoundToInt(canvas.y));
+                }
+                if (image.pass.causticsHeight) { width = Mathf.Clamp(width, 16, 512); height = Mathf.Clamp(height, 16, 512); }
+                if (width > SystemInfo.maxTextureSize || height > SystemInfo.maxTextureSize)
+                    throw new ShaderGraphException(image.pass.nodeId, "Buffer resolution exceeds this device's maximum texture size.");
+                ulong stamp = BufferFingerprint(image, viewport, context, out image.volatileInput);
+                var key = new ShaderGraphBufferCache.Key(bufferExecutables[i],
+                    (image.lightingSource ?? image.imageSource) == null ? null : bufferExecutables[Array.IndexOf(bufferImages, image.lightingSource ?? image.imageSource)],
+                    stamp, width, height, image.pass.wrap, image.pass.caustics);
+                if (!image.volatileInput)
+                {
+                    if (image.shared == null || !image.key.Equals(key) || image.texture == null || !image.texture.IsCreated())
+                    {
+                        ReleaseBuffer(image); image.key = key;
+                        image.shared = context.activeDocument.ShaderBuffers.Acquire(key);
+                        image.texture = image.shared.texture;
+                    }
+                }
+                else
+                {
+                    if (image.shared != null || image.texture != null &&
+                        (!image.texture.IsCreated() || image.texture.width != width || image.texture.height != height)) ReleaseBuffer(image);
+                    image.texture ??= ShaderGraphBufferCache.CreateTexture(width, height);
+                }
+                if (image.shared?.valid != true)
+                {
+                    var producer = bufferMaterials[i];
+                    producer.CopyPropertiesFromMaterial(Material);
+                    if (image.pass.program.usesLighting) context.activeDocument.BindLighting(producer);
+                    if (image.pass.screenSpace) producer.SetVector(ViewportId, viewport);
+                    if (image.pass.median) RenderMedian(input, image, context);
+                    else if (image.imageSource != null) RenderKuwahara(input, image, context);
+                    else if (image.pass.lightingSource != null) RenderLighting(input, image, viewport, context);
+                    else if (image.pass.caustics) RenderCaustics(input, image.texture, image.pass, producer);
+                    else Graphics.Blit(input, image.texture, producer, 0);
+                    image.texture.IncrementUpdateCount(); BufferDrawCount++;
+                    if (image.pass.scalarBinding != null)
+                    {
+                        image.scalar = ReadUniformScalar(image.texture);
+                        if (image.shared != null) image.shared.scalar = image.scalar;
+                    }
+                    if (image.shared != null) image.shared.valid = true;
+                }
+                else BufferReuseCount++;
+                if (image.pass.scalarBinding != null)
+                    Material.SetVector(image.pass.scalarBinding, new Vector4(image.shared?.scalar ?? image.scalar, 0, 0, 0));
+                else Material.SetTexture(image.property, image.texture);
+            }
+        }
+
+        void DrawFeedback(Texture input, BufferImage image, RenderTexture target, in LayerRenderContext context)
+        {
+            var producer = image.material;
+            producer.CopyPropertiesFromMaterial(Material);
+            context.shaderContext.Bind(producer);
+            if (image.pass.program.usesLighting) context.activeDocument.BindLighting(producer);
+            Graphics.Blit(input, target, producer, 0);
+            target.IncrementUpdateCount();
+            BufferDrawCount++;
         }
 
         internal RenderTexture BufferTexture(string name)
@@ -356,6 +542,8 @@ namespace DCFApixels.WhimTex
         }
         void ReleaseBuffers()
         {
+            feedback?.Dispose(); feedback = null;
+            stillFeedback?.Dispose(); stillFeedback = null;
             if (causticsMaterial != null) UnityEngine.Object.DestroyImmediate(causticsMaterial);
             causticsMaterial = null;
             if (uniformReadback != null) UnityEngine.Object.DestroyImmediate(uniformReadback);

@@ -70,17 +70,11 @@ public static class DocumentReliabilityTests
         {
             using (var container = new WhimTexDocumentContainer())
             {
-                Check((Type)Call(Serializer, null, "ResolveType", typeof(DrawingLayerBehaviour).FullName) == typeof(DrawingLayerBehaviour), "canonical file type name");
                 container.Set("document", new byte[500]); container.Set("carrier", new byte[] { 1 });
                 byte[] payload = container.Serialize();
                 Check(WhimTexDocumentContainer.TryReadBlock(payload, "carrier", out byte[] flags, out _) && flags.SequenceEqual(new byte[] { 1 }), "non-first directory block");
-                var bounds = new Bounds(new Vector3(1, 2, 3), new Vector3(4, 5, 6));
-                Check((Bounds)Decode(File.ReadAllBytes("Packages/com.dcfapixels.whimtex/Tests~/Fixtures/LegacyWriterV1/bounds.bin"), container, typeof(Bounds)) == bounds, "Bounds round-trip");
-                var invalidList = new byte[] { 1, 0, 0, 0, 30, 255, 255, 255, 127 };
-                Reject(() => Decode(invalidList, container, typeof(List<int>)), "oversized list rejected");
-                var invalidString = new byte[] { 1, 0, 0, 0, 13, 255, 255, 255, 255, 127 };
-                Reject(() => Decode(invalidString, container, typeof(string)), "oversized string rejected");
-                Check(((List<string>)Decode(File.ReadAllBytes("Packages/com.dcfapixels.whimtex/Tests~/Fixtures/LegacyWriterV1/strings.bin"), container, typeof(List<string>))).Count == 3, "null list slots preserved");
+                Reject(() => Decode(new byte[]{1,0,0,0,29}, container, typeof(WhimTexDocument)), "retired tagged model rejected");
+
             }
 
             var doc = Document(new Color(.18f, .3f, .5f, .25f));
@@ -144,14 +138,14 @@ public static class DocumentReliabilityTests
             var hdr = doc.ComposeCanvas(); Owned.Add(hdr);
             Check(Near(ReadGpu(image), ReadGpu(hdr)), "HDR transition preserves RGB/alpha");
             Check(AssetDatabase.AssetPathToGUID(path) == guid, "HDR transition keeps GUID");
-            using (var referenceStream = new MemoryStream())
             using (var container = new WhimTexDocumentContainer())
             {
-                using (var writer = new BinaryWriter(referenceStream, Encoding.UTF8, true))
-                { writer.Write(2); writer.Write((byte)27); writer.Write(guid); writer.Write(long.MaxValue); }
-                var read = ReadResult(referenceStream.ToArray(), container, typeof(Texture2D));
-                Check(Property(read, "Model") == null, "missing subasset never falls back to the main texture");
-                Check(((System.Collections.ICollection)Property(read, "UnresolvedReferences")).Count == 1, "missing subasset is reported");
+                var textureRecord = Package.GetType("DCFApixels.WhimTex.TextureStorageRecord", true);
+                var metadata = Call(textureRecord, null, "Capture", image, container, 0);
+                textureRecord.GetField("LocalId", Any).SetValue(metadata, long.MaxValue.ToString());
+                byte[] encoded = (byte[])Call(textureRecord, metadata, "Encode");
+                Check(Call(Serializer, null, "DecodeTexture", encoded, container, null, null) == null,
+                    "missing subasset never falls back to the main texture");
             }
 
             var paintDoc = Document(Color.clear);
@@ -183,33 +177,33 @@ public static class DocumentReliabilityTests
             var embedded = (List<ShaderFX>)typeof(WhimTexDocument).GetField("embeddedShaderFX", Any).GetValue(fxLoaded);
             Check(ReferenceEquals(restoredFx, embedded[0]), "FX object identity preserved");
 
-            // Read an unknown field in a real carrier and prove a save cannot erase it.
+            // Historical JSON model: unknown fields must fail before a live model can lose them.
+            // Compatible binary extensions have their own preservation/Undo/copy regression suite.
             using (var container = new WhimTexDocumentContainer())
             {
-                byte[] model = Encode(doc, container);
-                byte[] token = Encoding.UTF8.GetBytes("width");
-                for (int i = 0; i < model.Length - token.Length; i++)
-                    if (model.Skip(i).Take(token.Length).SequenceEqual(token)) { Buffer.BlockCopy(Encoding.UTF8.GetBytes("ghost"), 0, model, i, 5); break; }
+                string json = WhimTexDocumentJson.Write(doc, new WhimTexJsonWriteOptions { Mode = WhimTexJsonWriteMode.Full }).Json;
+                Check(json.Contains("\"outputFilter\""), "Known JSON field exists before corruption");
+                byte[] model = Encoding.UTF8.GetBytes("WTDocument\0" + json.Replace("\"outputFilter\"", "\"ghostFilter\""));
                 container.Set("document", model);
                 byte[] carrier = (byte[])Call(Carrier, null, "Write", container, hdr, null);
                 string incomplete = folder + "/Incomplete.tiff";
                 File.WriteAllBytes(incomplete, carrier); AssetDatabase.ImportAsset(incomplete);
-                var loaded = WhimTexDocumentFile.Load(incomplete); Owned.Add(loaded);
-                Reject(() => WhimTexDocumentFile.Save(loaded, incomplete), "unknown fields block lossy save");
+                Reject(() => { var loaded = WhimTexDocumentFile.Load(incomplete); Owned.Add(loaded); }, "unknown historical JSON fields block lossy open");
                 Check(File.ReadAllBytes(incomplete).SequenceEqual(carrier), "incomplete document original remains intact");
             }
             using (var container = new WhimTexDocumentContainer())
             {
                 byte[] model = Encode(doc, container);
-                byte[] token = Encoding.UTF8.GetBytes(typeof(ColorFillLayerBehaviour).FullName);
+                byte[] token = Encoding.UTF8.GetBytes("whimtex.color");
+                bool replaced = false;
                 for (int i = 0; i < model.Length - token.Length; i++)
-                    if (model.Skip(i).Take(token.Length).SequenceEqual(token)) { model[i] = (byte)'X'; break; }
+                    if (model.Skip(i).Take(token.Length).SequenceEqual(token)) { model[i] = (byte)'X'; replaced = true; break; }
+                Check(replaced, "Known wire type ID exists before corruption");
                 container.Set("document", model);
                 byte[] carrier = (byte[])Call(Carrier, null, "Write", container, hdr, null);
                 string missingType = folder + "/MissingType.tiff";
                 File.WriteAllBytes(missingType, carrier); AssetDatabase.ImportAsset(missingType);
-                var loaded = WhimTexDocumentFile.Load(missingType); Owned.Add(loaded);
-                Reject(() => WhimTexDocumentFile.Save(loaded, missingType), "unknown behaviour blocks lossy save");
+                Reject(() => { var loaded = WhimTexDocumentFile.Load(missingType); Owned.Add(loaded); }, "unknown concrete behaviour blocks lossy open");
                 Check(File.ReadAllBytes(missingType).SequenceEqual(carrier), "unknown behaviour remains in original bytes");
             }
 

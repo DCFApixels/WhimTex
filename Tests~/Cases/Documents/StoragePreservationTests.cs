@@ -144,11 +144,11 @@ public static partial class DocumentVersioningTests
         // A compatible future header survives even without new fields at that level.
         using var futureResources=new WhimTexDocumentContainer();
         var future=(ITransferable)Storage("ReadRecords",RasterWrite(source,futureResources));
-        future.Storage=FutureField("future-version");RasterSet(future.Storage,"SourceVersion",3);RasterSet(future.Storage,"MinimumReader",2);
+        future.Storage=FutureField("future-version");RasterSet(future.Storage,"SourceVersion",4);RasterSet(future.Storage,"MinimumReader",3);
         using(var c=new WhimTexDocumentContainer()) {
             var f=owned.Track(RasterRead((byte[])Storage("EncodeRecords",future),c));
             var probe=new FutureVisitor();var round=(ITransferable)FutureRead(RasterWrite(f,c),StorageAdapter,future.GetType(),probe);
-            t.Equal(3,(int)RasterGet(round.Storage,"SourceVersion"),"Preserved future version");
+            t.Equal(4,(int)RasterGet(round.Storage,"SourceVersion"),"Preserved future version");
         }
         string folder="Assets/WhimTexPreservationTest_"+Guid.NewGuid().ToString("N");
         AssetDatabase.CreateFolder("Assets",Path.GetFileName(folder));string path=folder+"/roundtrip.tiff";
@@ -156,6 +156,18 @@ public static partial class DocumentVersioningTests
             WhimTexDocumentFile.Save(old,path);var reopened=owned.Track(WhimTexDocumentFile.Load(path));
             CheckMarkers(t,expected,reopened,"TIFF reopen");WhimTexDocumentFile.Save(reopened,path);
             CheckMarkers(t,expected,owned.Track(WhimTexDocumentFile.Load(path)),"Second TIFF reopen");
+            // Encoding normalization recaptures the model before committing the carrier.
+            // Retained fields/resources must survive that second capture as well.
+            reopened.outputPrecision=WhimTexOutputPrecision.Float32;
+            WhimTexDocumentFile.SetOutputSrgb(reopened,true);
+            WhimTexDocumentFile.Save(reopened,path);
+            t.True(!WhimTexDocumentFile.GetOutputSrgb(reopened),"Float TIFF commits linear encoding");
+            var linear=owned.Track(WhimTexDocumentFile.Load(path));
+            CheckMarkers(t,expected,linear,"Float TIFF retains future fields/resources");
+            byte[] saved=File.ReadAllBytes(path);var stamp=File.GetLastWriteTimeUtc(path);
+            WhimTexDocumentFile.Save(reopened,path);
+            t.Equal(stamp,File.GetLastWriteTimeUtc(path),"Float TIFF unchanged save keeps timestamp");
+            t.Equal(Convert.ToBase64String(saved),Convert.ToBase64String(File.ReadAllBytes(path)),"Float TIFF unchanged save keeps bytes");
         } finally {AssetDatabase.DeleteAsset(folder);}
     });
 

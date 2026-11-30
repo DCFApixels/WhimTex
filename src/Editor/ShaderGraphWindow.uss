@@ -603,6 +603,9 @@
     flex-direction: row;
     overflow: visible;
 }
+.whimtex-shader-graph-node--ports-collapsed .whimtex-shader-graph-port--unconnected {
+    display: none;
+}
 .whimtex-shader-graph-node #input,
 .whimtex-shader-graph-node #output,
 .whimtex-shader-graph-node #contents,

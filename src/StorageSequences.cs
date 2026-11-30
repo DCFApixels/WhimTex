@@ -10,19 +10,6 @@ namespace DCFApixels.WhimTex
         const int ChunkSize = WhimTexDocumentStorage.MaximumSequenceItems;
         // A model is at most 64 MiB; each encoded element occupies at least one byte.
         const int MaximumChunks = 64 * 1024 * 1024 / ChunkSize;
-        internal static bool Fits<T>(ICollection<T> values) => values == null || values.Count <= ChunkSize;
-
-        internal static RecordLayout[] Layouts(FieldKey[] original, params (int OldId, int NewId, string Name)[] replacements)
-        {
-            var fields = new List<FieldKey>(original);
-            foreach (var replacement in replacements)
-            {
-                fields.RemoveAll(field => field.Id == replacement.OldId);
-                fields.Add(new FieldKey(replacement.NewId, replacement.Name));
-            }
-            return new[] { new RecordLayout(1, 1, original), new RecordLayout(2, 2, fields.ToArray()) };
-        }
-
         static T[][] Transfer<T>(ReadWriter rw, IList<T> values, TransferItem<T> item, out int count)
         {
             T[][] chunks = null;

@@ -831,9 +831,9 @@
         "layerVersion": {
           "type": "integer",
           "minimum": 1,
-          "maximum": 4,
-          "default": 4,
-          "description": "Owner contract version. Binary layout 3 contains typed settings/behaviours; layout 4 additionally carries typed FX and Shader programs/Code parameters. Each requires its matching minimum reader. Authoring JSON selects lossless v1, or v2 when FX aliases are present."
+          "maximum": 1,
+          "default": 1,
+          "description": "Authoring JSON owner contract version. Current document, layer and behaviour contracts use version 1. Binary record layouts have independent versions."
         },
         "fx": {
           "type": [
@@ -844,24 +844,6 @@
             "anyOf": [
               {
                 "$ref": "#/$defs/ShaderFX"
-              },
-              {
-                "type": "object",
-                "additionalProperties": false,
-                "required": [
-                  "ref"
-                ],
-                "properties": {
-                  "ref": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 128,
-                    "pattern": "\\S",
-                    "not": {
-                      "pattern": "[\\r\\n\\t\\u0000]"
-                    }
-                  }
-                }
               },
               {
                 "type": "null"
@@ -1748,45 +1730,7 @@
       },
       "required": [
         "behaviour"
-      ],
-      "if": {
-        "required": [
-          "layerVersion"
-        ],
-        "properties": {
-          "layerVersion": {
-            "const": 1
-          }
-        }
-      },
-      "then": {
-        "properties": {
-          "fx": {
-            "items": {
-              "not": {
-                "type": "object",
-                "required": [
-                  "formerIds"
-                ]
-              }
-            }
-          }
-        }
-      },
-      "else": {
-        "properties": {
-          "fx": {
-            "items": {
-              "not": {
-                "type": "object",
-                "required": [
-                  "ref"
-                ]
-              }
-            }
-          }
-        }
-      }
+      ]
     },
     "LayerChannelMapping": {
       "type": "object",
@@ -1814,7 +1758,7 @@
           "not": {
             "pattern": "[\\r\\n\\t\\u0000]"
           },
-          "description": "Stable independent FX instance ID, retained across saves. Each layer entry owns its values; shared code does not share instances. Legacy v1 references are migrated. Omission on input assigns a new ID."
+          "description": "Stable independent FX instance ID, retained across saves. Each layer entry owns its values; shared code does not share instances. Omission on input assigns a new ID."
         },
         "formerIds": {
           "type": "array",
@@ -1830,7 +1774,7 @@
               "pattern": "[\\r\\n\\t\\u0000]"
             }
           },
-          "description": "Optional legacy identity aliases scoped to the owning layer. Requires layerVersion 2 or newer; aliases preserve parameter addresses after separating formerly shared FX. Canonical IDs take priority."
+          "description": "Optional identity aliases scoped to the owning layer. Canonical IDs take priority."
         },
         "name": {
           "type": "string",
@@ -1861,7 +1805,7 @@
       "required": [
         "program"
       ],
-      "description": "Independently owned Shader effect: stable id, display name, active and an editable program. Each layer entry owns its mutable state. Explicit layer v1 references migrate to separate instances; formerIds in layer v2 retain old owner-scoped addresses. Graph and Code modes retain independent data. Graph SampleInput reads the image entering this effect in its chain. active controls application. No fxVersion or CLR serialization metadata. External ShaderFX assets are unsupported."
+      "description": "Independently owned Shader effect: stable id, display name, active and an editable program. Each layer entry owns its mutable state. Optional formerIds resolve aliases within the owning layer; shared mutable instances and ref entries are rejected. Graph and Code modes retain independent data. Graph SampleInput reads the image entering this effect in its chain. active controls application. No fxVersion or CLR serialization metadata. External ShaderFX assets are unsupported."
     },
     "ShaderProgram": {
       "type": "object",
@@ -3579,7 +3523,8 @@
             "Spherize",
             "Preview",
             "Nand",
-            "Dropdown"
+            "Dropdown",
+            "FeedbackBuffer"
           ]
         },
         "position": {
@@ -4016,6 +3961,11 @@
           "type": "boolean",
           "default": true,
           "description": "Per-node preview expansion, retained in the document and clipboard, including Sub Graph nodes. Editor layout only; excluded from shader compilation and rendered-image cache fingerprints."
+        },
+        "portsCollapsed": {
+          "type": "boolean",
+          "default": false,
+          "description": "Collapses unconnected inputs and outputs in the node view. Connected ports stay visible. Editor layout only, retained in the document and clipboard."
         },
         "previewHeight": {
           "type": "boolean",

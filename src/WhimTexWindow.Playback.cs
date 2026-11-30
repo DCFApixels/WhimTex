@@ -24,12 +24,10 @@ namespace DCFApixels.WhimTex
                 if (activeDocument != null) activeDocument.SetPlayback(!activeDocument.IsPlaying);
             }) { text = "Play", name = "playback-toggle", tooltip = "Play or pause document preview time. Saving and export use time 0." };
             playbackToolbar.Add(playbackButton);
-            playbackToolbar.Add(new ToolbarButton(() =>
-            {
-                if (activeDocument == null) return;
-                activeDocument.SetPlayback(false);
-                activeDocument.SetPreviewTime(0);
-            }) { text = "Reset", tooltip = "Pause and return to time 0." });
+            playbackToolbar.Add(new ToolbarButton(() => activeDocument?.ResetPlayback())
+                { text = "Reset", tooltip = "Pause and return to time 0." });
+            playbackToolbar.Add(new ToolbarButton(() => activeDocument?.AdvanceFeedbackStep())
+                { text = "Step", name = "playback-step", tooltip = "Pause and advance one 1/30-second step." });
             playbackToolbar.Add(new Label("Time"));
             playbackTimeField = new DoubleField { name = "playback-time", tooltip = "Preview time in seconds. This does not change the document or create Undo steps." };
             // Match the native Editor numeric input width (50 pt in the connected Editor).

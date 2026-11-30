@@ -11,6 +11,8 @@ next_page: "zh/layers.md"
 
 # 从这里开始
 
+此开发版本仅支持当前文档格式。旧的预发布 TIFF 模型会被拒绝，原文件不会修改。如需打开这些文件，请保留对应的旧版本。
+
 ## 安装
 
 需要 **Unity 6 或更高版本**。打开 **Window → Package Management → Package Manager**，

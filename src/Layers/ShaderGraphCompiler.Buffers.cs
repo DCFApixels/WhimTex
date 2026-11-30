@@ -18,6 +18,9 @@ namespace DCFApixels.WhimTex
         internal ShaderParameter causticsSpectrum;
         internal bool lightingInputs, screenSpace;
         internal ShaderGraphBufferPass lightingSource, imageSource;
+        internal ShaderGraphBufferPass feedbackSeed;
+        internal string feedbackPrevious;
+        internal bool isFeedbackSeed;
         internal bool median, imageInput, kuwaharaHighPrecision, kuwaharaAnisotropic;
         internal string scalarBinding;
         internal string imageRadius, kuwaharaSharpness, kuwaharaUniformity, kuwaharaEccentricity;
@@ -32,9 +35,12 @@ namespace DCFApixels.WhimTex
         {
             internal readonly Dictionary<string, ShaderGraphBufferPass> byNode = new();
             internal readonly List<ShaderGraphBufferPass> ordered = new();
+            internal readonly HashSet<string> buildingFeedback = new();
         }
         BufferPrograms bufferPrograms;
         bool supportsImageCopies;
+        string feedbackProducer;
+        bool feedbackNodePreview;
 
         void AppendGraphEntry(StringBuilder source, string statements)
         {
@@ -80,6 +86,44 @@ namespace DCFApixels.WhimTex
             var pass = RequireBuffer(node);
             string uv = Input(node, "UV").text;
             return new Value(pass.type, $"GraphSample({pass.textureName},{uv},{(int)node.wrap},{(int)node.filter})" + Swizzle(pass.type));
+        }
+
+        Value EmitFeedback(ShaderGraphNode node, string port)
+        {
+            bool previous = port == "Previous";
+            string previousName = BufferBindingName("_GraphFeedbackPrevious", node.id);
+            if (previous && feedbackProducer != node.id && !feedbackNodePreview)
+                Error(node, "Previous can only be used inside this Feedback Buffer's Next branch.");
+            if (!previous || feedbackProducer != node.id) RequireFeedback(node, previousName);
+            string name = previous ? previousName : BufferBindingName("_GraphFeedbackOut", node.id);
+            if (inputParameters.Find(p => p.name == name) == null)
+            {
+                inputDeclarations.Append("// @param hidden texture2D ").AppendLine(name);
+                inputParameters.Add(new ShaderParameter { id = name, name = name, type = ShaderParameterType.Texture2D });
+            }
+            return new Value(ShaderGraphValueType.Float4, $"GraphSample({name},graphUV,{(int)node.wrap},{(int)node.filter})");
+        }
+
+        void RequireFeedback(ShaderGraphNode node, string previousName)
+        {
+            string key = node.id + ":feedback";
+            if (bufferPrograms.byNode.ContainsKey(key)) return;
+            if (!bufferPrograms.buildingFeedback.Add(node.id))
+                Error(node, "Read Previous in Next to feed the buffer back into itself.");
+
+            var seed = new ShaderGraphBufferPass { nodeId = node.id, isFeedbackSeed = true,
+                textureName = BufferBindingName("_GraphFeedbackSeed", node.id),
+                program = new ShaderGraphCompiler(this) { feedbackProducer = null, feedbackNodePreview = false }
+                    .Generate(null, "Out", node, bufferPort: "Initial") };
+            bufferPrograms.ordered.Add(seed);
+            var update = new ShaderGraphBufferPass { nodeId = node.id, feedbackSeed = seed, feedbackPrevious = previousName,
+                textureName = BufferBindingName("_GraphFeedbackOut", node.id), type = ShaderGraphValueType.Float4,
+                resolution = node.bufferResolution, size = node.bufferSize, wrap = node.wrap,
+                program = new ShaderGraphCompiler(this) { feedbackProducer = node.id, feedbackNodePreview = false }
+                    .Generate(null, "Out", node, bufferPort: "Next") };
+            bufferPrograms.byNode.Add(key, update);
+            bufferPrograms.ordered.Add(update);
+            bufferPrograms.buildingFeedback.Remove(node.id);
         }
 
         Value PreparedImageInput(ShaderGraphNode node)

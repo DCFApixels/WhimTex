@@ -32,6 +32,7 @@ namespace DCFApixels.WhimTex
             set { if (Mode == ShaderProgramMode.Graph) Program.draftGraph.parameters = value; else Program.draftCodeParameters = value; }
         }
         [NonSerialized] private ShaderProgramRuntime runtime;
+        internal ShaderProgramRuntime FeedbackRuntime => Mode == ShaderProgramMode.Graph && runtimeMode == Mode ? runtime : null;
         [NonSerialized] private ShaderProgramMode runtimeMode;
         [NonSerialized] private bool compilingProgram;
         [SerializeField, HideInInspector] private ShaderCompilationState codeCompilationStatus, graphCompilationStatus;
@@ -109,9 +110,9 @@ namespace DCFApixels.WhimTex
         internal string PreviewCompiledSource => HasWorkingShader ? runtime.ShaderSource : null;
         internal bool IsUnavailable => !HasWorkingProgram;
         internal string UnavailableReason => IsUnavailable ? $"{name}: FX is skipped until it compiles successfully.\n{Diagnostics}" : null;
-        internal bool SupportsRegionalColorInput => HasWorkingProgram && runtime.Analysis.SupportsRegionalColorInput;
+        internal bool SupportsRegionalColorInput => HasWorkingProgram && !runtime.HasFeedback && runtime.Analysis.SupportsRegionalColorInput;
         /// <summary>Whether the applied, usable shader has a verified pixel-local authoring contract.</summary>
-        public bool IsPixelLocal => HasWorkingProgram && runtime.Analysis.IsPixelLocal;
+        public bool IsPixelLocal => HasWorkingProgram && !runtime.HasFeedback && runtime.Analysis.IsPixelLocal;
         /// <summary>Conservative dependencies of the applied, usable shader, including its libraries.</summary>
         public bool UsesTime => HasWorkingProgram && runtime.UsesTime;
         public bool UsesLighting => HasWorkingProgram && runtime.UsesLighting;

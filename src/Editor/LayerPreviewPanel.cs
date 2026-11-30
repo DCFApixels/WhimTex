@@ -208,7 +208,7 @@ namespace DCFApixels.WhimTex
         private void Tick()
         {
             if (disposed || !attached) return;
-            if (!animateShaderGraph && document != null && documentTimeRevision != document.TimeRevision)
+            if ((!animateShaderGraph || boundLayer?.HasFeedback == true) && document != null && documentTimeRevision != document.TimeRevision)
             {
                 documentTimeRevision = document.TimeRevision;
                 if (document.LayerPreviewUsesTime(boundLayer))
@@ -232,7 +232,8 @@ namespace DCFApixels.WhimTex
                 var vm = PreviewOverride?.Invoke();
                 if (vm != null && !vm.Ready) vm = null;
                 if (!ReferenceEquals(vm, renderedVM)) dirty = true;
-                bool animated = AnimatedGraph || vm?.UsesTime == true;
+                bool feedback = layer.HasFeedback;
+                bool animated = !feedback && (AnimatedGraph || vm?.UsesTime == true);
                 bool pending = vm == null && PreviewPending?.Invoke() == true;
                 loading?.SetUpdating(dirty || pending);
                 if (renderedFrame == ShaderGraphClock.Frame || !animated && !dirty) return;
@@ -242,7 +243,7 @@ namespace DCFApixels.WhimTex
                     renderedFrame = ShaderGraphClock.Frame;
                     ReleaseSource();
                     using (vm != null ? vm.UseFor(boundBehaviour as ShaderLayerBehaviour) : default(ShaderGraphPreviewVM.Scope))
-                        source = document.RenderHeightPreviewInput(layer, PreviewSize, vm != null || animated ? ShaderGraphClock.Seconds : null);
+                        source = document.RenderHeightPreviewInput(layer, PreviewSize, !feedback && (vm != null || animated) ? ShaderGraphClock.Seconds : null);
                     renderedVM = vm;
                     SetPreviewBackend(vm != null && source != null);
                     RebuildHeight();
@@ -258,7 +259,7 @@ namespace DCFApixels.WhimTex
                 renderedFrame = ShaderGraphClock.Frame;
                 ReleaseTextures();
                 using (vm != null ? vm.UseFor(boundBehaviour as ShaderLayerBehaviour) : default(ShaderGraphPreviewVM.Scope))
-                    source = vm != null || animated ? document.RenderShaderGraphPreview(layer, PreviewSize, ShaderGraphClock.Seconds) :
+                    source = !feedback && (vm != null || animated) ? document.RenderShaderGraphPreview(layer, PreviewSize, ShaderGraphClock.Seconds) :
                         document.RenderLayerPreviewFallback(layer, PreviewSize);
                 renderedVM = vm;
                 SetPreviewBackend(vm != null && source != null);

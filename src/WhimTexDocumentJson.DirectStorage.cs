@@ -6,27 +6,6 @@ namespace DCFApixels.WhimTex
 {
     public static partial class WhimTexDocumentJson
     {
-        // Historical envelopes and oversized JSON owners still need their data-only migrations.
-        // Current typed owners can be restored without projecting the hierarchy into JSON.
-        private static bool CanReadTypedDocument(WhimTexDocumentStorage.DocumentRecord record)
-        {
-            if (record.TypedSettings == null || record.Layers == null) return false;
-            bool Supports(WhimTexDocumentStorage.LayerRecord[] layers)
-            {
-                if (layers == null) return true;
-                foreach (var layer in layers)
-                {
-                    if (layer == null || layer.Version < 3 || layer.Generator is WhimTexDocumentStorage.JsonBehaviourRecord)
-                        return false;
-                    if (layer.Version == 3 && layer.Effects != "{\"fx\":[]}" && layer.Effects != "{\"fx\":null}")
-                        return false;
-                    if (!Supports(layer.Children)) return false;
-                }
-                return true;
-            }
-            return Supports(record.Layers);
-        }
-
         private static void ValidateTypedReferences(WhimTexDocumentStorage.LayerRecord[] roots)
         {
             var ids = new HashSet<string>(StringComparer.Ordinal);
@@ -64,6 +43,7 @@ namespace DCFApixels.WhimTex
         private static WhimTexJsonReadResult ReadTypedDocument(WhimTexDocumentStorage.DocumentRecord record, StorageContext storage)
         {
             using var profile = WhimTexProfiler.Measure("storage.deserialize_records");
+            if (record.Layers == null) throw new WhimTexDocumentException("Document layers must be an array.");
             ValidateTypedReferences(record.Layers);
             var mode = ReadWriteMode(record.WriteMode);
             if (!float.IsFinite(record.PixelScale)) throw new WhimTexDocumentException("document.pixelScale must be finite.");
@@ -137,12 +117,11 @@ namespace DCFApixels.WhimTex
             {
                 if (records == null) return null;
                 var layers = new List<Layer>(records.Length);
-                foreach (var record in records) layers.Add(RestoreTypedLayer(null, record));
+                foreach (var record in records) layers.Add(RestoreTypedLayer(record));
                 return layers;
             }
             List<ShaderFX> RestoreTypedEffects(WhimTexDocumentStorage.LayerRecord layer)
             {
-                if (layer.Version == 3) return layer.Effects == "{\"fx\":null}" ? null : new List<ShaderFX>();
                 if (layer.TypedEffects == null) return null;
                 var effects = new List<ShaderFX>(layer.TypedEffects.Length);
                 foreach (var record in layer.TypedEffects)

@@ -145,7 +145,8 @@ namespace DCFApixels.WhimTex
                 case ShaderGraphNodeKind.TransformUV: case ShaderGraphNodeKind.ApplyTransform2D: type = ShaderGraphValueType.Float2; return true;
                 case var sampledKind when sampledKind == ShaderGraphNodeKind.GatherTexture2D || ShaderGraphNodes.HasSampleColorOutputs(sampledKind):
                     type = port == "Out" ? ShaderGraphValueType.Float4 : type; return true;
-                case ShaderGraphNodeKind.Blend: case ShaderGraphNodeKind.Output: type = ShaderGraphValueType.Float4; return true;
+                case ShaderGraphNodeKind.Blend: case ShaderGraphNodeKind.Output: case ShaderGraphNodeKind.FeedbackBuffer:
+                    type = ShaderGraphValueType.Float4; return true;
                 case ShaderGraphNodeKind.Split: case ShaderGraphNodeKind.Length: case ShaderGraphNodeKind.Distance: case ShaderGraphNodeKind.DotProduct:
                 case ShaderGraphNodeKind.SampleCurve: case ShaderGraphNodeKind.Shape: return true;
                 case ShaderGraphNodeKind.Compare: type = ShaderGraphValueType.Boolean; return true;

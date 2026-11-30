@@ -11,6 +11,8 @@ next_page: "en/layers.md"
 
 # Start here
 
+This unreleased development version reads only the current document format. Older pre-release TIFF models are rejected without changing the original. Keep an older checkout if you need to open those files.
+
 ## Install
 
 Requires **Unity 6 or newer**. Open **Window → Package Management → Package Manager**,

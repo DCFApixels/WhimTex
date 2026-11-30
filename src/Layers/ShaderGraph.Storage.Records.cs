@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace DCFApixels.WhimTex
 {
-    // Fixed layout 1. Never infer FieldIDs or defaults from runtime reflection.
+    // Explicit current layouts. Never infer FieldIDs or defaults from runtime reflection.
     internal static partial class ShaderGraphStorage
     {
         internal sealed class GraphRecord : StorageObject
@@ -135,7 +135,7 @@ namespace DCFApixels.WhimTex
             internal InputRecord[] inputsRecords = Array.Empty<InputRecord>();
             internal DropdownOptionRecord[] dropdownOptionsRecords;
             internal DropdownSelectionRecord[] dropdownSelectionsRecords;
-            static readonly FieldKey[] Version1Fields =
+            static readonly FieldKey[] Fields =
             {
                     new FieldKey(0, "id"),
                     new FieldKey(1, "kind"),
@@ -189,21 +189,12 @@ namespace DCFApixels.WhimTex
                     new FieldKey(49, "previewExpanded"),
                     new FieldKey(50, "previewHeight"),
                     new FieldKey(51, "previewOutput"),
-                    new FieldKey(52, "userColor")
+                    new FieldKey(52, "userColor"),
+                    new FieldKey(53, "dropdownName"), new FieldKey(54, "dropdownDefault"),
+                    new FieldKey(55, "dropdownOptions"), new FieldKey(56, "dropdownSelections"), new FieldKey(57, "portsCollapsed")
             };
             internal static readonly RecordSchema<NodeRecord> Schema = new RecordSchema<NodeRecord>(
-                "whimtex.graph-node", _ => new NodeRecord(CreateV1()), new[]
-                {
-                    new RecordLayout(1, 1, Version1Fields),
-                    new RecordLayout(2, 2, new List<FieldKey>(Version1Fields)
-                    {
-                        new FieldKey(53, "dropdownName"), new FieldKey(54, "dropdownDefault"),
-                        new FieldKey(55, "dropdownOptions"), new FieldKey(56, "dropdownSelections")
-                    }.ToArray())
-                }, canWrite: (in NodeRecord value, int version) => version >= 2 ||
-                    value.Value.kind != ShaderGraphNodeKind.Dropdown && string.IsNullOrEmpty(value.Value.dropdownName) &&
-                    string.IsNullOrEmpty(value.Value.dropdownDefault) && !(value.dropdownOptionsRecords?.Length > 0) &&
-                    !(value.dropdownSelectionsRecords?.Length > 0));
+                "whimtex.graph-node", _ => new NodeRecord(CreateV1()), new[] { new RecordLayout(3, 3, Fields) });
             internal static readonly TransferItem<NodeRecord> Item =
                 (ReadWriter rw, ref NodeRecord value) => rw.Field(ref value, Schema);
             public override void Transfer(ReadWriter rw)
@@ -267,10 +258,11 @@ namespace DCFApixels.WhimTex
                         case 50: rw.Field(ref Value.previewHeight); break;
                         case 51: rw.Field(ref Value.previewOutput); break;
                         case 52: rw.Field(ref Value.userColor); break;
-                        case 53: if (rw.Version >= 2) rw.Field(ref Value.dropdownName); else rw.EndWrite(); break;
-                        case 54: if (rw.Version >= 2) rw.Field(ref Value.dropdownDefault); else rw.EndWrite(); break;
-                        case 55: if (rw.Version >= 2) rw.Items(ref dropdownOptionsRecords, DropdownOptionRecord.Item); else rw.EndWrite(); break;
-                        case 56: if (rw.Version >= 2) rw.Items(ref dropdownSelectionsRecords, DropdownSelectionRecord.Item); else rw.EndWrite(); break;
+                        case 53: rw.Field(ref Value.dropdownName); break;
+                        case 54: rw.Field(ref Value.dropdownDefault); break;
+                        case 55: rw.Items(ref dropdownOptionsRecords, DropdownOptionRecord.Item); break;
+                        case 56: rw.Items(ref dropdownSelectionsRecords, DropdownSelectionRecord.Item); break;
+                        case 57: rw.Field(ref Value.portsCollapsed); break;
                         default: rw.EndWrite(); break;
                     }
                 }

@@ -11,6 +11,11 @@
 
 ## Выполнено
 
+- **Feedback Buffer** в Shader Graph хранит RGBA между шагами на частоте 30 Гц.
+  Step, Play/Pause, Reset и перемотка используют время Canvas. Bake to Layer
+  сохраняет выбранное состояние в Drawing. Проверка Unity `shader-feedback-buffer`
+  сравнивает GPU-пиксели при 15, 30 и 60 FPS и проверяет запекание с Undo/Redo.
+
 - В FX, HLSL-нодах и Custom Function доступны `_WhimTexTime` и `_WhimTexInstanceIndex`; значения передаются на каждый расчёт без глобального shader state. Нода Time возвращает `Start + time * Scale`.
 - Скомпилированные графы/FX сообщают зависимости через `UsesTime` / `UsesInstanceIndex` в C#. Анализ библиотек консервативный; использование времени не меняет pixel-local статус.
 - Один отсчёт времени редактора обновляет видимые зависимые превью нод и результат графа, включая его FX. Часы Graph editor остаются независимыми от нового времени Canvas. Течение времени не создаёт Undo и не меняет документ.

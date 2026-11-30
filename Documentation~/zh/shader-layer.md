@@ -644,6 +644,15 @@ Ridged Multifractal 的脊线基准。**Feedback=2** 控制 Hybrid/Ridged Multif
 外部 RenderTexture 或自定义函数源会在每次所属对象渲染时刷新；嵌套缓冲按依赖顺序计算。
 Buffer 的 Generated HLSL 依赖图管理的中间纹理和渲染通道；仅复制代码不会创建这些资源。
 
+**Sampling → Feedback Buffer** 在更新之间保留图像。**Initial** 设置零时刻的图像，默认为透明。
+在连接到 **Next** 的更新分支中读取 **Previous**，通过 **Out** 将完成的图像传到其余节点。
+例如，将 `Max(Previous × 0.97, 移动遮罩)` 接到 Next 即可生成淡出的拖尾。
+更新分支中的 **Time** 使用当前步骤的时间。默认尺寸为 `512 × 512`，**Canvas** 使用文档尺寸。
+
+**Play**、**Pause**、**Step** 和 **Reset** 共用文档时钟。每秒执行 30 步，Step 手动推进一步，
+向后拖动时间会从 Initial 重新计算。**Bake to Layer** 将当前 Out 复制到源图层上方的绘画图层。
+文档保存节点图，实时状态留在 GPU 中，烘焙可保留当前结果。
+
 生成 Buffer 图像的渲染通道与读取其纹理的着色器分别编译。未改变的已编译程序会被复用，
 因此只修改一侧不会自动要求另一侧重新编译。输入或时间变化仍会重绘受影响的缓冲纹理，
 即使着色器无需重新编译。此行为适用于显式添加的 Buffer 节点；不会自动插入缓冲，
@@ -1097,6 +1106,14 @@ Radius=8 时，采样数从 289 增至 1089。High 能更好地保留细节，�
 所有实例共用的控制值使用普通参数；各实例需要不同值时，使用 Sub Graph 的接口输入。
 
 ## 移动与删除节点
+
+通过 **View → Collapse All Previews** 或 **Expand All Previews** 可折叠或展开画布上的所有节点预览。
+**Collapse Previews** 和 **Expand Previews** 仅作用于选中的节点。**Collapse Ports** 隐藏选中节点中未连接的输入、
+内联字段和输出，已连线的端口仍然可见。**Expand Ports** 会重新显示端口和已保存的值。
+
+在画布的右键菜单中选择 **Select Unused Nodes**，即可选中不参与任何输出分支的节点。
+此命令会检查 Sub Graph 的所有输出和 Dropdown 的所有选项，包括当前未选中的模式。
+删除前可以先检查选中的节点。
 
 右键节点并选择 **Replace Node**，从创建目录中选择替代节点。列表直接打开当前分类，
 并以浅色突出当前节点。返回箭头可进入父级分类，搜索覆盖整个目录。名称与类型相同的端口保留连线和

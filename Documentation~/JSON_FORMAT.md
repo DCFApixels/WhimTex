@@ -42,15 +42,12 @@ native TIFF model. Supported inputs are PNG/JPEG/TGA/BMP/EXR and little-endian s
 Native TIFF carrier encoding flags are honored; other 8-bit images are decoded as sRGB.
 Missing files retain their link and report a source error. Relocate links explicitly when sharing documents.
 
-TIFF remains the image-backed format. Its `WHIMTXV1` container stores the same v1
-document/layer/behaviour contracts, with separate pixel and shader-source blocks.
-New model writes use streaming ReadWriter records, including typed Draft/Working Shader Graphs;
-the prior v1 JSON model remains readable. This storage layout does not change the graph
-objects, port keys or parameter layout in public authoring JSON.
-Drawing sources retain their original frame plus signed, sparse 256 × 256 linear
-RGBAHalf tiles. JSON omits both the original pixels and these tile payloads under
-the same explicit `AllowDrawingOmission` rule; it never substitutes asset links.
-New saves and exports use `.json`; existing `.whimtex.json` names remain readable without renaming.
+TIFF remains the image-backed format. Its `WHIMTXV1` container stores typed WTRW
+records with independent binary layout versions. No JSON graph/model fallback is
+written or read. Old tagged, `WTDocument\0` JSON and intermediate binary layouts
+are unsupported. Public authoring/clipboard JSON remains supported; see
+[the current binary contract](TIFF_FORMAT.md#streaming-model-records).
+
 Formats predating the explicit v1 contracts are unsupported by this checkout.
 They are rejected explicitly, not silently interpreted as the current encoding. No migration or old
 `swizzle` alias is provided. Work with a matching older checkout if those files need editing.
@@ -72,13 +69,10 @@ In stored document JSON, `"rendering":{"channelMapping":{"packed":49152}}` prese
 
 ## Versions and persistent identities
 
-The current layer reader also accepts v3/v4. Authoring JSON still selects v1, or v2
-when FX aliases require it. TIFF's typed layer representation requires v3, or v4
-for Shader layers and layers with FX. This does not change the public JSON field
-layout. See [typed storage](TIFF_FORMAT.md#streaming-model-records).
+Authoring JSON uses one current contract: `documentVersion:1`, `layerVersion:1`
+and `behaviourVersion:1` for built-in behaviours. FX instances are independent;
+`{ref:id}` is not expanded. Optional `formerIds` remain owner-scoped identity aliases.
 
-A document currently writes `documentVersion:1`; layers select `layerVersion:1` or `2`; each
-behaviour writes `{"type":"whimtex.gradient","behaviourVersion":1,"data":{...}}`.
 These versions describe three separate contracts. Layer/behaviour upgrades run before any
 runtime objects are created. Document upgrades receive the entire envelope, without its own
 version field; layer upgrades receive the layer fields including `rendering` and nested records;
@@ -102,9 +96,10 @@ Register extension behaviours with `Register(type, id, currentVersion)`, add seq
 Writers inspect the complete persisted data, including inactive settings, and select the lowest
 registered version whose export upgrades back losslessly. `SelectVersions` applies that same rule
 to behaviours, child/parent layers, and finally the root document. Each owner is selected independently
-after its nested records. A failed losslessness check rejects the export. Ordinary layers export v1;
-FX identity aliases require layer v2. The document and built-in behaviours remain v1.
-Extension storage is shared by JSON and TIFF.
+after its nested records. A failed losslessness check rejects the export. Current built-in authoring contracts have only v1 registered. Future versions can
+register upgrades and lossless exports through the same API.
+Custom behaviours registered only in this JSON registry do not acquire a binary codec
+automatically; TIFF requires an explicit typed storage contract.
 
 A missing layer `id` is assigned a fresh GUID on import. Explicit null, empty or duplicate IDs
 are invalid. Give referenced layers explicit stable IDs in generated recipes; omission does not
@@ -813,24 +808,20 @@ persistent ID or alias. `transform`, `fx` and `children` belong to the layer. `r
 is top to bottom. FX use the explicit records below; CLR metadata is not their identity. Unity vectors and colors
 are fixed-length numeric arrays; transform `Double2` values use objects with `x` and `y`.
 Writers use the field's current component count. JSON permits shorter float-vector arrays,
-filling added components with zero. TIFF document records use the same value reader; auxiliary
-tagged payloads still require exact field types.
+filling added components with zero. Typed binary records require their declared wire types.
 Scalars, integer-vector conversions, narrowing and shortened colors/quaternions remain invalid.
 `Layer.fx` is a `List<ShaderFX>`. Its persisted entries are explicit FX records,
 `null`, with one independent mutable instance per layer entry. A full FX record
 contains `id`, `name`, `active` and `program`. `id` stores the existing FX instance identity
 (`ShaderFX.Id`, backed by the existing `ShaderKey`); it survives saving and reopening and does not depend on
 list order or display name. `name` stores the Unity object's display name.
-Legacy `{ref:id}` input requires explicit `layerVersion:1`. Before creating Unity objects,
-the reader expands every reference into an independent copy with a deterministic new FX ID.
-The definition keeps its original ID. Values, parameter IDs, graph edges and inactive/working
-program snapshots remain intact. New saves never emit shared FX references.
-Migrated copies retain `formerIds` (1–128 unique IDs) under layer v2. Resolution checks canonical
-IDs first, then a unique alias within the addressed layer; ambiguous aliases do not resolve.
+Shared `{ref:id}` entries are rejected. Optional `formerIds` contain 1–128 unique
+owner-scoped aliases. Resolution checks canonical IDs first, then a unique alias
+within the addressed layer; ambiguous aliases do not resolve.
 Each independent FX has its own ID and mutable parameter values, even when it uses the same preset.
 On input, omitting `id` assigns a new identity; `name` defaults to `Shader FX` and `active` to
-`true`. An explicit `id` or `ref` must be a nonblank string of at most 128 characters without
-carriage returns, newlines, tabs or NUL. Duplicate definitions and unresolved references are rejected.
+`true`. An explicit `id` must be a nonblank string of at most 128 characters without
+carriage returns, newlines, tabs or NUL. Duplicate definitions and shared references are rejected.
 
 The retired `$type`, `$id`, `$name`, `$ref` and `shaderKey` FX fields are rejected explicitly.
 There is no `fxVersion`; the layer's `layerVersion` governs its FX records and their stored programs.

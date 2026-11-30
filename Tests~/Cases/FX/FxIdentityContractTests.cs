@@ -414,17 +414,13 @@ public static class FxIdentityContractTests
         Reject(t, malformed, "Alias cannot equal canonical ID");
     });
 
-    public static string RunValidation() => TestContext.Run("FX forward references and malformed identities", t =>
+    public static string RunValidation() => TestContext.Run("FX reference rejection and malformed identities", t =>
     {
         using var owned = new Owned(); var fixture = Create(owned); var baseline = Full(fixture.Document);
         var forward = baseline.DeepClone(); var definition = forward["layers"][0]["fx"][0].DeepClone();
         forward["layers"][0]["fx"][0] = Json.Parse("{\"ref\":\"" + fixture.Code.Id + "\"}");
         forward["layers"][1]["fx"][1] = definition;
-        using (var read = WhimTexDocumentJson.Read(forward.ToString(), false))
-        {
-            t.True(!ReferenceEquals(read.Document.layers[0].fx[0], read.Document.layers[1].fx[1]), "Forward reference migrates to an independent instance");
-            SameJson(t, ProgramJson(fixture.Code), ProgramJson(read.Document.layers[0].fx[0]), "Forward migration preserves all program state");
-        }
+        Reject(t, forward, "Shared FX ref entries are retired");
         var cases = new List<(string, Action<Json>)> {
             ("Duplicate conflicting FX ID", root => root["layers"][0]["fx"][1]["id"] = fixture.Code.Id),
             ("Duplicate identical FX definition", root => root["layers"][1]["fx"][1] = root["layers"][0]["fx"][0].DeepClone()),

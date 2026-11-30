@@ -35,6 +35,21 @@ public static class DocumentProductionTests
     static IDisposable Operation(Func<string, float, bool> cancel) => (IDisposable)Activator.CreateInstance(
         T("WhimTexDocumentOperation"), Any, null, new object[] { "TIFF regression", cancel }, null);
     static int Bits(byte[] tiff) => BitConverter.ToUInt16(tiff, 8 + 2 + 12 * 12 + 4);
+    static void StableSave(WhimTexDocument document, string path, bool expectedSrgb)
+    {
+        byte[] saved = File.ReadAllBytes(path);
+        DateTime stamp = File.GetLastWriteTimeUtc(path);
+        using (var container = (WhimTexDocumentContainer)Call(T("WhimTexTiffCarrier"), null, "OpenContainer", path))
+        {
+            var record = Call(T("WhimTexDocumentStorage"), null, "ReadRecords", container.Get("document"));
+            var settings = record.GetType().GetField("TypedSettings", Any).GetValue(record);
+            Check((bool)settings.GetType().GetField("OutputSrgb", Any).GetValue(settings) == expectedSrgb,
+                "stored encoding matches the committed carrier");
+        }
+        WhimTexDocumentFile.Save(document, path);
+        Check(stamp == File.GetLastWriteTimeUtc(path) && saved.SequenceEqual(File.ReadAllBytes(path)),
+            "unchanged save keeps timestamp and every byte: " + document.outputPrecision);
+    }
     static void Strips(int size, bool hdr, bool eight)
     {
         var texture = UnityBRun.Track(new Texture2D(size, size / 2 + 3, hdr ? TextureFormat.RGBAHalf : TextureFormat.RGBA32, false, true));
@@ -89,6 +104,7 @@ public static class DocumentProductionTests
                 Check(Bits(File.ReadAllBytes(path)) == (precision == WhimTexOutputPrecision.Float32 ? 32 : 8), "requested TIFF precision " + precision);
                 var loaded = WhimTexDocumentFile.Load(path); owned.Add(loaded);
                 Check(loaded.outputPrecision == precision, "precision persists");
+                StableSave(doc, path, precision != WhimTexOutputPrecision.Float32);
             }
             Check(!((TextureImporter)AssetImporter.GetAtPath(path)).sRGBTexture, "float output imports linear");
             var reference = doc.ComposeCanvas(); owned.Add(reference);
@@ -112,9 +128,16 @@ public static class DocumentProductionTests
             doc.outputPrecision = WhimTexOutputPrecision.EightBit;
             WhimTexDocumentFile.Save(doc, path);
             Check(Bits(File.ReadAllBytes(path)) == 8, "explicit 8-bit clamps HDR output");
+            WhimTexDocumentFile.SetOutputSrgb(doc, true);
             doc.outputPrecision = WhimTexOutputPrecision.Auto;
+            byte[] beforeAuto = File.ReadAllBytes(path);
+            using (var operation = Operation((stage, _) => stage == "Encoding TIFF strips"))
+                Reject(() => WhimTexDocumentFile.Save(doc, path), "cancel Auto HDR normalization", true);
+            Check(WhimTexDocumentFile.GetOutputSrgb(doc) && beforeAuto.SequenceEqual(File.ReadAllBytes(path)),
+                "cancel keeps pending encoding and the previous file");
             WhimTexDocumentFile.Save(doc, path);
             Check(Bits(File.ReadAllBytes(path)) == 32, "Auto still chooses HDR when needed");
+            StableSave(doc, path, false);
             byte[] saved = File.ReadAllBytes(path);
             fill.color = Color.green;
             Call(typeof(WhimTexDocument), doc, "MarkChanged");

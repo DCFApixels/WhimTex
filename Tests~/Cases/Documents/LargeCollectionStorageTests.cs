@@ -12,7 +12,6 @@ using WhimTex.Tests;
 
 public static partial class DocumentVersioningTests
 {
-    const string LargeFixtures="Packages/com.dcfapixels.whimtex/Tests~/Fixtures/LargeCollectionsV1/";
     static List<float> LargeFloats(int count)=>Enumerable.Range(0,count).Select(i=>.5f+i%17*.125f).ToList();
     static WhimTexDocument LargeFixture(Owned owned,int count)
     {
@@ -45,26 +44,11 @@ public static partial class DocumentVersioningTests
             (string)RasterGet(names[i],"prefix")=="n"+i && (int)RasterGet(names[i],"next")==i+1;
         t.True(same,"Every value and its order");t.Equal("Large collections",doc.comments[0].messages[0].text,"Comments retained");
     }
-    static void LargeZip(string path,byte[] bytes){using var file=File.Create(path);using var zip=new GZipStream(file,System.IO.Compression.CompressionLevel.Optimal);zip.Write(bytes,0,bytes.Length);}
-    static byte[] LargeUnzip(string path){using var file=File.OpenRead(path);using var zip=new GZipStream(file,CompressionMode.Decompress);using var bytes=new MemoryStream();zip.CopyTo(bytes);return bytes.ToArray();}
-    public static string CaptureLargeCollections()=>TestContext.Run("Freeze pre-change large JSON fallback",t=> {
-        const string folder="Temp/WhimTex/LargeCollectionsV1";if(Directory.Exists(folder)&&Directory.GetFiles(folder).Length>0)throw new IOException("Frozen input exists");Directory.CreateDirectory(folder);
-        using var owned=new Owned();var doc=LargeFixture(owned,65537);LargeCheck(t,doc,65537);using var c=new WhimTexDocumentContainer();
-        var bytes=RasterWrite(doc,c);using var copy=RasterCopy(c);var loaded=owned.Track(RasterRead(bytes,copy));LargeCheck(t,loaded,65537);
-        LargeZip(folder+"/before.bin.gz",bytes);LargeZip(folder+"/before.container.gz",c.Serialize());
-        t.True(((string)Storage("EncodeRecordsJson",Storage("ReadRecords",bytes))).Contains("whimtex.behaviour-json"),"Old fallback captured");
-    });
-    static WhimTexDocument LargeReadFrozen(Owned owned)
-    {using var c=WhimTexDocumentContainer.Parse(LargeUnzip(LargeFixtures+"before.container.gz"));return owned.Track(RasterRead(LargeUnzip(LargeFixtures+"before.bin.gz"),c));}
-    public static string RunLargeMigration()=>TestContext.Run("Large collections: old JSON migration and typed chunks",t=> {
-        using var owned=new Owned();var manifest=Json.Parse(File.ReadAllText(LargeFixtures+"manifest.json"));
-        using(var sha=SHA256.Create())for(int i=0;i<manifest["files"].Count;i++) {
-            var f=manifest["files"][i];t.Equal((string)f["sha256"],BitConverter.ToString(sha.ComputeHash(File.ReadAllBytes(LargeFixtures+(string)f["file"]))).Replace("-","").ToLowerInvariant(),"Frozen bytes authenticated");
-        }
-        var doc=LargeReadFrozen(owned);LargeCheck(t,doc,65537);
-        using var c=new WhimTexDocumentContainer();byte[] bytes=RasterWrite(doc,c);
+    public static string RunLargeContracts()=>TestContext.Run("Large typed collections and malformed chunk validation",t=> {
+        using var owned=new Owned();var doc=LargeFixture(owned,65537);using var c=new WhimTexDocumentContainer();
+        var bytes=RasterWrite(doc,c);
         var wire=Json.Parse((string)Storage("EncodeRecordsJson",Storage("ReadRecords",bytes)));
-        t.Equal(2,(int)wire["$root"]["documentVersion"],"Typed document envelope");
+        t.Equal(3,(int)wire["$root"]["documentVersion"],"Typed document envelope");
         var fields=wire["$root"]["$fields"];t.True(fields["settingsV1"]==null,"No settings JSON fallback");
         t.Equal(2,(int)fields["settings"]["recordVersion"],"Large settings layout 2");
         t.True(!wire.ToString().Contains("whimtex.behaviour-json"),"No behaviour JSON fallback");
@@ -85,7 +69,7 @@ public static partial class DocumentVersioningTests
             if(kind==2)items[0]=Json.Parse("{\"$count\":1,\"$items\":[1]}");
             if(kind==3)items[0]["$count"]=65537;
             if(kind==4)b["$minimumReaderVersion"]=3;
-            Throws<Exception>(t,()=>Storage("DecodeJson",bad.ToString()),"Malformed chunk/reader rejected "+kind);
+            Throws<Exception>(t,()=>Storage("ReadRecordsJson",bad.ToString()),"Malformed chunk/reader rejected "+kind);
         }
     });
     public static string RunLargeBoundaries()=>TestContext.Run("Large sequence boundaries and lossless minimum layouts",t=> {
@@ -95,7 +79,7 @@ public static partial class DocumentVersioningTests
             shape.dashPattern=LargeFloats(size);using var c=new WhimTexDocumentContainer();var bytes=RasterWrite(doc,c);
             var wire=Json.Parse((string)Storage("EncodeRecordsJson",Storage("ReadRecords",bytes)));
             var b=wire["$root"]["$fields"]["layers"]["$items"][0]["$fields"]["behaviour"];
-            t.Equal(size<=65536?1:2,(int)b["behaviourVersion"],"Minimum layout "+size);
+            t.Equal(2,(int)b["behaviourVersion"],"Minimum layout "+size);
             var loaded=owned.Track(RasterRead(bytes,c));t.True(shape.dashPattern.SequenceEqual(((ShapeLayerBehaviour)loaded.layers[0].Behaviour).dashPattern),"Every element across boundary "+size);
         }
         var boolean=new BooleanGroupLayerBehaviour();boolean.style.dashPattern=LargeFloats(257);
@@ -104,7 +88,7 @@ public static partial class DocumentVersioningTests
         Throws<Exception>(t,()=>RasterWrite(invalid,badContainer),"Existing geometry limit is not relaxed by chunking");
     });
     public static string RunLargeFile()=>TestContext.Run("Large typed collections: Undo/Redo and TIFF",t=> {
-        using var owned=new Owned();var doc=LargeReadFrozen(owned);LargeCheck(t,doc,65537);
+        using var owned=new Owned();var doc=LargeFixture(owned,65537);LargeCheck(t,doc,65537);
         Undo.IncrementCurrentGroup();Undo.RegisterCompleteObjectUndo(doc,"Prime large document");doc.pixelScale=2;
         Undo.FlushUndoRecordObjects();Undo.PerformUndo();Undo.ClearUndo(doc);
         Undo.IncrementCurrentGroup();Undo.RegisterCompleteObjectUndo(doc,"Edit chunk boundary");

@@ -71,6 +71,10 @@ namespace DCFApixels.WhimTex
 
         internal static void WriteTo(Stream stream, WhimTexDocumentContainer container, Texture2D composite, bool? srgbOutput = null,
             WhimTexOutputPrecision precision = WhimTexOutputPrecision.Auto)
+            => WriteDocumentTo(stream, container, composite, srgbOutput, precision, null);
+
+        internal static void WriteDocumentTo(Stream stream, WhimTexDocumentContainer container, Texture2D composite,
+            bool? srgbOutput, WhimTexOutputPrecision precision, Action<bool> prepareModel)
         {
             if (container == null) throw new WhimTexDocumentException("There is no document container to write.");
             if (composite == null) throw new WhimTexDocumentException("The document produced no composite image.");
@@ -90,13 +94,16 @@ namespace DCFApixels.WhimTex
             // and the carrier flags tell Unity to decode them back. Data that is already 8-bit keeps its own
             // encoding: a linear data texture must not be reinterpreted.
             bool encodeSrgb = targetBits == 8 && sourceBits != 8 && !composite.isDataSRGB && (srgbOutput ?? true);
+            bool actualSrgb = targetBits == 8 && (encodeSrgb || composite.isDataSRGB);
+            // The model and import flags must agree before either is committed.
+            prepareModel?.Invoke(actualSrgb);
             WhimTexTiffImage.WriteRawTo(stream, composite.width, composite.height, rawPixels, sourceBits,
                 targetBits, encodeSrgb, targetBits == 32 && composite.isDataSRGB);
             // A malformed carrier imports without an error but silently loses sprite sub-assets, so the
             // image is read back before the document ever reaches its folder.
             WhimTexTiffImage.ValidateStream(stream);
             // A few bytes the import pipeline can fetch without touching the model or the pixels.
-            container.Set(FlagsBlock, new[] { (byte)(targetBits == 8 && (encodeSrgb || composite.isDataSRGB) ? 1 : 0) },
+            container.Set(FlagsBlock, new[] { (byte)(actualSrgb ? 1 : 0) },
                 System.IO.Compression.CompressionLevel.Fastest);
             WhimTexDocumentOperation.Report("Writing document blocks", .85f);
             long start = stream.Position;

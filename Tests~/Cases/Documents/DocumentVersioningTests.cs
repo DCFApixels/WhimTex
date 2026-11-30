@@ -225,7 +225,7 @@ public static partial class DocumentVersioningTests
         t.Equal(typeof(Layer), defaults.Layer.Type, "Default layer type");
         t.Equal("whimtex.layer", defaults.Layer.Id, "Default layer permanent ID");
         t.Equal(1, defaults.Document.CurrentVersion, "Document starts at v1");
-        t.Equal(4, defaults.Layer.CurrentVersion, "Layer v4 stores typed shader records");
+        t.Equal(1, defaults.Layer.CurrentVersion, "Authoring JSON layer contract is independent of binary layouts");
         t.True(SameReference(defaults.Document, defaults.ForType(typeof(WhimTexDocument))), "Document contract identity");
         t.True(SameReference(defaults.Layer, defaults.Resolve("layer")), "Built-in layer alias");
         foreach (Type type in new[] { typeof(GroupLayerBehaviour), typeof(DrawingLayerBehaviour),

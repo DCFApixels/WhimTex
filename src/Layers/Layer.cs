@@ -210,6 +210,8 @@ namespace DCFApixels.WhimTex
 
         /// <summary>Compiled source, active usable FX and enabled group children. Texture references have their own evaluation context.</summary>
         public bool UsesTime => UsesShaderContext(time: true);
+        internal bool HasFeedback => (Behaviour as ShaderLayerBehaviour)?.FeedbackRuntime?.HasFeedback == true ||
+            fx != null && fx.Exists(effect => effect != null && effect.Active && effect.FeedbackRuntime?.HasFeedback == true);
         public bool UsesInstanceIndex => UsesShaderContext(time: false);
         public bool UsesLighting
         {

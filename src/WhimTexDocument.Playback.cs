@@ -8,6 +8,8 @@ namespace DCFApixels.WhimTex
         [NonSerialized] private double previewTime, playbackStart, playbackOrigin, nextPlaybackTick;
         [NonSerialized] private bool isPlaying;
         [NonSerialized] private ulong timeRevision;
+        [NonSerialized] private ulong feedbackRevision;
+        [NonSerialized] private ulong feedbackInputRevision;
         [NonSerialized] private ShaderEvaluationContext evaluationContext;
         [NonSerialized] private bool previewEvaluation;
         [NonSerialized] private EffectRenderCache playbackDependencyCache;
@@ -15,6 +17,8 @@ namespace DCFApixels.WhimTex
         public double PreviewTime => previewTime;
         public bool IsPlaying => isPlaying;
         internal ulong TimeRevision => timeRevision;
+        internal ulong FeedbackRevision => feedbackRevision;
+        internal ulong FeedbackInputRevision => feedbackInputRevision;
         internal ShaderEvaluationContext EvaluationContext => evaluationContext;
         internal bool IsPreviewEvaluation => previewEvaluation;
         internal bool LayerPreviewUsesTime(Layer layer) => playbackDependencyCache?.DependsOnTime(this, layer) ?? true;
@@ -37,6 +41,26 @@ namespace DCFApixels.WhimTex
             playbackOrigin = previewTime;
             playbackStart = now;
             nextPlaybackTick = 0;
+            timeRevision++;
+        }
+
+        internal void AdvanceFeedbackStep()
+        {
+            SetPlayback(false);
+            SetPreviewTime((ShaderProgramRuntime.FeedbackStep(PreviewTime) + 1) / (double)ShaderProgramRuntime.FeedbackStepsPerSecond);
+        }
+
+        internal void ResetPlayback()
+        {
+            SetPlayback(false);
+            feedbackInputRevision++;
+            SetPreviewTime(0);
+            RequestFeedbackRefresh();
+        }
+
+        internal void RequestFeedbackRefresh()
+        {
+            feedbackRevision++;
             timeRevision++;
         }
 
@@ -66,7 +90,7 @@ namespace DCFApixels.WhimTex
         internal EvaluationScope EvaluateAtTime(double seconds)
         {
             ValidatePreviewTime(seconds);
-            return new EvaluationScope(this, new ShaderEvaluationContext((float)seconds));
+            return new EvaluationScope(this, new ShaderEvaluationContext(seconds));
         }
 
         // One immutable input for the complete recursive render, including texture references.

@@ -30,13 +30,8 @@ context.case("RemainingLegacyCleanup original assertion inputs and source contra
   const binary = read('src/WhimTexDocumentSerializer.cs');
   assert.ok(!binary.includes('IsExactFloat'));
   assert.doesNotMatch(binary, /DiscardRetiredValue|WhimTexFileCompatibility0125|declared == typeof\(Vector[34]\)/);
-  assert.match(binary, /case TagVector2: return new Vector2\(_reader.ReadSingle\(\), _reader.ReadSingle\(\)\);/);
-  assert.match(binary, /case TagVector3: return new Vector3\(_reader.ReadSingle\(\), _reader.ReadSingle\(\), _reader.ReadSingle\(\)\);/);
-  assert.doesNotMatch(binary, /if \(declared == typeof\(Vector[23]Int\)\)/);
-  assert.match(binary, /case TagVector2Int: return new Vector2Int\(_reader.ReadInt32\(\), _reader.ReadInt32\(\)\);/);
-  assert.match(binary, /case TagVector3Int: return new Vector3Int\(_reader.ReadInt32\(\), _reader.ReadInt32\(\), _reader.ReadInt32\(\)\);/);
-  assert.match(binary, /case TagFloat: return _reader.ReadSingle\(\);/);
-  assert.ok(!binary.includes('Contains(sampling)'));
+  assert.doesNotMatch(binary, /TagVector|TagFloat|class Reader|ResolveType|FieldNameMap/);
+  assert.match(binary, /WhimTexDocumentJson.DeserializeStorage/);
   const json = read('src/WhimTexDocumentJson.cs');
   assert.match(json, /CheckKeys\(root, "format", "documentVersion", "document", "layers", "writeMode"\)/);
   assert.match(json, /if \(root.ContainsKey\("version"\)\)/, 'Retired root version is explicitly rejected');

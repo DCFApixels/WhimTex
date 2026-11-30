@@ -8,9 +8,10 @@ namespace DCFApixels.WhimTex
     internal readonly struct ShaderEvaluationContext
     {
         internal readonly float Time;
+        internal readonly double Seconds;
         internal readonly uint InstanceIndex;
-        internal ShaderEvaluationContext(float time, uint instanceIndex = 0)
-        { Time = time; InstanceIndex = instanceIndex; }
+        internal ShaderEvaluationContext(double time, uint instanceIndex = 0)
+        { Seconds = time; Time = (float)time; InstanceIndex = instanceIndex; }
 
         internal const string Declarations = "float _WhimTexTime;\nuint _WhimTexInstanceIndex;\n";
         static readonly int TimeId = Shader.PropertyToID("_WhimTexTime");
