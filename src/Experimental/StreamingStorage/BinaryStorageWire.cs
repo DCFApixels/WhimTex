@@ -125,8 +125,25 @@ namespace DCFApixels.WhimTex.Storage
             buffer[p] = (byte)value; buffer[p + 1] = (byte)(value >> 8);
             buffer[p + 2] = (byte)(value >> 16); buffer[p + 3] = (byte)(value >> 24);
         }
-        ulong Read64() { ulong low = Read32(); return low | (ulong)Read32() << 32; }
-        void Write64(ulong value) { Write32((uint)value); Write32((uint)(value >> 32)); }
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        uint WordAt(int p) => (uint)(buffer[p] | buffer[p + 1] << 8 | buffer[p + 2] << 16 | buffer[p + 3] << 24);
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        void WordAt(int p, uint value)
+        {
+            buffer[p] = (byte)value; buffer[p + 1] = (byte)(value >> 8);
+            buffer[p + 2] = (byte)(value >> 16); buffer[p + 3] = (byte)(value >> 24);
+        }
+        ulong Read64()
+        {
+            if (capture == null && length - offset >= 8)
+            { Account(8); int p = offset; offset += 8; return WordAt(p) | (ulong)WordAt(p + 4) << 32; }
+            ulong low = Read32(); return low | (ulong)Read32() << 32;
+        }
+        void Write64(ulong value)
+        {
+            if (buffer.Length - offset < 8) Flush();
+            Account(8); int p = offset; offset += 8; WordAt(p, (uint)value); WordAt(p + 4, (uint)(value >> 32));
+        }
         // Numeric payloads have an explicit little-endian layout. Chunk before casting so
         // a large element count cannot overflow the byte span's length. No struct layouts
         // or aligned addresses are assumed; matrices supply their own row-major values.
@@ -168,9 +185,24 @@ namespace DCFApixels.WhimTex.Storage
         }
         internal override void Components(Span<float> values)
         {
-            // Vectors and matrices do not need the generic block/cast machinery on
-            // their first use. Explicit words also preserve NaN payloads and byte order.
             if (values.Length > 16 && BitConverter.IsLittleEndian) { Words(values); return; }
+            if (values.Length <= 16)
+            {
+                int size = values.Length * 4;
+                if (Stage == RWStage.Write)
+                {
+                    if (buffer.Length - offset < size) Flush();
+                    Account(size);
+                    for (int i = 0, p = offset; i < values.Length; i++, p += 4) WordAt(p, new Bits { F32 = values[i] }.U32);
+                    offset += size; return;
+                }
+                if (capture == null && length - offset >= size)
+                {
+                    Account(size);
+                    for (int i = 0, p = offset; i < values.Length; i++, p += 4) values[i] = new Bits { U32 = WordAt(p) }.F32;
+                    offset += size; return;
+                }
+            }
             if (Stage == RWStage.Read)
                 for (int i = 0; i < values.Length; i++) values[i] = new Bits { U32 = Read32() }.F32;
             else
@@ -179,6 +211,23 @@ namespace DCFApixels.WhimTex.Storage
         internal override void Components(Span<int> values)
         {
             if (values.Length > 16 && BitConverter.IsLittleEndian) { Words(values); return; }
+            if (values.Length <= 16)
+            {
+                int size = values.Length * 4;
+                if (Stage == RWStage.Write)
+                {
+                    if (buffer.Length - offset < size) Flush();
+                    Account(size);
+                    for (int i = 0, p = offset; i < values.Length; i++, p += 4) WordAt(p, (uint)values[i]);
+                    offset += size; return;
+                }
+                if (capture == null && length - offset >= size)
+                {
+                    Account(size);
+                    for (int i = 0, p = offset; i < values.Length; i++, p += 4) values[i] = (int)WordAt(p);
+                    offset += size; return;
+                }
+            }
             if (Stage == RWStage.Read)
                 for (int i = 0; i < values.Length; i++) values[i] = (int)Read32();
             else

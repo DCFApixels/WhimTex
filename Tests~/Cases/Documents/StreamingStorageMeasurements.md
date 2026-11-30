@@ -1,5 +1,108 @@
 # Streaming storage verification and measurements
 
+## Collection dispatch and contiguous components — 2026-12-01
+
+Three changes in the existing optimized module: targeted, lazy binding of built-in
+Field overloads and prewritten generic collection handlers; a binary numeric item
+path without a per-element record frame; one buffer/budget check for an available
+small component block or 64-bit scalar. Public API, WTRW 2 and JSON are unchanged.
+
+The runtime no longer scans all ReadWriter methods or uses LINQ to select collection
+handlers. Collection factories do not compile expressions. Reflection remains once
+per requested overload/closed factory, and cached expressions remain for attributed
+record bodies, enum conversions and rectangular-array accessors. Override/delegate
+identity and binary encoding gate the numeric shortcut; error paths reconstruct
+the full element location, including nested collection indices.
+
+### Paired repeated calls
+
+Test6.6, Unity 6000.7.0a6 Editor/Mono. The public Editor AssemblyBuilder compiled
+the saved pre-change module and final module into isolated namespaces, both with
+CodeOptimization.Release and verified optimization metadata. The shared fixture
+assembly remained Debug. Each case warms 1,000 write/read pairs before nine pairs
+per operation, alternating implementation and read/write order. Timings exclude
+compiler, Pipeline, file IO and fixture construction. Both implementations must
+produce identical binary bytes and JSON before timing.
+
+| Case / operation | Calls per batch | Before median ms | After median ms | Median paired change | Faster pairs |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| scalars.write | 50,000 | 98.640 | 94.747 | -3.6% | 6/9 |
+| scalars.read | 50,000 | 114.047 | 106.634 | -6.0% | 7/9 |
+| numbers.write | 50,000 | 122.829 | 102.515 | -16.5% | 9/9 |
+| numbers.read | 50,000 | 146.668 | 138.142 | -7.3% | 9/9 |
+| list4.write | 5,000 | 11.568 | 7.664 | -32.2% | 8/9 |
+| list4.read | 5,000 | 15.015 | 10.390 | -28.6% | 8/9 |
+| list4096.write | 128 | 134.342 | 32.956 | -74.5% | 9/9 |
+| list4096.read | 128 | 148.426 | 42.544 | -68.7% | 9/9 |
+| array4096.write | 128 | 142.451 | 33.039 | -77.4% | 9/9 |
+| array4096.read | 128 | 174.225 | 49.568 | -74.8% | 9/9 |
+
+`numbers` contains float, int, ulong, Color, Vector3Int and Matrix4x4. Lists contain
+4 or 4,096 floats; the sequence array contains 4,096 ints. These are generic Items
+sequences, not the already packed float[]/int[] Field representation. Small scalar
+differences have mixed pair signs and should not be advertised as a broad gain.
+
+The calibrated thread-local GC.Alloc recorder observed zero warm write events and
+zero scalar/numeric-record read events. List reads still allocate the returned list
+and its backing array (two events); array reads allocate one result array. No caller
+collection reuse was introduced. Ordinary packed-array diagnostics also passed.
+
+### First-use cost and allocations
+
+Three full script recompilations/domain resets before and three after. The unchanged
+benchmark refuses a surviving domain marker and measures manual nested records,
+then a four-float list, then a two-field attributed struct. Each phase records setup,
+constructor, first write and first read after writing. Later phases share earlier
+initialization. This is not independent cold-reader latency or whole-document IO.
+
+| Phase | Before median [min, max] ms | After median [min, max] ms |
+| --- | ---: | ---: |
+| Manual first write | 5.223 [5.095, 5.513] | 3.490 [3.300, 3.494] |
+| Collection first write | 38.680 [38.214, 44.572] | 41.821 [38.193, 41.846] |
+| Attributed setup | 23.686 [20.399, 29.124] | 21.915 [19.849, 27.113] |
+| Sum of all measured first-use phases | 77.023 [72.905, 90.186] | 75.473 [71.957, 75.705] |
+
+Collection first-write means were 40.489
+and 40.620 ms. Ranges overlap;
+there is no established first-call speedup. Manual setup/transfer also shifted even
+though its path was essentially unchanged, showing the limits of separate series.
+
+| Current-thread allocation events | Before | After |
+| --- | ---: | ---: |
+| Collection first write | 869 | 481 |
+| Attributed setup | 698 | 991–992 |
+| All first-use phases | 1792 | 1697–1698 |
+
+Part of reflection metadata preparation now occurs when the attributed struct
+requests its second value overload. The complete workload saves about 5% of
+allocation events, rather than the 45% reduction of the collection phase alone.
+Editor-wide byte deltas are recorded in raw reports but are not exact per-thread
+allocation sizes. First read follows first write and is not claimed as cold read.
+
+An intermediate eager table of typed delegates regressed collection first write
+to 52–54 ms despite fewer allocations. It was replaced by lazy binding before
+the final comparison. Its measurements are retained separately, not mixed into
+the final result. No warm-up was added to production.
+
+### Verification
+
+The final `streaming-layouts` run passed **30 scenarios / 3,957 assertions**.
+The new case contributes 587 assertions: an independent little-endian oracle,
+201 buffer-edge positions, fragmented streams, exact floating-point bits, 65,537
+elements, type/bool/truncation/budget/depth failures, delegate validation, cached
+override replacement/removal and reuse after errors. Existing migrations,
+unknown-field/adapter preservation, JSON, native ownership, concurrency and
+collection contracts all passed. All nine before/after binary and JSON snapshots
+from the three domain-reset series also match.
+
+Final receipt: `Temp/WhimTex/test-runs/collection-final.json`. Paired results and
+compiler metadata: `Temp/WhimTex/StreamingStorage/collection-paired.txt` and
+`Temp/WhimTex/collection-paired-pipeline.json`. Cold/warm raw reports:
+`Temp/WhimTex/StreamingStorage/optimize-collection-before-*` and
+`optimize-collection-lazy-*`; `optimize-collection-after-*` is the rejected eager
+candidate. Summary: `collection-final-summary.json`. Production source was fixed
+through each series. No scenes, assets or user documents were changed.
+
 ## Per-assembly compiler optimization — 2026-11-30
 
 Result: retain the local `src/Experimental/StreamingStorage/csc.rsp` with

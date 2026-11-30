@@ -1204,6 +1204,13 @@ All notable changes to WhimTex are documented in this file.
 
 ### Changed
 
+- Streaming storage resolves only the requested built-in value and collection
+  handlers, without scanning all ReadWriter methods or compiling collection
+  expressions. Binary numeric sequences avoid per-element record frames for the
+  exact built-in handler; custom delegates and registered overrides keep their
+  full transfer path. Small vector/matrix blocks and 64-bit scalars share buffer
+  checks. APIs, WTRW 2 bytes, JSON, limits and indexed error diagnostics are retained.
+
 - StreamingStorage enables C# compiler optimizations for its own assembly through
   a local response file. Package sources remain editable; the main assembly,
   global Editor mode, serializer API and data encodings are unchanged.

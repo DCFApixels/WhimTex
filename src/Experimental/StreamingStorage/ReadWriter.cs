@@ -359,8 +359,10 @@ namespace DCFApixels.WhimTex.Storage
                 int count = wire.BeginSequence(IsReading ? 0 : values.Length);
                 var result = IsReading ? new T[count] : values;
                 int version = Version;
+                var numeric = NumericTransfer(transfer);
                 for (int i = 0; i < count; i++)
                 {
+                    if (numeric != null) { TransferNumericElement(i, ref result[i], numeric); continue; }
                     Push(null, version, 1, null, true);
                     try
                     {

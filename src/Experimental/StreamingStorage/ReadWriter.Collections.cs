@@ -10,8 +10,59 @@ namespace DCFApixels.WhimTex.Storage
         /// <summary>Resolves a typed handler once; supports nested collections and registered records.</summary>
         public void Items<TCollection>(ref TCollection values) => StorageValueTransfer.Get<TCollection>(true)(this, ref values);
 
+        // Only the exact built-in numeric handler can omit the general item frame.
+        // Overrides, caller delegates and JSON retain the ordinary path.
+        sealed class NumericItem<T>
+        {
+            internal static readonly NumericItem<T> Default = Create();
+            internal readonly WireKind Kind;
+            internal readonly TransferItem<T> Field, Payload;
+            internal NumericItem(WireKind kind, TransferItem<T> payload)
+            { Kind = kind; Field = StorageValueTransfer.Get<T>(); Payload = payload; }
+            static NumericItem<T> Create()
+            {
+                if (typeof(T) == typeof(bool)) return (NumericItem<T>)(object)new NumericItem<bool>(WireKind.Bool, (ReadWriter rw, ref bool value) => rw.wire.Scalar(ref value));
+                if (typeof(T) == typeof(int)) return (NumericItem<T>)(object)new NumericItem<int>(WireKind.Int32, (ReadWriter rw, ref int value) => rw.wire.Scalar(ref value));
+                if (typeof(T) == typeof(uint)) return (NumericItem<T>)(object)new NumericItem<uint>(WireKind.UInt32, (ReadWriter rw, ref uint value) => rw.wire.Scalar(ref value));
+                if (typeof(T) == typeof(long)) return (NumericItem<T>)(object)new NumericItem<long>(WireKind.Int64, (ReadWriter rw, ref long value) => rw.wire.Scalar(ref value));
+                if (typeof(T) == typeof(ulong)) return (NumericItem<T>)(object)new NumericItem<ulong>(WireKind.UInt64, (ReadWriter rw, ref ulong value) => rw.wire.Scalar(ref value));
+                if (typeof(T) == typeof(float)) return (NumericItem<T>)(object)new NumericItem<float>(WireKind.Float32, (ReadWriter rw, ref float value) => rw.wire.Scalar(ref value));
+                if (typeof(T) == typeof(double)) return (NumericItem<T>)(object)new NumericItem<double>(WireKind.Float64, (ReadWriter rw, ref double value) => rw.wire.Scalar(ref value));
+                return null;
+            }
+        }
+        NumericItem<T> NumericTransfer<T>(TransferItem<T> transfer)
+        {
+            var item = NumericItem<T>.Default;
+            return item != null && ReferenceEquals(transfer, item.Field) && ValueCache<T>.Handler == null && wire.Format == StorageFormat.Binary ? item : null;
+        }
+        void TransferNumericElement<T>(int index, ref T value, NumericItem<T> item)
+        {
+            // Match Push's nesting check even though a successful scalar needs no frame.
+            if (depth >= wire.Limits.MaxDepth) Throw.Storage("Storage nesting limit exceeded.");
+            try
+            {
+                if (IsReading)
+                {
+                    if (!wire.Matches(wire.BeginItem(0), item.Kind)) Throw.Storage("Wrong wire type for field -1");
+                }
+                else wire.BeginItem(item.Kind);
+                item.Payload(this, ref value);
+            }
+            catch (Exception error) when (CaptureItemError(error, index)) { throw; }
+        }
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        bool CaptureItemError(Exception error, int index)
+        {
+            Push(null, Version, 1, null, true);
+            try { Current.Index = index; return CaptureError(error); }
+            finally { Pop(); }
+        }
+
         void TransferElement<T>(int index, ref T value, TransferItem<T> transfer)
         {
+            var numeric = NumericTransfer(transfer);
+            if (numeric != null) { TransferNumericElement(index, ref value, numeric); return; }
             Push(null, Version, 1, null, true);
             try
             {

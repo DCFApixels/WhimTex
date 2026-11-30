@@ -1,5 +1,21 @@
 # Running WhimTex tests
 
+
+## Collection and component fast paths
+
+On 2026-12-01, Unity 6000.7.0a6 passed all 30 `streaming-layouts` scenarios,
+3,957 assertions. `streaming-storage-collection-fast-path` contributes 587
+checks for exact binary numeric sequences, independent component-block oracles,
+buffer boundaries, fragmented reads, malformed items, full indexed diagnostics,
+custom delegates and overrides after caching. Existing migration/unknown-field,
+JSON, native collection ownership and registration checks remain in the profile.
+Receipt: `Temp/WhimTex/test-runs/collection-final.json`.
+
+The [measurement report](Cases/Documents/StreamingStorageMeasurements.md) separates
+paired warm gains from unchanged first-call time and reduced allocation events.
+The module keeps the same API and encoding; these are synthetic module checks,
+not a production document save/open or Player benchmark.
+
 ## External adapters
 
 On 2026-11-30, Unity 6000.7.0a6 passed all 23 `streaming-adapters` scenarios,

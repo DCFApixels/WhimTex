@@ -30,6 +30,19 @@ configuration or a guarantee of lower first-call latency; see the
 
 ## One transfer contract, two encodings
 
+Automatic collection dispatch binds prewritten generic methods once per closed
+type. It does not scan all ReadWriter methods or compile a collection expression;
+reflection resolves only the requested factory/value overload. Typed caches keep
+that lookup out of repeated transfers. Attribute record bodies, enum conversions
+and rectangular-array accessors still use cached expressions.
+
+Binary sequences of bool, int, uint, long, ulong, float and double have a shorter
+element path only for the exact built-in delegate with no registered override.
+Tags, byte/depth/count limits and invalid-value checks remain unchanged. The
+exception path reconstructs the item scope for full diagnostics. JSON and custom
+delegates use ordinary scopes. Arrays/lists still publish the read result only
+after successful completion; no user buffers or collection instances are reused.
+
 The implementation has four responsibilities. `StorageSerializer` owns one IO
 operation and its cleanup; `ReadWriter` owns record scopes, field traversal and
 unknown-data merging; `RecordSchema`/`StorageRegistry` describe versions and type

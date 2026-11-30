@@ -7,7 +7,7 @@ namespace DCFApixels.WhimTex.Storage
     {
         // Shape: Sequence(2) { packed int[] dimensions, Sequence(elements in row-major order) }.
         // The last index varies fastest. Keep zero-length dimensions, including trailing ones.
-        void RectangularItems<TArray, T>(ref TArray values, TransferItem<T> transfer) where TArray : class
+        internal void RectangularItems<TArray, T>(ref TArray values, TransferItem<T> transfer) where TArray : class
         {
             if (Null(values == null)) { if (IsReading) values = null; return; }
             int checkpoint = nativeReads?.Count ?? 0;

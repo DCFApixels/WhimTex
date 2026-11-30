@@ -1,5 +1,10 @@
 # Карта тестов WhimTex
 
+`streaming-storage-collection-fast-path` adds independent binary oracles for
+component blocks, buffer-edge/fragmented reads, numerical bit preservation,
+65,537-element sequences, malformed items, indexed diagnostics and delegate
+validation to `streaming-layouts`. It uses synthetic records only.
+
 `streaming-adapters` adds external contracts to the complete streaming profile.
 The three focused cases cover automatic fields/collections, immutable values,
 binary/JSON parity with manual records, versions, unknown data and editable wrappers.

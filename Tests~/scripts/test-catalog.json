@@ -1777,7 +1777,8 @@
       "streaming-storage-layouts-registration",
       "streaming-storage-layouts-mathematics",
       "streaming-storage-concurrency",
-      "streaming-storage-dispatch"
+      "streaming-storage-dispatch",
+      "streaming-storage-collection-fast-path"
     ],
     "regressions": [
       "streaming-storage-roundtrip",
@@ -2718,7 +2719,8 @@
       "streaming-storage-layouts-registration",
       "streaming-storage-layouts-mathematics",
       "streaming-storage-concurrency",
-      "streaming-storage-dispatch"
+      "streaming-storage-dispatch",
+      "streaming-storage-collection-fast-path"
     ],
     "source-guards": [
       "agent-command-inventory-v2",
@@ -4427,7 +4429,8 @@
       "streaming-storage-layouts-registration",
       "streaming-storage-layouts-mathematics",
       "streaming-storage-concurrency",
-      "streaming-storage-dispatch"
+      "streaming-storage-dispatch",
+      "streaming-storage-collection-fast-path"
     ],
     "color": [
       "freeform-figure-v1",
@@ -5464,7 +5467,8 @@
       "streaming-storage-layouts-registration",
       "streaming-storage-layouts-mathematics",
       "streaming-storage-concurrency",
-      "streaming-storage-dispatch"
+      "streaming-storage-dispatch",
+      "streaming-storage-collection-fast-path"
     ],
     "streaming-hot-path": [
       "streaming-storage-hot-path"
@@ -65767,6 +65771,56 @@
       "prerequisites": "Idle Test6.6 Editor with the isolated DCFApixels.WhimTex.StreamingStorage assembly compiled and loaded.",
       "setup": "Owned binary/JSON streams and coordinated worker threads check exclusive registration, waiting/resume, failures and counter balance. No assets or documents.",
       "teardown": "Release events, join all worker tasks and remove test adapters in finally."
+    },
+    {
+      "id": "streaming-storage-collection-fast-path",
+      "file": "Tests~/Cases/Documents/StorageCollectionFastPathTests.cs",
+      "runner": "run_script",
+      "entry": "StorageCollectionFastPathTests.Run",
+      "args": [],
+      "timeoutMs": 60000,
+      "category": "regression",
+      "groups": [
+        "documents",
+        "streaming-storage"
+      ],
+      "supportFiles": [
+        "Tests~/Framework/TestApi.cs"
+      ],
+      "reviewFiles": [
+        "src/Experimental/StreamingStorage/AttributedStorage.cs",
+        "src/Experimental/StreamingStorage/AttributedStorage.Values.cs",
+        "src/Experimental/StreamingStorage/BinaryStorageWire.cs",
+        "src/Experimental/StreamingStorage/JsonStorageWire.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Adapters.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Collections.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Diagnostics.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Json.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Layouts.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Lists.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Native.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Rectangular.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Values.cs",
+        "src/Experimental/StreamingStorage/Storage.cs",
+        "src/Experimental/StreamingStorage/StorageAdapter.cs",
+        "src/Experimental/StreamingStorage/StorageAttributes.cs",
+        "src/Experimental/StreamingStorage/StorageContract.cs",
+        "src/Experimental/StreamingStorage/StorageLayout.cs",
+        "src/Experimental/StreamingStorage/StorageLayoutProbe.cs",
+        "src/Experimental/StreamingStorage/StorageRecordVisit.cs",
+        "src/Experimental/StreamingStorage/StorageSerializer.cs",
+        "src/Experimental/StreamingStorage/StorageValueTransfer.cs",
+        "src/Experimental/StreamingStorage/StorageWire.cs",
+        "src/Experimental/StreamingStorage/Throw.cs"
+      ],
+      "effects": [],
+      "result": {
+        "kind": "structured"
+      },
+      "prerequisites": "Idle Test6.6 Editor with the isolated DCFApixels.WhimTex.StreamingStorage assembly compiled and loaded.",
+      "setup": "Synthetic numeric sequences, independent binary oracle, fragmented streams and boundary/diagnostic validation.",
+      "teardown": "Dispose owned memory streams; no assets or user state."
     }
   ]
 }
