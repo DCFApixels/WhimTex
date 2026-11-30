@@ -329,6 +329,11 @@ Reads do not lock; first construction and publication use an exclusive writer lo
 It does not allocate `Lazy<Contract>` wrappers. Validation failures retain their
 original exception in a separate failure-only cache. Generic callers retain their
 typed static cache; schema/factory laziness and the value-handler cache are unchanged.
+Each contract prepares its validated schema definition once, before compiling
+transfers: strict UTF-8 type ID bytes and a private sorted layout array are reused
+by default and custom schemas. Factories, minimum-version selection and read hooks
+remain separate for each schema. Public schema constructors still validate and
+copy caller-owned layout arrays.
 See the package's `ThirdPartyNotices.md` for the pinned revision and MIT license.
 
 `CreateSchema<T>(factory, canWrite, afterRead)` creates a schema with the existing

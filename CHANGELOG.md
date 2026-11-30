@@ -1204,6 +1204,12 @@ All notable changes to WhimTex are documented in this file.
 
 ### Changed
 
+- Attributed storage prepares schema metadata once before compiling transfers,
+  reusing validated UTF-8 type IDs and sorted layouts for default and custom schemas.
+  Early contract errors, independent factory/migration callbacks, public APIs and
+  binary/JSON encodings remain unchanged. Fresh-assembly measurements reduce first
+  schema preparation by 19%; first IO itself shows no established speedup.
+
 - Attributed storage contracts use an append-only type cache with lock-free reads
   and exclusive first construction, replacing ConcurrentDictionary/Lazy contract
   entries. Its private ContractCache stores Contract directly to avoid the extra

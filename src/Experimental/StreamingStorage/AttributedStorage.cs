@@ -90,7 +90,7 @@ namespace DCFApixels.WhimTex.Storage
         sealed class Contract<T> : Contract where T : ITransferable
         {
             internal readonly TransferItem<T> Transfer;
-            readonly RecordLayout[] layouts;
+            readonly RecordSchema.Definition definition;
             readonly RecordDependency[] dependencies;
             readonly Lazy<RecordFactory<T>> factory;
             readonly Lazy<RecordSchema<T>> schema;
@@ -103,7 +103,7 @@ namespace DCFApixels.WhimTex.Storage
                 var fields = DescribeFields(type);
                 var versions = new List<StorageVersionAttribute>(type.GetCustomAttributes<StorageVersionAttribute>(false));
                 if (versions.Count == 0) versions.Add(new StorageVersionAttribute(1, 1));
-                layouts = new RecordLayout[versions.Count];
+                var layouts = new RecordLayout[versions.Count];
                 for (int i = 0; i < versions.Count; i++)
                 {
                     var keys = new List<FieldKey>();
@@ -114,15 +114,15 @@ namespace DCFApixels.WhimTex.Storage
                 foreach (var field in fields)
                     if (!versions.Exists(version => field.InVersion(version.Version)))
                         Throw.Argument("Field is absent from every declared layout: " + field.Field);
-                // Validate the complete schema before compiling any delegates.
-                _ = new RecordSchema<T>(Record.TypeId, _ => default, layouts, versionKey: Record.VersionKey);
+                // Validate and retain the complete definition before compiling any delegates.
+                definition = new RecordSchema.Definition(Record.TypeId, Record.VersionKey, layouts);
                 Transfer = CompileTransfer<T>(fields);
                 dependencies = DescribeDependencies(fields);
                 factory = new Lazy<RecordFactory<T>>(CreateFactory<T>);
                 schema = new Lazy<RecordSchema<T>>(() => CreateSchema(null, null, null));
             }
             internal RecordSchema<T> CreateSchema(RecordFactory<T> create, CanWriteVersion<T> canWrite, CompleteRead<T> afterRead)
-                => new RecordSchema<T>(Record.TypeId, create ?? factory.Value, layouts, canWrite, afterRead, Record.VersionKey)
+                => new RecordSchema<T>(definition, create ?? factory.Value, canWrite, afterRead)
                     { Dependencies = dependencies };
             internal override void TransferObject(ReadWriter rw, object value)
             { var typed = (T)value; Transfer(rw, ref typed); }

@@ -1,5 +1,88 @@
 # Streaming storage verification and measurements
 
+## Single schema preparation — 2026-12-01
+
+Attributed contracts retain one validated `RecordSchema.Definition` instead of
+constructing and discarding a temporary `RecordSchema<T>`. The non-generic readonly
+struct holds the stable identity, strict UTF-8 bytes and a private sorted layout
+array. Default and custom schemas reuse these values; their factories, version
+selectors and migration callbacks remain independent. Validation still completes
+before transfer delegate compilation. Public constructors retain validation and
+copy caller-owned layout arrays.
+
+Baseline: WhimTex `895a29bf5d9447841f282d4b4194b299fad2509d`, captured before edits
+in `Temp/WhimTex/schema-preparation-before.json`. The paired source manifest is
+`schema-preparation-sources.json`; only AttributedStorage.cs and StorageContract.cs
+differ. Eight fresh module pairs use the same three-field attributed record and
+public Unity AssemblyBuilder, Release modules with checked optimization metadata,
+and a Debug harness. Each implementation runs first four times. No serializer
+warm-up precedes preparation or the first IO. This is Unity 6000.7.0a6 Editor/Mono
+in an already running process: module statics and module JIT work are cold, shared
+framework/Editor code is not reset. These are in-memory serializer measurements,
+not cold Editor startup, document persistence or disk throughput.
+
+Pairs 0–3 write first. Pairs 4–7 read first from the exact bytes saved by the
+baseline in pair 0; neither module has written before its cold reader measurement.
+Session/fixture construction is measured separately to expose any deferred work.
+Totals below sum preparation, session/fixture construction and first IO per sample,
+then take the median. Assembly compilation/loading and CLI latency are excluded.
+
+| Operation | Fresh pairs | Before median, ms | After median, ms |
+| --- | ---: | ---: | ---: |
+| First schema preparation | 8 | 87.8110 | 70.8655 |
+| Session/fixture construction | 8 | 20.9175 | 21.6668 |
+| First binary write after preparation | 4 | 41.0048 | 41.1108 |
+| First binary read after preparation, no prior write | 4 | 39.9894 | 41.4594 |
+| Total through first write | 4 | 160.3357 | 133.2031 |
+| Total through first read | 4 | 147.7629 | 129.4833 |
+
+Preparation improves in **8/8 pairs**: ratio of medians **-19.30%**, median paired
+change -20.96%. Ranges are 82.7938–107.6242 ms before and 65.4407–82.4266 ms after.
+Total time improves in all four write-first and all four read-first pairs; ratios
+of medians are -16.92% and -12.37%. The median paired changes are -12.27% and
+-10.14%, respectively. IO itself is not established as faster: first-write ranges
+overlap (37.4745–47.1897 / 37.9428–45.4455 ms), as do cold-read ranges
+(38.4660–41.7075 / 39.3970–44.7345 ms). The reader median is slightly higher; four
+pairs do not establish a regression in the unchanged transfer path.
+
+Calibrated current-thread `GC.Alloc` event counts:
+
+| Phase | Before | After |
+| --- | ---: | ---: |
+| Preparation, seven subsequent fresh pairs | 1,302 | 1,294 |
+| Session/fixture, seven subsequent fresh pairs | 76 | 76 |
+| Cold write | 34 | 34 |
+| Independent cold read | 46 | 46 |
+| Warm lookup / write | 0 | 0 |
+| Warm read | 1 returned instance | 1 returned instance |
+
+The first baseline sample has 1,466 preparation events, 80 construction events and
+22 read-after-write events, versus the later baseline values 1,302 / 76 / 21. It is
+included in all timing medians; the additional first-process-use events are not
+credited to this optimization. All eight candidate preparations have 1,294 events.
+These counts are allocations, not byte sizes: this Editor does not provide usable
+per-thread byte sizes through these GC.Alloc samples. No exact byte reduction is
+claimed.
+
+After cold measurements, 72 alternating warm pairs retain zero-allocation cached
+lookup and writes. Medians are 44.7128 → 44.8647 ms per million lookups,
+16.7125 → 16.8653 ms per 10,000 writes and 21.7552 → 21.5345 ms per 10,000 reads.
+Ranges overlap; these are not throughput improvements. Each pair verifies matching
+exported API signatures, identical binary/JSON and restored values.
+
+Production compilation passes. `streaming-layouts` passes **31 scenarios / 4,352
+assertions**, including 36 new checks for early schema errors before invalid
+transfer compilation, retained exception identity, unsorted versions, independent
+custom callbacks, lazy default factories, strict UTF-8 identity validation and
+caller-array ownership. Existing migration, unknown-field, malformed-input,
+collection, concurrency and adapter tests also pass.
+
+Evidence under `Temp/WhimTex`: `test-runs/schema-preparation-1.json`,
+`schema-preparation-timing-{0..7}.txt`, `schema-preparation-paired-result-{0..7}.txt`,
+`schema-preparation-summary.json`, `prepare-schema-preparation.py`,
+`SchemaPreparationPairedEditorCheck.cs`, and `SchemaPreparationPairedCheck.cs`.
+No assets, scenes, user documents or project settings were changed.
+
 ## Contract cache specialization — 2026-12-01
 
 The production cache is now the private `AttributedStorage.ContractCache`, in

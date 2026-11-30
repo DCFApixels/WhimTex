@@ -145,13 +145,74 @@ public static class AttributedStorageTests
     [StorageRecord("auto.derived")] public sealed class Derived : Concrete { [StorageField(1,"b")] public int B; }
     [StorageRecord("auto.holder")] public sealed class Holder : AttributedStorageObject { [StorageField(0,"a")] public Concrete A; }
     [StorageRecord("auto.loop")] public sealed class Loop : AttributedStorageObject { [StorageField(0,"child")] public Loop Child; }
+    // Invalid schema metadata must win over an invalid transfer, before delegate compilation.
+    [StorageRecord(" ")] public sealed class InvalidIdentity : AttributedStorageObject { [StorageField(0,"x",Encoding=StorageFieldEncoding.Json)] public Effect A; }
+    [StorageRecord("bad.key",VersionKey="$bad")] public sealed class InvalidVersionKey : AttributedStorageObject { [StorageField(0,"x",Encoding=StorageFieldEncoding.Json)] public Effect A; }
+    [StorageRecord("bad.early-versions")][StorageVersion(1,1)][StorageVersion(1,1)]
+    public sealed class InvalidVersions : AttributedStorageObject { [StorageField(0,"x",Encoding=StorageFieldEncoding.Json)] public Effect A; }
+    [StorageRecord("auto.схема",VersionKey="layout")][StorageVersion(3,2)][StorageVersion(1,1)][StorageVersion(2,1)]
+    public sealed class SchemaOptions : AttributedStorageObject
+    {
+        [StorageField(0,"number")] public int Number=9;
+        public int Marker;
+    }
+    static void SchemaFailure(TestContext t, Action action, string message)
+    {
+        Exception first=null,second=null;
+        try{action();}catch(Exception error){first=error;}
+        try{action();}catch(Exception error){second=error;}
+        t.True(first is ArgumentException && first.Message==message,"schema validation precedes transfer compilation");
+        t.True(ReferenceEquals(first,second),"original schema failure retained");
+    }
+    static void SchemaPreparation(TestContext t)
+    {
+        SchemaFailure(t,()=>AttributedStorage.Schema<InvalidIdentity>(),"A durable type ID and version key are required.");
+        SchemaFailure(t,()=>AttributedStorage.Schema<InvalidVersionKey>(),"A durable type ID and version key are required.");
+        SchemaFailure(t,()=>AttributedStorage.Schema<InvalidVersions>(),"Duplicate version.");
+        var layouts=new[]{new RecordLayout(3,2,new FieldKey(0,"number")),new RecordLayout(1,1,new FieldKey(0,"number")),new RecordLayout(2,1,new FieldKey(0,"number"))};
+        int factories=0;
+        var first=AttributedStorage.CreateSchema<SchemaOptions>(_=>{factories++;return new SchemaOptions{Marker=100};},
+            (in SchemaOptions x,int v)=>true,(ref SchemaOptions x,int v)=>x.Marker+=v);
+        var second=AttributedStorage.CreateSchema<SchemaOptions>(_=>{factories++;return new SchemaOptions{Marker=200};},
+            (in SchemaOptions x,int v)=>v>=2,(ref SchemaOptions x,int v)=>x.Marker+=10*v);
+        var normal=AttributedStorage.Schema<SchemaOptions>();
+        var manual=new RecordSchema<SchemaOptions>("auto.схема",_=>new SchemaOptions(),layouts,versionKey:"layout");
+        t.Equal(3,layouts[0].Version,"public schema leaves caller array order intact");
+        layouts[0]=layouts[1]=layouts[2]=null;
+        t.Equal(0,factories,"preparation never invokes factories");
+        t.Equal(3,normal.CurrentVersion,"unordered versions sorted");
+        t.True(ReferenceEquals(normal,AttributedStorage.Schema<SchemaOptions>()),"default schema cached");
+        int index=0;
+        foreach(var schema in new[]{first,second,normal,manual})
+        {
+            var session=new StorageSerializer(new StorageRegistry().Register(schema).Seal());
+            var bytes=Binary(session,new SchemaOptions(),schema);var json=Json(session,new SchemaOptions(),schema);
+            int version=index==0?1:index==1?2:3;
+            t.True(json.Contains("\"layout\":"+version),"independent minimum-version callback");
+            foreach(var restored in new[]{Read(session,bytes,schema),session.ReadJson(new StringReader(json),schema)})
+            {
+                t.Equal(9,restored.Number,"shared definition transfers values");
+                t.Equal(index==0?101:index==1?220:0,restored.Marker,"independent factory and migration callbacks");
+            }
+            index++;
+        }
+        t.Equal(4,factories,"only explicit schema reads invoke factories");
+        Fails(t,()=>new RecordSchema<SchemaOptions>("\ud800",_=>new SchemaOptions(),new[]{new RecordLayout(1,1)}),"strict type ID UTF8 validation");
+        Fails(t,()=>new RecordSchema<SchemaOptions>("bad",_=>new SchemaOptions(),Array.Empty<RecordLayout>()),"empty versions rejected");
+        Fails(t,()=>new RecordSchema<SchemaOptions>("bad",_=>new SchemaOptions(),new RecordLayout[]{null}),"null layout rejected");
+        Fails(t,()=>new RecordSchema<SchemaOptions>("bad",null,new[]{new RecordLayout(1,1)}),"null factory rejected");
+    }
     public static string Validation()=>TestContext.Run("Attribute validation and normal safety limits",t=>{
+        SchemaPreparation(t);
         Fails(t,()=>AttributedStorage.Schema<Duplicate>(),"duplicate inherited ID");Fails(t,()=>AttributedStorage.Schema<DuplicateName>(),"duplicate JSON key");
         Fails(t,()=>AttributedStorage.Schema<StaticField>(),"static rejected");Fails(t,()=>AttributedStorage.Schema<ReadonlyField>(),"readonly rejected");
         Fails(t,()=>new StorageRegistry().RegisterAttributed<DictionaryField>().Seal(),"external type without adapter rejected");Fails(t,()=>AttributedStorage.Schema<Interval>(),"interval rejected");
         Fails(t,()=>AttributedStorage.Schema<Absent>(),"unreachable field rejected");Fails(t,()=>AttributedStorage.Schema<Versions>(),"duplicate versions");
         Fails(t,()=>AttributedStorage.Schema<Missing>(),"record identity required");Fails(t,()=>AttributedStorage.Schema<JsonAbstract>(),"abstract JSON rejected");
         Fails(t,()=>AttributedStorage.Schema<PolyStruct>(),"struct polymorphism rejected");Fails(t,()=>AttributedStorage.Schema<NoCtor>(),"factory required");
+        var recoveredFactory=AttributedStorage.CreateSchema<NoCtor>(_=>new NoCtor(8));
+        var recoveredSession=new StorageSerializer(new StorageRegistry().Register(recoveredFactory).Seal());
+        t.Equal(6,Read(recoveredSession,Binary(recoveredSession,new NoCtor(6),recoveredFactory),recoveredFactory).Number,"custom factory works after default factory failure");
         var registry=Registry().RegisterAttributed<Holder>().RegisterAttributed<Concrete>().RegisterAttributed<Loop>().Seal();var s=new StorageSerializer(registry);
         Fails(t,()=>Binary(s,new Holder{A=new Derived()},registry.Get<Holder>()),"no silent subtype slicing");
         var schema=registry.Get<Payload>();var json=Json(s,new Payload(),schema);

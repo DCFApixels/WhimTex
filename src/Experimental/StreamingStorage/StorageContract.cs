@@ -121,15 +121,29 @@ namespace DCFApixels.WhimTex.Storage
         internal RecordDependency[] Dependencies;
         internal StorageAdapter Adapter;
         protected RecordSchema(Type type, string typeId, string versionKey, RecordLayout[] versions)
+            : this(type, new Definition(typeId, versionKey, versions)) { }
+        internal RecordSchema(Type type, Definition definition)
         {
-            if (string.IsNullOrWhiteSpace(typeId) || string.IsNullOrWhiteSpace(versionKey) || versionKey[0] == '$')
-                Throw.Argument("A durable type ID and version key are required.");
-            if (versions == null || versions.Length == 0) Throw.Argument("No versions.");
-            foreach (var layout in versions) if (layout == null) Throw.Argument("Null record layout.");
-            RuntimeType = type; TypeId = typeId; VersionKey = versionKey;
-            TypeBytes = new System.Text.UTF8Encoding(false, true).GetBytes(typeId);
-            layouts = (RecordLayout[])versions.Clone();
-            if (layouts.Length > 1) SortLayouts(layouts);
+            RuntimeType = type; TypeId = definition.TypeId; VersionKey = definition.VersionKey;
+            TypeBytes = definition.TypeBytes; layouts = definition.Layouts;
+        }
+        // Prepared once before compiling attributed transfers; callbacks belong to each schema.
+        internal readonly struct Definition
+        {
+            internal readonly string TypeId, VersionKey;
+            internal readonly byte[] TypeBytes;
+            internal readonly RecordLayout[] Layouts;
+            internal Definition(string typeId, string versionKey, RecordLayout[] versions)
+            {
+                if (string.IsNullOrWhiteSpace(typeId) || string.IsNullOrWhiteSpace(versionKey) || versionKey[0] == '$')
+                    Throw.Argument("A durable type ID and version key are required.");
+                if (versions == null || versions.Length == 0) Throw.Argument("No versions.");
+                foreach (var layout in versions) if (layout == null) Throw.Argument("Null record layout.");
+                TypeId = typeId; VersionKey = versionKey;
+                TypeBytes = new System.Text.UTF8Encoding(false, true).GetBytes(typeId);
+                Layouts = (RecordLayout[])versions.Clone();
+                if (Layouts.Length > 1) SortLayouts(Layouts);
+            }
         }
         [MethodImpl(MethodImplOptions.NoInlining)]
         static void SortLayouts(RecordLayout[] layouts)
@@ -157,7 +171,10 @@ namespace DCFApixels.WhimTex.Storage
         readonly CanWriteVersion<T> canWrite;
         public RecordSchema(string typeId, RecordFactory<T> factory, RecordLayout[] versions,
             CanWriteVersion<T> canWrite = null, CompleteRead<T> afterRead = null, string versionKey = "recordVersion")
-            : base(typeof(T), typeId, versionKey, versions)
+            : this(new Definition(typeId, versionKey, versions), factory, canWrite, afterRead) { }
+        internal RecordSchema(Definition definition, RecordFactory<T> factory,
+            CanWriteVersion<T> canWrite, CompleteRead<T> afterRead)
+            : base(typeof(T), definition)
         {
             if (factory == null) Throw.ArgumentNull(nameof(factory));
             Factory = factory;
