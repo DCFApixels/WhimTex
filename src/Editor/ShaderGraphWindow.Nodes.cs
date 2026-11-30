@@ -313,6 +313,8 @@ namespace DCFApixels.WhimTex
                         value => Change(n => n.paletteKeys = value == 1));
                 if (node.kind == ShaderGraphNodeKind.Value) BuildValueEditor(node);
                 if (node.kind == ShaderGraphNodeKind.Switch) BuildSwitchEditor(node);
+                if (node.kind == ShaderGraphNodeKind.Dropdown) BuildDropdownEditor(node);
+                if (node.kind == ShaderGraphNodeKind.SubGraph) BuildDropdownSelectors(node);
                 if (node.kind == ShaderGraphNodeKind.BranchOnInputConnection)
                 {
                     var labels = new Dictionary<string, string> { [string.Empty] = "None" };

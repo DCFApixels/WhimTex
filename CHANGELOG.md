@@ -6,6 +6,48 @@ All notable changes to WhimTex are documented in this file.
 
 ### Added
 
+- Streaming storage automatically handles Dictionary, HashSet, Queue, Stack,
+  NativeArray, NativeList and rectangular arrays in manual and attribute contracts.
+  Comparers remain caller-owned; queue/stack order, native allocation ownership,
+  collection limits and duplicate checks are explicit. Existing APIs and binary
+  wire kinds are retained.
+
+- Streaming storage validates nested dependencies of attribute contracts when the
+  registry is sealed. Failures report record, field and collection-index paths
+  without allocating diagnostic paths on successful transfers; existing exception
+  types, serializer APIs and binary encoding are preserved.
+
+- Optional attribute-driven storage contracts generate cached typed transfers for
+  binary and JSON serialization. Explicit field IDs, keys, versions, private fields,
+  lists, nested/polymorphic records and embedded JSON reuse the existing wire format,
+  migration hooks and unknown-data protection. Existing manual records are unchanged.
+
+- Streaming storage supports explicit `ReadWriter.JsonField` records inside a binary
+  stream. The shared serializer writes and reads their JSON with normal migrations,
+  unknown-field preservation and aggregate safety limits, using the existing String
+  wire kind. Ordinary binary fields and document writing behaviour are unchanged.
+
+- Known binary records retain optional unknown fields and compatible future version
+  headers through TIFF save/reopen, native Undo/Redo and document/layer copies.
+  Their resource blocks are retained conservatively without overwriting new pixels.
+  Ambiguous edits to unaddressed collection items and conflicting resource names
+  fail explicitly; authoring JSON requires explicit acceptance of data loss.
+  The serializer API and binary encoding remain unchanged.
+
+- **Preview** displays a numeric branch in Image or Height mode with RGBA and
+  individual channel selection. The branch value passes through unchanged.
+- **Nand** returns false only when both Boolean inputs are true.
+- **Dropdown** inside a Sub Graph exposes named modes on each instance.
+  HLSL and SVM evaluate only the selected branch, and the document saves each instance's choice.
+- **Convert to Parameter** exposes a Value in the inspector. **Convert to Value**
+  makes a single Parameter node independent. Both preserve the existing connections and support Undo/Redo.
+
+- Valid large Shape/Morph lists, brush shader parameters, color histories and
+  naming counters now use typed storage chunks instead of JSON fallback. Previous
+  files remain readable; Undo/Redo and TIFF save/reopen retain all elements beyond
+  65,536. Small records keep their earlier layout; serializer APIs, binary encoding
+  and existing geometry limits are unchanged.
+
 - Shader texture references now use typed records for Texture2D, Texture2DArray,
   Texture3D and the layer input. Previous records remain readable; shared textures,
   missing asset identities, inactive values, Undo/Redo and TIFF save/reopen are
@@ -36,8 +78,7 @@ All notable changes to WhimTex are documented in this file.
 - Gradient, Shape, Group, Boolean Group, Morph Group, Blur, Sharpen, Normal Map
   and Make Seamless now save through explicit typed storage records. Previous
   files, inactive settings, Morph key links and processing input links remain
-  readable; the binary encoding and public authoring API are unchanged. Very
-  large legacy lists retain their validated bridge instead of exceeding wire limits.
+  readable; the binary encoding and public authoring API are unchanged.
 
 - **Spherize** warps UV around a center and supplies a separate antialiased
   circular mask for lenses, droplets and spherical bulges.
@@ -1146,6 +1187,10 @@ All notable changes to WhimTex are documented in this file.
 
 ### Changed
 
+- Document saving now requires typed layer contracts. Removed the old generic
+  tagged writer and JSON behaviour fallback; older files still migrate on read.
+  Public serializer APIs and binary layouts remain unchanged.
+
 - Current typed documents restore their layer hierarchy directly, reducing load
   time and managed allocations. Validation, missing asset references and older-file
   migrations are retained. Saved bytes and serializer APIs are unchanged by this
@@ -1791,6 +1836,10 @@ All notable changes to WhimTex are documented in this file.
 - Agent APIs, JSON schemas and authoring references cover the new layer/tool settings, comments and profiling. Shared FX parameter edits validate declared values and source dependencies; render probes support TIFF/JSON and return explicit image paths and linear-channel diagnostics.
 
 ### Fixed
+
+- Test catalog category and feature indexes include all matching scenarios again.
+  A check/update command keeps generated indexes and folder groups synchronized
+  while preserving curated workflow order and explicit run permissions.
 
 - Experimental streaming storage validates malformed UTF-8 and decimal flags in
   unknown binary fields, checks byte budgets before allocating known payloads,

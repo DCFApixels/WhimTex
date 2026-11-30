@@ -15,9 +15,10 @@ namespace DCFApixels.WhimTex
 
         internal static byte[] SerializeStorage(WhimTexDocument document, WhimTexDocumentContainer container)
         {
+            document.storagePreservation?.ImportResources(container);
             PrepareDrawing(document.layers);
             byte[] comments = document.EncodeCommentsBlock(container);
-            using var storage = new StorageContext(container);
+            using var storage = new StorageContext(container) { PreserveResources = document.storagePreservation?.Any == true };
             byte[] result = WriteTypedStorage(document, storage);
             document.WriteCommentsBlock(container, comments);
             return result;
@@ -44,10 +45,20 @@ namespace DCFApixels.WhimTex
             if (bytes == null || bytes.Length < 5 || bytes.Length > MaxCharacters)
                 throw new WhimTexDocumentException("Invalid document model length.");
             using var storage = new StorageContext(container, sourcePath, deferDrawingTextures);
+            StoragePreservation retained = null;
+            List<WhimTexComment> typedComments = null;
+            if (container.Contains(WhimTexDocument.CommentsBlockName))
+            {
+                if (container.LengthOf(WhimTexDocument.CommentsBlockName) > WhimTexDocument.MaximumCommentsBlockBytes)
+                    throw new WhimTexDocumentException("The comments block exceeds 16 MiB.");
+                byte[] commentBytes = container.Get(WhimTexDocument.CommentsBlockName);
+                if (CommentStorage.IsEncoded(commentBytes)) typedComments = CommentStorage.ReadPreserving(commentBytes, ref retained);
+            }
             WhimTexJsonReadResult result;
             if (bytes[0] == 'W' && bytes[1] == 'T' && bytes[2] == 'R' && bytes[3] == 'W')
             {
-                var record = WhimTexDocumentStorage.ReadRecords(bytes);
+                var record = WhimTexDocumentStorage.ReadPreserving(bytes, ref retained);
+                retained?.CaptureResources(container);
                 if (CanReadTypedDocument(record)) result = ReadTypedDocument(record, storage);
                 else
                 {
@@ -57,6 +68,7 @@ namespace DCFApixels.WhimTex
             }
             else
             {
+                retained?.CaptureResources(container);
                 if (bytes.Length < StorageSignature.Length)
                     throw new WhimTexDocumentException("Unsupported document model encoding.");
                 for (int i = 0; i < StorageSignature.Length; i++)
@@ -66,7 +78,9 @@ namespace DCFApixels.WhimTex
                 result = ReadCore(json, false, null, storage);
             }
             using var read = result;
-            read.Document.ReadCommentsBlock(container);
+            read.Document.storagePreservation = retained;
+            if (typedComments != null) { read.Document.comments = typedComments; read.Document.EnsureCommentNumbers(); }
+            else read.Document.ReadCommentsBlock(container);
             read.Document.ResetUndoTrackingAfterLoad();
             var document = read.TakeDocument();
             storage.TransferOwnership();
@@ -76,6 +90,7 @@ namespace DCFApixels.WhimTex
 
         internal sealed class StorageContext : IDisposable
         {
+            internal bool PreserveResources;
             private readonly WhimTexDocumentContainer container;
             private readonly string path;
             private readonly bool deferDrawing;
@@ -113,7 +128,24 @@ namespace DCFApixels.WhimTex
                 if(textures.TryGetValue(id,out var record))return record;
                 if(!AssetDatabase.Contains(texture))
                     WhimTexDocumentLimits.CheckTexture(texture.GetRawTextureData<byte>().Length,ref textureBytes,"Drawing texture");
-                record=TextureStorageRecord.Capture(texture,container,textures.Count);textures.Add(id,record);return record;
+                if (PreserveResources && !AssetDatabase.Contains(texture))
+                {
+                    using var pixels = new WhimTexDocumentContainer();
+                    record = TextureStorageRecord.Capture(texture,pixels,0);
+                    byte[] data = pixels.Get(record.Block), sampling = pixels.Get(record.Block + ":sampling");
+                    // Equal pixels do not imply shared mutable texture ownership (notably Drawing tiles).
+                    record.Block = "texture:sha256:" + ShaderGraphSources.Digest(data) + ":" + ShaderGraphSources.Digest(sampling) + ":slot:" + textures.Count;
+                    StoreRetainedBlock(record.Block, data);
+                    StoreRetainedBlock(record.Block + ":sampling", sampling);
+                }
+                else record=TextureStorageRecord.Capture(texture,container,textures.Count);
+                textures.Add(id,record);return record;
+            }
+
+            void StoreRetainedBlock(string name, byte[] bytes)
+            {
+                if (!container.Contains(name)) container.Set(name,bytes);
+                else if (!container.Get(name).AsSpan().SequenceEqual(bytes)) throw new WhimTexDocumentException("Preserved resource conflict: " + name);
             }
 
             internal Texture2D LoadTexture(TextureStorageRecord record,object owner,string field)

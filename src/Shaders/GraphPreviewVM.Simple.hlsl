@@ -70,6 +70,7 @@ float4 VMPointOperation(Instruction t, float4 a,float4 b,float4 c,float4 d,float
         case 94: return reflect(ActiveLanes(a,t.m),ActiveLanes(b,t.m));
         case 95: return GraphRefract(a.xyz,b.xyz,c.x,d.x,t.i);
         case 96: return float4(a.x!=0 && b.x!=0,0,0,0);
+        case 244: return float4(!(a.x!=0 && b.x!=0),0,0,0);
         case 97: return float4(a.x!=0 || b.x!=0,0,0,0);
         case 98: return float4(a.x==0,0,0,0);
         case 127: return float4(GraphRotateVector(a.xyz,b.xyz,c.x,t.i),0);

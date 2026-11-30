@@ -100,6 +100,8 @@ namespace DCFApixels.WhimTex
                 }
                 case ShaderGraphNodeKind.And: case ShaderGraphNodeKind.Or:
                     return new Value(ShaderGraphValueType.Boolean, $"({V("A")} {(node.kind == ShaderGraphNodeKind.And ? "&&" : "||")} {V("B")})");
+                case ShaderGraphNodeKind.Nand:
+                    return new Value(ShaderGraphValueType.Boolean, $"!({V("A")} && {V("B")})");
                 case ShaderGraphNodeKind.Not:
                     return new Value(ShaderGraphValueType.Boolean, $"(!({V("In")}))");
                 case ShaderGraphNodeKind.NormalEncode:

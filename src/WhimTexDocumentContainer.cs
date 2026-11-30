@@ -378,8 +378,27 @@ namespace DCFApixels.WhimTex
                 if (name == IntegrityBlock) continue; // Verified above; WriteTo builds a fresh manifest.
                 copy._order.Add(name);
                 copy._reused.Add(name, _prepared[name]);
+                copy._levels[name] = _levels.TryGetValue(name, out var level) ? level : CompressionLevel.Optimal;
             }
             return copy;
+        }
+
+        internal void ImportResources(WhimTexDocumentContainer source)
+        {
+            source.PrepareStoredBlocks();
+            foreach (string name in source._order)
+            {
+                if (name == IntegrityBlock || name == DocumentBlock || name == WhimTexDocument.CommentsBlockName) continue;
+                if (Contains(name))
+                {
+                    if (!Get(name).AsSpan().SequenceEqual(source.Get(name)))
+                        throw new WhimTexDocumentException("Preserved resource conflict: " + name);
+                    continue;
+                }
+                _order.Add(name);
+                _reused.Add(name, source._prepared[name]);
+                _levels[name] = source._levels.TryGetValue(name, out var level) ? level : CompressionLevel.Optimal;
+            }
         }
 
         private static byte[] Digest(ReadOnlySpan<byte> data) => WhimTexSha256.Compute(data);

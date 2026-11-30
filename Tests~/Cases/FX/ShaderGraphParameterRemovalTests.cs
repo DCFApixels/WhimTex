@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using DCFApixels.WhimTex;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.UIElements;
 
 public static class ShaderGraphParameterRemovalTests
 {
@@ -20,6 +21,117 @@ public static class ShaderGraphParameterRemovalTests
     static ShaderGraphNode ParameterNode(ShaderParameter p) => new ShaderGraphNode
     { kind = ShaderGraphNodeKind.Parameter, parameterId = p.id, position = new Vector2(91, 127), previewExpanded = false, previewHeight = true };
     static string Wire(ShaderGraphEdge e) => e.outputNode + ":" + e.outputPort + "->" + e.inputNode + ":" + e.inputPort;
+
+    public static async Task<object> RunConversions()
+    {
+        var test = new WhimTex.Tests.TestContext();
+        WhimTexDocument document = null;
+        ShaderGraphWindow window = null;
+        var focus = EditorWindow.focusedWindow;
+        const string pref = "DCFApixels.WhimTex.ShaderGraph.PanelLayout";
+        bool hadPref = EditorPrefs.HasKey(pref); string oldPref = EditorPrefs.GetString(pref);
+        try
+        {
+            var graph = ShaderGraph.CreateDefault();
+            var declaration = graph.parameters[0]; declaration.name = "Color";
+            var expectedColor = new Color(.3f, 1.5f, -.2f, .6f);
+            var literal = new ShaderParameter { type = ShaderParameterType.Color, colorValue = expectedColor };
+            var node = new ShaderGraphNode { kind = ShaderGraphNodeKind.Value, literal = literal,
+                position = new Vector2(130, 140), previewExpanded = false, previewHeight = true, userColor = "#2288AA" };
+            var reroute = new ShaderGraphNode { kind = ShaderGraphNodeKind.Reroute };
+            var matrix = new ShaderGraphNode { kind = ShaderGraphNodeKind.Value, valueType = ShaderGraphValueType.Matrix2x2, previewExpanded = false };
+            graph.nodes.AddRange(new[] { node, reroute, matrix });
+            graph.edges[0].outputNode = node.id;
+            graph.edges.Add(new ShaderGraphEdge { outputNode = node.id, inputNode = reroute.id, inputPort = "In" });
+            graph.groups.Add(new ShaderGraphGroup { elements = new() { node.id } });
+            string wires = string.Join("|", graph.edges.Select(Wire));
+            string sharedId = graph.nodes[0].id;
+            var sub = new ShaderGraphSubGraph(); sub.outputs.Add(new ShaderGraphInterfacePort { type = ShaderGraphValueType.Gradient });
+            var gradient = new WhimTexGradient();
+            var subNode = new ShaderGraphNode { kind = ShaderGraphNodeKind.Value, previewExpanded = false,
+                literal = new ShaderParameter { type = ShaderParameterType.Gradient, gradientValue = gradient } };
+            var subOutput = new ShaderGraphNode { kind = ShaderGraphNodeKind.SubGraphOutput };
+            sub.nodes.AddRange(new[] { subNode, subOutput });
+            sub.edges.Add(new ShaderGraphEdge { outputNode = subNode.id, inputNode = subOutput.id, inputPort = sub.outputs[0].id });
+            graph.subGraphs.Add(sub);
+            document = ScriptableObject.CreateInstance<WhimTexDocument>(); document.hideFlags = HideFlags.HideAndDontSave;
+            document.width = document.height = 16;
+            document.layers.Add(new ShaderLayerBehaviour { mode = ShaderProgramMode.Graph, draftGraph = graph }); Call(document, "NormalizeModel");
+            window = ScriptableObject.CreateInstance<ShaderGraphWindow>(); Set(window, "document", document); Set(window, "layerId", document.layers[0].Id);
+            window.ShowUtility(); window.position = new Rect(80, 80, 1000, 700); window.CreateGUI(); await Task.Delay(250);
+            ShaderGraph Root() => (ShaderGraph)Get(window, "RootGraph");
+            ShaderGraph Scope() => (ShaderGraph)Get(window, "Graph");
+            DropdownMenuAction Menu(string nodeId, string name)
+            {
+                var menu = new DropdownMenu(); menu.AppendAction("Replace Node", _ => { });
+                Call(window, "AddParameterConversionMenu", menu, Scope().FindNode(nodeId));
+                var action = menu.MenuItems().OfType<DropdownMenuAction>().Single(item => item.name == name);
+                action.UpdateActionStatus(null);
+                return action;
+            }
+            async Task Execute(string nodeId, string name)
+            {
+                var action = Menu(nodeId, name);
+                test.Equal(DropdownMenuAction.Status.Normal, action.status, name + " enabled");
+                Undo.IncrementCurrentGroup(); action.Execute(); Undo.FlushUndoRecordObjects();
+                await Task.Delay(180); Call(window, "RefreshInterface");
+            }
+            async Task ApplyUndo(bool redo)
+            {
+                if (redo) Undo.PerformRedo(); else Undo.PerformUndo();
+                await Task.Delay(180); Call(window, "RefreshInterface");
+            }
+            void CheckRoot(ShaderGraphNodeKind kind)
+            {
+                var current = Root().FindNode(node.id);
+                test.Equal(kind, current.kind, "Restored node kind");
+                test.Equal(expectedColor, (kind == ShaderGraphNodeKind.Value ? current.literal : Root().FindParameter(current.parameterId)).colorValue, "HDR color and alpha retained");
+                test.Equal(wires, string.Join("|", Root().edges.Select(Wire)), "All wires retained");
+                test.True(current.position == node.position && !current.previewExpanded && current.previewHeight && current.userColor == "#2288AA", "Placement and presentation retained");
+                test.True(Root().groups[0].elements.Contains(node.id), "Node remains in its canvas group");
+                var views = (IDictionary)Get(Get(window, "canvas"), "nodeViews");
+                test.Equal(kind == ShaderGraphNodeKind.Value ? "NodeView" : "ParameterView", views[node.id].GetType().Name, "Canvas view updates");
+            }
+            test.Equal(DropdownMenuAction.Status.Disabled, Menu(matrix.id, "Convert to Parameter").status, "Matrices cannot become graph parameters");
+            await Execute(node.id, "Convert to Parameter"); CheckRoot(ShaderGraphNodeKind.Parameter);
+            string promotedId = Root().FindNode(node.id).parameterId;
+            test.True(promotedId != literal.id && Root().FindParameter(promotedId).name == "Color 2", "Promotion creates a distinct declaration with a unique name");
+            test.True(Root().parameterLayout.Any(item => item.parameterId == promotedId), "Promoted parameter enters the inspector layout");
+            test.Equal(declaration.id, Root().FindNode(sharedId).parameterId, "Existing color parameter remains independent");
+            await ApplyUndo(false); CheckRoot(ShaderGraphNodeKind.Value);
+            test.True(Root().FindParameter(promotedId) == null && !Root().parameterLayout.Any(item => item.parameterId == promotedId), "Undo removes new declaration and inspector row");
+            await ApplyUndo(true); CheckRoot(ShaderGraphNodeKind.Parameter);
+            test.Equal(promotedId, Root().FindNode(node.id).parameterId, "Redo restores the same parameter identity");
+
+            var second = ParameterNode(Root().FindParameter(promotedId));
+            Call(window, "Edit", "Add second reader", (Action<ShaderGraph>)(g => g.nodes.Add(second)), true, true, false);
+            Undo.FlushUndoRecordObjects(); await Task.Delay(180);
+            await Execute(node.id, "Convert to Value"); CheckRoot(ShaderGraphNodeKind.Value);
+            test.True(Root().FindParameter(promotedId) != null && Root().FindNode(second.id).parameterId == promotedId, "Freezing one node leaves the declaration and other reader intact");
+            await ApplyUndo(false); CheckRoot(ShaderGraphNodeKind.Parameter);
+            await ApplyUndo(true); CheckRoot(ShaderGraphNodeKind.Value);
+
+            Call(window, "OpenSubGraph", sub.id); await Task.Delay(180);
+            await Execute(subNode.id, "Convert to Parameter");
+            string gradientId = Scope().FindNode(subNode.id).parameterId;
+            var promotedGradient = Root().FindParameter(gradientId);
+            test.True(promotedGradient?.gradientValue != null && !ReferenceEquals(gradient, promotedGradient.gradientValue), "Sub Graph promotes a gradient into shared parameters");
+            await Execute(subNode.id, "Convert to Value");
+            test.True(Scope().FindNode(subNode.id).literal?.gradientValue != null &&
+                !ReferenceEquals(Root().FindParameter(gradientId).gradientValue, Scope().FindNode(subNode.id).literal.gradientValue), "Inline gradient owns its data");
+            test.Equal(Wire(sub.edges[0]), Wire(Scope().edges[0]), "Sub Graph resource wire retained");
+            Call(T("ShaderGraphCompiler"), "Compile", Root(), node.id, "Out", false);
+            return WhimTex.Tests.TestContext.Result("passed", test.Checks, "Parameter and Value menu conversion, fan-out, HDR, shared declaration, resource Sub Graph and native Undo/Redo.");
+        }
+        catch (Exception error) { return WhimTex.Tests.TestContext.Result("failed", test.Checks, "Parameter node conversion", error.ToString()); }
+        finally
+        {
+            if (window != null) window.Close();
+            if (document != null) { Undo.ClearUndo(document); UnityEngine.Object.DestroyImmediate(document); }
+            if (hadPref) EditorPrefs.SetString(pref, oldPref); else EditorPrefs.DeleteKey(pref);
+            if (focus != null) focus.Focus();
+        }
+    }
 
     public static async Task<object> Run()
     {

@@ -126,10 +126,20 @@ public static class WhimTexGradientContractTests
         var serializer = typeof(WhimTexGradient).Assembly.GetType("DCFApixels.WhimTex.WhimTexDocumentSerializer");
         using (var container = new WhimTexDocumentContainer())
         {
-            var bytes = (byte[])serializer.GetMethod("Serialize", Flags).Invoke(null, new object[] {g, container});
-            var readResult = serializer.GetMethod("Deserialize", Flags).Invoke(null, new object[] {bytes, container, typeof(WhimTexGradient), null, false});
-            var copy = (WhimTexGradient)readResult.GetType().GetProperty("Model", Flags).GetValue(readResult);
-            Check(copy.Equals(g), "Document serializer roundtrip");
+            var document=ScriptableObject.CreateInstance<WhimTexDocument>();
+            WhimTexDocument restored=null;
+            try {
+                document.layers.Add(new Layer(new GradientLayerBehaviour { gradient=g }));
+                typeof(WhimTexDocument).GetMethod("NormalizeModel",Flags).Invoke(document,null);
+                var bytes = (byte[])serializer.GetMethod("Serialize", Flags).Invoke(null, new object[] { document, container });
+                var readResult = serializer.GetMethod("Deserialize", Flags).Invoke(null, new object[] {bytes, container, typeof(WhimTexDocument), null, false});
+                restored=(WhimTexDocument)readResult.GetType().GetProperty("Model", Flags).GetValue(readResult);
+                var copy=((GradientLayerBehaviour)restored.layers[0].Behaviour).gradient;
+                Check(copy.Equals(g), "Document serializer roundtrip");
+            } finally {
+                if(restored!=null)UnityEngine.Object.DestroyImmediate(restored);
+                UnityEngine.Object.DestroyImmediate(document);
+            }
         }
         using (var lut = new WhimTexGradientTexture())
         {

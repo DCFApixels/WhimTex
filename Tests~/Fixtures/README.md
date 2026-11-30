@@ -4,6 +4,11 @@
 Тесты читают пакетные файлы; пользовательские копии в Assets не являются их зависимостями.
 Запуск — через [общий runner](../RUNNING_TESTS.md), актуальные вызовы принадлежат каталогу.
 
+`LargeCollectionsV1` содержит model/container старого writer с JSON fallback для
+списков по 65 537 элементов. SHA-256, исходный production fingerprint и квитанция
+захвата записаны в manifest. Gzip служит только упаковкой входов. Текущий writer
+не должен перегенерировать эти данные; их использует `large-collections-migration`.
+
 ## Эталонные TIFF
 
 | Файл | Содержимое | Размер, байт | SHA-256 | Catalog ID |
@@ -41,3 +46,12 @@
 каталога/профилей и её больше не используемых входов; совместимость с прежним форматом не обязательна.
 Данные Drawing и итоговую композицию проверять раздельно, включая Save/reopen.
 Сохраняемые базы проверять согласно их manifest и README; новые образцы добавлять рядом.
+
+## LegacyWriterV1
+
+Captured in Unity before retiring the generic tagged writer. `manifest.json`
+authenticates the Bounds/list/texture streams and texture container. `mixed.bin`
+contains a legacy JSON behaviour in otherwise typed records; it uses resources
+and expected model from `DirectDocumentV2`. These inputs are read-only and must
+not be regenerated with the current writer. `typed-writer-only` verifies the
+manifest, migration and coverage of every current concrete layer behaviour.

@@ -481,6 +481,8 @@ namespace DCFApixels.WhimTex
                         result = V("In"); break;
                     case ShaderGraphNodeKind.BranchOnInputConnection:
                         result = Cast(V(ShaderGraphNodes.ConnectionBranchPort(node)), node.valueType); break;
+                    case ShaderGraphNodeKind.Dropdown:
+                        result = Cast(V(ShaderGraphNodes.DropdownPort(node)), node.valueType); break;
                     case ShaderGraphNodeKind.ConvertAngle:
                     {
                         var input = V("In"); var type = ShaderGraphNodes.NumericType(input.type);
@@ -490,6 +492,10 @@ namespace DCFApixels.WhimTex
                             d = ShaderGraphNodes.Components(type) }, type);
                         break;
                     }
+                    case ShaderGraphNodeKind.Preview:
+                        result = V("In");
+                        if (!ShaderGraphNodes.IsNumeric(result.type)) Unsupported("Preview requires a numeric input");
+                        break;
                     case ShaderGraphNodeKind.Reroute: result = V("In"); break;
                     case ShaderGraphNodeKind.Constant:
                         result = Number(node.constant switch { ShaderGraphConstant.PI => Mathf.PI, ShaderGraphConstant.TAU => 2 * Mathf.PI,

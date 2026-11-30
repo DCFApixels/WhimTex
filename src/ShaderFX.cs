@@ -232,7 +232,13 @@ namespace DCFApixels.WhimTex
         }
 
         internal ShaderFX CloneForDocument(WhimTexDocument owner, bool preserveIdentity = false)
-            => CloneForDocumentCore(owner, preserveIdentity, true);
+        {
+            if (!preserveIdentity) embeddedOwner?.storagePreservation?.RequireEffectClipboardSafe(new[] { this });
+            return CloneForDocumentCore(owner, preserveIdentity, true);
+        }
+
+        // The layer transaction separately remaps retained fields and imports their resources.
+        internal ShaderFX CloneForLayerCopy(WhimTexDocument owner) => CloneForDocumentCore(owner, false, true);
 
         internal ShaderFX CloneForOwnership(WhimTexDocument owner, string id)
         {

@@ -141,10 +141,20 @@ public static class GradientBezierTests
         var serializer = typeof(WhimTexDocument).Assembly.GetType("DCFApixels.WhimTex.WhimTexDocumentSerializer", true);
         using (var container = new WhimTexDocumentContainer())
         {
-            var bytes = (byte[])serializer.GetMethod("Serialize", Flags).Invoke(null, new object[] { g, container });
-            var result = serializer.GetMethod("Deserialize", Flags).Invoke(null, new object[] { bytes, container, typeof(WhimTexGradient), null, false });
-            var copy = (WhimTexGradient)result.GetType().GetProperty("Model", Flags).GetValue(result);
-            t.True(g.Equals(copy), "Native TIFF model retains weighted handles"); Compare(t, g, copy, 0);
+            var document=ScriptableObject.CreateInstance<WhimTexDocument>();
+            WhimTexDocument restored=null;
+            try {
+                document.layers.Add(new Layer(new GradientLayerBehaviour { gradient=g }));
+                typeof(WhimTexDocument).GetMethod("NormalizeModel",Flags).Invoke(document,null);
+                var bytes = (byte[])serializer.GetMethod("Serialize", Flags).Invoke(null, new object[] { document, container });
+                var result = serializer.GetMethod("Deserialize", Flags).Invoke(null, new object[] { bytes, container, typeof(WhimTexDocument), null, false });
+                restored=(WhimTexDocument)result.GetType().GetProperty("Model", Flags).GetValue(result);
+                var copy=((GradientLayerBehaviour)restored.layers[0].Behaviour).gradient;
+                t.True(g.Equals(copy), "Native TIFF model retains weighted handles"); Compare(t, g, copy, 0);
+            } finally {
+                if(restored!=null)UnityEngine.Object.DestroyImmediate(restored);
+                UnityEngine.Object.DestroyImmediate(document);
+            }
         }
         var doc = ScriptableObject.CreateInstance<WhimTexDocument>();
         var owner = ScriptableObject.CreateInstance<Owner>();

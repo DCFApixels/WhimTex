@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
@@ -41,6 +42,22 @@ public static class DocumentCommentsTests
         }
     };
     static byte[] Encode(object value, WhimTexDocumentContainer container) => (byte[])Call(Serializer, "Serialize", value, container);
+    // Independent historical input for malformed-data tests; no production legacy writer.
+    static byte[] LegacyComment(WhimTexComment note)
+    {
+        using var stream=new MemoryStream();using var w=new BinaryWriter(stream);
+        void Text(string name,string value){w.Write(name);w.Write((byte)13);w.Write(value);}
+        void ObjectHeader(Type type,int count){w.Write((byte)29);w.Write(type.FullName);w.Write(count);}
+        w.Write(1);w.Write((byte)30);w.Write(1);ObjectHeader(typeof(WhimTexComment),5);
+        Text("id",note.id);w.Write("anchor");w.Write((byte)15);w.Write(note.anchor.x);w.Write(note.anchor.y);
+        w.Write("color");w.Write((byte)21);w.Write(note.color.r);w.Write(note.color.g);w.Write(note.color.b);w.Write(note.color.a);
+        w.Write("resolved");w.Write((byte)1);w.Write(note.resolved);
+        w.Write("messages");w.Write((byte)30);w.Write(note.messages.Count);
+        foreach(var m in note.messages){ObjectHeader(typeof(WhimTexCommentMessage),4);
+            Text("id",m.id);Text("author",m.author);Text("text",m.text);
+            w.Write("createdUtcTicks");w.Write((byte)8);w.Write(m.createdUtcTicks);}
+        return stream.ToArray();
+    }
     static WhimTexDocument Decode(byte[] model, WhimTexDocumentContainer container, List<Object> owned, TestContext t)
     {
         object result = Call(Serializer, "Deserialize", model, container, typeof(WhimTexDocument), null, false);
@@ -223,11 +240,15 @@ public static class DocumentCommentsTests
         t.True(maskBytes.SequenceEqual(loaded.comments[0].messages[0].attachments[2].mask.Rasterize(8, 6)), "TIFF retains exact mask coverage, holes and placement");
 
         // Replacing raw bytes recomputes the container checksum: rejection must come from the known block reader.
-        foreach (byte[] invalid in new[] { new byte[] { 2, 0, 0, 0, 255 }, Encode(new List<string> { "wrong root" }, container) })
+        foreach (byte[] invalid in new[] { new byte[] { 2, 0, 0, 0, 255 }, File.ReadAllBytes("Packages/com.dcfapixels.whimtex/Tests~/Fixtures/LegacyWriterV1/strings.bin") })
         {
             parsed.Set("comments", invalid);
             Reject(t, () => Decode(model, parsed, owned, t), "Malformed or mistyped known comments block rejects rather than disappearing");
         }
+        parsed.Set("comments",LegacyComment(Thread()));
+        var oldCommentDocument=Decode(model,parsed,owned,t);
+        t.True(oldCommentDocument.comments[0].messages.Count==2 && oldCommentDocument.comments[0].messages[1].text=="Reply",
+            "Independent historical comment fixture is valid before corruption");
         foreach (Action<WhimTexComment> corrupt in new Action<WhimTexComment>[]
         {
             note => note.anchor = new Vector2(float.NaN, 0),
@@ -236,15 +257,18 @@ public static class DocumentCommentsTests
         })
         {
             var invalid = Thread(); corrupt(invalid);
-            parsed.Set("comments", Encode(new List<WhimTexComment> { invalid }, container));
+            parsed.Set("comments", LegacyComment(invalid));
             Reject(t, () => Decode(model, parsed, owned, t), "Structurally readable invalid comment data is rejected during loading");
         }
         // Keep exercising the previous tagged reader with an unknown named field.
         // The current streaming reader is checked independently with an unknown FieldID.
-        byte[] unknown = Encode(document.comments, container);
-        byte[] name = Encoding.UTF8.GetBytes("resolved"), replacement = Encoding.UTF8.GetBytes("unmapped");
-        int field = Enumerable.Range(0, unknown.Length - name.Length + 1).First(i => unknown.Skip(i).Take(name.Length).SequenceEqual(name));
-        Array.Copy(replacement, 0, unknown, field, replacement.Length); parsed.Set("comments", unknown);
+        using var oldStream=new MemoryStream();
+        using(var writer=new BinaryWriter(oldStream,Encoding.UTF8,true)) {
+            writer.Write(1);writer.Write((byte)30);writer.Write(1);
+            writer.Write((byte)29);writer.Write(typeof(WhimTexComment).FullName);writer.Write(1);
+            writer.Write("unmapped");writer.Write((byte)1);writer.Write(true);
+        }
+        parsed.Set("comments",oldStream.ToArray());
         Reject(t, () => Decode(model, parsed, owned, t), "Unknown data in a known comments block cannot be silently dropped");
 
         // This is the public Unity serialization substrate used by owned document Undo, without touching the global stack.

@@ -29,6 +29,10 @@ See [saving and texture settings](saving.md) for choosing them.
 Documents with many layers and FX now open faster and allocate less managed memory.
 Settings, links and support for earlier files are retained.
 
+Long Shape dash patterns, Morph guides, brush parameters and document histories
+also retain all values when saving and reopening. Existing geometry limits still
+apply. Keep a **Save As** copy if you need to return to an older build.
+
 Press **Ctrl+S** to update the document; **Save As** creates another TIFF. Unity normally
 displays the last saved image. [Live Update](preview.md#see-your-paint-on-a-model) shows unsaved edits.
 
@@ -86,3 +90,5 @@ keep the original TIFF when you need all WhimTex settings.
 
 For the binary layout, checksums, limits and loading rules, see the
 [TIFF document format technical reference]({{ '/reference/tiff-format/' | relative_url }}).
+
+Optional fields from a newer compatible TIFF record are retained through saving, Undo/Redo and copying, together with their resource blocks. This can use extra memory and disk space. Edits to collection items without stable IDs may require a newer editor. Unknown types and incompatible required versions still cannot be opened. Exporting such a document to JSON requires explicit acceptance of losing unknown binary fields.

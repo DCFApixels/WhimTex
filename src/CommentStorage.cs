@@ -11,13 +11,18 @@ namespace DCFApixels.WhimTex
             maxStringBytes:WhimTexDocument.MaximumCommentsBlockBytes,maxBytes:WhimTexDocument.MaximumCommentsBlockBytes);
         static readonly StorageRegistry Registry = new StorageRegistry().Register(CommentsRecord.Schema).Seal();
         internal static bool IsEncoded(byte[] bytes) => bytes.Length>=4 && bytes[0]=='W' && bytes[1]=='T' && bytes[2]=='R' && bytes[3]=='W';
-        internal static byte[] Encode(List<WhimTexComment> values)
+        internal static byte[] Encode(List<WhimTexComment> values) => EncodePreserving(values, null);
+        internal static byte[] EncodePreserving(List<WhimTexComment> values, StoragePreservation retained)
         {
             var record=new CommentsRecord { Values=values };
             using var stream=new MemoryStream();
-            new StorageSerializer(Registry,Limits).WriteBinary(stream,ref record,CommentsRecord.Schema);
+            var serializer = new StorageSerializer(Registry,Limits);
+            if (retained?.Any == true) serializer.Observer = retained.Writer("comments", new StorageSerializer(Registry,Limits));
+            serializer.WriteBinary(stream,ref record,CommentsRecord.Schema);
             return stream.ToArray();
         }
+        internal static List<WhimTexComment> ReadPreserving(byte[] bytes, ref StoragePreservation retained)
+            => StoragePreservation.Read(bytes, new StorageSerializer(Registry,Limits), CommentsRecord.Schema, "comments", ref retained).Values;
         internal static List<WhimTexComment> Decode(byte[] bytes)
         {
             using var stream=new MemoryStream(bytes,false);

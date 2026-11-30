@@ -3,14 +3,17 @@
 The module now backs the TIFF document/layer envelope through
 [`WhimTexDocumentStorage`](../../WhimTexDocumentStorage.cs). Its assembly retains
 `autoReferenced: false`; the main assembly has an explicit reference. Document
-settings, comments and supported layer owners use typed records; oversized
-legacy collections retain a validated JSON bridge. Public authoring JSON, native
-Undo and presets retain their existing contracts. See the
+settings, comments, built-in layer owners and large collections use typed records.
+Legacy records retain their migration readers; new writes do not automatically
+fall back to JSON. Public authoring JSON, native Undo and presets retain their
+existing contracts. See the
 [migration report](../../../Context~/STORAGE_MIGRATION_REPORT.md) for scope and limits.
 The module depends on portable managed C#,
 Unity value types and the JSON reader/writer already available in the project.
-It does not use reflection to discover fields, CLR type names in files, native
-memory dumps, unsafe code, global object caches or runtime code generation.
+The manual transfer path does not discover fields or generate code at runtime.
+The optional attribute layer reflects contracts and compiles typed delegates once
+per CLR type. Neither path stores CLR type names or uses native memory dumps,
+unsafe code or a global cache of serialized objects.
 
 Explicit exception throws are centralized in the internal `Throw` class. Its
 methods use `NoInlining` to keep exception construction outside normal execution
@@ -91,14 +94,258 @@ Aliases are read-only; known types are saved with their canonical ID. Registries
 are explicitly populated and sealed, with duplicate/ambiguous registration refused.
 No input can name or instantiate an arbitrary CLR type.
 
+`Seal()` validates concrete nested dependencies of registered attribute-generated
+schemas, including collection elements, embedded JSON and historical layouts.
+Missing registrations identify the owner, frozen field key and FieldID before any
+stream is written. A failed seal leaves the registry editable. Recursive type
+relationships are allowed; no factories or transfers execute during validation.
+Polymorphic slots need not have a registered implementation in an older reader.
+Handwritten transfers remain explicit: their dependencies cannot be inferred
+without running caller code and are checked when used.
+
+Transfer failures carry the complete available record/field/index path in
+`exception.Data["StoragePath"]`; `StorageException.Message` also displays it.
+The original exception instance, type and stack are preserved, including IO,
+checked-conversion and caller exceptions. Header failures identify the enclosing
+record when the field itself has not been decoded yet. Paths are constructed only
+on failure from existing scope frames; successful transfers do not allocate path
+strings or per-field diagnostic objects.
+
 `rw.Items(ref array, cachedItemDelegate)` transfers each element once. It supports
 null/empty arrays, primitive values, concrete records and known polymorphic values.
 For **forward-compatible polymorphic arrays**, use concrete entry records with a
 polymorphic field. Then each entry owns its opaque data, even when entries are
 reordered. An unrecognized bare polymorphic element is rejected rather than lost.
-The module provides convenience overloads for float, int and string arrays.
-Lists/dictionaries can use caller-owned explicit entry records; no reflection-based
-collection adapters or reference-identity graphs are hidden in the module.
+The existing `Field` overloads for float, int and string arrays remain unchanged.
+`rw.Items(ref list, cachedItemDelegate)` uses the same Sequence wire encoding for
+`List<T>`, without copying through an array. Reference-identity graphs are not inferred.
+
+### Automatic collection handlers
+
+`rw.Items(ref values)` selects and caches a typed handler for arrays, `List<T>`,
+`Dictionary<TKey,TValue>`, `HashSet<T>`, `Queue<T>`, `Stack<T>`, `NativeArray<T>` and
+`NativeList<T>`. It also handles zero-based rectangular arrays of arbitrary CLR
+rank, jagged arrays and nested combinations. Elements can be supported primitives,
+enums or registered records. Attribute fields use the same resolver; registry Seal
+checks concrete record dependencies through keys, values and nested collections.
+Existing overloads with explicit `TransferItem<T>` delegates are still available.
+
+```csharp
+Dictionary<string, float> weights;
+HashSet<int> selected;
+Queue<Vector3> pending;
+Stack<int> history;
+float[,] heights;
+NativeArray<float> samples;
+NativeList<Vector3> points;
+
+// Each call belongs to a different field in the record's Transfer switch.
+rw.Items(ref weights);
+rw.Items(ref selected);
+rw.Items(ref pending);
+rw.Items(ref history);
+rw.Items(ref heights);
+rw.Items(ref samples, Allocator.Persistent);
+rw.Items(ref points, Allocator.Persistent);
+
+// Optional explicit comparer; no comparer object is stored in the file.
+rw.Items(ref weights, StringComparer.OrdinalIgnoreCase);
+```
+
+| Collection | Binary structure / JSON sequence structure |
+| --- | --- |
+| Dictionary | Sequence of two-item Sequences: key, then value |
+| HashSet | Sequence in enumeration order; ordering is not canonicalized |
+| Queue | Sequence in dequeue order |
+| Stack | Sequence in pop order; reading restores that same order |
+| NativeArray / NativeList | Sequence of typed elements, without a managed staging array |
+| Rectangular array | Two-item Sequence: packed int dimensions, then flat element Sequence; last axis varies fastest |
+
+These use existing wire kinds, counts, safety budgets and item diagnostic scopes;
+there is no new binary header or version. JSON uses the existing
+`{"$count":N,"$items":[...]}` sequence representation, including dictionary pairs.
+Dictionary keys therefore need not be strings. No collection stores its CLR type,
+comparer or allocator. `Items` explicitly selects a Sequence; existing packed
+`Field(ref int[])`, `Field(ref float[])`, `Field(ref byte[])` and corresponding
+attribute encodings keep their original bytes. Null and empty remain distinct.
+Rectangular shape/rank/product/flat-count mismatches and nonzero lower bounds fail;
+shape and element counts are checked before creating the result array.
+
+On read, dictionary/set comparer selection is: explicit argument, otherwise the
+initialized target's comparer, otherwise `EqualityComparer<T>.Default`. Duplicate
+keys/elements under that comparer fail instead of silently discarding data. Null
+dictionary keys fail; null set elements follow the set's normal behavior. Keep the
+comparer choice in the record contract/factory. A different choice can make an old
+file's keys collide. Managed collection fields are replaced only after the whole
+collection has been read successfully.
+
+Native elements must be unmanaged and have a supported typed handler. Automatic
+and attribute reads allocate with `Allocator.Persistent`; explicit Items overloads
+also accept Temp and TempJob. A direct native read target must be uncreated, even
+when the incoming value is null: the reader never silently disposes or replaces an
+existing allocation. Dispose owned memory explicitly before replacing such a
+field. Successful reads transfer ownership to the caller, who must Dispose the
+returned containers (also inside nested collections). Allocated empty containers
+remain distinct from uncreated containers.
+
+New native allocations are tracked until the entire outer read succeeds. Failed
+collections, records, migrations, embedded JSON and trailing-data validation roll
+them back. Tracking is one managed lease per container, not per element; this is
+not a zero-allocation native reader. A failed read must not expose/use its partial
+objects. Factories should leave native fields uncreated, including native values
+inside managed collections; replacing a managed collection does not dispose its
+previous elements. Transfer callbacks/migrations must not publish or independently
+dispose allocations still owned by the ongoing read transaction.
+
+## Attribute contracts
+
+Attribute-driven classes inherit `AttributedStorageObject`; they do not implement
+their own `Transfer`. Only explicitly marked **fields** are stored, including
+private inherited fields. Properties and unmarked fields are excluded.
+
+```csharp
+[StorageRecord("example.settings", VersionKey = "behaviourVersion")]
+sealed class Settings : AttributedStorageObject
+{
+    [StorageField(0, "strength")] public float Strength = 1;
+    [StorageField(1, "tint")] private Color tint = Color.white;
+    [StorageField(2, "weights")] public List<float> Weights;
+}
+
+var registry = new StorageRegistry().RegisterAttributed<Settings>().Seal();
+var serializer = new StorageSerializer(registry);
+var schema = registry.Get<Settings>();
+var settings = new Settings();
+serializer.WriteBinary(stream, ref settings, schema);
+// The same schema also works with WriteJson, ReadBinary and ReadJson.
+```
+
+`AttributedStorage.Schema<T>()` returns the cached default schema.
+`CreateSchema<T>(factory, canWrite, afterRead)` creates a schema with the existing
+explicit factory, minimum-lossless-version and migration delegates. The same
+optional arguments are available on `RegisterAttributed<T>()`. Registries do not
+scan assemblies, implicitly register dependencies or instantiate types named by
+input. Register nested types and permitted polymorphic implementations explicitly.
+`StorageRecord.Aliases` accepts the same read-only stable aliases as manual schemas.
+
+For a struct, or a class that needs another base, implement `ITransferable` and
+forward `Transfer` to `AttributedStorage.Transfer(rw, ref value)`. In a struct this
+is `public void Transfer(ReadWriter rw) => AttributedStorage.Transfer(rw, ref this);`;
+retain the ordinary `ExtensionData Storage { get; set; }` property. For a class
+use a local `var self = this` and pass `ref self`. Use the concrete runtime contract;
+do not inherit a forwarding method that fixes a different CLR type.
+
+The default layout is version 1, minimum reader 1. To evolve a contract, declare
+each supported version explicitly:
+
+```csharp
+[StorageRecord("example.versioned")]
+[StorageVersion(1, 1)]
+[StorageVersion(2, 1)]
+sealed class Versioned : AttributedStorageObject
+{
+    [StorageField(0, "value")] public float Value;
+    [StorageField(2, "detail", SinceVersion = 2)] public float Detail = 1;
+}
+
+var schema = AttributedStorage.CreateSchema<Versioned>(
+    canWrite: (in Versioned value, int version) => version >= 2 || value.Detail == 1);
+```
+
+`SinceVersion`/`UntilVersion` control layout membership and transfer together.
+Gaps/retired IDs do not terminate the writer. JSON keys and numeric IDs must be
+unique across the entire hierarchy, even for disjoint version intervals. Keep
+IDs and literal keys fixed when renaming/reordering CLR fields. Compact IDs are
+recommended because the ordinary cursor visits slots and retains `MaxFields`.
+Without `canWrite`, writing selects the newest declared layout. The owner still
+certifies downgrade safety and supplies migrations for structural/semantic changes;
+attributes cannot infer those decisions or detect a changed historical meaning.
+To change a field's wire type, keep its old reader field and allocate another ID,
+or use a manual transfer for that contract. Constructor/factory defaults must stay
+appropriate for each version; no default-valued fields are implicitly omitted.
+
+Supported values are the ordinary `Field` primitives and Unity/numeric vector,
+color, quaternion, matrix, decimal and GUID types; enums use their exact underlying
+integer type. Packed byte/int/float arrays retain their existing encoding. Other
+arrays, jagged/rectangular arrays and all collections listed above use Sequence
+with cached typed item delegates. Unsupported types fail when building the contract.
+
+Concrete nested records use `Field`; abstract/interface records use `Polymorphic`.
+Set `Encoding = StorageFieldEncoding.Polymorphic` for a concrete base field that
+may hold derived values. Otherwise a derived value is rejected rather than sliced.
+`Encoding = StorageFieldEncoding.Json` selects the explicit `JsonField` API for a
+concrete record. On collections, an explicit encoding applies to their elements
+(dictionary values); dictionary keys retain their default typed encoding.
+Unknown bare polymorphic collection items still require a concrete wrapper record
+with a polymorphic field; this preserves ownership of unknown data when reordering.
+
+Contract creation rejects missing type IDs, duplicate IDs/keys/versions, invalid
+version intervals, static/readonly/nonserialized fields, Unity objects and unsupported
+encodings. Constructors run normally; types without a parameterless constructor
+require an explicit factory. Unknown fields and future headers remain in `Storage`;
+read reports, byte/depth/item limits and migrations use the unchanged core.
+
+Reflection and expression compilation occur once per type. Repeated transfers use
+typed by-reference delegates, not reflected field access, boxed scalar values or
+`DynamicInvoke`. This optional implementation needs a runtime that supports
+expression compilation; Unity Editor/Mono is tested. It is **not** an ahead-of-time
+source generator, and IL2CPP/trimming support is not claimed. The manual transfer
+path remains available and pays no attribute-model startup cost. Existing document
+records have not been automatically converted to attributes.
+
+On 2026-11-30, Test6.6 passed the fourteen-case `streaming-attributes` profile
+(2,069 assertions, including 86 attribute-specific assertions). The separate
+diagnostic used public calibrated profiler counters: a fresh three-field contract
+took 1.8041 ms / approximately 29 KB; the first write after preparation took
+0.0622 ms. Over 10,000 warm operations, attribute/manual writes took approximately
+1.4/1.3 microseconds with zero allocations, and reads 1.7/1.6 microseconds with
+40 B per new class instance on either path. These are small-record measurements
+in an already loaded module, not a domain-cold benchmark or a full-document claim.
+See the [test evidence](../../../Tests~/RUNNING_TESTS.md#attribute-storage).
+
+## Explicit JSON fields in a binary record
+
+Use `JsonField` inside the same `Transfer` to encode a selected nested record as
+JSON while the surrounding document continues in binary:
+
+```csharp
+while (rw.Next())
+{
+    switch (rw.FieldID)
+    {
+        case 0: rw.Field(ref count); break;
+        case 1: rw.JsonField(ref settings, Settings.Schema); break;
+        case 2: rw.Field(ref enabled); break;
+        default: rw.EndWrite(); break;
+    }
+}
+```
+
+`Settings` implements `ITransferable` like any other record. A registered schema
+can be inferred with `rw.JsonField(ref settings)`. Pass `indent: true` when needed.
+Read and write use the same call; it also works inside an `Items` delegate and
+supports concrete classes, structs and polymorphic fields inside the record.
+
+The binary layout is the existing **String** kind: UTF-8 byte length followed by
+the complete normal serializer JSON envelope (`$storage`, `$root`, type and version
+metadata). A null class uses **Null**; structs reject it. There is no new wire tag,
+encoding version, CLR type metadata or implicit fallback. In an outer JSON document,
+this field is likewise a JSON **string containing JSON**, rather than an inline object.
+Old consumers can preserve/skip it as an ordinary unknown string field.
+
+The implementation temporarily switches the wire backend within the existing cursor.
+It does not re-enter the busy `StorageSerializer`, allocate a second binary buffer,
+or write directly around the outer stream's buffering. Following binary fields
+continue normally. Both encodings retain shared scope depth, unknown-data accounting,
+read reports, schema checks, version selection and completion migrations.
+
+JSON is temporarily buffered in managed text so the binary string length is known;
+this is an explicit format tradeoff, not a zero-allocation binary path. Construction
+is bounded by the smaller of `MaxBytes` and `MaxStringBytes` in characters; the final
+string also must fit `MaxStringBytes` UTF-8 bytes, and the outer stream retains its
+whole-file byte budget. Existing fields and ordinary binary operations are unchanged.
+To change an existing binary record field to JSON, allocate a new FieldID or declare
+a new layout/migration; sharing the C# type does not make the two wire kinds compatible.
 
 ## JSON v1
 
@@ -330,3 +577,9 @@ UTF-8/decimal validation, tighter limits, deeper relocation, schema errors,
 JSON replacement by name, deep scope growth and recovery from failed output
 and migration callbacks. The measurement report records the speed/complexity
 tradeoff; this refactor is not claimed as another performance optimization.
+
+The explicit JSON-field addition on 2026-11-30 passed all 11 streaming groups
+(1,983 assertions, including 145 new mixed-encoding assertions) in Test6.6.
+The final focused run also verified reuse after nested failures and null rejection
+for value records. Ordinary binary wire oracles, malformed input, compatibility,
+fast paths and reliability remained green. No document fields were switched to JSON.

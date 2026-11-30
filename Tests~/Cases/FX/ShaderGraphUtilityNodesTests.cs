@@ -820,10 +820,129 @@ public static class ShaderGraphUtilityNodesTests
         return cases;
     }
 
-    public static Task<object> Run() => RunCases(spherizeOnly: false);
-    public static Task<object> RunSpherize() => RunCases(spherizeOnly: true);
+    static List<GpuCase> PreviewNandCases(TestContext t)
+    {
+        var cases = new List<GpuCase>();
+        foreach (var (type, value, expected) in new[]
+        {
+            (ShaderGraphValueType.Float, new Vector4(.25f, 0, 0, 0), Gray(.25f)),
+            (ShaderGraphValueType.Float2, new Vector4(.2f, .4f, 0, 0), new Color(.2f, .4f, 0, 1)),
+            (ShaderGraphValueType.Float3, new Vector4(.1f, .3f, .6f, 0), new Color(.1f, .3f, .6f, 1)),
+            (ShaderGraphValueType.Float4, new Vector4(-.25f, .3f, 1.25f, .4f), new Color(-.25f, .3f, 1.25f, .4f)),
+            (ShaderGraphValueType.Color, new Vector4(-.25f, .3f, 1.25f, .4f),
+                (Color)Static("HdrUtility", "Decode", new Color(-.25f, .3f, 1.25f, .4f)))
+        })
+        {
+            var c = new GpuCase { label = "Preview/" + type };
+            var valueNode = c.Node(ShaderGraphNodeKind.Value);
+            var parameterType = type switch
+            {
+                ShaderGraphValueType.Float2 => ShaderParameterType.Vector2,
+                ShaderGraphValueType.Float3 => ShaderParameterType.Vector3,
+                ShaderGraphValueType.Float4 => ShaderParameterType.Vector,
+                ShaderGraphValueType.Color => ShaderParameterType.Color,
+                _ => ShaderParameterType.Float
+            };
+            Static("ShaderGraphNodes", "SetValueKind", valueNode, parameterType);
+            valueNode.literal.floatValue = value.x;
+            valueNode.literal.vectorValue = value;
+            valueNode.literal.colorValue = value;
+            var preview = c.Node(ShaderGraphNodeKind.Preview);
+            c.Connect(valueNode, preview, "In");
+            c.Finish(preview, expected);
+            var cache = Activator.CreateInstance(Find("ShaderGraphTypeCache"), true);
+            Call(cache.GetType(), cache, "Prepare", c.graph);
+            t.Equal(type == ShaderGraphValueType.Color ? ShaderGraphValueType.Float4 : type,
+                (ShaderGraphValueType)Call(cache.GetType(), cache, "Output", preview, "Out"), c.label + " output type");
+            ulong before = (ulong)Static("ShaderGraphCompiler", "CodeFingerprint", c.graph);
+            preview.previewOutput = "A"; preview.previewHeight = true;
+            t.Equal(before, (ulong)Static("ShaderGraphCompiler", "CodeFingerprint", c.graph), c.label + " presentation does not affect compiled graph");
+            cases.Add(c);
+        }
+        foreach (bool a in new[] { false, true })
+        foreach (bool b in new[] { false, true })
+        {
+            var c = new GpuCase { label = $"Nand/{a}/{b}" };
+            var nand = c.Node(ShaderGraphNodeKind.Nand);
+            Scalar(nand, "A", a ? 1 : 0); Scalar(nand, "B", b ? 1 : 0);
+            c.Finish(c.Select(nand), Gray(a && b ? 0 : 1));
+            var cache = Activator.CreateInstance(Find("ShaderGraphTypeCache"), true);
+            Call(cache.GetType(), cache, "Prepare", c.graph);
+            t.Equal(ShaderGraphValueType.Boolean, (ShaderGraphValueType)Call(cache.GetType(), cache, "Output", nand, "Out"),
+                c.label + " output type");
+            cases.Add(c);
+        }
+        return cases;
+    }
 
-    static async Task<object> RunCases(bool spherizeOnly)
+    public static Task<object> Run() => RunCases();
+    public static Task<object> RunSpherize() => RunCases(SpherizeCases, "Spherize UV and antialiased Mask");
+    public static Task<object> RunPreviewNand() => RunCases(PreviewNandCases, "Preview pass-through and Nand truth table");
+
+    static List<GpuCase> DropdownCases(TestContext t)
+    {
+        var cases = new List<GpuCase>();
+        var light = new Color(.125f, .25f, .375f, .5f);
+        var dark = new Color(.625f, .375f, .25f, .125f);
+        foreach (string mode in new[] { "default", "selected", "independent instances", "nested" })
+        {
+            var c = new GpuCase { label = "Dropdown/" + mode };
+            var definition = new ShaderGraphSubGraph { name = "Colors" };
+            c.graph.subGraphs.Add(definition);
+            var output = new ShaderGraphInterfacePort { name = "Result", type = ShaderGraphValueType.Float4 };
+            definition.outputs.Add(output);
+            var dropdown = new ShaderGraphNode { kind = ShaderGraphNodeKind.Dropdown, dropdownDefault = "dark", dropdownOptions = new()
+            {
+                new() { id = "light", name = "Light" }, new() { id = "dark", name = "Dark" }, new() { id = "buffered", name = "Buffered" }
+            } };
+            ShaderGraphNode Value(Color color) => new ShaderGraphNode { kind = ShaderGraphNodeKind.Value,
+                literal = new ShaderParameter { type = ShaderParameterType.Vector, vectorValue = color } };
+            var a = Value(light); var b = Value(dark);
+            var inactive = new ShaderGraphNode { kind = ShaderGraphNodeKind.Buffer };
+            var end = new ShaderGraphNode { kind = ShaderGraphNodeKind.SubGraphOutput };
+            definition.nodes.AddRange(new[] { dropdown, a, b, inactive, end });
+            void Edge(ShaderGraphSubGraph sub, ShaderGraphNode source, ShaderGraphNode target, string input, string port = "Out") =>
+                sub.edges.Add(new ShaderGraphEdge { outputNode = source.id, outputPort = port, inputNode = target.id, inputPort = input });
+            Edge(definition, a, dropdown, "light"); Edge(definition, b, dropdown, "dark");
+            Edge(definition, a, inactive, "In"); Edge(definition, inactive, dropdown, "buffered");
+            Edge(definition, dropdown, end, output.id);
+
+            var instance = c.Node(ShaderGraphNodeKind.SubGraph); instance.subGraphId = definition.id;
+            var choice = new ShaderGraphDropdownSelection { nodeId = dropdown.id, optionId = "light" };
+            ulong defaultStamp = (ulong)Static("ShaderGraphCompiler", "CodeFingerprint", c.graph);
+            if (mode is "selected" or "independent instances")
+            {
+                instance.dropdownSelections = new() { choice };
+                t.True(defaultStamp != (ulong)Static("ShaderGraphCompiler", "CodeFingerprint", c.graph), c.label + " invalidates compiled code");
+            }
+            if (mode == "nested")
+            {
+                var outer = new ShaderGraphSubGraph { name = "Nested Colors" }; c.graph.subGraphs.Add(outer);
+                var external = new ShaderGraphInterfacePort { type = ShaderGraphValueType.Float4 }; outer.outputs.Add(external);
+                var inner = new ShaderGraphNode { kind = ShaderGraphNodeKind.SubGraph, subGraphId = definition.id, dropdownSelections = new() { choice } };
+                var terminal = new ShaderGraphNode { kind = ShaderGraphNodeKind.SubGraphOutput };
+                outer.nodes.Add(inner); outer.nodes.Add(terminal); Edge(outer, inner, terminal, external.id, output.id);
+                instance.subGraphId = outer.id; output = external;
+            }
+            if (mode == "independent instances")
+            {
+                var other = c.Node(ShaderGraphNodeKind.SubGraph); other.subGraphId = definition.id;
+                var add = c.Node(ShaderGraphNodeKind.Add);
+                c.Connect(instance, add, "A", output.id); c.Connect(other, add, "B", output.id);
+                c.Finish(add, light + dark);
+            }
+            else c.Finish(instance, mode == "default" ? dark : light, output.id);
+            var compilation = Static("ShaderGraphCompiler", "Compile", c.graph, c.root.id, c.port, false);
+            t.Equal(0, ((IList)Get(compilation, "buffers")).Count, c.label + " prunes the inactive Buffer before HLSL generation");
+            t.Equal(4, definition.edges.Count(e => e.inputNode == dropdown.id || e.outputNode == dropdown.id), c.label + " keeps stored option connections");
+            cases.Add(c);
+        }
+        return cases;
+    }
+
+    public static Task<object> RunDropdown() => RunCases(DropdownCases, "Dropdown default, override, independent instances and nested compilation");
+
+    static async Task<object> RunCases(Func<TestContext, List<GpuCase>> focusedCases = null, string description = null)
     {
         var t = new TestContext();
         // Public API only, read without changing build target or encoding settings:
@@ -831,14 +950,14 @@ public static class ShaderGraphUtilityNodesTests
         var namedTarget = NamedBuildTarget.FromBuildTargetGroup(BuildPipeline.GetBuildTargetGroup(EditorUserBuildSettings.activeBuildTarget));
         var encoding = PlayerSettings.GetNormalMapEncoding(namedTarget);
         t.True(encoding == NormalMapEncoding.XYZ || encoding == NormalMapEncoding.DXT5nm, "Known normal-map encoding");
-        var cases = spherizeOnly ? SpherizeCases(t) : Cases(t, encoding);
+        var cases = focusedCases?.Invoke(t) ?? Cases(t, encoding);
         var timer = Stopwatch.StartNew();
         var previousActive = RenderTexture.active; bool previousSrgb = GL.sRGBWrite;
         WhimTexDocument document = null; RenderTexture target = null; Texture2D pixels = null, atlas = null;
         float maxError = 0, maxDifference = 0;
         try
         {
-            if (!spherizeOnly)
+            if (focusedCases == null)
             {
                 atlas = new Texture2D(2, 2, TextureFormat.RGBAFloat, false, true) { hideFlags = HideFlags.HideAndDontSave };
                 cases.AddRange(ChannelAndFlipbookCases(t, atlas));
@@ -943,9 +1062,9 @@ public static class ShaderGraphUtilityNodesTests
             if (target != null) { target.Release(); Object.DestroyImmediate(target); }
             if (document != null) Object.DestroyImmediate(document);
         }
-        if (spherizeOnly)
+        if (focusedCases != null)
             return TestContext.Result("passed", t.Checks,
-                $"{cases.Count} Spherize cases, UV and antialiased Mask with independent numeric expectations. Max error {maxError:R}, max HLSL/SVM difference {maxDifference:R}.");
+                $"{cases.Count} cases, {description}. Max error {maxError:R}, max HLSL/SVM difference {maxDifference:R}.");
         return new TestResult { status = "passed", checks = t.Checks, failures = Array.Empty<string>(),
             message = $"{cases.Count} GPU cases; independent numeric expectations, pure SVM plus one Custom Function hybrid case; channel selection, flipbook color/alpha, Gather Texture 2D channel, neighbor order, wrap and texel offset on a 2x2 texture, Halftone coverage and sampling, Flow Map outputs and loop seams, Sample Flow Map versus an explicit sampling graph on every pixel, full-texture Rounded Polygon/Star AA, Star distance against independent tessellated fillets; clean compiler diagnostics; JSON/native roundtrips, deep snapshots and branch invalidation. Normal encoding {encoding}. Max error {maxError:R}, max HLSL/SVM difference {maxDifference:R}." };
     }

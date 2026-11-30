@@ -1,5 +1,128 @@
 # Running WhimTex tests
 
+## Collection handlers
+
+On 2026-11-30, Unity 6000.7.0a6 passed `streaming-collections`: 20 scenarios and
+2,380 assertions. Receipt: `Temp/WhimTex/test-runs/collections-full-2.json`.
+The four new scenarios contribute 147 assertions:
+
+- Automatic manual/attribute handlers, nested collections and concrete record
+  dependencies; dictionary/set initialized, explicit and default comparers;
+  duplicate rejection, null/empty and queue/stack extraction order.
+- Wire equality against handwritten constructions using the pre-existing array
+  APIs, for binary and JSON; no comparer, allocator or CLR-name metadata.
+- 2D/3D/4D arrays, zero-length dimensions, row-major values, malformed shape/count,
+  nonzero lower bounds and item budgets; a 65,537-element sequence roundtrip.
+- Native allocated/uncreated/empty states, explicit allocator selection, occupied
+  target rejection, nested/attributed native values and disposal after late field,
+  end-of-file, truncation, migration, duplicate-insertion and embedded-JSON failures.
+- Unknown fields in collection records and existing cross-encoding protection;
+  no partial managed target replacement on a failed collection read.
+
+The existing binary golden, diagnostics, migration, compatibility, malformed-input
+and mixed-JSON scenarios passed unchanged in behavior. No scenes, assets or user
+documents were created or edited by this profile. The feature remains a module API;
+this run does not claim to migrate production document fields to new collections.
+
+`collections-performance-final.json` passes the separate six-check small-record
+diagnostic: zero thread-local allocation events for warm binary writes and one
+returned-class allocation per read, for both manual and attributed transfers.
+Observed auto/manual write was 0.0016/0.0015 ms, read 0.0027/0.0022 ms per operation.
+These are single warm observations, not a controlled comparison of collection
+throughput or an Editor cold start. Native reads intentionally track one managed
+lease per allocated container; the zero-allocation write check concerns the
+existing small numeric record, not every collection shape.
+
+The first two diagnostic attempts exposed a measurement problem: the frame-wide
+byte counter included an extra 9,558 bytes in different phases. Assertions now
+use calibrated `GC.Alloc` events with `CollectOnlyOnCurrentThread`; frame bytes
+are still reported as diagnostic totals, with their scope stated. This Editor
+reports zero sample Value for individual GC.Alloc events, so those events cannot
+provide exact per-thread byte sizes. No thresholds were relaxed in the functional
+tests or the thread-local allocation checks.
+
+## Contract diagnostics
+
+On 2026-11-30, Unity 6000.7.0a6 passed all 16 distinct `streaming-diagnostics`
+scenarios / 2,233 assertions. Final evidence is the passing scenarios in
+`Temp/WhimTex/test-runs/contract-paths-full-2.json` plus
+`contract-paths-remaining.json`, which supersedes the old exact-message assertion
+in the fast-path case. Both exact-message helpers now check the original message
+and the complete diagnostic suffix, without relaxing type or data validation.
+
+The two focused cases add 101 checks: missing concrete dependencies through nested
+collections/JSON/historical layouts, repair after failed Seal, recursive types,
+polymorphic slots with no known implementation, no factory execution during Seal;
+nested array/list paths, duplicate keys, truncation, overflow, caller exception
+identity, repeated use of the same exception, embedded JSON, polymorphic records,
+factory failures, root failures and serializer reuse. Existing binary goldens,
+migrations, unknown-field retention and malformed-input checks remain active.
+
+`contract-paths-before.json` and `contract-paths-performance-after.json` each pass
+the separate four-check diagnostic with calibrated public allocation counters.
+For 10,000 warm transfers of the same small attributed record:
+
+| Operation | Before | After | Allocated before / after |
+| --- | --- | --- | --- |
+| Binary write | 0.0014 ms/op | 0.0015 ms/op | 0 / 0 B/op |
+| Binary read | 0.0018 ms/op | 0.0018 ms/op | 40 / 40 B/op |
+
+The read allocation is the returned class instance. First observed type preparation
+was 42.46 / 43.32 ms, about 58,933 / 59,243 B; the first write after preparation
+was 12.33 / 14.96 ms, 1,658 B in each run. These are single observations, not a
+controlled cold-start distribution or evidence of a speedup. Preparation metadata
+is cached; diagnostic paths and exception Data are allocated only on failures.
+These tests use synthetic records, not a full document benchmark or a Player build.
+
+## Catalog index maintenance
+
+After adding or moving a scenario, run `node Tests~/scripts/sync-test-catalog.mjs --write`.
+The default mode and `--check` are read-only and exit nonzero when indexes are stale.
+This command does not launch tests, Unity, builds or asset changes.
+
+Derived profiles are `regressions`, `source-guards`, `runner`, `diagnostics`, `verify`,
+`node` and profiles for each Cases folder (`compatibility-files` for Compatibility).
+They follow scenario declaration order. Folder profiles exclude diagnostics; `verify`
+excludes diagnostics; `node` contains only Node scenarios without Unity or declared effects.
+Each scenario also gets its folder group while keeping its other tags. Curated profiles,
+including `core`, `ci-docs` and storage workflows, retain their explicit selections/order.
+
+`framework` independently checks index membership/order against scenario metadata and
+tests repair idempotence, preserved invocation metadata and unchanged curated profiles.
+Run `framework,editor-readiness-protocol,reload-transport-b,reload-transport-d` for the
+read-only Node runner checks. The broader `runner` profile also contains live Editor
+scenarios and requires their prerequisites and effect permissions; listing them is not
+proof that they ran.
+
+On 2026-11-29, all four Node runner scenarios passed 10,521 assertions after index
+repair, including the two previously failing catalog checks. Receipt:
+`Temp/WhimTex/test-runs/catalog-runner-fixed.json`. Unity was not invoked for this
+metadata-only change; reload tests use mocks and do not claim a real domain reload.
+
+## Large collections
+
+`large-collections-storage` runs five focused cases plus `shader-texture-storage`
+sequentially in the explicitly selected Editor. Effects are `temp-files,user-state,assets`;
+only owned temporary documents/assets are used. Review the selected profile before running.
+
+- `large-collections-migration`: authenticated `Fixtures/LargeCollectionsV1` inputs
+  captured before the change; old JSON owners/settings and tagged comments migrate to
+  typed records. Invalid null/empty/short interior chunks and unsupported readers fail.
+- `large-collections-boundaries`: 0, 1, 65,535, 65,536, 65,537, 131,072 and 131,073
+  values, version selection and every value; existing Boolean geometry limits remain.
+- `large-collections-file`: native Undo/Redo and actual TIFF save/open retain changes
+  after index 65,535, then a second save/open retains the restored original values.
+- `large-collections-nested`: knots/marks and sparse record collections cross the chunk
+  boundary, retaining null items and null versus empty lists. Sparse tests target records
+  directly; they do not claim such data bypasses owner validation.
+- `large-collections-brush`: Drawing stores and restores 65,537 shader parameters with
+  exact values, names and IDs through typed brush records.
+
+The previous-format fixture is frozen and SHA-256 authenticated. Do not regenerate it
+with the current writer. The capture method is provenance, not a catalog test entry.
+WTRW golden-byte and malformed-input checks remain in `streaming-storage`, included
+by this profile. These are correctness tests, not performance benchmarks.
+
 ## Typed Shader Graph storage
 
 `typed-graph-storage` adds direct Draft/Working graph records and frozen program-v1
@@ -3961,3 +4084,66 @@ Texture2DArray and Texture3D, checks actual GUID resolution, independent copies,
 native Undo/Redo and normal TIFF save/open, deletes only its assets and verifies
 missing identities survive resaving. Owned assets and Undo history are cleaned up
 in finally. The current user document is not used or changed.
+
+## Forward record preservation
+
+Review and run `--profile storage-preservation` sequentially against the explicitly
+selected Editor with `--allow-effects temp-files,user-state,assets`. Its three focused
+scenarios use in-memory documents and a GUID-owned Assets folder removed in `finally`.
+No open user document is edited. They also exercise the strict diagnostic reader,
+which continues to reject unknown fields rather than generating lossy diagnostic JSON.
+
+## Typed writer only
+
+`typed-writer-only` verifies current built-in contract coverage, frozen tagged inputs,
+mixed JSON-owner migration, unchanged wire bytes, Undo/Redo, copies and TIFF reopen.
+All 53 scenarios passed in Test6.6; the detailed evidence and scope are in
+[the migration report](../Context~/STORAGE_MIGRATION_REPORT.md#удаление-старого-writer-и-json-fallback--2026-11-30).
+`typed-writer-callers` additionally exercises older direct clients. It is NOT a green
+acceptance profile: six legacy smoke cases still have outdated assumptions or cache
+assertions requiring investigation; see the report. Do not remove assertions or mark
+those cases passed without updating/verifying their contracts.
+
+## Embedded JSON fields
+
+`streaming-json-fields` runs the three explicit `ReadWriter.JsonField` groups and
+all eight existing streaming groups. `streaming-json-fields-focused` runs only the
+new groups. All eleven passed in Test6.6 (1,983 assertions; 145 new), using managed
+in-memory records and fragmented non-seekable input; no user assets or documents.
+Receipts: `Temp/WhimTex/test-runs/json-fields-1.json` and `json-fields-final.json`.
+The focused rerun adds two negative/recovery assertions; runtime code did not change
+between the runs (the module README did). Checks include exact parity with the
+ordinary String wire kind, actual JSON payload inspection, prefix/suffix fields,
+class/struct/null/array values, nested polymorphism, completion migrations,
+new-old-new unknown preservation, shared limits and serializer recovery.
+This is an explicit field API; document owners still require typed contracts.
+
+## Attribute storage
+
+`streaming-attributes` runs three attribute scenarios and the eleven existing
+streaming scenarios. All fourteen passed in Test6.6 on 2026-11-30: 2,069 assertions,
+including 86 new checks. Receipt: `Temp/WhimTex/test-runs/attributes-1.json`.
+Coverage includes handwritten binary/JSON equality, private inherited fields,
+declaration-order independence, sparse IDs, enum bits, struct writes by reference,
+typed lists/jagged arrays, embedded JSON, explicit factories, minimum versions,
+migrations, compatible unknown fields/subtypes, concurrency across independent
+sessions, malformed metadata/input, limits and a 65,537-element list. All inputs
+are managed in-memory records; no assets, windows or user documents are changed.
+
+The separate `streaming-attributes-performance` diagnostic passed four assertions
+in `attributes-performance-2.json`: calibrated allocation counters, byte parity
+and equal warm allocations. The earlier `attributes-performance-1.json` used
+`GC.GetAllocatedBytesForCurrentThread`, which returned constant zero in this Mono
+runtime; its allocation numbers are invalid and superseded. The corrected test
+calibrates public `GC.Alloc` event and `GC Allocated In Frame` byte counters with
+two known allocations. Byte deltas are Editor-wide within a synchronous main-thread
+interval, so the one-shot preparation total is approximate; event capacity/frame
+boundaries are checked. Runtime source code did not change between the diagnostic
+runs; only test instrumentation did.
+
+For a fresh three-field type in the loaded module: preparation 1.8041 ms / 29,263 B,
+then first write 0.0622 ms / 0 B. Warm averages over 10,000 operations: automatic vs
+manual writes 0.0014 vs 0.0013 ms (both 0 B/op), reads 0.0017 vs 0.0016 ms (both
+40 B/op for a new record instance). This is neither a domain-cold measurement nor
+a full-document benchmark. Attribute contracts compile expressions once per CLR
+type; no AOT/IL2CPP validation or source generation is claimed.

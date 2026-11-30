@@ -27,6 +27,7 @@ namespace DCFApixels.WhimTex
         {
             private NodePreviewViewState viewState;
             private HeightPreviewRenderer heightRenderer;
+            private RenderTexture channelTexture;
             private HeightPreviewUI.SettingsPopup heightSettings;
             private ToolbarToggle imageModeButton, heightModeButton;
             private ToolbarButton heightSettingsButton;
@@ -60,7 +61,7 @@ namespace DCFApixels.WhimTex
                 var badge = HeightPreviewUI.Icon(true);
                 badge.AddToClassList("whimtex-node-preview-height-badge"); surface.Add(badge);
                 SyncPreviewMode();
-                RegisterCallback<DetachFromPanelEvent>(_ => ReleaseHeight());
+                RegisterCallback<DetachFromPanelEvent>(_ => ReleasePresentation());
             }
 
             private void SetPreviewMode(bool height)
@@ -109,19 +110,62 @@ namespace DCFApixels.WhimTex
             private void PresentPreview()
             {
                 var texture = source.Texture;
+                int mask = channelPreview ? output.value switch { "R" => 1, "G" => 2, "B" => 4, "A" => 8, _ => 15 } : 15;
                 if (viewState.heightMode && texture != null)
                 {
+                    ReleaseChannelTexture();
                     heightRenderer ??= new HeightPreviewRenderer();
                     if (heightGeometryDirty || heightRenderer.Geometry == null)
                         heightRenderer.Render(texture, new Vector2Int(window.document.width, window.document.height),
                             texture.width, viewState.heightChannel, viewState.heightScale);
                     // Keep the raw node-preview convention rather than encoding its values twice.
-                    image.image = heightRenderer.Display(texture, 15, viewState.heightTexture, encodeGamma: false,
+                    image.image = heightRenderer.Display(texture, mask, viewState.heightTexture, encodeGamma: false,
                         highlightOutOfRange: viewState.highlightOutOfRange);
                 }
-                else image.image = texture;
+                else if (mask != 15 && texture != null) image.image = DisplayChannel(texture, mask);
+                else { ReleaseChannelTexture(); image.image = texture; }
                 heightGeometryDirty = presentationDirty = false;
                 image.MarkDirtyRepaint();
+            }
+
+            private RenderTexture DisplayChannel(RenderTexture texture, int mask)
+            {
+                var material = WhimTexMaterials.DisplayChannels;
+                if (material == null || !material.shader.isSupported)
+                    throw new NotSupportedException("Channel preview display shader is unavailable.");
+                if (channelTexture == null || channelTexture.width != texture.width || channelTexture.height != texture.height)
+                {
+                    ReleaseChannelTexture();
+                    channelTexture = ProfiledRenderTexture.GetTemporary(texture.descriptor);
+                    channelTexture.filterMode = texture.filterMode;
+                    channelTexture.wrapMode = TextureWrapMode.Clamp;
+                }
+                var previous = RenderTexture.active; bool srgb = GL.sRGBWrite;
+                try
+                {
+                    GL.sRGBWrite = false;
+                    material.SetVector("_Channels", new Vector4(mask == 1 ? 1 : 0, mask == 2 ? 1 : 0, mask == 4 ? 1 : 0, mask == 8 ? 1 : 0));
+                    material.SetFloat("_Exposure", 1);
+                    material.SetFloat("_Debug", 0);
+                    Graphics.Blit(texture, channelTexture, material);
+                    return channelTexture;
+                }
+                finally { RenderTexture.active = previous; GL.sRGBWrite = srgb; }
+            }
+
+            private void ReleaseChannelTexture()
+            {
+                if (channelTexture == null) return;
+                if (ReferenceEquals(image.image, channelTexture)) image.image = null;
+                ProfiledRenderTexture.ReleaseTemporary(channelTexture);
+                channelTexture = null;
+                presentationDirty = true;
+            }
+
+            private void ReleasePresentation()
+            {
+                ReleaseHeight();
+                ReleaseChannelTexture();
             }
 
             private void ReleaseHeight()

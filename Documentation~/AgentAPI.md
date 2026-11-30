@@ -1777,6 +1777,12 @@ Default ports are Ink=0.5, implicit UV, CellSize=8 document pixels, Angle=0 degr
 CoverageRange=(0,1) and Softness=0. Mask and Coverage are Float. CellUV and CellCenterUV
 are Float2. Fixed Shape samples Ink at CellCenterUV. See the [Halftone contract](ShaderLayer.md#halftone).
 
+`Preview` passes numeric **In** to **Out** at the same width. Its
+`previewOutput` is a display channel (RGBA, R, G, B or A), not a port ID.
+`previewHeight` selects Height instead of Image. Graph links and probes always
+address **Out**, the unchanged value. `Nand` takes Boolean **A** and **B**
+and returns false only when both are true.
+
 `Spherize` takes implicit **UV**, **Center** (Float2, `(.5,.5)`),
 **Radius** (Float, `.5` UV units) and **Strength** (Float, `.5`). The **UV**
 output bends coordinates for downstream sampling. Positive Strength bulges
@@ -1793,6 +1799,11 @@ ID of the input whose connection the instance tests. Numeric input keys are
 Connected and NotConnected, with defaults 1 and 0; output key is Out. Missing
 parameterId and previews of an isolated definition select NotConnected. Each
 instance evaluates just its selected branch.
+
+`Dropdown` belongs in a Sub Graph definition. Give it `dropdownOptions` entries with stable
+`id` and display `name` values. Wire each option by its ID. On a `SubGraph` call,
+`dropdownSelections` holds `{nodeId, optionId}` overrides. Omit an override to use
+`dropdownDefault` or the first option. [Dropdown contract](ShaderLayer.md#reusable-sub-graphs)
 
 GatherTexture2D accepts Texture (Texture2D), UV (implicit current-pixel UV), and
 Offset (Float2 in source texels, truncated toward zero). Set channel to Red, Green,

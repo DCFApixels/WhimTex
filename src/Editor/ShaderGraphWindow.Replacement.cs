@@ -23,6 +23,7 @@ namespace DCFApixels.WhimTex
                 Vector2 screen = window.position.position + window.rootVisualElement.WorldToLocal(evt.mousePosition);
                 evt.menu.InsertAction(0, "Replace Node", _ => ShowReplacementSearch(node, screen),
                     _ => window.Editable ? DropdownMenuAction.Status.Normal : DropdownMenuAction.Status.Disabled);
+                window.AddParameterConversionMenu(evt.menu, node);
             }
 
             void ShowReplacementSearch(ShaderGraphNode node, Vector2 screen)
@@ -121,6 +122,7 @@ namespace DCFApixels.WhimTex
                 if (edge.outputNode == previous.id) edge.outputPort = outputs[edge.outputPort];
             Edit("Replace Shader Node", current =>
             {
+                if (previous.kind == ShaderGraphNodeKind.Dropdown) RemoveDropdownOverrides(current.activeSubGraph, previous.id);
                 current.nodes[current.nodes.IndexOf(previous)] = next;
                 current.edges = staged.edges; current.functions = staged.functions; current.sources = staged.sources;
             });
@@ -170,6 +172,7 @@ namespace DCFApixels.WhimTex
             }
             Edit("Replace Shader Node", current =>
             {
+                if (previous.kind == ShaderGraphNodeKind.Dropdown) RemoveDropdownOverrides(current.activeSubGraph, previous.id);
                 current.nodes[current.nodes.IndexOf(previous)] = next;
                 current.edges = staged.edges;
             });

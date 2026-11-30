@@ -222,6 +222,7 @@ namespace DCFApixels.WhimTex
         GatherTexture2D = 240,
         SampleTexture3D = 241,
         Spherize = 242,
+        Preview = 243, Nand = 244, Dropdown = 245,
     }
 
     [Serializable]
@@ -306,6 +307,9 @@ namespace DCFApixels.WhimTex
         public bool previewHeight;
         public string previewOutput;
         public string userColor;
+        public string dropdownName, dropdownDefault;
+        public List<ShaderGraphDropdownOption> dropdownOptions;
+        public List<ShaderGraphDropdownSelection> dropdownSelections;
         [NonSerialized] internal ShaderGraphFunction function;
         [NonSerialized] internal ShaderGraphExpression expressionCache;
         [NonSerialized] internal ShaderGraphPort[] switchPortsCache;
@@ -314,6 +318,8 @@ namespace DCFApixels.WhimTex
         [NonSerialized] internal string uniformNodeId, uniformPort;
         [NonSerialized] internal bool expandedInterface;
         [NonSerialized] internal bool branchInputConnected;
+        [NonSerialized] internal string resolvedDropdownOption;
+        [NonSerialized] internal ShaderGraphPort[] dropdownPortsCache;
         internal ShaderGraphNode CopyForCompilation() => (ShaderGraphNode)MemberwiseClone();
 
         public ShaderGraphInput FindInput(string port)
@@ -473,6 +479,7 @@ namespace DCFApixels.WhimTex
             map[ShaderGraphNodeKind.Blend] = new[] { P("Background", ShaderGraphValueType.Color), P("Foreground", ShaderGraphValueType.Color, 1), P("Opacity", ShaderGraphValueType.Float, 1) };
             map[ShaderGraphNodeKind.Output] = new[] { P("RGBA", ShaderGraphValueType.Color, 1), P("AlphaScale", ShaderGraphValueType.Float, 1) };
             map[ShaderGraphNodeKind.Reroute] = new[] { P("In") };
+            map[ShaderGraphNodeKind.Preview] = new[] { P("In") };
             map[ShaderGraphNodeKind.Swizzle] = new[] { P("In") };
             map[ShaderGraphNodeKind.ForBegin] = new[] { P("Iterations", ShaderGraphValueType.Float, 4), P("Initial") };
             map[ShaderGraphNodeKind.ForEnd] = new[] { P("Value") };
@@ -606,7 +613,7 @@ namespace DCFApixels.WhimTex
             ShaderGraphNodeKind.HeightToNormal or ShaderGraphNodeKind.NormalBlend => "Normal",
             ShaderGraphNodeKind.HeightToDistortion or ShaderGraphNodeKind.NormalToDistortion => "UV/Distortion",
             ShaderGraphNodeKind.Output => "Output",
-            ShaderGraphNodeKind.Reroute => "Utility",
+            ShaderGraphNodeKind.Reroute or ShaderGraphNodeKind.Preview => "Utility",
             ShaderGraphNodeKind.ForBegin or ShaderGraphNodeKind.ForEnd => "Utility",
             ShaderGraphNodeKind.CustomFunction or ShaderGraphNodeKind.Expression => "Utility",
             ShaderGraphNodeKind.SubGraph or ShaderGraphNodeKind.SubGraphInput or ShaderGraphNodeKind.SubGraphOutput => "Sub Graph",
@@ -620,6 +627,7 @@ namespace DCFApixels.WhimTex
             if (kind == ShaderGraphNodeKind.Reroute) return node;
             if (kind == ShaderGraphNodeKind.Value) SetValueKind(node, ShaderParameterType.Float);
             if (kind == ShaderGraphNodeKind.Switch) EditableSwitchCases(node);
+            if (kind == ShaderGraphNodeKind.Dropdown) EditableDropdownOptions(node);
             if (kind == ShaderGraphNodeKind.Combine) node.valueType = ShaderGraphValueType.Float4;
             ApplyKindDefaults(node);
             foreach (var p in Inputs(node))

@@ -74,7 +74,10 @@ public static partial class DocumentVersioningTests
             var valid=CommentBytes(doc);var unknown=new byte[valid.Length+5];Array.Copy(valid,unknown,valid.Length-1);
             unknown[valid.Length-1]=67; // Unknown field 1, Int32 wire kind; zero value then End.
             corrupt.Set("comments",unknown);
-            Throws<Exception>(t,()=>owned.Track(RasterRead(bytes,corrupt)),"Unknown streaming comment field is not discarded");
+            var forward=owned.Track(RasterRead(bytes,corrupt));
+            using var saved=new WhimTexDocumentContainer();RasterWrite(forward,saved);
+            var retained=saved.Get("comments");
+            t.Equal(67,(int)retained[retained.Length-6],"Unknown streaming comment field survives resave");
         }
         var empty=DocumentFixture(owned,0);using var ec=new WhimTexDocumentContainer();ec.Set("comments",CommentBytes(doc));
         RasterWrite(empty,ec);t.True(!ec.Contains("comments"),"Empty document removes stale comments block");
@@ -94,11 +97,11 @@ public static partial class DocumentVersioningTests
         for(int i=0;i<65537;i++)colors.Add(Color.white);RasterSet(large,"colorHistory",colors);
         using(var legacy=new WhimTexDocumentContainer()) {
             var lb=RasterWrite(large,legacy);var lw=Json.Parse((string)Storage("EncodeRecordsJson",Storage("ReadRecords",lb)));
-            t.Equal(1,(int)lw["$root"]["documentVersion"],"Oversized history retains document reader 1");
-            t.Equal(1,(int)legacy.Get("comments")[0],"Layout-one document retains tagged comments");
+            t.Equal(2,(int)lw["$root"]["documentVersion"],"Oversized history uses typed document reader 2");
+            t.Equal((int)'W',(int)legacy.Get("comments")[0],"Large history keeps typed comments");
             var lr=owned.Track(RasterRead(lb,legacy));
             t.Equal(65537,((System.Collections.IList)RasterGet(lr,"colorHistory")).Count,"Oversized history is not truncated");
-            t.Equal(large.comments[0].messages[0].text,lr.comments[0].messages[0].text,"Legacy fallback retains comments");
+            t.Equal(large.comments[0].messages[0].text,lr.comments[0].messages[0].text,"Typed history retains comments");
         }
     });
     static byte[] IndependentDocumentWire(bool future)

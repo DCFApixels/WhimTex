@@ -1,0 +1,25 @@
+{
+  "provenance": "Captured in Test6.6 before removing the tagged writer, 2026-11-30. mixed.bin uses DirectDocumentV2/before.container and before-state.json. Never regenerate with the current writer.",
+  "files": [
+    {
+      "file": "bounds.bin",
+      "sha256": "7650e6c9db4568fb7f2673b4f7acb1f9599e06000ef7760290e0ffc6d2c132e4"
+    },
+    {
+      "file": "mixed.bin",
+      "sha256": "80763db16215f7e6f77a45d3f77041eaeedace280be9aacaf250a25db3c98a2d"
+    },
+    {
+      "file": "strings.bin",
+      "sha256": "676ecfda001085b7ee58c65f7d340c2aafc4b2fde10e99dc6f5ace665c5a6f38"
+    },
+    {
+      "file": "texture.bin",
+      "sha256": "a6fb6c129c3fec6ffcf76497b7c496d3aac06f1612a71030e31c531d662a6694"
+    },
+    {
+      "file": "texture.container",
+      "sha256": "7c4b180b5f53960e2d90b125a563c74095a26f3b754821a48350187e8b1ed40e"
+    }
+  ]
+}

@@ -142,8 +142,8 @@ public static partial class DocumentVersioningTests
         largeShape.dashPattern=new List<float>(new float[65537]);
         for(int i=0;i<largeShape.dashPattern.Count;i++)largeShape.dashPattern[i]=1;
         var largeExpected=Full(large);var largeBytes=codec.Write(large);
-        SameJson(t,largeExpected,Full(codec.Read(largeBytes)),"Existing oversized lists remain writable through the strict bridge");
-        t.True(((string)Storage("EncodeRecordsJson",Storage("ReadRecords",largeBytes))).Contains("whimtex.behaviour-json"),"Large list fallback keeps binary sequence limits unchanged");
+        SameJson(t,largeExpected,Full(codec.Read(largeBytes)),"Existing oversized lists remain writable through typed chunks");
+        t.True(!((string)Storage("EncodeRecordsJson",Storage("ReadRecords",largeBytes))).Contains("whimtex.behaviour-json"),"Large list no longer uses JSON fallback");
     });
 
     // Deliberately independent of the schema implementation; freezes field numbers and wire kinds.

@@ -350,9 +350,30 @@ and independent of future tool defaults. Shape corner counts/ranges, all stored
 Freeform data, Mesh dimensions and Morph guide/key references retain their validation.
 Targeted owners expose their input mode and target ID to pre-bind reference validation.
 
-The sequence limit remains 65,536 items. Shape/Boolean/Morph owners with otherwise
-valid larger lists retain the strict JSON behaviour bridge; saving does not silently
-truncate them or relax binary limits. A future chunked layout can remove that exception.
+The wire limit remains 65,536 items per sequence. Valid larger application lists
+use layout 2 and nested ordinary sequences, with no JSON fallback. Non-final chunks
+contain exactly 65,536 items; the final chunk contains 1–65,536. Null and empty
+outer sequences remain distinct; null/empty chunks and short interior chunks are
+rejected. The model's 64 MiB budget still applies; at most 1,024 chunks are allowed.
+Small lists retain layout 1. A parent may retain its old layout while a nested record
+requires reader 2. Previous JSON bridges and old sequence fields remain readable.
+
+| Record requiring layout 2 | Previous field IDs (reserved) → chunk field IDs |
+| --- | --- |
+| `whimtex.shape` | 23 dashPattern → 39 dashPatternChunks |
+| `whimtex.morphgroup` | 8 transitions → 10 transitionChunks |
+| `whimtex.morph-transition` | 3 segments → 8 segmentChunks; 4 anchors → 9 anchorChunks; 6 nodes → 10 nodeChunks; 7 guides → 11 guideChunks |
+| `whimtex.morph-segment` | 15 marks → 16 markChunks |
+| `whimtex.morph-path` | 0 from → 8 fromChunks; 1 to → 9 toChunks; 7 marks → 10 markChunks |
+| `whimtex.brush-dynamics` | 21 hlslParameters → 29 parameterChunks |
+| `whimtex.document-settings` | 6 colorHistory → 13 colorHistoryChunks; 9 layerNameCounters → 14 layerNameCounterChunks |
+
+Each new layout declares minimum reader 2; replaced slots are never reinterpreted.
+The generic serializer API, WTRW encoding 1 and wire kinds are unchanged. Geometry
+limits are independent: Vector/Boolean contour, point and dash limits, Shape corner
+counts and the MARCO anchor limit are not relaxed. The `large-collections-storage`
+profile covers old-file migration, chunk boundaries, malformed partitions, native
+Undo/Redo and TIFF save/reopen, including 65,537 and 131,073 items.
 The authenticated pre-change fixtures and `typed-behaviour-storage` profile cover
 all nine owners, nested settings, Undo/Redo, copy, production TIFF reopen and pixels.
 
@@ -469,14 +490,44 @@ large render free: a composite or a changed Drawing layer still needs its workin
 resources. If the file changes after opening, deferred reads are rejected and the document must be
 reopened so that the model and its blocks come from one revision.
 
+## Unknown fields of known binary records
+
+The live document retains optional unknown fields of registered records, including a
+future record version whose minimum reader is supported. Field IDs and encoded bytes
+are replayed unchanged. Native Undo/Redo, editable copies and layer duplication retain
+this metadata; fields follow persistent layer, FX, node and parameter IDs rather than
+list positions. The public serializer API and WTRW/container framing are unchanged.
+
+Because this reader cannot discover resource references inside unknown fields, it keeps
+all original resource blocks in a compressed, Unity-serialized sidecar. New textures use
+separate content-derived names while retaining independent mutable texture ownership.
+Unchanged saves do not grow the resource set. Editing can retain obsolete resources;
+forward-compatible documents therefore use more memory and disk space. The normal,
+fully understood path does not create a sidecar. No temporary cache file is required.
+
+For collection records without stable IDs, a fingerprint of their known contents guards
+positional ownership. A changed item is rejected rather than assigning its extension
+to another item. Use a compatible newer editor to perform such structural edits.
+Deleting an owner removes its fields from the saved file; Undo can restore them.
+Opaque reference values are copied verbatim: their unknown internal semantics and IDs
+cannot be rewritten. Cross-document copies reject conflicting resource names rather
+than replacing either block. Copying an FX with unknown fields by itself is refused;
+copy its containing layer to preserve the FX metadata and resources. Fully unknown concrete types and unsupported minimum
+reader versions remain rejected before creating the working document.
+
+Authoring/clipboard JSON cannot represent these binary extensions. Its normal export
+refuses this loss; `AllowDataLoss` explicitly permits exporting only understood data.
+TIFF is the preservation path. Malformed retained fields are validated again after
+native serialization, and saving remains staged and atomic.
+
 ## Save and compatibility rules
 
 Saving is staged to a sibling temporary file, flushed, validated and atomically replaced. The previous
 TIFF remains in place until the commit succeeds. An unchanged document can reuse verified compressed
 blocks and skip composition/import work when there are no external inputs or time-dependent effects.
 
-Unknown canonical document fields, unregistered behaviour IDs and unsupported explicit versions
-are rejected. Unresolved optional asset identities are retained and reported. Saving blocks
+Unknown authoring JSON fields, unregistered behaviour IDs and unsupported minimum reader versions
+are rejected. Compatible binary extensions follow the preservation rules above. Unresolved optional asset identities are retained and reported. Saving blocks
 known incomplete-document data loss by default. Interactive Save/Save As offers a recovery copy, cancellation,
 or explicitly accepted saving of the loaded data only; the latter can discard unread data. A copy preserves
 the original for recovery, not unread data inside the new file. C# callers can opt in with
@@ -501,3 +552,26 @@ the block directory without materializing the model with `whimtex_storage_inspec
 `whimtex_document_compare`.
 
 For path-based authoring and the window-independent live session, see the [Agent API](AgentAPI.md).
+
+## Typed-only document writes
+
+Current TIFF saves use explicit typed contracts for every built-in layer behaviour.
+The retired reflection-based tagged writer and the JSON behaviour fallback are
+removed. Missing typed contracts are rejected explicitly. Historical tagged
+texture/comment data, JSON document envelopes and mixed `whimtex.behaviour-json`
+records remain readable for migration; a restored document is saved as typed records.
+The legacy JSON behaviour record itself cannot be written.
+
+No public ReadWriter API, WTRW encoding, field ID or record layout changed. The
+empty `fx` envelope in layer v3 remains byte-for-byte unchanged to preserve the
+minimum compatible layout; it is a fixed empty value, not a fallback serializer.
+Explicit record JSON diagnostics and public authoring/clipboard JSON remain available.
+
+## Explicit embedded JSON API
+
+The streaming module exposes `rw.JsonField(ref value, schema)` for an explicitly
+selected record. It uses normal serializer JSON inside the existing binary String
+kind, with Null for nullable records. This additive API does not select JSON as a
+fallback for document owners or change existing TIFF layouts. Schemas, migrations,
+unknown-data reports and limits apply across the JSON boundary. See the
+[module API and format contract](https://github.com/DCFApixels/WhimTex/blob/dev/src/Experimental/StreamingStorage/README.md#explicit-json-fields-in-a-binary-record).

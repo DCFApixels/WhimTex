@@ -36,6 +36,8 @@ namespace DCFApixels.WhimTex.Storage
     public sealed class StorageException : IOException
     {
         public StorageException(string message) : base(message) { }
+        internal string StoragePath;
+        public override string Message => StoragePath == null ? base.Message : base.Message + "\nStorage path: " + StoragePath;
     }
 
     public sealed class StorageLimits
@@ -115,6 +117,8 @@ namespace DCFApixels.WhimTex.Storage
         public int CurrentVersion => layouts[layouts.Length - 1].Version;
         internal readonly byte[] TypeBytes;
         internal readonly RecordLayout[] layouts;
+        // Only generated contracts can declare dependencies without executing user Transfer code.
+        internal RecordDependency[] Dependencies;
         protected RecordSchema(Type type, string typeId, string versionKey, RecordLayout[] versions)
         {
             if (string.IsNullOrWhiteSpace(typeId) || string.IsNullOrWhiteSpace(versionKey) || versionKey[0] == '$')
@@ -198,11 +202,33 @@ namespace DCFApixels.WhimTex.Storage
                 if (string.IsNullOrWhiteSpace(alias) || ids.ContainsKey(alias) || !unique.Add(alias))
                     Throw.Argument("Duplicate type alias.");
         }
-        public StorageRegistry Seal() { sealedRegistry = true; return this; }
+        public StorageRegistry Seal()
+        {
+            if (sealedRegistry) return this;
+            foreach (var entry in types)
+            {
+                var schema = entry.Value;
+                if (schema.Dependencies != null)
+                    foreach (var dependency in schema.Dependencies)
+                        if (!types.ContainsKey(dependency.Type))
+                            Throw.Storage("Unregistered concrete record " + dependency.Type + " at " + schema.TypeId +
+                                "." + dependency.Name + " (FieldID " + dependency.Id + "). Register nested records before Seal().");
+            }
+            sealedRegistry = true;
+            return this;
+        }
         internal void RequireSealed() { if (!sealedRegistry) Throw.InvalidOperation("Seal the registry before use."); }
         internal RecordSchema Resolve(string id) => ids.TryGetValue(id, out var schema) ? schema : null;
         internal RecordSchema Get(Type type) => types.TryGetValue(type, out var schema) ? schema : Throw.Storage<RecordSchema>("Unregistered type: " + type);
         public RecordSchema<T> Get<T>() where T : ITransferable => (RecordSchema<T>)Get(typeof(T));
+    }
+
+    internal readonly struct RecordDependency
+    {
+        internal readonly Type Type;
+        internal readonly int Id;
+        internal readonly string Name;
+        internal RecordDependency(Type type, int id, string name) { Type = type; Id = id; Name = name; }
     }
 
     /// <summary>Owned by the loaded record, not a global object/reference cache.</summary>
@@ -245,7 +271,7 @@ namespace DCFApixels.WhimTex.Storage
         internal int ParentDepth;
         // Immutable payloads are already validated. Recheck only when the output
         // contract is stricter or the payload moves deeper into a record.
-        internal bool NeedsValidation(StorageLimits limits, int depth) => depth > ParentDepth ||
+        internal bool NeedsValidation(StorageLimits limits, int depth) => ReadLimits == null || depth > ParentDepth ||
             limits.MaxDepth < ReadLimits.MaxDepth || limits.MaxFields < ReadLimits.MaxFields ||
             limits.MaxItems < ReadLimits.MaxItems || limits.MaxBlobBytes < ReadLimits.MaxBlobBytes ||
             limits.MaxStringBytes < ReadLimits.MaxStringBytes;

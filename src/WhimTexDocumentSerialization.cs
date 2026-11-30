@@ -1,19 +1,9 @@
 namespace DCFApixels.WhimTex
 {
     /// <summary>
-    /// A document type that serializes itself instead of being walked by reflection.
-    /// <para>
-    /// The payload keeps the same shape as the automatic pass — [type name][value count][name][value]… —
-    /// so a document stays readable no matter which side wrote it, and a type may switch between the two
-    /// modes without a format change. The automatic pass remains the default; this contract exists for the
-    /// types where reflection and per-field boxing cost more than the code does. Each reader still uses
-    /// current field names and must report unavailable data instead of silently losing it.
-    /// </para>
-    /// <para>
-    /// Writing must begin with <see cref="IWhimTexDocumentWriter.Begin"/> and the declared count must match
-    /// the number of values written; reading iterates <see cref="IWhimTexDocumentReader.Count"/> values and
-    /// must consume every one of them, which is what keeps a stream in step with its writer.
-    /// </para>
+    /// Legacy named-field read contract. Its write members remain available for source
+    /// compatibility, but current document saving uses typed Storage.ITransferable records.
+    /// Readers must consume every declared value, including fields they do not recognize.
     /// </summary>
     public interface IWhimTexDocumentSerializable
     {

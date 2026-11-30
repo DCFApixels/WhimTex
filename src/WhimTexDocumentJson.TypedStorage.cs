@@ -13,14 +13,10 @@ namespace DCFApixels.WhimTex
             var context = new Writer(new WhimTexJsonWriteOptions
                 { Mode = WhimTexJsonWriteMode.Full, Storage = storage, AllowDataLoss = true }, document);
             var typedSettings = context.CaptureSettings(document);
-            var settings = typedSettings==null ? context.ObjectFields(document) : null;
-            if (document.commentNumberSequence == 0) settings?.Remove("commentNumberSequence");
-            if (document.agentReceipts == null || document.agentReceipts.Count == 0) settings?.Remove("agentReceipts");
-            var record = WhimTexDocumentStorage.CaptureTyped(document, settings, typedSettings, context.Value, context.CaptureEffect, context.CaptureShaderLayer,
+            var record = WhimTexDocumentStorage.CaptureTyped(document, typedSettings, context.CaptureEffect, context.CaptureShaderLayer,
                 context.CaptureDrawing, context.CaptureFile, context.CaptureText);
-            if (CanReadTypedDocument(record)) ValidateTypedReferences(record.Layers);
-            else ValidateLayerReferences(WhimTexDocumentStorage.ReadTree(record, out _));
-            return WhimTexDocumentStorage.EncodeRecords(record);
+            ValidateTypedReferences(record.Layers);
+            return WhimTexDocumentStorage.EncodePreserving(record, document.storagePreservation);
         }
 
         // Full diagnostic materialization only; production loading uses the sparse tree.

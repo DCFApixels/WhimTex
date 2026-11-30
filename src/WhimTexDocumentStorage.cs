@@ -132,12 +132,19 @@ namespace DCFApixels.WhimTex
             return EncodeRecords(record);
         }
 
-        internal static byte[] EncodeRecords(DocumentRecord record)
+        internal static byte[] EncodeRecords(DocumentRecord record) => EncodePreserving(record, null);
+
+        internal static byte[] EncodePreserving(DocumentRecord record, StoragePreservation retained)
         {
             using var stream = new MemoryStream();
-            new StorageSerializer(Registry, Limits).WriteBinary(stream, ref record, DocumentRecord.Schema);
+            var serializer = new StorageSerializer(Registry, Limits);
+            if (retained?.Any == true) serializer.Observer = retained.Writer("model", new StorageSerializer(Registry, Limits));
+            serializer.WriteBinary(stream, ref record, DocumentRecord.Schema);
             return stream.ToArray();
         }
+
+        internal static DocumentRecord ReadPreserving(byte[] bytes, ref StoragePreservation retained)
+            => StoragePreservation.Read(bytes, new StorageSerializer(Registry, Limits), DocumentRecord.Schema, "model", ref retained);
 
         internal static JObject Decode(byte[] bytes)
             => Restore(ReadRecords(bytes));

@@ -25,12 +25,11 @@ public static partial class DocumentVersioningTests
         object LayerAt(object r,int g,int i)=>((Array)RasterGet(((Array)RasterGet(r,"Layers")).GetValue(g),"Children")).GetValue(i);
         object Fx(object r,int g,int i)=>((Array)RasterGet(LayerAt(r,g,i),"TypedEffects")).GetValue(0);
         t.True((bool)RasterStatic("WhimTexDocumentJson","CanReadTypedDocument",Root()),"Current records use the direct path");
-        var mixed=Root();var legacyType=StorageAdapter.GetNestedType("JsonBehaviourRecord",System.Reflection.BindingFlags.NonPublic);
-        var legacy=Activator.CreateInstance(legacyType,true);
-        RasterSet(legacy,"Json",Full(doc)["layers"][0]["children"][0]["behaviour"].ToString());
-        RasterSet(LayerAt(mixed,0,0),"Generator",legacy);
+        var mixedBytes=File.ReadAllBytes("Packages/com.dcfapixels.whimtex/Tests~/Fixtures/LegacyWriterV1/mixed.bin");
+        var mixed=Storage("ReadRecords",mixedBytes);
         t.True(!(bool)RasterStatic("WhimTexDocumentJson","CanReadTypedDocument",mixed),"Mixed JSON owners retain the migration path");
-        SameJson(t,Full(doc),Full(owned.Track(RasterRead((byte[])Storage("EncodeRecords",mixed),input))),"Mixed old and typed owners");
+        SameJson(t,Full(doc),Full(owned.Track(RasterRead(mixedBytes,input))),"Mixed old and typed owners");
+        Throws<WhimTexDocumentException>(t,()=>Storage("EncodeRecords",mixed),"Legacy JSON records are read-only");
         var historical=Root();RasterSet(LayerAt(historical,0,1),"Effects"," { \"fx\" : [] } ");
         SameJson(t,Full(doc),Full(owned.Track(RasterRead((byte[])Storage("EncodeRecords",historical),input))),"Noncanonical historical FX JSON remains readable");
         foreach(Action<object> corrupt in new Action<object>[] {

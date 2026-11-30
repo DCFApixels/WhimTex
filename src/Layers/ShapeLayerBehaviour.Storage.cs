@@ -54,7 +54,7 @@ namespace DCFApixels.WhimTex
                 sweepAngle = 90f
             };
             internal static readonly RecordSchema<StorageRecord> Schema = new RecordSchema<StorageRecord>(
-                "whimtex.shape", _ => new StorageRecord(CreateV1()), new[] { new RecordLayout(1,1,
+                "whimtex.shape", _ => new StorageRecord(CreateV1()), StorageSequences.Layouts(new[] {
                     new FieldKey(0,"kind"),
                     new FieldKey(1,"fillColor"),
                     new FieldKey(2,"fillMode"),
@@ -93,7 +93,7 @@ namespace DCFApixels.WhimTex
                     new FieldKey(35,"innerRadius"),
                     new FieldKey(36,"startAngle"),
                     new FieldKey(37,"sweepAngle"),
-                    new FieldKey(38,"recoveryId")) }, versionKey: "behaviourVersion");
+                    new FieldKey(38,"recoveryId") }, (23, 39, "dashPatternChunks")), versionKey: "behaviourVersion", canWrite: (in StorageRecord value, int version) => version >= 2 || StorageSequences.Fits(value.Data.dashPattern));
             public override void Transfer(ReadWriter rw)
             {
                 bool rectanglePresent = false, polygonPresent = false;
@@ -122,7 +122,7 @@ namespace DCFApixels.WhimTex
                     case 20: OwnerStorage.Enum(rw, ref Data.strokeJoin); break;
                     case 21: OwnerStorage.Enum(rw, ref Data.strokeCap); break;
                     case 22: OwnerStorage.Field(rw, ref Data.miterLimit); break;
-                    case 23: LayerDataStorage.List(rw, ref Data.dashPattern, LayerDataStorage.floatItem); break;
+                    case 23: if (rw.Version == 1) LayerDataStorage.List(rw, ref Data.dashPattern, LayerDataStorage.floatItem); break;
                     case 24: OwnerStorage.Field(rw, ref Data.dashOffset); break;
                     case 25: OwnerStorage.Enum(rw, ref Data.lineCap); break;
                     case 26: OwnerStorage.Enum(rw, ref Data.edgeMode); break;
@@ -138,6 +138,7 @@ namespace DCFApixels.WhimTex
                     case 36: OwnerStorage.Field(rw, ref Data.startAngle); break;
                     case 37: OwnerStorage.Field(rw, ref Data.sweepAngle); break;
                     case 38: Data.TransferRecoveryId(rw); break;
+                    case 39: if (rw.Version >= 2) StorageSequences.List(rw, ref Data.dashPattern, LayerDataStorage.floatItem); else rw.EndWrite(); break;
                     default: rw.EndWrite(); break;
                 }
                 if (rw.IsReading)

@@ -1,0 +1,44 @@
+using System;
+
+namespace DCFApixels.WhimTex.Storage
+{
+    /// <summary>Durable identity, independent of the CLR name. Registration remains explicit.</summary>
+    [AttributeUsage(AttributeTargets.Class | AttributeTargets.Struct, Inherited = false)]
+    public sealed class StorageRecordAttribute : Attribute
+    {
+        public string TypeId { get; }
+        public string VersionKey { get; set; } = "recordVersion";
+        public string[] Aliases { get; set; } = Array.Empty<string>();
+        public StorageRecordAttribute(string typeId) { TypeId = typeId; }
+    }
+
+    /// <summary>Declare each supported layout. Without this attribute the sole layout is 1/1.</summary>
+    [AttributeUsage(AttributeTargets.Class | AttributeTargets.Struct, AllowMultiple = true, Inherited = false)]
+    public sealed class StorageVersionAttribute : Attribute
+    {
+        public int Version { get; }
+        public int MinimumReaderVersion { get; }
+        public StorageVersionAttribute(int version, int minimumReaderVersion)
+        { Version = version; MinimumReaderVersion = minimumReaderVersion; }
+    }
+
+    public enum StorageFieldEncoding { Default, Polymorphic, Json }
+
+    /// <summary>Opt-in fields only. Freeze both ID and JSON key; CLR names/order are not stored.</summary>
+    [AttributeUsage(AttributeTargets.Field, Inherited = false)]
+    public sealed class StorageFieldAttribute : Attribute
+    {
+        public int Id { get; }
+        public string Name { get; }
+        public int SinceVersion { get; set; } = 1;
+        public int UntilVersion { get; set; } = int.MaxValue;
+        public StorageFieldEncoding Encoding { get; set; }
+        public StorageFieldAttribute(int id, string name) { Id = id; Name = name; }
+    }
+
+    /// <summary>Attribute-driven class records, including private fields in base classes.</summary>
+    public abstract class AttributedStorageObject : StorageObject
+    {
+        public sealed override void Transfer(ReadWriter rw) => AttributedStorage.TransferObject(rw, this);
+    }
+}

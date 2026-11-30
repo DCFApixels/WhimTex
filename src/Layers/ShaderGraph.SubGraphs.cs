@@ -5,6 +5,18 @@ using UnityEngine;
 namespace DCFApixels.WhimTex
 {
     [Serializable]
+    public sealed class ShaderGraphDropdownOption
+    {
+        public string id = Guid.NewGuid().ToString("N"), name = "Option";
+    }
+
+    [Serializable]
+    public sealed class ShaderGraphDropdownSelection
+    {
+        public string nodeId, optionId;
+    }
+
+    [Serializable]
     public sealed class ShaderGraphInterfacePort
     {
         public string id = Guid.NewGuid().ToString("N"), name = "Value";
@@ -72,10 +84,56 @@ namespace DCFApixels.WhimTex
     {
         internal static bool IsSubGraphInterface(ShaderGraphNodeKind kind) => kind is ShaderGraphNodeKind.SubGraphInput or ShaderGraphNodeKind.SubGraphOutput;
         internal static bool CanPlaceInGraph(ShaderGraphNodeKind kind, ShaderGraph graph) =>
-            kind != ShaderGraphNodeKind.BranchOnInputConnection || graph?.activeSubGraph != null;
+            kind is not (ShaderGraphNodeKind.BranchOnInputConnection or ShaderGraphNodeKind.Dropdown) || graph?.activeSubGraph != null;
         internal static string ConnectionBranchPort(ShaderGraphNode node) => node.branchInputConnected ? "Connected" : "NotConnected";
+        internal const int MaximumDropdownOptions = 26;
+        static readonly ShaderGraphDropdownOption[] defaultDropdownOptions =
+        {
+            new() { id = "A", name = "A" }, new() { id = "B", name = "B" }
+        };
+        internal static IReadOnlyList<ShaderGraphDropdownOption> DropdownOptions(ShaderGraphNode node) =>
+            (IReadOnlyList<ShaderGraphDropdownOption>)node.dropdownOptions ?? defaultDropdownOptions;
+        internal static List<ShaderGraphDropdownOption> EditableDropdownOptions(ShaderGraphNode node) => node.dropdownOptions ??= new()
+        {
+            new() { id = "A", name = "A" }, new() { id = "B", name = "B" }
+        };
+        internal static string DropdownOptionName(ShaderGraphNode node, string id)
+        {
+            foreach (var option in DropdownOptions(node)) if (option != null && option.id == id) return option.name;
+            return null;
+        }
+        internal static string DropdownDefault(ShaderGraphNode node)
+        {
+            var options = DropdownOptions(node);
+            return !string.IsNullOrEmpty(node.dropdownDefault) ? node.dropdownDefault : options.Count > 0 ? options[0]?.id : null;
+        }
+        internal static string DropdownPort(ShaderGraphNode node) => node.resolvedDropdownOption ?? DropdownDefault(node);
+        internal static string DropdownOverride(ShaderGraphNode instance, ShaderGraphNode dropdown) =>
+            instance?.dropdownSelections?.Find(selection => selection?.nodeId == dropdown.id)?.optionId;
+        internal static string DropdownSelection(ShaderGraphNode instance, ShaderGraphNode dropdown)
+        {
+            string option = DropdownOverride(instance, dropdown);
+            return option != null && DropdownOptionName(dropdown, option) != null ? option : null;
+        }
+        internal static void SetDropdownOverride(ShaderGraphNode instance, string nodeId, string optionId)
+        {
+            instance.dropdownSelections?.RemoveAll(selection => selection.nodeId == nodeId);
+            if (optionId != null) (instance.dropdownSelections ??= new()).Add(new() { nodeId = nodeId, optionId = optionId });
+            else if (instance.dropdownSelections?.Count == 0) instance.dropdownSelections = null;
+        }
         static IReadOnlyList<ShaderGraphPort> SubGraphInputs(ShaderGraphNode node)
         {
+            if (node.kind == ShaderGraphNodeKind.Dropdown)
+            {
+                var options = DropdownOptions(node);
+                var cached = node.dropdownPortsCache;
+                bool valid = cached?.Length == options.Count;
+                for (int i = 0; valid && i < options.Count; i++) valid = cached[i].name == options[i]?.id;
+                if (valid) return cached;
+                var ports = new ShaderGraphPort[options.Count];
+                for (int i = 0; i < ports.Length; i++) ports[i] = P(options[i]?.id ?? "");
+                return node.dropdownPortsCache = ports;
+            }
             if (node.kind == ShaderGraphNodeKind.SubGraphInput)
                 return node.expandedInterface && node.interfacePort != null
                     ? new[] { new ShaderGraphPort("In", node.interfacePort.type, node.interfacePort.value, node.interfacePort.uvDefault) } : none;
@@ -102,6 +160,7 @@ namespace DCFApixels.WhimTex
                 if (port == "HeightValue") return "Height Value";
             }
             if (!output && node.kind == ShaderGraphNodeKind.Switch) return SwitchPortLabel(node, port);
+            if (!output && node.kind == ShaderGraphNodeKind.Dropdown) return DropdownOptionName(node, port) ?? port;
             if (!output && node.kind == ShaderGraphNodeKind.BranchOnInputConnection && port == "NotConnected") return "Not Connected";
             if (node.kind == ShaderGraphNodeKind.Output && !output && port == "AlphaScale") return "Alpha Scale";
             if (output && port == "Out" && HasSampleColorOutputs(node.kind)) return "RGBA";
@@ -152,6 +211,7 @@ namespace DCFApixels.WhimTex
             int serial = 0;
             var reserved = new HashSet<string>();
             List<(ShaderGraphNode branch, string argument)> connectionBranches = null;
+            List<ShaderGraphNode> dropdownBranches = null;
             foreach (var node in root.AllNodes()) reserved.Add(node.id);
             string Id() { string id; do { id = "expanded_" + ++serial; } while (!reserved.Add(id)); return id; }
             ShaderGraphNode Adapter(ShaderGraphNode origin, ShaderGraphInterfacePort pin, string owner = null)
@@ -169,13 +229,13 @@ namespace DCFApixels.WhimTex
                 return adapter;
             }
             void Scope(List<ShaderGraphNode> scopeNodes, List<ShaderGraphEdge> scopeEdges, Dictionary<string, Endpoint> arguments,
-                Dictionary<string, Endpoint> returns, bool top, int depth, string owner = null)
+                Dictionary<string, Endpoint> returns, bool top, int depth, ShaderGraphNode instance = null, string owner = null)
             {
                 if (depth > 16) throw new FormatException("Sub Graph nesting exceeds 16 levels.");
                 var outputs = top ? result.rootOutputs : new Dictionary<string, Endpoint>();
                 var targets = new Dictionary<string, Endpoint>();
                 var copies = new List<ShaderGraphNode>(); var nodeIds = new Dictionary<string, string>();
-                var children = new List<(ShaderGraphSubGraph definition, Dictionary<string, Endpoint> inputs, Dictionary<string, Endpoint> outputs, string owner)>();
+                var children = new List<(ShaderGraphNode instance, Dictionary<string, Endpoint> inputs, Dictionary<string, Endpoint> outputs, string owner)>();
                 foreach (var n in scopeNodes)
                 {
                     if (n.kind == ShaderGraphNodeKind.SubGraphInput)
@@ -208,7 +268,7 @@ namespace DCFApixels.WhimTex
                             outs.Add(pin.id, new Endpoint(adapter.id, "In"));
                             outputs.Add(n.id + ":" + pin.id, new Endpoint(adapter.id, "Out"));
                         }
-                        children.Add((n.subGraph, args, outs, owner ?? n.id));
+                        children.Add((n, args, outs, owner ?? n.id));
                     }
                     else
                     {
@@ -218,6 +278,11 @@ namespace DCFApixels.WhimTex
                             string argument = arguments != null && clone.parameterId != null && arguments.TryGetValue(clone.parameterId, out var source)
                                 ? source.node : null;
                             (connectionBranches ??= new()).Add((clone, argument));
+                        }
+                        else if (clone.kind == ShaderGraphNodeKind.Dropdown)
+                        {
+                            clone.resolvedDropdownOption = ShaderGraphNodes.DropdownSelection(instance, n) ?? ShaderGraphNodes.DropdownDefault(n);
+                            (dropdownBranches ??= new()).Add(clone);
                         }
                         copies.Add(clone); nodeIds.Add(n.id, clone.id);
                         result.graph.nodes.Add(clone);
@@ -236,7 +301,8 @@ namespace DCFApixels.WhimTex
                     result.graph.edges.Add(expandedEdge);
                     if (top) result.rootEdges?.Add(expandedEdge, edge);
                 }
-                foreach (var child in children) Scope(child.definition.nodes, child.definition.edges, child.inputs, child.outputs, false, depth + 1, child.owner);
+                foreach (var child in children) Scope(child.instance.subGraph.nodes, child.instance.subGraph.edges,
+                    child.inputs, child.outputs, false, depth + 1, child.instance, child.owner);
             }
             Dictionary<string, Endpoint> topReturns = null;
             if (root.activeSubGraph != null)
@@ -258,16 +324,21 @@ namespace DCFApixels.WhimTex
                     }
             }
             Scope(root.nodes, root.edges, null, topReturns, true, 0);
-            if (connectionBranches != null)
+            if (connectionBranches != null || dropdownBranches != null)
             {
                 var types = new ShaderGraphTypeCache();
                 types.Prepare(result.graph);
-                var selectedPorts = new Dictionary<string, string>(connectionBranches.Count);
-                foreach (var (branch, argument) in connectionBranches)
+                var selectedPorts = new Dictionary<string, string>();
+                if (connectionBranches != null) foreach (var (branch, argument) in connectionBranches)
                 {
                     branch.valueType = types.Output(branch, "Out");
                     branch.branchInputConnected = argument != null && types.HasBoundInput(argument, "In");
                     selectedPorts.Add(branch.id, ShaderGraphNodes.ConnectionBranchPort(branch));
+                }
+                if (dropdownBranches != null) foreach (var branch in dropdownBranches)
+                {
+                    branch.valueType = types.Output(branch, "Out");
+                    selectedPorts.Add(branch.id, ShaderGraphNodes.DropdownPort(branch));
                 }
                 result.graph.edges.RemoveAll(edge => selectedPorts.TryGetValue(edge.inputNode, out string port) && edge.inputPort != port);
             }

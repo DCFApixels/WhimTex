@@ -13,13 +13,19 @@ namespace DCFApixels.WhimTex
             foreach (var node in graph.AllNodes())
             {
                 if (node.kind != ShaderGraphNodeKind.Parameter || node.parameterId != id) continue;
-                node.literal = IndependentValue(parameter);
-                node.kind = ShaderGraphNodeKind.Value;
-                node.parameterId = null;
-                node.valueType = ShaderGraphValueType.Float;
+                ConvertToValue(node, parameter);
             }
             graph.parameters.RemoveAll(p => p.id == id);
             ShaderGraphParameterLayout.RemoveParameter(graph, id);
+        }
+
+        internal static void ConvertToValue(ShaderGraphNode node, ShaderParameter parameter)
+        {
+            node.literal = IndependentValue(parameter);
+            node.kind = ShaderGraphNodeKind.Value;
+            node.parameterId = null;
+            node.valueType = ShaderGraphValueType.Float;
+            node.matrixRows = null;
         }
 
         private static ShaderParameter IndependentValue(ShaderParameter source)

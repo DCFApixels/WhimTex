@@ -64,7 +64,7 @@ public static class ColorEncodingTests
                 var p = P(pair.Item1, pair.Item2);
                 t.True(p.controls.Any(c => c.type == ShaderParameterType.Enum), "Encoding is a dropdown control");
                 t.Near(1, p.floatValue, 0, "FX default remains Gamma");
-                t.True(p.controls.Any(c => c.optionNames.SequenceEqual(new[] { "Linear", "Gamma" }) && c.optionValues.SequenceEqual(new[] { 0f, 1f })), "Named encoding choices");
+                t.True(p.controls.Any(c => c.optionNames.SequenceEqual(new[] { "Linear", "Gamma" }) && c.optionValues.SequenceEqual(new[] { 0d, 1d })), "Named encoding choices");
                 t.True(Parameters(pair.Item1).All(p => p.name != "_PackedColor"), "No old parameter alias");
             }
             P(lighting, "_BaseColor").colorValue = Color.white;
@@ -103,9 +103,19 @@ public static class ColorEncodingTests
             using var container = new WhimTexDocumentContainer();
             object Native(object model)
             {
-                var bytes = (byte[])serializer.GetMethod("Serialize", F).Invoke(null, new[] { model, container });
-                var result = serializer.GetMethod("Deserialize", F).Invoke(null, new object[] { bytes, container, model.GetType(), null, false });
-                return result.GetType().GetProperty("Model", F).GetValue(result);
+                WhimTexDocument temporary=null;
+                try {
+                    if(model is LayerBehaviour behaviour) {
+                        temporary=ScriptableObject.CreateInstance<WhimTexDocument>();
+                        var layer=new Layer(behaviour);typeof(Layer).GetMethod("AssignNewId",F).Invoke(layer,null);
+                        temporary.layers.Add(layer);model=temporary;
+                    }
+                    var bytes = (byte[])serializer.GetMethod("Serialize", F).Invoke(null, new[] { model, container });
+                    var result = serializer.GetMethod("Deserialize", F).Invoke(null, new object[] { bytes, container, typeof(WhimTexDocument), null, false });
+                    var restored=(WhimTexDocument)result.GetType().GetProperty("Model", F).GetValue(result);
+                    if(temporary!=null)Own(restored);
+                    return restored;
+                } finally { if(temporary!=null)UnityEngine.Object.DestroyImmediate(temporary); }
             }
             var restored = Own((WhimTexDocument)Native(doc));
             t.Equal(noise.encoding, ((NoiseLayerBehaviour)restored.layers[0].Behaviour).encoding, "Native Noise encoding");

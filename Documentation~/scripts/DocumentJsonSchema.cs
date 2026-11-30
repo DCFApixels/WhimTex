@@ -143,7 +143,7 @@ const string RbfContract = " Rbf (ID 14, UI RBF Your SDF) is an experimental 2D 
                 if (type == typeof(ShaderParameterControl))
                     ((Dictionary<string, object>)definitions[name])["description"] = "Retained shared control metadata. label is the display label; optionNames and optionValues are parallel Enum tables. Graph Enum values are floats, not implicit option indices. Preserve each control's type, valueType, order, independent hard/soft limit flags and cyclicRange. A Seed control always requires hasMinimum=true and hasMaximum=true for ShaderSeed.Validate/Random, independently of the parameter's UI range flags. Graph Seed uses valueType float and explicit valueMinimum/valueMaximum: -16777216/16777216 with Range off, or the selected UI endpoints with Range on. Manual edits, random values and range endpoints remain exact integers within the float seed domain. Code seeds may use other declared scalar types. Graph grouping and order come only from parameterLayout, projected to controls for shared display. Preserve authored condition and preview metadata during copying; authoring those features is outside this parameter-control scope.";
                 if (type == typeof(ShaderGraphNode))
-                    ((Dictionary<string, object>)definitions[name])["description"] += " Spherize (242) bends UV around Center with Radius in UV units and signed Strength. Outputs UV (Float2) and a separate antialiased circular Mask (Float). Default Radius and Strength are 0.5. Strength 0 keeps UV and the mask; nonpositive Radius keeps UV and returns 0 for Mask. Supports HLSL and SVM.";
+                    ((Dictionary<string, object>)definitions[name])["description"] += " Spherize (242) bends UV around Center with Radius in UV units and signed Strength. Outputs UV (Float2) and a separate antialiased circular Mask (Float). Default Radius and Strength are 0.5. Strength 0 keeps UV and the mask; nonpositive Radius keeps UV and returns 0 for Mask. Preview (243) passes numeric In through Out. Nand (244) accepts Boolean A and B (false by default) and returns !(A && B). These nodes support HLSL and SVM.";
                 if (type == typeof(ShaderGraphSubGraph))
                 {
                     var definition = (Dictionary<string, object>)definitions[name];
@@ -275,6 +275,20 @@ const string RbfContract = " Rbf (ID 14, UI RBF Your SDF) is an experimental 2D 
                                 ("description", "Marks a pending port draft, including an intentionally empty draftPorts list. A nonempty draftPorts also implies a draft. An empty/null draftPorts without this flag uses the applied ports, including after Unity domain reload or JsonUtility copying.")) :
                             type == typeof(ShaderGraphNode) && fieldName == "subGraphId"
                             ? D(("type", new[] { "string", "null" }), ("description", "SubGraph node reference to graph.subGraphs[].id. Ports are stable interface IDs from that definition, not pin display names.")) :
+                            type == typeof(ShaderGraphNode) && fieldName == "dropdownName"
+                            ? D(("type", new[] { "string", "null" }), ("maxLength", 128), ("description", "Dropdown control label on each instance. Omitted or blank uses Mode.")) :
+                            type == typeof(ShaderGraphNode) && fieldName == "dropdownDefault"
+                            ? D(("type", new[] { "string", "null" }), ("description", "Default option ID for a Dropdown. Omit to select the first option.")) :
+                            type == typeof(ShaderGraphNode) && fieldName == "dropdownOptions"
+                            ? D(("type", new[] { "array", "null" }), ("minItems", 2), ("maxItems", 26), ("items", Schema(typeof(ShaderGraphDropdownOption))),
+                                ("description", "Dropdown option IDs are numeric input port keys. Null or omitted gives A and B. Available inside Sub Graph definitions.")) :
+                            type == typeof(ShaderGraphNode) && fieldName == "dropdownSelections"
+                            ? D(("type", new[] { "array", "null" }), ("maxItems", 512), ("items", Schema(typeof(ShaderGraphDropdownSelection))),
+                                ("description", "SubGraph instance overrides. Each nodeId selects one Dropdown in the referenced definition, each optionId selects one of its options. Omitted or unavailable overrides inherit the definition default.")) :
+                            type == typeof(ShaderGraphDropdownOption) && fieldName == "name"
+                            ? D(("type", "string"), ("minLength", 1), ("maxLength", 128), ("description", "Displayed option and input port label.")) :
+                            type == typeof(ShaderGraphDropdownOption) && fieldName == "id" || type == typeof(ShaderGraphDropdownSelection)
+                            ? D(("type", "string"), ("pattern", "^[A-Za-z0-9_]+$"), ("minLength", 1), ("maxLength", 64)) :
                             type == typeof(ShaderGraphNode) && fieldName == "literal"
                             ? D(("allOf", new[] { Schema(typeof(ShaderParameter)) }), ("description", "Local value of a Value node, encoded as a ShaderParameter. Omit for Float 0 or for matrix values.")) :
                             type == typeof(ShaderGraphNode) && fieldName == "matrixRows"
@@ -291,7 +305,7 @@ const string RbfContract = " Rbf (ID 14, UI RBF Your SDF) is an experimental 2D 
                                 ("description", "Per-node preview presentation: false=Image, true=Height. Retained in the document, clipboard and Undo, including nested Sub Graph nodes. Does not affect shader compilation or rendered-image caches.")) :
                             type == typeof(ShaderGraphNode) && fieldName == "previewOutput"
                             ? D(("type", new[] { "string", "null" }), ("default", (object)null),
-                                ("description", "Output port ID shown in the node preview, shared by Image/Height. Null or an unavailable output displays the first numeric output without overwriting the saved choice. Retained in the document, clipboard and Undo; does not affect the final shader.")) :
+                                ("description", "Output port ID shown in the node preview, shared by Image/Height. On Preview nodes this stores the display channel RGBA, R, G, B or A while Out always passes In through. Null or an unavailable selection displays the default without overwriting the saved choice. Retained in the document, clipboard and Undo; does not affect the final shader.")) :
                             type == typeof(ShaderGraphNode) && fieldName == "parameterId"
                             ? D(("type", new[] { "string", "null" }), ("description", "Parameter: root graph.parameters[].id. SubGraphInput and BranchOnInputConnection: the enclosing definition's inputs[].id. Null BranchOnInputConnection selects NotConnected. Both definition-only nodes expose Out.")) :
                             type == typeof(ShaderGraphNode) && fieldName == "floorPredicate"

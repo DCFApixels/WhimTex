@@ -5,6 +5,31 @@ namespace DCFApixels.WhimTex
 {
     internal sealed partial class ShaderGraphCompiler
     {
+        void ValidateDropdown(ShaderGraphNode node, bool expanded)
+        {
+            if (node.kind == ShaderGraphNodeKind.Dropdown)
+            {
+                if (!expanded && graph.activeSubGraph == null) Error(node, "This node belongs inside a Sub Graph.");
+                if (node.dropdownName?.Length > 128) Error(node, "The dropdown name exceeds 128 characters.");
+                var options = ShaderGraphNodes.DropdownOptions(node);
+                if (options.Count < 2 || options.Count > ShaderGraphNodes.MaximumDropdownOptions) Error(node, "A dropdown needs 2 to 26 options.");
+                var ids = new HashSet<string>();
+                foreach (var option in options)
+                    if (option == null || !Identifier(option.id) || !ids.Add(option.id) || string.IsNullOrWhiteSpace(option.name) || option.name.Length > 128)
+                        Error(node, "Invalid dropdown option name or ID.");
+                if (!ids.Contains(ShaderGraphNodes.DropdownPort(node))) Error(node, "The default dropdown option is missing.");
+            }
+            if (node.dropdownSelections?.Count > 0)
+            {
+                if (node.kind != ShaderGraphNodeKind.SubGraph || node.dropdownSelections.Count > 512)
+                    Error(node, "Dropdown choices belong to a Sub Graph instance.");
+                var ids = new HashSet<string>();
+                foreach (var selection in node.dropdownSelections)
+                    if (selection == null || !Identifier(selection.nodeId) || !Identifier(selection.optionId) || !ids.Add(selection.nodeId))
+                        Error(node, "Invalid or duplicate dropdown selection.");
+            }
+        }
+
         void ValidateSubGraphs(bool effectContext)
         {
             if (graph.subGraphs == null || graph.subGraphs.Count > 128) throw new FormatException("Invalid Sub Graph table (maximum 128 definitions).");

@@ -308,6 +308,10 @@ Inverse Soft Sign 在 `-1 < x < 1` 内执行逆运算，±1 处的分母为零�
 超过临界角时，**Safe** 保留切向分量且 Intensity 为 `0`；**Critical Angle** 返回反射方向且 Intensity 为 `1`。
 **Modulo** 的余数符号与第一个参数一致：`Modulo(-1,3)` 为 `-1`。
 在 Select 前用 **And**、**Or** 和 **Not** 组合布尔条件。
+**Nand** 仅在两个输入都为真时输出 false。
+
+使用 **Preview** 可在 **Image** 或 **Height** 模式下查看数值分支。预览可以显示
+RGBA 或单独的通道，**Out** 原样传递 **In**。
 
 **Channel → Append** 按先 A 后 B 的顺序拼接分量，结果最多四个分量。A 最多提供前三个
 分量，B 填入余下的位置。例如，二维 UV 加上一个标量会得到三维向量。
@@ -1080,6 +1084,10 @@ Radius=8 时，采样数从 289 增至 1089。High 能更好地保留细节，�
 **Not Connected** 设为 1，未接入遮罩时效果应用于整张图像。
 单独预览 Sub Graph 时使用 **Not Connected**，各实例按自己的连线选择分支。
 
+要为各实例提供命名模式，请在 Sub Graph 内添加 **Logic / Dropdown**。设置 **Name** 和
+**Default**，将各分支连接到对应的选项输入，然后在父节点图的实例上选择模式。
+只计算选中的分支。每个实例保存自己的选择，也可以恢复为定义中的默认选项。
+
 选择一组运算，在上下文菜单中选择 **Convert Selection to Sub Graph**。外部连线会成为
 新节点的输入和输出。双击节点可编辑内部运算，在侧栏调整 **Inputs** 和 **Outputs**，
 通过 **Back to Graph** 返回。在创建菜单的 **Sub Graphs** 中选择已有定义，即可再次使用。
@@ -1303,7 +1311,7 @@ Foldout、Tab 以及所有使用 Header 的容器都必须填写非空 **Title**
 
 在 **Parameters** 中拖动参数标题可调整顺序；拖到图中可在放置位置创建 Parameter 节点。
 右键单击标题可使用 **Use in Graph**、**Duplicate** 和 **Remove**。
-Duplicate 创建独立参数并复制设置和当前值；Remove 同时删除该参数的节点和连接。
+Duplicate 创建独立参数并复制设置和当前值。确认 Remove 后，引用该参数的节点会变成独立的 Value，连线会保留。
 标题右侧的指示点与参数输出端口的形状和颜色一致。
 悬停在参数上时，其所在行和所有对应的 Parameter 节点都会高亮，当前选择保持不变。
 
@@ -1312,6 +1320,10 @@ Duplicate 创建独立参数并复制设置和当前值；Remove 同时删除该
 
 **Parameter** 节点仅占一行，显示参数名和输出端口，不显示 **Out** 标签，内部也没有预览或下拉框。
 通过节点的右键菜单选择其他已声明的参数；参数值在图层的 **Properties** 中调整。
+
+右键单击 **Value**，选择 **Convert to Parameter** 可在 Inspector 中公开该值。矩阵没有对应的参数类型。
+在 **Parameter** 节点上选择 **Convert to Value**，可将当前值复制到该节点。其他节点仍可继续使用共享参数。
+两项操作都会保留连线，并支持撤销和重做。
 
 端口标签以紧凑的行内代码样式标记类型：数值分量数为 `1`–`4`，纹理为 `T2`，渐变为 `G`，曲线为 `C`，
 Transform2D 为 `TR2`，颜色为 `col`，布尔值为 `bool`。例如 UV `2`、Color `col`；角度单位单独显示为圆角标记，使用同样柔和的背景和文字。标记随端口类型更新。

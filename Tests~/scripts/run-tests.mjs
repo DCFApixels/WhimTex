@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
 import { resultMarker } from '../Framework/test-api.mjs';
-import { waitForEditorReady } from '../Framework/EditorReadiness.mjs';
+import { waitForEditorReady, pipelineCommandSucceeded } from '../Framework/EditorReadiness.mjs';
 
 export const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const catalogPath = path.join(root, 'Tests~/scripts/test-catalog.json');
@@ -174,7 +174,7 @@ export function classifyReply(reply, scenario, phase = 'result') {
         const timeout = /timed?\s*out|timeout/i.test(detail);
         return verdict(timeout ? 'timeout' : 'transport-error', detail, timeout);
     }
-    if (envelope.data?.success !== true) return verdict('api-failed', JSON.stringify(envelope.data));
+    if (!pipelineCommandSucceeded(envelope)) return verdict('api-failed', JSON.stringify(envelope.data));
     value = envelope.data.result;
     // Both current Pipeline commands wrap their compile/evaluate verdict around the test payload.
     if (!value || value.success !== true) {
@@ -198,7 +198,7 @@ export function classifyCompileReply(reply, scenario) {
         : verdict('compile-failed', reply.stderr || reply.stdout || 'Node syntax check failed.');
     let envelope;
     try { envelope = JSON.parse(reply.stdout); } catch { return verdict('transport-error', 'Compilation returned no JSON envelope.', true); }
-    if (reply.code !== 0 || envelope.success !== true || envelope.data?.success !== true)
+    if (reply.code !== 0 || envelope.success !== true || !pipelineCommandSucceeded(envelope))
         return verdict('transport-error', JSON.stringify(envelope.errors ?? envelope.data), /timeout/i.test(JSON.stringify(envelope)));
     const result = envelope.data.result;
     if (result?.success !== true || result.diagnostics?.some(d => /error/i.test(d.severity ?? '')))

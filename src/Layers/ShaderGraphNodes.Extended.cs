@@ -72,7 +72,7 @@ namespace DCFApixels.WhimTex
             };
             map[ShaderGraphNodeKind.SphereMask] = new[] { P("Coords"), P("Center", null, .5f), N("Radius", .1f), N("Hardness", .8f) };
             map[ShaderGraphNodeKind.Transform] = new[] { UV("In") };
-            map[ShaderGraphNodeKind.And] = map[ShaderGraphNodeKind.Or] = new[] { BoolPort("A"), BoolPort("B") };
+            map[ShaderGraphNodeKind.And] = map[ShaderGraphNodeKind.Or] = map[ShaderGraphNodeKind.Nand] = new[] { BoolPort("A"), BoolPort("B") };
             map[ShaderGraphNodeKind.Not] = new[] { BoolPort("In") };
             map[ShaderGraphNodeKind.NormalEncode] = new[] { NormalPort("Normal") };
             map[ShaderGraphNodeKind.NormalDecode] = new[] { new ShaderGraphPort("Normal", ShaderGraphValueType.Float3, new Vector4(.5f, .5f, 1, 0)) };
@@ -103,7 +103,7 @@ namespace DCFApixels.WhimTex
                 case ShaderGraphNodeKind.NormalLighting: case ShaderGraphNodeKind.Premultiply:
                 case ShaderGraphNodeKind.Unpremultiply: case ShaderGraphNodeKind.Dither:
                     type = ShaderGraphValueType.Float4; return true;
-                case ShaderGraphNodeKind.And: case ShaderGraphNodeKind.Or: case ShaderGraphNodeKind.Not:
+                case ShaderGraphNodeKind.And: case ShaderGraphNodeKind.Or: case ShaderGraphNodeKind.Not: case ShaderGraphNodeKind.Nand:
                     type = ShaderGraphValueType.Boolean; return true;
                 default: return false;
             }
@@ -139,7 +139,7 @@ namespace DCFApixels.WhimTex
             ShaderGraphNodeKind.CrossProduct or ShaderGraphNodeKind.Reflection or ShaderGraphNodeKind.Refract or
             ShaderGraphNodeKind.Projection or ShaderGraphNodeKind.Rejection or ShaderGraphNodeKind.FresnelEffect or
             ShaderGraphNodeKind.SphereMask or ShaderGraphNodeKind.Transform => "Math/Vector",
-            ShaderGraphNodeKind.And or ShaderGraphNodeKind.Or or ShaderGraphNodeKind.Not or
+            ShaderGraphNodeKind.And or ShaderGraphNodeKind.Or or ShaderGraphNodeKind.Not or ShaderGraphNodeKind.Nand or
             ShaderGraphNodeKind.Compare or ShaderGraphNodeKind.Select => "Logic",
             ShaderGraphNodeKind.NormalEncode or ShaderGraphNodeKind.NormalDecode or
             ShaderGraphNodeKind.NormalStrength or ShaderGraphNodeKind.NormalLighting => "Normal",

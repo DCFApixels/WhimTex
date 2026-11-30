@@ -26,6 +26,12 @@ t.case('healthy target uses one direct request', async () => {
     const result = await sequence([reply()]);
     t.assert.equal(result.ready, true); t.assert.equal(result.calls.length, 1); t.assert.deepEqual(result.waits, []);
 });
+t.case('CLI 1.1 outer envelope and explicit inner failure', () => {
+    const value={success:true,command:'command',data:{command:'editor_status',result:ready,target:{projectPath:project}}};
+    t.assert.equal(classifyEditorReadiness({code:0,stdout:JSON.stringify(value)},project).ready,true);
+    value.data.success=false;
+    t.assert.equal(classifyEditorReadiness({code:0,stdout:JSON.stringify(value)},project).ready,false);
+});
 t.case('reload and connection gap recover without user action', async () => {
     const result = await sequence([reply({ ...ready, status: 'compiling', compiling: true }), failed('Network error'), reply()]);
     t.assert.equal(result.ready, true);

@@ -152,10 +152,9 @@ public static class DocumentProductionTests
             budget[0] = 512L * 1024 * 1024 + 1; budget[1] = 0L;
             Reject(() => Call(T("WhimTexDocumentLimits"), null, "CheckTexture", budget), "oversized embedded texture budget");
 
-            var texture = UnityBRun.Track(new Texture2D(8, 8, TextureFormat.RGBA32, false, true)); owned.Add(texture);
-            using (var container = new WhimTexDocumentContainer())
+            using (var container = WhimTexDocumentContainer.Parse(File.ReadAllBytes("Packages/com.dcfapixels.whimtex/Tests~/Fixtures/LegacyWriterV1/texture.container")))
             {
-                byte[] model = (byte[])Call(T("WhimTexDocumentSerializer"), null, "Serialize", texture, container);
+                byte[] model = File.ReadAllBytes("Packages/com.dcfapixels.whimtex/Tests~/Fixtures/LegacyWriterV1/texture.bin");
                 Buffer.BlockCopy(BitConverter.GetBytes(16384), 0, model, 5, 4);
                 Reject(() => Call(T("WhimTexDocumentSerializer"), null, "Deserialize", model, container, typeof(Texture2D), null, false), "dimension/payload mismatch before GPU allocation");
             }

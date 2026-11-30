@@ -88,7 +88,9 @@ namespace DCFApixels.WhimTex
             NodeRecord Node(ShaderGraphNode value) => new NodeRecord(value)
             {
                 literalRecords = Parameter(value.literal), inputsRecords = CaptureList(value.inputs, Input),
-                switchCasesRecords = CaptureList(value.switchCases, item => new SwitchCaseRecord(item))
+                switchCasesRecords = CaptureList(value.switchCases, item => new SwitchCaseRecord(item)),
+                dropdownOptionsRecords = CaptureList(value.dropdownOptions, item => new DropdownOptionRecord(item)),
+                dropdownSelectionsRecords = CaptureList(value.dropdownSelections, item => new DropdownSelectionRecord(item))
             };
             InputRecord Input(ShaderGraphInput value) => new InputRecord(value) { resourceRecords = Parameter(value.resource) };
             static EdgeRecord Edge(ShaderGraphEdge value) => new EdgeRecord(value);
@@ -141,6 +143,8 @@ namespace DCFApixels.WhimTex
                 record.Value.literal = Parameter(record.literalRecords);
                 record.Value.inputs = RestoreList(record.inputsRecords, Input);
                 record.Value.switchCases = RestoreList(record.switchCasesRecords, item => item.Value);
+                record.Value.dropdownOptions = RestoreList(record.dropdownOptionsRecords, item => item.Value);
+                record.Value.dropdownSelections = RestoreList(record.dropdownSelectionsRecords, item => item.Value);
                 return record.Value;
             }
             ShaderGraphInput Input(InputRecord record)

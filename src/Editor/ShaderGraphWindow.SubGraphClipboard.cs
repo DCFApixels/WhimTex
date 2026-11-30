@@ -24,7 +24,8 @@ namespace DCFApixels.WhimTex
                 Collect(fragment.nodes);
             }
 
-            static Dictionary<string, string> ImportSubGraphs(ShaderGraph fragment, ShaderGraph target, bool sameGraph, Dictionary<string, string> parameters)
+            static Dictionary<string, string> ImportSubGraphs(ShaderGraph fragment, ShaderGraph target, bool sameGraph,
+                Dictionary<string, string> parameters, Dictionary<string, string> dropdownIds)
             {
                 var definitions = new Dictionary<string, string>(); var imported = new List<ShaderGraphSubGraph>();
                 if (fragment.subGraphs == null) throw new FormatException("Sub Graph clipboard table is missing.");
@@ -43,6 +44,7 @@ namespace DCFApixels.WhimTex
                     foreach (var node in definition.nodes)
                     {
                         string old = node.id; node.id = Guid.NewGuid().ToString("N"); ids.Add(old, node.id);
+                        if (node.kind == ShaderGraphNodeKind.Dropdown) dropdownIds.Add(old, node.id);
                         if (node.kind == ShaderGraphNodeKind.Parameter)
                         {
                             if (!parameters.TryGetValue(node.parameterId ?? "", out string id)) throw new FormatException("Sub Graph clipboard parameter is missing.");
@@ -76,7 +78,16 @@ namespace DCFApixels.WhimTex
                         for (int i = 0; i < group.elements.Count; i++) group.elements[i] = ids[group.elements[i]];
                     }
                 }
+                foreach (var definition in imported)
+                    foreach (var node in definition.nodes) RemapDropdownSelections(node, dropdownIds);
                 return definitions;
+            }
+
+            static void RemapDropdownSelections(ShaderGraphNode node, Dictionary<string, string> ids)
+            {
+                if (node.dropdownSelections == null) return;
+                foreach (var selection in node.dropdownSelections)
+                    if (selection != null && selection.nodeId != null && ids.TryGetValue(selection.nodeId, out string id)) selection.nodeId = id;
             }
         }
     }

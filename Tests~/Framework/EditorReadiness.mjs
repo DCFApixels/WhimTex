@@ -6,6 +6,11 @@ const canonical = value => {
     return process.platform === 'win32' ? full.toLowerCase() : full;
 };
 
+// CLI 1.1 reports command success at the outer envelope; older versions repeat it in data.
+export const pipelineCommandSucceeded = envelope => envelope?.data?.success === true ||
+    envelope?.command === 'command' && envelope.data?.success === undefined &&
+    typeof envelope.data?.command === 'string' && Object.hasOwn(envelope.data, 'result');
+
 // Read-only preflight only. A timed-out test/mutation must never enter this retry loop.
 export function classifyEditorReadiness(reply, projectPath) {
     const result = (reason, retry, state = null) => ({ ready: reason === 'ready', reason, retry, state });
@@ -13,7 +18,7 @@ export function classifyEditorReadiness(reply, projectPath) {
     let envelope;
     try { envelope = JSON.parse(reply?.stdout); }
     catch { return result('invalid-status-response', true); }
-    if (reply.code !== 0 || envelope?.success !== true || envelope.data?.success !== true) {
+    if (reply.code !== 0 || envelope?.success !== true || !pipelineCommandSucceeded(envelope)) {
         const errors = JSON.stringify(envelope?.errors ?? []);
         return result(/401|unauthorized|authentication/i.test(errors) ? 'authentication-failed' : 'connection-failed', true);
     }

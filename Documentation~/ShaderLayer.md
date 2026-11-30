@@ -343,7 +343,7 @@ Parameter headers can be dragged to reorder `graph.parameters` or dropped on the
 create a Parameter node at the transformed canvas position. Header context actions are
 Use in Graph, Duplicate and Remove. Duplicate deep-copies parameter settings and values
 (retaining texture/layer references), assigns a new ID and unique name, and inserts after
-the original. Remove deletes its Parameter nodes and incident edges. These operations support
+the original. After confirmation, Remove converts its Parameter nodes to independent Value nodes and keeps their wires. These operations support
 Undo/Redo. Header indicators reuse output-port types, colors and shapes.
 
 Parameter declarations define the fields shown in the layer's Properties. A Parameter node reads
@@ -354,6 +354,12 @@ In the graph editor, Parameter nodes use one compact row containing the paramete
 output connector. There is no visible `Out` label, internal preview or dropdown. Choose another
 declared parameter through the node's context menu. This presentation does not rename the
 serialized `Out` port or change parameter declarations and values.
+
+**Convert to Parameter** creates a new declaration from a Value node and exposes it in the
+Inspector. Matrix Values have no matching parameter type. **Convert to Value** copies the
+current authored value into just the selected Parameter node and keeps the shared declaration.
+Both actions retain the node ID, placement and connections and support Undo/Redo. Gradients
+and curves are copied, while texture and layer sources keep their references.
 
 | Port type | Meaning |
 | --- | --- |
@@ -1316,6 +1322,18 @@ Not Connected. **Out** takes the widest numeric type of the two branches, and
 only the chosen branch is evaluated in HLSL and SVM. The stored `parameterId`
 references the selected input ID in the definition and can be omitted.
 
+**Logic / Dropdown** adds an instance control for two to 26 named branches. Inside the
+definition set **Name** and **Default**, add options, and connect a numeric branch to each
+option input. **Out** keeps the widest numeric type. Each Sub Graph instance selects a mode
+or inherits **Default**. An isolated definition preview uses **Default**. HLSL and SVM emit
+only the selected input branch. Unselected branches stay wired in the definition.
+
+A `Dropdown` stores `dropdownName`, `dropdownDefault` and `dropdownOptions` (`{id,name}`
+entries). Option IDs identify `inputs[].port` and `edges[].inputPort`. Omitted options give
+`A` and `B`. An omitted default selects the first option. A `SubGraph` node stores optional
+`dropdownSelections` (`{nodeId,optionId}` entries) for Dropdown nodes in its referenced
+definition. Missing or unavailable overrides inherit the default. Renaming a label preserves the option ID.
+
 Each interface port stores `id`, `name`, `type`, `value` and `uvDefault`. `value` is the
 unconnected default; `uvDefault` is valid only for Float2 and supplies the evaluation UV.
 Resource ports require resource connections. Input and output IDs must be unique across
@@ -1504,6 +1522,14 @@ shader compilation or rendered-image cache keys. Node-local channel, scale and t
 view state, keyed by Sub Graph scope and node ID. They do not change graph data, compile keys,
 document dirtiness or Undo. Rebuilding the canvas retains them; they are not document parameters.
 
+**Utility / Preview** shows any numeric branch. Connect it to **In** and use
+**Out** to continue the branch at the same width. The hover menu displays
+RGBA or one of R, G, B or A in both Image and Height mode. In Height mode,
+the Height Channel in settings separately selects which component builds the
+relief. The node stores its display channel in `previewOutput` and its mode in
+`previewHeight`. Presentation changes reuse the rendered source. HLSL and SVM
+forward the value unchanged, including HDR components and alpha.
+
 Height consumes the completed native or SVM node texture at its existing zoom-dependent resolution
 (16–128 pixels), rather than requesting native-depth/full-canvas rendering. Parallel Floating Horizon
 and display outputs are float32, matching that resolution; source values keep the existing raw node
@@ -1637,7 +1663,7 @@ Names below identify operations; grouped rows do not imply a single combined nod
 | Range Mask | Select a centered interval per component. Input defaults to Components: dynamic In=0 and Out are Float–Float4, with Color treated as Float4. `rangeLuminance:true` selects Input=Luminance: Color/vectors use Linear luminance before the mask, scalars pass through, and Out is Float. Scalar Center=0.5, Width=0.2, Feather=0. Width includes both inward transitions; Feather clamps to 0…Width/2. `option`: 0 Linear (default), 1 Smooth (cubic smoothstep). Width≤0 returns zero; Feather≤0 gives a hard mask including both endpoints. Signed/HDR inputs and Center are not clamped; Out is 0…1. |
 | Distance, Dot Product, Cross Product, Reflection, Refract | Vector calculations. |
 | Rotate About Axis | Rotate Float3 vectors around Axis, with Radians, Degrees or Turns units. |
-| Compare, Select, Switch, And, Or, Not, All, Any, Is NaN, Is Infinite | Boolean conditions, ordered choices, component tests and scalar non-finite checks. |
+| Compare, Select, Switch, And, Or, Nand, Not, All, Any, Is NaN, Is Infinite | Boolean conditions, ordered choices, component tests and scalar non-finite checks. |
 | Transform UV, Polar Coordinates, Repeat, Mirror, Kaleidoscope, Flipbook | Coordinate transforms and atlas-frame UVs. |
 | Tile UV, Perspective UV | Cell-local motif coordinates and inverse projective quad mapping, with masks. |
 | Scatter, Scatter Instance | Place overlapping procedural motifs on a jittered grid and vary their source using per-instance coordinates and values. |
@@ -1717,6 +1743,7 @@ trigonometric nodes are **radians**, unlike the degree controls on UV transforms
 | Math / Vector | `SphereMask` | numeric Coords = 0, Center = 0.5. Float Radius = 0.1, Hardness = 0.8 | Float 0–1 mask. Distance uses the widest numeric input. Softness extends outward from Radius by `1-saturate(Hardness)`. Hardness 1 gives a hard edge. |
 | Math / Vector | `Transform` | Float2 In defaults to the current pixel in the input space | Float2 position in normalized coordinates. `option: 0` is Layer to Canvas, `option: 1` is Canvas to Layer. |
 | Logic | `And`, `Or` | Boolean A = false, B = false | Boolean conjunction/disjunction. |
+| Logic | `Nand` | Boolean A = false, B = false | False only when both inputs are true. |
 | Logic | `Not` | Boolean In = false | Boolean negation. |
 | Normal | `NormalEncode` | Float3 Normal = (0,0,1) | Float3 `Normal * 0.5 + 0.5`, signed XYZ to packed RGB. |
 | Normal | `NormalDecode` | Float3 Normal = (0.5,0.5,1) | Float3 `Normal * 2 - 1`, packed RGB to signed XYZ. |

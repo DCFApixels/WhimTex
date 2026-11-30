@@ -62,7 +62,7 @@ namespace DCFApixels.WhimTex
         private const int MaxCharacters = 64 * 1024 * 1024;
         private static readonly HashSet<string> TransientFields = new(StringComparer.Ordinal)
         {
-            "transformCache", "jsonWriteMode",
+            "transformCache", "jsonWriteMode", "storagePreservation",
             "outputTexture", "documentLoadWarning", "documentBinding",
             "embeddedShaderFX", "jsonMissingAssets", "missingTextureAsset", "missingTextureArrayAsset",
             "catalogSourcePath", "catalogDependencyHash", "documentIncludeBasePath"
@@ -100,6 +100,8 @@ namespace DCFApixels.WhimTex
             using var profile = WhimTexProfiler.Measure("storage.serialize_json", document);
             if (document == null) throw new ArgumentNullException(nameof(document));
             options ??= new WhimTexJsonWriteOptions();
+            if (!options.AllowDataLoss && document.storagePreservation?.Any == true)
+                throw new WhimTexDocumentException("Authoring JSON cannot retain unknown binary fields. Save this document as TIFF or explicitly allow data loss.");
             if (!options.AllowDataLoss && !string.IsNullOrEmpty(document.documentLoadWarning))
                 throw new WhimTexDocumentException("Cannot export an incompletely loaded document: " + document.documentLoadWarning);
             if (!Enum.IsDefined(typeof(WhimTexJsonWriteMode), options.Mode))
@@ -487,6 +489,15 @@ namespace DCFApixels.WhimTex
                         continue;
                     }
                     object item = field.GetValue(value);
+                    if (value is ShaderGraphNode dropdownNode && (field.Name switch
+                    {
+                        nameof(ShaderGraphNode.dropdownName) => string.IsNullOrEmpty(dropdownNode.dropdownName),
+                        nameof(ShaderGraphNode.dropdownDefault) => string.IsNullOrEmpty(dropdownNode.dropdownDefault),
+                        nameof(ShaderGraphNode.dropdownOptions) => dropdownNode.dropdownOptions == null ||
+                            dropdownNode.kind != ShaderGraphNodeKind.Dropdown && dropdownNode.dropdownOptions.Count == 0,
+                        nameof(ShaderGraphNode.dropdownSelections) => !(dropdownNode.dropdownSelections?.Count > 0),
+                        _ => false
+                    })) continue;
                     if (field.Name == nameof(ShaderParameter.texture3DValue) && value is ShaderParameter volumeParameter &&
                         volumeParameter.type != ShaderParameterType.Texture3D && IsNull(item) && string.IsNullOrEmpty(volumeParameter.missingTexture3DAsset)) continue;
                     if (value is MeshGradient && (field.Name == "nodeModes" || field.Name == "patchPriorities" || field.Name == "hueChroma") &&

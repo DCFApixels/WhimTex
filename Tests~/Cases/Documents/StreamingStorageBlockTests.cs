@@ -105,8 +105,10 @@ public static class StreamingStorageBlockTests
     }
     static void StorageFailure(TestContext c,Action action,string expected,string label)
     {
-        string message=null;try{action();}catch(StorageException e){message=e.Message;}
-        c.Equal(expected,message,label);
+        StorageException error=null;try{action();}catch(StorageException e){error=e;}
+        c.True(error!=null,label+" throws StorageException");
+        string suffix=error.Data["StoragePath"] is string location ? "\nStorage path: "+location : "";
+        c.Equal(expected+suffix,error.Message,label);
     }
     static Payload Make(int prefix, int count, string text)
     {

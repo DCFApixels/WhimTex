@@ -8,7 +8,7 @@ namespace DCFApixels.WhimTex
 {
     internal static partial class WhimTexDocumentStorage
     {
-        // The bridge remains explicit for owners that have not acquired a typed contract.
+        // Read-only bridge for historical records; current owners require a typed contract.
         internal sealed class JsonBehaviourRecord : LayerBehaviourRecord
         {
             internal string Json;
@@ -18,20 +18,20 @@ namespace DCFApixels.WhimTex
                     new FieldKey(0, "behaviourV1")) });
             public override void Transfer(ReadWriter rw)
             {
+                if (!rw.IsReading) throw new WhimTexDocumentException("Legacy JSON behaviour records must be migrated before saving.");
                 while (rw.Next())
                     switch (rw.FieldID)
                     { case 0: rw.Field(ref Json); break; default: rw.EndWrite(); break; }
             }
         }
 
-        internal static DocumentRecord CaptureTyped(WhimTexDocument document, JObject settings, WhimTexDocument.SettingsRecord typedSettings,
-            Func<object, Type, JToken> legacy, Func<ShaderFX, ShaderFX.StorageRecord> effect,
+        internal static DocumentRecord CaptureTyped(WhimTexDocument document, WhimTexDocument.SettingsRecord typedSettings,
+            Func<ShaderFX, ShaderFX.StorageRecord> effect,
             Func<ShaderLayerBehaviour, ShaderLayerBehaviour.StorageRecord> shaderOwner,
             Func<DrawingLayerBehaviour, DrawingLayerBehaviour.StorageRecord> drawingOwner,
             Func<FileLayerBehaviour, FileLayerBehaviour.StorageRecord> fileOwner,
             Func<TextLayerBehaviour, TextLayerBehaviour.StorageRecord> textOwner)
         {
-            if(settings!=null) { settings.Remove("width"); settings.Remove("height"); settings.Remove("pixelScale"); }
             int count = 0;
             LayerRecord[] Layers(List<Layer> layers, int depth)
             {
@@ -47,10 +47,10 @@ namespace DCFApixels.WhimTex
                     else if (layer.Behaviour is ShaderLayerBehaviour shader) generator = shaderOwner(shader);
                     else if (layer.Behaviour is NoiseLayerBehaviour noise) generator = new NoiseLayerBehaviour.StorageRecord(noise);
                     else if (layer.Behaviour is GradientLayerBehaviour gradient) generator = new GradientLayerBehaviour.StorageRecord(gradient);
-                    else if (layer.Behaviour is ShapeLayerBehaviour shape && LayerDataStorage.CanCapture(shape)) generator = new ShapeLayerBehaviour.StorageRecord(shape);
+                    else if (layer.Behaviour is ShapeLayerBehaviour shape) generator = new ShapeLayerBehaviour.StorageRecord(shape);
                     else if (layer.Behaviour is GroupLayerBehaviour group) generator = new GroupLayerBehaviour.StorageRecord(group);
-                    else if (layer.Behaviour is BooleanGroupLayerBehaviour booleangroup && LayerDataStorage.CanCapture(booleangroup)) generator = new BooleanGroupLayerBehaviour.StorageRecord(booleangroup);
-                    else if (layer.Behaviour is MorphGroupLayerBehaviour morphgroup && LayerDataStorage.CanCapture(morphgroup)) generator = new MorphGroupLayerBehaviour.StorageRecord(morphgroup);
+                    else if (layer.Behaviour is BooleanGroupLayerBehaviour booleangroup) generator = new BooleanGroupLayerBehaviour.StorageRecord(booleangroup);
+                    else if (layer.Behaviour is MorphGroupLayerBehaviour morphgroup) generator = new MorphGroupLayerBehaviour.StorageRecord(morphgroup);
                     else if (layer.Behaviour is BlurLayerBehaviour blur) generator = new BlurLayerBehaviour.StorageRecord(blur);
                     else if (layer.Behaviour is SharpenLayerBehaviour sharpen) generator = new SharpenLayerBehaviour.StorageRecord(sharpen);
                     else if (layer.Behaviour is NormalMapLayerBehaviour normalmap) generator = new NormalMapLayerBehaviour.StorageRecord(normalmap);
@@ -59,19 +59,11 @@ namespace DCFApixels.WhimTex
                     else if (layer.Behaviour is SDFLayerBehaviour sdf) generator = new SDFLayerBehaviour.StorageRecord(sdf);
                     else if (layer.Behaviour is OutlineLayerBehaviour outline) generator = new OutlineLayerBehaviour.StorageRecord(outline);
                     else if (layer.Behaviour is PendingLayerBehaviour pending) generator = new PendingLayerBehaviour.StorageRecord(pending);
-                    else if (layer.Behaviour is DrawingLayerBehaviour drawing && (drawing.brushDynamics?.hlslParameters == null ||
-                        drawing.brushDynamics.hlslParameters.Count <= MaximumSequenceItems)) generator = drawingOwner(drawing);
+                    else if (layer.Behaviour is DrawingLayerBehaviour drawing) generator = drawingOwner(drawing);
                     else if (layer.Behaviour is FileLayerBehaviour file) generator = fileOwner(file);
                     else if (layer.Behaviour is TextLayerBehaviour text) generator = textOwner(text);
-                    else
-                    {
-                        var body = legacy(layer.Behaviour, typeof(LayerBehaviour)) as JObject
-                            ?? throw new WhimTexDocumentException("A layer requires a behaviour.");
-                        var contract = WhimTexDocumentTypes.Default.Resolve((string)body["type"]);
-                        body["data"] = contract.SelectVersion((JObject)body["data"], out int version);
-                        body["behaviourVersion"] = version;
-                        generator = new JsonBehaviourRecord { Json = Compact(body) };
-                    }
+                    else throw new WhimTexDocumentException("No typed storage contract for layer behaviour: " +
+                        (layer.Behaviour?.GetType().FullName ?? "null") + ".");
                     bool shaderLayout = layer.Behaviour is ShaderLayerBehaviour || layer.fx?.Count > 0;
                     ShaderFX.StorageRecord[] effects = null;
                     if(shaderLayout && layer.fx != null)
@@ -83,7 +75,8 @@ namespace DCFApixels.WhimTex
                     {
                         Version = shaderLayout ? 4 : 3, Id = layer.Id, Name = layer.layerName, Enabled = layer.enabled, ClippingMask = layer.clippingMask,
                         Common = new Layer.StorageRecord(layer), Generator = generator,
-                        Effects = shaderLayout ? null : Compact(new JObject { ["fx"] = legacy(layer.fx, typeof(List<ShaderFX>)) }),
+                        // Preserve the exact v3 empty-envelope bytes and minimum compatible layout.
+                        Effects = shaderLayout ? null : layer.fx == null ? "{\"fx\":null}" : "{\"fx\":[]}",
                         TypedEffects = effects,
                         Children = Layers(layer.children, depth + 1)
                     };
@@ -91,7 +84,7 @@ namespace DCFApixels.WhimTex
                 return records;
             }
             return new DocumentRecord { Width = document.width, Height = document.height, PixelScale = document.pixelScale,
-                Settings = settings==null ? null : Compact(settings), TypedSettings=typedSettings,
+                TypedSettings=typedSettings,
                 WriteMode = document.jsonWriteMode.ToString(), Layers = Layers(document.layers, 0) };
         }
 

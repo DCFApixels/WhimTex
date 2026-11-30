@@ -182,6 +182,8 @@ namespace DCFApixels.WhimTex
             if (selection.Count == 0) return;
             if (graph.nodes.Exists(node => selection.Contains(node.id) && node.kind == ShaderGraphNodeKind.BranchOnInputConnection && !string.IsNullOrEmpty(node.parameterId)))
             { ShowError("Keep Branch On Input Connection in the Sub Graph that declares its selected input."); return; }
+            if (graph.nodes.Exists(node => selection.Contains(node.id) && node.kind == ShaderGraphNodeKind.Dropdown))
+            { ShowError("Keep each Dropdown in the Sub Graph that exposes the choice."); return; }
             ShaderGraphLoops.IncludePartners(graph, selection);
             var pending = new Stack<string>(); var visited = new HashSet<string>();
             foreach (var edge in graph.edges) if (selection.Contains(edge.outputNode) && !selection.Contains(edge.inputNode)) pending.Push(edge.inputNode);
@@ -250,6 +252,100 @@ namespace DCFApixels.WhimTex
                 current.edges = replacement; current.subGraphs.Add(definition);
                 current.BindFunctions();
             });
+        }
+
+        void RemoveDropdownOverrides(ShaderGraphSubGraph definition, string nodeId, string optionId = null)
+        {
+            foreach (var instance in RootGraph.AllNodes())
+            {
+                if (instance.kind != ShaderGraphNodeKind.SubGraph || instance.subGraphId != definition?.id || instance.dropdownSelections == null) continue;
+                instance.dropdownSelections.RemoveAll(choice => choice.nodeId == nodeId && (optionId == null || choice.optionId == optionId));
+                if (instance.dropdownSelections.Count == 0) instance.dropdownSelections = null;
+            }
+        }
+
+        private sealed partial class NodeView
+        {
+            static DropdownField DropdownFieldFor(ShaderGraphNode dropdown, string label, string selected, bool inherit)
+            {
+                var labels = new Dictionary<string, string>();
+                if (inherit) labels.Add(string.Empty, "Default (" + ShaderGraphNodes.DropdownOptionName(dropdown, ShaderGraphNodes.DropdownDefault(dropdown)) + ")");
+                foreach (var option in ShaderGraphNodes.DropdownOptions(dropdown)) labels.Add(option.id, option.name);
+                var choices = new List<string>(labels.Keys);
+                return new DropdownField(label, choices, Mathf.Max(0, choices.IndexOf(selected ?? string.Empty)))
+                {
+                    formatSelectedValueCallback = id => id != null && labels.TryGetValue(id, out string name) ? name : string.Empty,
+                    formatListItemCallback = id => labels[id]
+                };
+            }
+
+            void BuildDropdownSelectors(ShaderGraphNode instance)
+            {
+                if (instance.subGraph == null) return;
+                foreach (var dropdown in instance.subGraph.nodes)
+                {
+                    if (dropdown.kind != ShaderGraphNodeKind.Dropdown) continue;
+                    string name = string.IsNullOrWhiteSpace(dropdown.dropdownName) ? "Mode" : dropdown.dropdownName;
+                    var field = DropdownFieldFor(dropdown, name, ShaderGraphNodes.DropdownSelection(instance, dropdown), true);
+                    field.name = "subgraph-dropdown-" + dropdown.id;
+                    field.RegisterValueChangedCallback(e => window.EditNode(Id, "Change Sub Graph Mode", node =>
+                        ShaderGraphNodes.SetDropdownOverride(node, dropdown.id, string.IsNullOrEmpty(e.newValue) ? null : e.newValue), rebuild: false));
+                    refresh.Add(() => field.SetValueWithoutNotify(ShaderGraphNodes.DropdownSelection(Data, dropdown) ?? string.Empty));
+                    AddOption(field);
+                }
+            }
+
+            void BuildDropdownEditor(ShaderGraphNode dropdown)
+            {
+                var name = new TextField("Name") { value = string.IsNullOrWhiteSpace(dropdown.dropdownName) ? "Mode" : dropdown.dropdownName, isDelayed = true, maxLength = 128 };
+                name.RegisterValueChangedCallback(e => window.Edit("Rename Sub Graph Dropdown", graph =>
+                    graph.FindNode(Id).dropdownName = e.newValue.Trim(), structural: false, layoutOnly: true));
+                AddOption(name);
+                var defaultField = DropdownFieldFor(dropdown, "Default", ShaderGraphNodes.DropdownDefault(dropdown), false);
+                defaultField.name = "subgraph-dropdown-default";
+                defaultField.RegisterValueChangedCallback(e => window.EditNode(Id, "Change Dropdown Default", node => node.dropdownDefault = e.newValue, rebuild: false));
+                refresh.Add(() => defaultField.SetValueWithoutNotify(ShaderGraphNodes.DropdownDefault(Data)));
+                AddOption(defaultField);
+
+                var options = ShaderGraphNodes.DropdownOptions(dropdown);
+                for (int i = 0; i < options.Count; i++)
+                {
+                    var option = options[i];
+                    var row = new VisualElement(); row.AddToClassList("whimtex-shader-switch-case");
+                    var label = new TextField { value = option.name, isDelayed = true, maxLength = 128 };
+                    label.style.flexGrow = 1;
+                    label.RegisterValueChangedCallback(e =>
+                    {
+                        string value = e.newValue.Trim();
+                        if (value.Length == 0) { label.SetValueWithoutNotify(option.name); return; }
+                        window.Edit("Rename Dropdown Option", graph =>
+                            ShaderGraphNodes.EditableDropdownOptions(graph.FindNode(Id)).Find(item => item.id == option.id).name = value,
+                            structural: false, layoutOnly: true);
+                    });
+                    AddOption(label, row);
+                    var remove = new Button(() => window.Edit("Remove Dropdown Option", graph =>
+                    {
+                        var node = graph.FindNode(Id);
+                        var entries = ShaderGraphNodes.EditableDropdownOptions(node);
+                        if (entries.Count <= 2) return;
+                        entries.RemoveAll(entry => entry.id == option.id);
+                        if (node.dropdownDefault == option.id) node.dropdownDefault = null;
+                        node.inputs.RemoveAll(input => input.port == option.id);
+                        graph.edges.RemoveAll(edge => edge.inputNode == Id && edge.inputPort == option.id);
+                        window.RemoveDropdownOverrides(graph.activeSubGraph, Id, option.id);
+                    })) { text = "−" };
+                    remove.SetEnabled(options.Count > 2); row.Add(remove); extensionContainer.Add(row);
+                }
+                var add = new Button(() => window.EditNode(Id, "Add Dropdown Option", node =>
+                {
+                    var entries = ShaderGraphNodes.EditableDropdownOptions(node);
+                    if (entries.Count >= ShaderGraphNodes.MaximumDropdownOptions) return;
+                    int index = entries.Count + 1;
+                    while (entries.Exists(entry => entry.name == "Option " + index)) index++;
+                    entries.Add(new ShaderGraphDropdownOption { name = "Option " + index });
+                })) { text = "Add Option" };
+                add.SetEnabled(options.Count < ShaderGraphNodes.MaximumDropdownOptions); AddOption(add);
+            }
         }
 
         private sealed partial class Canvas

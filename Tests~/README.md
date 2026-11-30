@@ -1,5 +1,33 @@
 # Карта тестов WhimTex
 
+`streaming-collections` adds automatic Dictionary/HashSet/Queue/Stack, rectangular
+arrays and native containers to the streaming regressions. The four focused cases
+are available as `streaming-collections-focused`; see
+[wire, ownership and allocation checks](RUNNING_TESTS.md#collection-handlers).
+
+`streaming-diagnostics` adds early attribute-contract dependency validation and
+full record/field/item error paths to `streaming-attributes`.
+`streaming-diagnostics-focused` runs just the two new cases; see
+[verification and allocation measurements](RUNNING_TESTS.md#contract-diagnostics).
+
+`streaming-attributes` checks optional field attributes against handwritten binary
+and JSON contracts, versions/migrations, unknown subtypes and invalid annotations,
+plus the existing streaming regressions. `streaming-attributes-focused` runs only
+the three new cases. `streaming-attributes-performance` is a separate diagnostic
+for fresh-type preparation and repeated transfers; see
+[scope and measurements](RUNNING_TESTS.md#attribute-storage).
+
+Общие индексы категорий и папок синхронизируются командой
+`node Tests~/scripts/sync-test-catalog.mjs --write` после добавления или переноса
+сценария. Без `--write` (или с `--check`) команда только проверяет актуальность.
+Специально составленные профили сохраняют свой порядок. Подробности —
+[обслуживание каталога](RUNNING_TESTS.md#catalog-index-maintenance).
+
+`large-collections-storage` adds authenticated pre-change JSON-fallback fixtures,
+typed chunks at 65,536-element boundaries, nested Morph lists, large brush parameters,
+malformed partitions, native Undo/Redo and real TIFF reopen. It also runs the earlier
+`shader-texture-storage` regression set. See [scope](RUNNING_TESTS.md#large-collections).
+
 `streaming-storage` checks the isolated streaming ReadWriter module: JSON/binary
 roundtrips, unknown data, polymorphism, migrations, frozen wire bytes and malformed
 input. `streaming-storage-benchmark` separately measures first-call cost and the
@@ -229,3 +257,21 @@ TIFF и резервное изображение без шрифта. `Fixtures
 путь `Tests~/Legacy`. Карты покрытия и итоговый отчёт сохранены в коммите
 `0539ee83110630664344ef4c274d6c87fd454556` (`Tests~/Batches`, `Tests~/CoverageAudit`,
 `Tests~/ArchiveRetirement.ru.md`). Это история, не входные данные текущего запускателя.
+
+`storage-preservation` covers optional future fields of known binary records: stable
+owner IDs, compatible future headers, comments, resources, native Undo/Redo, layer/FX
+and graph copies, repeated TIFF reopen, anonymous collection guards and malformed
+retained payloads. It also runs the large-collection and streaming-storage regressions.
+The fixture writes fields through the binary serializer with a future test contract;
+it then uses the current live reader and re-reads the resulting fields independently.
+
+`typed-writer-only` checks every concrete current layer behaviour, frozen old tagged
+values/textures and mixed JSON owners, explicit rejection of missing typed contracts,
+and existing migrations, native Undo/Redo, copies, large collections and TIFF reopen.
+It includes the `storage-preservation` profile. Historical inputs are authenticated
+under `Fixtures/LegacyWriterV1`; migration readers do not depend on a production old writer.
+
+`streaming-json-fields` covers explicit JSON records within binary and JSON streams:
+wire parity with ordinary string fields, null/class/struct/sequence values, nested
+polymorphism, migrations, forward unknown data, aggregate limits and recovery.
+The three new cases also belong to the regular `streaming-storage` profile.

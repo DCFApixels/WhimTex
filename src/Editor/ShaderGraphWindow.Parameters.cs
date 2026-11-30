@@ -34,19 +34,60 @@ namespace DCFApixels.WhimTex
             string id = null;
             Edit("Add Shader Parameter", graph =>
             {
-                string name = ParameterTypeName(type); int suffix = 1;
-                while (graph.parameters.Exists(p => p.name == name)) name = ParameterTypeName(type) + " " + ++suffix;
-                var p = new ShaderParameter { name = name, type = type };
+                var p = new ShaderParameter();
                 ShaderGraphParameters.SetKind(p, type);
                 if (type == ShaderParameterType.Gradient) p.gradientValue = new WhimTexGradient();
                 if (type == ShaderParameterType.Curve) p.curveValue = WhimTexCurveTexture.Default();
-                graph.parameters.Add(p); id = p.id;
-                ShaderGraphParameterLayout.Normalize(graph);
-                string parent = ParameterAddParent();
-                if (parent != null) ShaderGraphParameterLayout.Move(graph, p.id, parent, int.MaxValue);
+                InsertParameter(graph, p, type); id = p.id;
             });
             if (id != null) expandedParameters.Add(id);
         }
+
+        private void InsertParameter(ShaderGraph graph, ShaderParameter parameter, ShaderParameterType kind)
+        {
+            string baseName = ParameterTypeName(kind);
+            string name = baseName; int suffix = 1;
+            while (graph.parameters.Exists(p => p.name == name)) name = baseName + " " + ++suffix;
+            parameter.name = name;
+            graph.parameters.Add(parameter);
+            ShaderGraphParameterLayout.Normalize(graph);
+            string parent = ParameterAddParent();
+            if (parent != null) ShaderGraphParameterLayout.Move(graph, parameter.id, parent, int.MaxValue);
+        }
+
+        private void AddParameterConversionMenu(DropdownMenu menu, ShaderGraphNode node)
+        {
+            if (node.kind is not (ShaderGraphNodeKind.Value or ShaderGraphNodeKind.Parameter)) return;
+            var graph = Graph;
+            bool promote = node.kind == ShaderGraphNodeKind.Value;
+            string label = promote ? "Convert to Parameter" : "Convert to Value";
+            bool Available() => Editable && ReferenceEquals(Graph, graph) && ReferenceEquals(graph.FindNode(node.id), node) &&
+                (promote ? node.kind == ShaderGraphNodeKind.Value && ShaderGraphNodes.MatrixSize(node.valueType) == 0 && graph.parameters.Count < 256
+                    : node.kind == ShaderGraphNodeKind.Parameter && graph.FindParameter(node.parameterId) != null);
+            menu.InsertAction(1, label, _ =>
+            {
+                if (!Available()) return;
+                if (promote) PromoteValue(node);
+                else EditNode(node.id, label, value => ShaderGraphParameters.ConvertToValue(value, graph.FindParameter(value.parameterId)));
+            }, _ => Available() ? DropdownMenuAction.Status.Normal : DropdownMenuAction.Status.Disabled);
+        }
+
+        private void PromoteValue(ShaderGraphNode node)
+        {
+            var parameter = node.literal?.Copy() ?? new ShaderParameter { floatValue = 0 };
+            parameter.id = Guid.NewGuid().ToString("N");
+            ShaderGraphParameters.EnsureControl(parameter);
+            Edit("Convert to Parameter", graph =>
+            {
+                InsertParameter(graph, parameter, ShaderGraphParameters.Kind(parameter));
+                node.kind = ShaderGraphNodeKind.Parameter;
+                node.parameterId = parameter.id;
+                node.literal = null;
+                node.matrixRows = null;
+            });
+            expandedParameters.Add(parameter.id);
+        }
+
         private void RebuildParameters() => RebuildParameterTree();
 
         private Foldout BuildParameterBlock(ShaderParameter parameter)

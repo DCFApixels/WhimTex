@@ -50,7 +50,7 @@ namespace DCFApixels.WhimTex
             private readonly NodePreviewSource source;
             private readonly string nodeId;
             private VisualElement backendIndicator;
-            private bool displayedSVM;
+            private bool displayedSVM, channelPreview;
             private uint sourceRevision, messagesRevision;
             private bool expanded = true;
             internal bool Expanded => expanded;
@@ -83,7 +83,7 @@ namespace DCFApixels.WhimTex
                 AddToClassList("whimtex-shader-graph-preview");
                 userData = nodeId;
                 content = new VisualElement(); Add(content);
-                output = new DropdownField(new List<string> { "Out" }, 0);
+                output = new DropdownField(new List<string> { "Out" }, 0) { name = "node-preview-output" };
                 output.AddToClassList("whimtex-shader-graph-preview-output");
                 string DisplayOutput(string port) => ShaderGraphNodes.PortDisplayName(window.Graph?.FindNode(nodeId), port, true);
                 output.formatListItemCallback = DisplayOutput;
@@ -196,11 +196,11 @@ namespace DCFApixels.WhimTex
             }
             private void ChangeOutput(string port)
             {
-                if (window.Graph?.FindNode(nodeId) == null) return;
-                window.Edit("Change Node Preview Output", graph => graph.FindNode(nodeId).previewOutput = port,
+                if (window.Graph?.FindNode(nodeId) is not ShaderGraphNode node || node.previewOutput == port) return;
+                window.Edit(channelPreview ? "Change Preview Channel" : "Change Node Preview Output", graph => graph.FindNode(nodeId).previewOutput = port,
                     structural: false, rebuild: false, layoutOnly: true);
                 SyncPreviewOutput();
-                InvalidateOutput(); canvas.PrioritizePreview(nodeId);
+                UpdatePreviewChoice();
             }
             private void SyncPreviewOutput()
             {
@@ -209,7 +209,12 @@ namespace DCFApixels.WhimTex
                     selected = output.choices.Count == 0 ? null : output.choices[0];
                 if (output.value == selected) return;
                 output.SetValueWithoutNotify(selected);
-                InvalidateOutput(); canvas.PrioritizePreview(nodeId);
+                UpdatePreviewChoice();
+            }
+            private void UpdatePreviewChoice()
+            {
+                if (channelPreview) InvalidatePresentation(false);
+                else { InvalidateOutput(); canvas.PrioritizePreview(nodeId); }
             }
             private void SetExpanded(bool value)
             {
@@ -220,7 +225,7 @@ namespace DCFApixels.WhimTex
                 EnableInClassList("whimtex-shader-graph-preview--collapsed", !value);
                 GetFirstAncestorOfType<NodeView>()?.EnableInClassList("whimtex-shader-graph-node--preview", value);
                 if (value) Invalidate();
-                else { CancelPending(); ReleaseHeight(); loading.SetUpdating(false); }
+                else { CancelPending(); ReleasePresentation(); loading.SetUpdating(false); }
             }
             void CancelPending() => source.CancelPending();
             internal void InvalidateCode(ulong next) { source.InvalidateCode(next); SyncSource(CanDisplay()); }
@@ -229,14 +234,17 @@ namespace DCFApixels.WhimTex
             { source.Invalidate(imageChanged); loading.SetUpdating(CanDisplay()); }
             internal void Suspend()
             {
-                ReleaseHeight(); image.image = null;
+                ReleasePresentation(); image.image = null;
                 source.Suspend(); SyncSource(false);
             }
             internal void RefreshOutputs()
             {
                 var node = window.Graph?.FindNode(nodeId);
+                bool channels = node?.kind == ShaderGraphNodeKind.Preview;
+                if (channelPreview != channels) { channelPreview = channels; ReleaseChannelTexture(); }
                 var choices = new List<string>();
-                if (node != null) foreach (string port in ShaderGraphNodes.Outputs(node))
+                if (channels) choices.AddRange(new[] { "RGBA", "R", "G", "B", "A" });
+                else if (node != null) foreach (string port in ShaderGraphNodes.Outputs(node))
                     if (ShaderGraphNodes.IsNumeric(window.OutputType(node, port))) choices.Add(port);
                 output.choices = choices;
                 output.EnableInClassList("whimtex-hidden", choices.Count <= 1);
@@ -247,7 +255,7 @@ namespace DCFApixels.WhimTex
             {
                 bool visible = CanDisplay();
                 source.UpdatePriority(canvas.PreviewPriority(nodeId), visible);
-                if (!visible) { loading.SetUpdating(false); ReleaseHeight(); }
+                if (!visible) { loading.SetUpdating(false); ReleasePresentation(); }
             }
             private void SyncSource(bool visible)
             {
@@ -256,7 +264,7 @@ namespace DCFApixels.WhimTex
                     sourceRevision = source.ImageRevision;
                     canvas.SetMessages("presentation:" + nodeId, null);
                     if (source.HasImage) PreviewSourceChanged();
-                    else { image.image = null; ReleaseHeight(); }
+                    else { image.image = null; ReleasePresentation(); }
                 }
                 if (messagesRevision != source.MessagesRevision)
                 {
@@ -269,17 +277,18 @@ namespace DCFApixels.WhimTex
             internal bool Tick(ShaderGraphPreviewState state)
             {
                 bool visible = CanDisplay();
-                bool changed = source.Tick(state, output.value, visible ? PreviewSize() : 0, visible);
+                bool changed = source.Tick(state, channelPreview ? "Out" : output.value, visible ? PreviewSize() : 0, visible);
                 SyncSource(visible);
                 if (presentationDirty && source.HasImage && visible)
                 {
                     try { PresentPreview(); }
                     catch (Exception error)
                     {
-                        ReleaseHeight(); viewState.heightMode = false; UpdateViewControls();
+                        string mode = viewState.heightMode ? "Height preview" : "Channel preview";
+                        ReleasePresentation(); viewState.heightMode = false; UpdateViewControls();
                         image.image = source.Texture; presentationDirty = false;
                         canvas.SetMessages("presentation:" + nodeId,
-                            new[] { new ShaderGraphMessage(nodeId, "Height preview: " + error.Message, ShaderGraphMessageLevel.Warning) });
+                            new[] { new ShaderGraphMessage(nodeId, mode + ": " + error.Message, ShaderGraphMessageLevel.Warning) });
                     }
                     changed = true;
                 }
@@ -318,7 +327,7 @@ namespace DCFApixels.WhimTex
             private bool WantsCompilation() => canvas.PreviewStateIsCurrent && CanDisplay();
             public void Dispose()
             {
-                ReleaseHeight(); image.image = null;
+                ReleasePresentation(); image.image = null;
                 source.Dispose(); SyncSource(false);
             }
         }

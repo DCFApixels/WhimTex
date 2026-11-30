@@ -139,6 +139,14 @@ public static partial class DocumentVersioningTests
                 t.Equal(2f, value.lacunarity, "Omitted inactive setting uses frozen default");
                 t.Equal(1f, value.gradient.Evaluate(1).r, "Omitted nested ramp has frozen default");
             }
+            else if (variant == 3 || variant == 4)
+            {
+                var restored = Read(reference);
+                t.Equal(-517, ((NoiseLayerBehaviour)restored.layers[0].Behaviour).seed, "Compatible unknown data keeps known values");
+                var saved = Write(restored);
+                t.Equal(-517, ((NoiseLayerBehaviour)Read(saved).layers[0].Behaviour).seed, "Compatible unknown data survives migration/save");
+                Throws<WhimTexDocumentException>(t, () => Storage("Decode", saved), "Strict diagnostic projection still detects retained future data");
+            }
             else Throws<Exception>(t, () => Read(reference), "Malformed typed record rejected, variant " + variant);
         }
     });

@@ -29,14 +29,13 @@ public static class DocumentSaveCacheTests
     static byte[] TextureRoundtrip(Texture2D texture, out string signature, out int hits)
     {
         using var c = new WhimTexDocumentContainer();
-        byte[] model = (byte[])Serializer.GetMethod("Serialize", Any).Invoke(null, new object[] { texture, c });
+        byte[] model = (byte[])Serializer.GetMethod("EncodeTexture", Any).Invoke(null, new object[] { texture, c, 0 });
         c.Set("document", model);
         hits = ((IDictionary)typeof(WhimTexDocumentContainer).GetField("_reused", Any).GetValue(c)).Count;
         signature = Signature(c);
         using var parsed = WhimTexDocumentContainer.Parse(c.Serialize());
         // Optional C# arguments are explicit when invoking through reflection.
-        var readResult = Serializer.GetMethod("Deserialize", Any).Invoke(null, new object[] { parsed.Get("document"), parsed, typeof(Texture2D), null, false });
-        var restored = (Texture2D)readResult.GetType().GetProperty("Model", Any).GetValue(readResult);
+        var restored = (Texture2D)Serializer.GetMethod("DecodeTexture", Any).Invoke(null, new object[] { parsed.Get("document"), parsed, null, null });
         try { return restored.GetRawTextureData<byte>().ToArray(); }
         finally { Object.DestroyImmediate(restored); }
     }

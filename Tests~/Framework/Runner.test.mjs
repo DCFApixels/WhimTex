@@ -3,6 +3,7 @@ const context = new TestContext('Runner contracts');
 const assert = context.assert;
 const test = (name, body) => context.case(name, body);
 import fs from 'node:fs';
+import { syncCatalogIndexes } from '../scripts/sync-test-catalog.mjs';
 import { classifyReply, classifyCompileReply, runScenario, commandArgs, validateCatalog, selectScenarios, reviewFingerprint, bundleSources, entryContracts, root } from '../scripts/run-tests.mjs';
 
 const catalog = JSON.parse(fs.readFileSync(new URL('../scripts/test-catalog.json', import.meta.url), 'utf8'));
@@ -47,6 +48,24 @@ test('feature folders have matching groups and limited non-diagnostic profiles',
         assert.deepEqual(selectScenarios(catalog, { profile }).map(s => s.id),
             catalog.scenarios.filter(s => feature(s) === group && s.category !== 'diagnostic').map(s => s.id));
     }
+});
+
+test('catalog index maintenance repairs metadata without changing curated profiles or invocations', () => {
+    const current = clone(catalog);
+    assert.deepEqual(syncCatalogIndexes(current), []);
+    const broken = clone(catalog), scenario = broken.scenarios.find(s => s.file.startsWith('Tests~/Cases/Documents/'));
+    const invocation = { ...clone(scenario), groups: undefined };
+    scenario.groups = ['custom-tag'];
+    broken.profiles.regressions = [];
+    broken.profiles.documents = ['framework'];
+    broken.profiles.node = [scenario.id];
+    const curated = ['core', 'large-collections-storage'].map(name => [name, clone(broken.profiles[name])]);
+    assert.ok(syncCatalogIndexes(broken).length >= 4);
+    assert.deepEqual(broken.profiles, catalog.profiles);
+    assert.deepEqual(scenario.groups, ['custom-tag', 'documents']);
+    assert.deepEqual({ ...scenario, groups: undefined }, invocation);
+    for (const [name, ids] of curated) assert.deepEqual(broken.profiles[name], ids);
+    assert.deepEqual(syncCatalogIndexes(broken), []);
 });
 
 for (const [name, mutate] of [
@@ -106,6 +125,21 @@ test('transport, API, execution and assertion verdicts remain distinct', () => {
     assert.equal(classifyReply(envelope(payload('running', 0)), base).status, 'protocol-error');
     assert.equal(classifyReply(envelope('PASS: not a structured result'), base).status, 'protocol-error');
     assert.equal(classifyReply({ code: 0, stdout: 'not JSON' }, base).uncertain, true);
+});
+
+test('CLI 1.1 envelope still requires successful execution and structured assertions', () => {
+    const value = JSON.parse(envelope(payload()).stdout);
+    value.command = 'command'; value.data.command = 'run_script'; delete value.data.success;
+    const reply = () => ({ code: 0, stdout: JSON.stringify(value) });
+    assert.equal(classifyReply(reply(), base).status, 'passed');
+    assert.equal(classifyCompileReply(reply(), base).status, 'compiled');
+    value.data.result.result = payload('failed', 1, ['deliberate']);
+    assert.equal(classifyReply(reply(), base).status, 'assertion-failed');
+    value.data.result.success = false;
+    assert.equal(classifyReply(reply(), base).status, 'execution-failed');
+    assert.equal(classifyCompileReply(reply(), base).status, 'compile-failed');
+    value.data.success = false;
+    assert.equal(classifyReply(reply(), base).status, 'api-failed');
 });
 
 test('eval_file unwraps evaluation verdict separately from failing inner API', () => {

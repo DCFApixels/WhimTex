@@ -48,6 +48,7 @@ namespace DCFApixels.WhimTex
 
         internal static void CopyAll(WhimTexDocument document, IReadOnlyList<ShaderFX> values)
         {
+            document?.storagePreservation?.RequireEffectClipboardSafe(values);
             List<ShaderFX> next = CreateSnapshot(values);
             if (next.Count == 0) return;
 

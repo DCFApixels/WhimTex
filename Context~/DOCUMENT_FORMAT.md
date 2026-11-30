@@ -19,6 +19,12 @@
 
 ## Текущий формат и снятые контракты
 
+Допустимые большие коллекции текущих typed records сохраняются порциями до 65 536
+элементов без JSON fallback. Меняются только версии затронутых записей, WTRW/API
+сохранены; прежние данные читаются. Подробные FieldID и границы — в
+[контракте хранения](../Documentation~/TIFF_FORMAT.md), проверки —
+`large-collections-storage`. Ограничения геометрии не расширены.
+
 Текущий формат — **v1**: `documentVersion`, `layerVersion` и `behaviourVersion` описывают
 три контракта. TIFF и JSON используют общие записи и registry `WhimTexDocumentTypes.Default`.
 TIFF узнаётся по новому маркеру `WHIMTXV1`; версия бинарного framing фиксирована на 1
@@ -35,8 +41,9 @@ JSON-поля версии контейнера нет: три семантич�
   обновлений старых связанных Polar Coordinates/Displacement Map.
 - `WhimTexJsonDefaultsV1` задаёт defaults текущего Compact-контракта. Оси и углы хранятся явно;
   отсутствующее поле получает фиксированный default, а не значение соседнего поля.
-- JSON и TIFF отвергают неизвестные поля, незарегистрированные поведения и неподдерживаемые
-  явные версии. Неразрешённые внешние asset-ссылки сохраняют identity и дают предупреждение.
+- Авторский JSON отвергает неизвестные поля. TIFF сохраняет необязательные неизвестные поля
+  известных записей с совместимым minimum reader; неизвестные типы и несовместимые версии
+  отклоняются. Неразрешённые внешние asset-ссылки сохраняют identity и дают предупреждение.
   Защита от подтверждённой потери данных при Save сохраняется.
 - `@formerlyserializedas` удалён из парсера FX/кистей, встроенных пресетов, экспорта и VS Code.
   `@param` остаётся единственным способом объявления параметров. Сохранение значений при
@@ -363,3 +370,16 @@ Unity Editor, не отдельный сборщик. Для каждого вы
 [Предыдущее описание](https://github.com/DCFApixels/WhimTex/blob/fc4afbf765e3b7734c3fbf0baab77701367b3f02/Context~/DOCUMENT_FORMAT.md)
 и [этапы очистки](https://github.com/DCFApixels/WhimTex/blob/fc4afbf765e3b7734c3fbf0baab77701367b3f02/Context~/LEGACY_CLEANUP_0125.ru.md)
 сохраняют прежние формулировки и проверки. Старый PASS не подтверждает новый checkout.
+
+## Optional unknown fields in typed records
+
+The current preservation contract is in [TIFF_FORMAT.md](../Documentation~/TIFF_FORMAT.md#unknown-fields-of-known-binary-records). `StoragePreservation` keeps validated unknown fields by owner identity, guards anonymous sequence items, and retains compressed resource blocks through native Undo and copies. No public serializer API, field IDs or binary framing changed. The ordinary path stays free of preservation metadata. Fully unknown types and incompatible minimum readers remain rejected.
+
+## Retired tagged writer
+
+Current document saving requires typed owner contracts; unsupported behaviours
+fail explicitly. The generic tagged writer is removed and `JsonBehaviourRecord`
+is read-only. Legacy readers and public authoring JSON remain. The v3 empty FX
+envelope retains its original bytes; WTRW and the public ReadWriter API are unchanged.
+The `typed-writer-only` profile covers all current built-in behaviours and frozen
+legacy inputs; the technical contract is in [TIFF_FORMAT.md](../Documentation~/TIFF_FORMAT.md#typed-only-document-writes).

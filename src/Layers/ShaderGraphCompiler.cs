@@ -386,6 +386,7 @@ namespace DCFApixels.WhimTex
                     if (!string.IsNullOrEmpty(n.parameterId) && !graph.activeSubGraph.inputs.Exists(pin => pin?.id == n.parameterId))
                         Error(n, "The selected Sub Graph input is missing.");
                 }
+                ValidateDropdown(n, expanded);
                 if (!expanded && (graph.activeSubGraph == null && ShaderGraphNodes.IsSubGraphInterface(n.kind) || graph.activeSubGraph != null && n.kind == ShaderGraphNodeKind.Output)) Error(n, "Output or interface node belongs to a different graph scope.");
                 if (n.kind == ShaderGraphNodeKind.CustomFunction && n.function == null) Error(n, "Function definition is missing.");
                 if (n.inputs == null || !ProjectiveMatrix.Finite(n.position.x) || !ProjectiveMatrix.Finite(n.position.y))
@@ -626,6 +627,13 @@ namespace DCFApixels.WhimTex
                 case ShaderGraphNodeKind.SubGraphInput: resultValue = Input(n, "In"); break;
                 case ShaderGraphNodeKind.BranchOnInputConnection:
                     resultValue = Cast(V(ShaderGraphNodes.ConnectionBranchPort(n)), n.valueType, n); break;
+                case ShaderGraphNodeKind.Dropdown:
+                    resultValue = Cast(V(ShaderGraphNodes.DropdownPort(n)), n.valueType, n); break;
+                case ShaderGraphNodeKind.Preview:
+                    resultValue = V("In");
+                    if (!ShaderGraphNodes.IsNumeric(resultValue.type)) Error(n, "Preview requires a numeric input.");
+                    values.Add(key, resultValue); result.outputTypes[key] = resultValue.type;
+                    return resultValue;
                 case ShaderGraphNodeKind.Reroute:
                     if (!incoming.TryGetValue(n.id + ":In", out var source))
                     {
@@ -863,7 +871,17 @@ namespace DCFApixels.WhimTex
                 }
                 if (n.kind is ShaderGraphNodeKind.Parameter or ShaderGraphNodeKind.SubGraphInput or ShaderGraphNodeKind.BranchOnInputConnection) Add(n.parameterId);
                 if (n.kind == ShaderGraphNodeKind.CustomFunction) Add(n.functionId);
-                if (n.kind == ShaderGraphNodeKind.SubGraph) Add(n.subGraphId);
+                if (n.kind == ShaderGraphNodeKind.SubGraph)
+                {
+                    Add(n.subGraphId);
+                    if (n.dropdownSelections != null) foreach (var selection in n.dropdownSelections)
+                    { Add(selection?.nodeId); Add(selection?.optionId); }
+                }
+                if (n.kind == ShaderGraphNodeKind.Dropdown)
+                {
+                    Add(ShaderGraphNodes.DropdownDefault(n)); Add(n.resolvedDropdownOption);
+                    foreach (var option in ShaderGraphNodes.DropdownOptions(n)) Add(option?.id);
+                }
                 if (ShaderGraphNodes.ModeNames(n.kind) != null || ShaderGraphNodes.UsesChannelMask(n.kind) ||
                     n.kind is ShaderGraphNodeKind.Blend or ShaderGraphNodeKind.Compare) Number(n.option);
                 if (n.kind == ShaderGraphNodeKind.Blend) Number(n.hdr ? 1 : 0);

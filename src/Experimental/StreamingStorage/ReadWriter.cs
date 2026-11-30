@@ -9,14 +9,19 @@ namespace DCFApixels.WhimTex.Storage
     {
         readonly StorageRegistry registry;
         StorageWire wire;
+        RecordSchema rootSchema;
+        Exception diagnosedException;
         Frame[] frames = new Frame[8];
         int depth;
         long unknownBytes;
         int unknownFields, opaqueTypes, futureRecords;
+        internal Action<StorageRecordVisit, bool> Observer;
+        internal bool SuppressExtensions;
         internal StorageReadReport Report => new StorageReadReport(unknownFields, opaqueTypes, futureRecords);
         struct Frame
         {
             internal RecordLayout Layout;
+            internal RecordSchema Schema;
             internal ExtensionData Extensions;
             internal int Id, Version, StoredVersion, Minimum, Count, FieldsWritten;
             internal string Name;
@@ -25,10 +30,12 @@ namespace DCFApixels.WhimTex.Storage
             internal ulong Seen;
             internal HashSet<int> LargeIds;
             internal HashSet<string> JsonNames;
+            internal int Index;
+            internal StorageRecordVisit Visit;
         }
         internal ReadWriter(StorageRegistry registry) { this.registry = registry; }
-        internal void Attach(StorageWire backend) { wire = backend; depth = 0; unknownBytes = 0; unknownFields = opaqueTypes = futureRecords = 0; }
-        internal void Reset() { Array.Clear(frames, 0, frames.Length); depth = 0; wire = null; }
+        internal void Attach(StorageWire backend, RecordSchema root) { wire = backend; rootSchema = root; diagnosedException = null; depth = 0; unknownBytes = 0; unknownFields = opaqueTypes = futureRecords = 0; }
+        internal void Reset() { RollbackNativeReads(0); Array.Clear(frames, 0, frames.Length); depth = 0; wire = null; rootSchema = null; diagnosedException = null; }
         public RWStage Stage { get { if (wire == null) Throw.InvalidOperation("No record scope."); return wire.Stage; } }
         public bool IsReading => Stage == RWStage.Read;
         public int FieldID => Current.Id;
@@ -40,11 +47,11 @@ namespace DCFApixels.WhimTex.Storage
         {
             get { if (depth == 0) Throw.InvalidOperation("No record scope."); return ref frames[depth - 1]; }
         }
-        void Push(RecordLayout layout, int version, int minimum, ExtensionData extensions, bool item = false)
+        void Push(RecordLayout layout, int version, int minimum, ExtensionData extensions, bool item = false, RecordSchema schema = null)
         {
             if (depth >= wire.Limits.MaxDepth) Throw.Storage("Storage nesting limit exceeded.");
             if (depth == frames.Length) Array.Resize(ref frames, Math.Min(frames.Length * 2, wire.Limits.MaxDepth));
-            frames[depth++] = new Frame { Layout = layout, Version = layout != null ? layout.Version : version, StoredVersion = version,
+            frames[depth++] = new Frame { Layout = layout, Schema = schema, Version = layout != null ? layout.Version : version, StoredVersion = version,
                 Minimum = minimum, Extensions = extensions, Id = -1, Item = item };
         }
         void Pop() { frames[--depth] = default; }
@@ -81,20 +88,22 @@ namespace DCFApixels.WhimTex.Storage
         bool NextRead(ref Frame frame)
         {
             if (frame.Active && !frame.Consumed) PreservePending();
+            frame.Active = false; frame.Id = -1; frame.Name = null;
             if (!wire.NextField(out int id, out string name, out var kind))
             { frame.Finished = true; frame.Active = false; return false; }
-            if (++frame.Count > wire.Limits.MaxFields) Throw.Storage("Too many fields.");
-            if (wire.Format == StorageFormat.Json) id = JsonFieldId(ref frame, name);
-            if (Seen(ref frame, id)) Throw.Storage("Duplicate field ID: " + id);
             frame.Id = id; frame.Name = name; frame.Kind = kind; frame.Active = true; frame.Consumed = false;
+            if (++frame.Count > wire.Limits.MaxFields) Throw.Storage("Too many fields.");
+            if (wire.Format == StorageFormat.Json) frame.Id = id = JsonFieldId(ref frame, name);
+            if (Seen(ref frame, id)) Throw.Storage("Duplicate field ID: " + id);
             return true;
         }
         [MethodImpl(MethodImplOptions.NoInlining)]
         static int JsonFieldId(ref Frame frame, string name)
         {
+            frame.Id = frame.Layout.Id(name);
             if (frame.JsonNames == null) frame.JsonNames = new HashSet<string>(StringComparer.Ordinal);
             if (!frame.JsonNames.Add(name)) Throw.Storage("Duplicate JSON key: " + name);
-            return frame.Layout.Id(name);
+            return frame.Id;
         }
         bool EndRecord(ref Frame frame)
         {
@@ -109,6 +118,7 @@ namespace DCFApixels.WhimTex.Storage
                 int id = field.Format == StorageFormat.Json ? frame.Layout.Id(field.Name) : field.Id;
                 if (!WasWritten(ref frame, id))
                 {
+                    frame.Id = id; frame.Name = field.Name;
                     if (++frame.FieldsWritten > wire.Limits.MaxFields) Throw.Storage("Too many output fields.");
                     unknownBytes += field.Binary != null ? field.Binary.Length : System.Text.Encoding.UTF8.GetByteCount(field.Json);
                     if (unknownBytes > wire.Limits.MaxUnknownBytes) Throw.Storage("Total unknown data limit exceeded.");
@@ -165,25 +175,35 @@ namespace DCFApixels.WhimTex.Storage
         }
         internal T ReadRecord<T>(RecordSchema<T> schema, RecordHeader header) where T : ITransferable
         {
-            CheckHeader(schema, header);
-            var layout = schema.ForRead(header.Version, header.MinimumReader);
-            T value = schema.Factory(layout.Version);
-            if (!typeof(T).IsValueType && value is null) Throw.Storage("Record factory returned null.");
-            var extensions = header.Version > schema.CurrentVersion ? FutureRecord(header) : null;
-            Push(layout, header.Version, header.MinimumReader, extensions);
+            int checkpoint = nativeReads?.Count ?? 0;
             try
             {
-                value.Transfer(this);
-                // A consumer may exit early; still consume/preserve the rest of this scope.
-                while (Next()) { }
-                value.Storage = Current.Extensions;
-                schema.Completed?.Invoke(ref value, layout.Version);
-                if (!typeof(T).IsValueType && value is null) Throw.Storage("Migration returned null.");
-                // A migration may replace the working object, but cannot accidentally drop its opaque fields.
-                value.Storage = Current.Extensions;
-                return value;
+                Push(null, header.Version, header.MinimumReader, null, schema: schema);
+                try
+                {
+                    CheckHeader(schema, header);
+                    var layout = schema.ForRead(header.Version, header.MinimumReader);
+                    Current.Layout = layout; Current.Version = layout.Version;
+                    T value = schema.Factory(layout.Version);
+                    if (!typeof(T).IsValueType && value is null) Throw.Storage("Record factory returned null.");
+                    Current.Extensions = header.Version > schema.CurrentVersion ? FutureRecord(header) : null;
+                    if (Observer != null) Current.Visit = Visit(value, schema);
+                    value.Transfer(this);
+                    // A consumer may exit early; still consume/preserve the rest of this scope.
+                    while (Next()) { }
+                    value.Storage = Current.Extensions;
+                    schema.Completed?.Invoke(ref value, layout.Version);
+                    if (!typeof(T).IsValueType && value is null) Throw.Storage("Migration returned null.");
+                    // A migration may replace the working object, but cannot accidentally drop its opaque fields.
+                    value.Storage = Current.Extensions;
+                    if (Observer != null) { Current.Visit.Record = value; Observer(Current.Visit, false); }
+
+                    return value;
+                }
+                catch (Exception error) when (CaptureError(error)) { throw; }
+                finally { Pop(); }
             }
-            finally { Pop(); }
+            catch { RollbackNativeReads(checkpoint); throw; }
         }
         [MethodImpl(MethodImplOptions.NoInlining)]
         ExtensionData FutureRecord(RecordHeader header)
@@ -200,23 +220,46 @@ namespace DCFApixels.WhimTex.Storage
         }
         internal void WriteRecord<T>(ref T value, RecordSchema<T> schema, bool type) where T : ITransferable
         {
-            if (!typeof(T).IsValueType && value is null) Throw.Storage("Root or concrete record is null.");
-            var ext = value.Storage;
-            var layout = schema.ForWrite(in value);
-            BeginWriteRecord(schema, layout, ext, type);
+            Push(null, 0, 0, null, schema: schema);
             try
             {
+                if (!typeof(T).IsValueType && value is null) Throw.Storage("Root or concrete record is null.");
+                if (Observer != null)
+                {
+                    Current.Visit = Visit(value, schema);
+                    Observer(Current.Visit, true); value = (T)Current.Visit.Record;
+                }
+                var ext = SuppressExtensions ? null : value.Storage;
+                var layout = schema.ForWrite(in value);
+                BeginWriteRecord(schema, layout, ext, type);
                 value.Transfer(this);
                 FinishWriteRecord();
             }
+            catch (Exception error) when (CaptureError(error)) { throw; }
             finally { Pop(); }
+        }
+        StorageRecordVisit Visit(ITransferable record, RecordSchema schema)
+        {
+            var result = new StorageRecordVisit { Record = record, Schema = schema, Slot = "" };
+            int parent = depth - 2;
+            while (parent >= 0 && frames[parent].Visit == null) parent--;
+            if (parent >= 0)
+            {
+                result.Parent = frames[parent].Visit;
+                result.Slot = "/f" + frames[parent].Id;
+                for (int i = parent + 1; i < depth - 1; i++) if (frames[i].Item)
+                { result.Slot += "/i" + frames[i].Index; result.Indexed = true; }
+            }
+            return result;
         }
         void BeginWriteRecord(RecordSchema schema, RecordLayout layout, ExtensionData ext, bool type)
         {
             int version = layout.Version, minimum = layout.MinimumReaderVersion;
+            Current.Layout = layout; Current.Version = layout.Version; Current.StoredVersion = version;
             if (ext != null) PrepareExtensions(schema, ext, ref layout, ref version, ref minimum);
+            Current.Layout = layout; Current.Version = layout.Version; Current.StoredVersion = version;
+            Current.Minimum = minimum; Current.Extensions = ext;
             wire.WriteHeader(schema, version, minimum, type);
-            Push(layout, version, minimum, ext);
         }
         [MethodImpl(MethodImplOptions.NoInlining)]
         void PrepareExtensions(RecordSchema schema, ExtensionData ext, ref RecordLayout layout, ref int version, ref int minimum)
@@ -298,24 +341,32 @@ namespace DCFApixels.WhimTex.Storage
         {
             if (transfer == null) Throw.ArgumentNull(nameof(transfer));
             if (Null(values == null)) { if (IsReading) values = null; return; }
-            Begin(WireKind.Sequence);
-            int count = wire.BeginSequence(IsReading ? 0 : values.Length);
-            if (IsReading) values = new T[count];
-            int version = Version;
-            for (int i = 0; i < count; i++)
+            int checkpoint = nativeReads?.Count ?? 0;
+            try
             {
-                Push(null, version, 1, null, true);
-                try
+                Begin(WireKind.Sequence);
+                int count = wire.BeginSequence(IsReading ? 0 : values.Length);
+                var result = IsReading ? new T[count] : values;
+                int version = Version;
+                for (int i = 0; i < count; i++)
                 {
-                    Current.Active = true;
-                    if (IsReading) Current.Kind = wire.BeginItem(0);
-                    transfer(this, ref values[i]);
-                    if (!Current.Consumed) Throw.Storage("Item delegate must transfer exactly one value.");
-                    if (Current.Extensions != null) Throw.Storage("Opaque polymorphic array items require a concrete wrapper record.");
+                    Push(null, version, 1, null, true);
+                    try
+                    {
+                        Current.Index = i;
+                        Current.Active = true;
+                        if (IsReading) Current.Kind = wire.BeginItem(0);
+                        transfer(this, ref result[i]);
+                        if (!Current.Consumed) Throw.Storage("Item delegate must transfer exactly one value.");
+                        if (Current.Extensions != null) Throw.Storage("Opaque polymorphic array items require a concrete wrapper record.");
+                    }
+                    catch (Exception error) when (CaptureError(error)) { throw; }
+                    finally { Pop(); }
                 }
-                finally { Pop(); }
+                wire.EndSequence();
+                values = result;
             }
-            wire.EndSequence();
+            catch { RollbackNativeReads(checkpoint); throw; }
         }
     }
 }

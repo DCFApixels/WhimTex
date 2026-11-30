@@ -350,6 +350,11 @@ and outputs **Refracted** and **Intensity**. Beyond the critical angle, **Safe**
 direction with zero Intensity; **Critical Angle** reflects with Intensity `1`.
 **Modulo** computes a truncating remainder: `Modulo(-1,3)` is `-1`.
 Combine Boolean conditions with **And**, **Or** and **Not** before Select.
+**Nand** is false only when both inputs are true.
+
+Use **Preview** to inspect any numeric branch in **Image** or **Height** mode.
+Pick RGBA or a single channel in the preview. **Out** passes **In** through
+unchanged, so you can keep the node in the branch while comparing results.
 
 Use **Channel → Append** to join A's components followed by B's. The result has up to four
 components: A contributes at most three and B fills the remaining places. For example,
@@ -1251,6 +1256,11 @@ optional. Choose the input under **Input**. For a mask, connect its value to
 The Sub Graph preview uses **Not Connected**. Each instance uses the branch
 that matches its wiring.
 
+To give each instance named modes, add **Logic / Dropdown** inside the Sub Graph. Set
+**Name** and **Default**, then connect a branch to each named option input. Back in the parent
+graph, choose an option on the instance. Only that branch is evaluated. Each instance saves
+its own selection and can return to the definition's default.
+
 Select a calculation and choose **Convert Selection to Sub Graph** from the context menu.
 Its external connections become the new node's inputs and outputs. Double-click the node to
 edit the calculation, adjust **Inputs** and **Outputs** in the sidebar, then use **Back to Graph**.
@@ -1514,7 +1524,7 @@ Saving, copying a layer and saving a shader preset retain the arrangement.
 Drag a parameter header within **Parameters** to reorder it, or onto the graph to create a
 Parameter node at the drop position. Right-click the header for **Use in Graph**, **Duplicate**
 and **Remove**. Duplicate creates an independent parameter with the same settings and value;
-Remove also removes its nodes and connections. The indicator on the right matches the shape
+Remove offers to turn its nodes into independent Values and keeps their connections. The indicator on the right matches the shape
 and color of the parameter's output port.
 Hover over a parameter to highlight its row and all its Parameter nodes without changing selection.
 
@@ -1526,6 +1536,11 @@ several parts of the image.
 A **Parameter** node is a compact single row with the parameter name and an output connector, without
 an **Out** label, an internal preview or a dropdown. To choose another declared parameter, use
 the node's context menu; adjust the parameter's value in the layer's **Properties**.
+
+Right-click a **Value** and choose **Convert to Parameter** to expose its value in the
+Inspector. Matrix Values have no matching parameter type. On a **Parameter** node,
+**Convert to Value** copies the current value into that node. The shared parameter stays
+available to other nodes. Both commands keep the wires and support Undo/Redo.
 
 Port labels show the type as a compact code-style badge: `1`–`4` for numeric widths, `T2` for textures,
 `G` for gradients, `C` for curves, `TR2` for Transform2D, `col` for colors and `bool` for Boolean values.

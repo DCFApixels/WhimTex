@@ -11,12 +11,22 @@ public static class RemainingLegacyCleanupTests
     static readonly Assembly Package = typeof(ShaderFX).Assembly;
     static int checks;
     static void Check(bool value, string message) { WhimTex.Tests.UnityC.FixtureContext.Context.True(value, message); checks++; }
-    static object Field(object value, string name) => value.GetType().GetField(name, F).GetValue(value);
-    static void Set(object value, string name, object data) => value.GetType().GetField(name, F).SetValue(value, data);
+    static object Field(object value, string name) => value.GetType().GetField(name, F)?.GetValue(value) ?? value.GetType().GetProperty(name, F).GetValue(value);
+    static void Set(object value, string name, object data) { var f=value.GetType().GetField(name,F); if(f!=null)f.SetValue(value,data);else value.GetType().GetProperty(name,F).SetValue(value,data); }
     static string Code(ShaderFX fx) => (string)Field(fx, "draftCode");
     static List<ShaderParameter> Parameters(ShaderFX fx) => (List<ShaderParameter>)Field(fx, "parameters");
     static object Call(string type, string method, params object[] args) => Package.GetType("DCFApixels.WhimTex." + type)
         .GetMethod(method, F).Invoke(null, args);
+    static object RoundtripEffect(ShaderFX fx, WhimTexDocumentContainer container)
+    {
+        var document=WhimTex.Tests.UnityC.FixtureContext.Scope.Own(ScriptableObject.CreateInstance<WhimTexDocument>());
+        var layer=new Layer(new ColorFillLayerBehaviour());layer.fx.Add(fx);document.layers.Add(layer);
+        typeof(WhimTexDocument).GetMethod("NormalizeModel",F).Invoke(document,null);
+        var bytes=(byte[])Call("WhimTexDocumentSerializer","Serialize",document,container);
+        var read=Call("WhimTexDocumentSerializer","Deserialize",bytes,container,typeof(WhimTexDocument),null,false);
+        WhimTex.Tests.UnityC.FixtureContext.Scope.Own((WhimTexDocument)read.GetType().GetProperty("Model",F).GetValue(read));
+        return read;
+    }
     static void Reject(Action action, string message)
     {
         try { action(); }
@@ -98,9 +108,8 @@ public static class RemainingLegacyCleanupTests
             Set(source, "draftCode", "// @whimtex-effect Tests/Saved\nfloat4 ApplyFX(PinnedUV _pinnedUv, float4 color) { float2 uv = _pinnedUv; return color; }");
             Set(source, "parameters", saved);
             using var container = new WhimTexDocumentContainer();
-            byte[] bytes = (byte[])Call("WhimTexDocumentSerializer", "Serialize", source, container);
-            var read = Call("WhimTexDocumentSerializer", "Deserialize", bytes, container, typeof(ShaderFX), null, false);
-            loaded = (ShaderFX)read.GetType().GetProperty("Model", F).GetValue(read);
+            var read = RoundtripEffect(source, container);
+            loaded = ((WhimTexDocument)read.GetType().GetProperty("Model", F).GetValue(read)).layers[0].fx[0];
             Check(Parameters(loaded).Count == saved.Count, "All stored draft parameter types retained");
             Check(Code(loaded).StartsWith("// @whimtex-effect Tests/Saved\n"), "Header preserved");
             foreach (var old in saved)
@@ -115,9 +124,8 @@ public static class RemainingLegacyCleanupTests
             Check(image != null && image.filterMode == texture.filterMode && image.wrapModeU == texture.wrapModeU && image.GetPixel(0, 0) == Color.red, "Texture value and sampling");
             string canonical = Code(loaded);
             using var nextContainer = new WhimTexDocumentContainer();
-            byte[] next = (byte[])Call("WhimTexDocumentSerializer", "Serialize", loaded, nextContainer);
-            var nextRead = Call("WhimTexDocumentSerializer", "Deserialize", next, nextContainer, typeof(ShaderFX), null, false);
-            copied = (ShaderFX)nextRead.GetType().GetProperty("Model", F).GetValue(nextRead);
+            var nextRead = RoundtripEffect(loaded, nextContainer);
+            copied = ((WhimTexDocument)nextRead.GetType().GetProperty("Model", F).GetValue(nextRead)).layers[0].fx[0];
             Check(Code(copied) == canonical && Parameters(copied).Count == saved.Count, "Current draft roundtrip");
             Check(((IReadOnlyList<string>)nextRead.GetType().GetProperty("SkippedFields", F).GetValue(nextRead)).Count == 0, "No lost/unknown fields");
             return "PASS: remaining legacy cleanup checks=" + checks + "; explicit axes/corners, retired metadata rejection, stored FX draft types/IDs/values, arbitrary curves/gradients, texture sampling and idempotence.";

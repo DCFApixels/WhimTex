@@ -390,6 +390,8 @@ namespace DCFApixels.WhimTex
                     {
                         if (element is INodeView node)
                         {
+                            if (graph.FindNode(node.Id)?.kind == ShaderGraphNodeKind.Dropdown)
+                                window.RemoveDropdownOverrides(graph.activeSubGraph, node.Id);
                             graph.nodes.RemoveAll(n => n.id == node.Id);
                             graph.edges.RemoveAll(e => e.inputNode == node.Id || e.outputNode == node.Id);
                         }

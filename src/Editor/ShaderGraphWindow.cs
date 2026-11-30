@@ -589,6 +589,12 @@ namespace DCFApixels.WhimTex
                 Text(definition.id); Text(definition.name);
                 foreach (var pin in definition.inputs) Text(pin.name);
                 foreach (var pin in definition.outputs) Text(pin.name);
+                foreach (var node in definition.nodes)
+                    if (node?.kind == ShaderGraphNodeKind.Dropdown)
+                    {
+                        Text(node.dropdownName);
+                        foreach (var option in ShaderGraphNodes.DropdownOptions(node)) Text(option?.name);
+                    }
             }
             if (graph?.notes != null) foreach (var note in graph.notes) Text(note.id);
             if (graph?.groups != null) foreach (var group in graph.groups)

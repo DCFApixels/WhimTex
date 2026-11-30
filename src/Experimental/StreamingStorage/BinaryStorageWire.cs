@@ -426,7 +426,7 @@ namespace DCFApixels.WhimTex.Storage
             {
                 using var input = new MemoryStream(field.Binary, false);
                 var check = new BinaryStorageWire(Limits); check.Attach(input, RWStage.Read);
-                if (!check.NextField(out _, out _, out var kind)) Throw.Storage("Missing retained field.");
+                if (!check.NextField(out int id, out _, out var kind) || id != field.Id) Throw.Storage("Invalid retained field ID.");
                 check.Skip(kind, depth); check.EndFile();
             }
             TransferBytes(field.Binary.AsSpan());

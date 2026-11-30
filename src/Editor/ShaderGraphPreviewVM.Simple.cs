@@ -76,7 +76,7 @@ namespace DCFApixels.WhimTex
                         return Add(op,ShaderGraphValueType.Color);
                     }
                     case ShaderGraphNodeKind.Compare:
-                    case ShaderGraphNodeKind.And: case ShaderGraphNodeKind.Or:
+                    case ShaderGraphNodeKind.And: case ShaderGraphNodeKind.Or: case ShaderGraphNodeKind.Nand:
                         return Map(ShaderGraphValueType.Boolean, "A", "B");
                     case ShaderGraphNodeKind.Not: return Map(ShaderGraphValueType.Boolean, "In");
                     case ShaderGraphNodeKind.Select:

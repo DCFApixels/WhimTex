@@ -89,6 +89,8 @@ namespace DCFApixels.WhimTex
                         shader.InvalidateGraph();
                     }
 
+                var retainedCopy = StoragePreservation.CopyLayers(sourceDocument.storagePreservation,
+                    storagePreservation, copiedIds, effectCopies, copies);
                 if (recordUndo)
                 {
                     Undo.IncrementCurrentGroup();
@@ -106,6 +108,7 @@ namespace DCFApixels.WhimTex
                 if (mode != LayerCopyMode.Import)
                     foreach (KeyValuePair<Layer, Layer> pair in copies)
                         pair.Value.layerName = AllocateDuplicateName(pair.Key);
+                storagePreservation = retainedCopy;
                 embeddedShaderFX.AddRange(effects);
                 if (duplicate) InsertCopies(layers);
                 else
@@ -196,7 +199,7 @@ namespace DCFApixels.WhimTex
                     for (int i = 0; i < copy.fx.Count; i++)
                         if (copy.fx[i] is ShaderFX effect && !AssetDatabase.Contains(effect))
                         {
-                            var effectCopy = effect.CloneForDocument(this);
+                            var effectCopy = effect.CloneForLayerCopy(this);
                             effects.Add(effectCopy);
                             effectCopies.Add(new KeyValuePair<ShaderFX, ShaderFX>(effect, effectCopy));
                             copy.fx[i] = effectCopy;

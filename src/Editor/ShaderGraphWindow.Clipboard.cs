@@ -156,7 +156,7 @@ namespace DCFApixels.WhimTex
 
                     var current = window.Graph;
                     if (fragment.nodes.Exists(node => !ShaderGraphNodes.CanPlaceInGraph(node.kind, current)))
-                        throw new FormatException("Branch On Input Connection can only be pasted into a Sub Graph.");
+                        throw new FormatException("Dropdown and Branch On Input Connection can only be pasted into a Sub Graph.");
                     var next = new ShaderGraph
                     {
                         version = current.version,
@@ -207,7 +207,8 @@ namespace DCFApixels.WhimTex
                     Vector2 offset = CenterPosition - ClipboardBounds(copied).center;
                     if (!ProjectiveMatrix.Finite(offset.x) || !ProjectiveMatrix.Finite(offset.y))
                         throw new InvalidOperationException("The graph view layout is not ready for paste.");
-                    var definitionIds = ImportSubGraphs(fragment, next, sameGraph, parameterIds);
+                    var dropdownIds = new Dictionary<string, string>();
+                    var definitionIds = ImportSubGraphs(fragment, next, sameGraph, parameterIds, dropdownIds);
                     var nodeIds = new Dictionary<string, string>();
                     foreach (var node in fragment.nodes)
                     {
@@ -218,6 +219,7 @@ namespace DCFApixels.WhimTex
                         {
                             if (!definitionIds.TryGetValue(node.subGraphId ?? "", out string definitionId)) throw new FormatException("Shader clipboard Sub Graph is missing.");
                             node.subGraphId = definitionId;
+                            RemapDropdownSelections(node, dropdownIds);
                         }
                         if (node.kind == ShaderGraphNodeKind.Parameter)
                         {

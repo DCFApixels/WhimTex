@@ -1,0 +1,173 @@
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Linq.Expressions;
+using System.Reflection;
+using System.Runtime.ExceptionServices;
+using System.Threading;
+
+namespace DCFApixels.WhimTex.Storage
+{
+    /// <summary>Attribute contracts compiled once to typed transfers over the ordinary ReadWriter.</summary>
+    public static partial class AttributedStorage
+    {
+        static readonly ConcurrentDictionary<Type, Lazy<Contract>> Contracts = new ConcurrentDictionary<Type, Lazy<Contract>>();
+
+        public static RecordSchema<T> Schema<T>() where T : ITransferable => Get<T>().DefaultSchema;
+
+        /// <summary>Explicit factories and migration hooks retain the normal RecordSchema semantics.</summary>
+        public static RecordSchema<T> CreateSchema<T>(RecordFactory<T> factory = null,
+            CanWriteVersion<T> canWrite = null, CompleteRead<T> afterRead = null) where T : ITransferable
+            => Get<T>().CreateSchema(factory, canWrite, afterRead);
+
+        public static StorageRegistry RegisterAttributed<T>(this StorageRegistry registry,
+            RecordFactory<T> factory = null, CanWriteVersion<T> canWrite = null,
+            CompleteRead<T> afterRead = null) where T : ITransferable
+        {
+            if (registry == null) Throw.ArgumentNull(nameof(registry));
+            var contract = Get<T>();
+            var schema = factory == null && canWrite == null && afterRead == null
+                ? contract.DefaultSchema : contract.CreateSchema(factory, canWrite, afterRead);
+            return registry.Register(schema, contract.Record.Aliases);
+        }
+
+        /// <summary>For structs or classes with another base: forward ITransferable.Transfer here.</summary>
+        public static void Transfer<T>(ReadWriter rw, ref T value) where T : ITransferable
+        {
+            if (rw == null) Throw.ArgumentNull(nameof(rw));
+            Get<T>().Transfer(rw, ref value);
+        }
+
+        internal static void TransferObject(ReadWriter rw, AttributedStorageObject value) => Get(value.GetType()).TransferObject(rw, value);
+        static Contract<T> Get<T>() where T : ITransferable => (Contract<T>)Get(typeof(T));
+        static Contract Get(Type type) => Contracts.GetOrAdd(type,
+            key => new Lazy<Contract>(() => Build(key), LazyThreadSafetyMode.ExecutionAndPublication)).Value;
+
+        static Contract Build(Type type)
+        {
+            if (type.IsAbstract || type.ContainsGenericParameters || typeof(UnityEngine.Object).IsAssignableFrom(type) || !typeof(ITransferable).IsAssignableFrom(type))
+                Throw.Argument("Attribute records must be concrete ITransferable types: " + type);
+            try { return (Contract)Activator.CreateInstance(typeof(Contract<>).MakeGenericType(type)); }
+            catch (TargetInvocationException error) when (error.InnerException != null)
+            { ExceptionDispatchInfo.Capture(error.InnerException).Throw(); return null; }
+        }
+
+        abstract class Contract
+        {
+            internal StorageRecordAttribute Record;
+            internal abstract void TransferObject(ReadWriter rw, object value);
+        }
+
+        sealed class Contract<T> : Contract where T : ITransferable
+        {
+            internal readonly TransferItem<T> Transfer;
+            readonly RecordLayout[] layouts;
+            readonly RecordDependency[] dependencies;
+            readonly Lazy<RecordFactory<T>> factory;
+            readonly Lazy<RecordSchema<T>> schema;
+            internal RecordSchema<T> DefaultSchema => schema.Value;
+            public Contract()
+            {
+                var type = typeof(T);
+                Record = type.GetCustomAttribute<StorageRecordAttribute>(false);
+                if (Record == null) Throw.Argument("Missing StorageRecord on " + type);
+                var fields = DescribeFields(type);
+                var versions = new List<StorageVersionAttribute>(type.GetCustomAttributes<StorageVersionAttribute>(false));
+                if (versions.Count == 0) versions.Add(new StorageVersionAttribute(1, 1));
+                layouts = new RecordLayout[versions.Count];
+                for (int i = 0; i < versions.Count; i++)
+                {
+                    var keys = new List<FieldKey>();
+                    foreach (var field in fields)
+                        if (field.InVersion(versions[i].Version)) keys.Add(new FieldKey(field.Attribute.Id, field.Attribute.Name));
+                    layouts[i] = new RecordLayout(versions[i].Version, versions[i].MinimumReaderVersion, keys.ToArray());
+                }
+                foreach (var field in fields)
+                    if (!versions.Exists(version => field.InVersion(version.Version)))
+                        Throw.Argument("Field is absent from every declared layout: " + field.Field);
+                // Validate the complete schema before compiling any delegates.
+                _ = new RecordSchema<T>(Record.TypeId, _ => default, layouts, versionKey: Record.VersionKey);
+                Transfer = CompileTransfer<T>(fields);
+                dependencies = DescribeDependencies(fields);
+                factory = new Lazy<RecordFactory<T>>(CreateFactory<T>);
+                schema = new Lazy<RecordSchema<T>>(() => CreateSchema(null, null, null));
+            }
+            internal RecordSchema<T> CreateSchema(RecordFactory<T> create, CanWriteVersion<T> canWrite, CompleteRead<T> afterRead)
+                => new RecordSchema<T>(Record.TypeId, create ?? factory.Value, layouts, canWrite, afterRead, Record.VersionKey)
+                    { Dependencies = dependencies };
+            internal override void TransferObject(ReadWriter rw, object value)
+            { var typed = (T)value; Transfer(rw, ref typed); }
+        }
+
+        sealed class FieldDescription
+        {
+            internal FieldInfo Field;
+            internal StorageFieldAttribute Attribute;
+            internal bool InVersion(int version) => version >= Attribute.SinceVersion && version <= Attribute.UntilVersion;
+        }
+
+        static List<FieldDescription> DescribeFields(Type type)
+        {
+            var fields = new List<FieldDescription>();
+            var ids = new HashSet<int>();
+            var names = new HashSet<string>(StringComparer.Ordinal);
+            for (var owner = type; owner != null; owner = owner.BaseType)
+                foreach (var field in owner.GetFields(BindingFlags.DeclaredOnly | BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic))
+                {
+                    var attribute = field.GetCustomAttribute<StorageFieldAttribute>(false);
+                    if (attribute == null) continue;
+                    _ = new FieldKey(attribute.Id, attribute.Name);
+                    if (!ids.Add(attribute.Id) || !names.Add(attribute.Name)) Throw.Argument("Duplicate storage field ID/key in " + type);
+                    if (field.IsStatic || field.IsInitOnly || field.IsLiteral || field.IsNotSerialized)
+                        Throw.Argument("StorageField requires a mutable instance field: " + field);
+                    if (attribute.SinceVersion < 1 || attribute.UntilVersion < attribute.SinceVersion)
+                        Throw.Argument("Invalid field version interval: " + field);
+                    if (attribute.Encoding < StorageFieldEncoding.Default || attribute.Encoding > StorageFieldEncoding.Json)
+                        Throw.Argument("Invalid field encoding: " + field);
+                    fields.Add(new FieldDescription { Field = field, Attribute = attribute });
+                }
+            fields.Sort((a, b) => a.Attribute.Id.CompareTo(b.Attribute.Id));
+            return fields;
+        }
+
+        static RecordFactory<T> CreateFactory<T>() where T : ITransferable
+        {
+            var type = typeof(T);
+            var version = Expression.Parameter(typeof(int), "version");
+            NewExpression create;
+            if (type.IsValueType) create = Expression.New(type);
+            else
+            {
+                var constructor = type.GetConstructor(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null, Type.EmptyTypes, null);
+                if (constructor == null) return Throw.Storage<RecordFactory<T>>("Supply an explicit factory for " + type);
+                create = Expression.New(constructor);
+            }
+            return Expression.Lambda<RecordFactory<T>>(create, version).Compile();
+        }
+
+        static TransferItem<T> CompileTransfer<T>(List<FieldDescription> fields)
+        {
+            var rw = Expression.Parameter(typeof(ReadWriter), "rw");
+            var value = Expression.Parameter(typeof(T).MakeByRefType(), "value");
+            var cases = new List<SwitchCase>();
+            foreach (var field in fields)
+            {
+                var attribute = field.Attribute;
+                Expression body = TransferValue(rw, Expression.Field(value, field.Field), attribute.Encoding);
+                if (attribute.SinceVersion != 1 || attribute.UntilVersion != int.MaxValue)
+                    body = Expression.IfThen(Expression.AndAlso(
+                        Expression.GreaterThanOrEqual(Expression.Property(rw, nameof(ReadWriter.Version)), Expression.Constant(attribute.SinceVersion)),
+                        Expression.LessThanOrEqual(Expression.Property(rw, nameof(ReadWriter.Version)), Expression.Constant(attribute.UntilVersion))), body);
+                cases.Add(Expression.SwitchCase(body, Expression.Constant(attribute.Id)));
+            }
+            int max = fields.Count == 0 ? -1 : fields[fields.Count - 1].Attribute.Id;
+            // Gaps are valid IDs reserved for removed fields; EndWrite must not stop at the first gap.
+            var otherwise = Expression.IfThen(Expression.GreaterThan(Expression.Property(rw, nameof(ReadWriter.FieldID)), Expression.Constant(max)),
+                Expression.Call(rw, nameof(ReadWriter.EndWrite), Type.EmptyTypes));
+            var end = Expression.Label("end");
+            var loop = Expression.Loop(Expression.IfThenElse(Expression.Call(rw, nameof(ReadWriter.Next), Type.EmptyTypes),
+                Expression.Switch(Expression.Property(rw, nameof(ReadWriter.FieldID)), otherwise, cases.ToArray()), Expression.Break(end)), end);
+            return Expression.Lambda<TransferItem<T>>(loop, rw, value).Compile();
+        }
+    }
+}

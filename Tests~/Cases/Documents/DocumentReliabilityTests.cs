@@ -75,12 +75,12 @@ public static class DocumentReliabilityTests
                 byte[] payload = container.Serialize();
                 Check(WhimTexDocumentContainer.TryReadBlock(payload, "carrier", out byte[] flags, out _) && flags.SequenceEqual(new byte[] { 1 }), "non-first directory block");
                 var bounds = new Bounds(new Vector3(1, 2, 3), new Vector3(4, 5, 6));
-                Check((Bounds)Decode(Encode(bounds, container), container, typeof(Bounds)) == bounds, "Bounds round-trip");
+                Check((Bounds)Decode(File.ReadAllBytes("Packages/com.dcfapixels.whimtex/Tests~/Fixtures/LegacyWriterV1/bounds.bin"), container, typeof(Bounds)) == bounds, "Bounds round-trip");
                 var invalidList = new byte[] { 1, 0, 0, 0, 30, 255, 255, 255, 127 };
                 Reject(() => Decode(invalidList, container, typeof(List<int>)), "oversized list rejected");
                 var invalidString = new byte[] { 1, 0, 0, 0, 13, 255, 255, 255, 255, 127 };
                 Reject(() => Decode(invalidString, container, typeof(string)), "oversized string rejected");
-                Check(((List<string>)Decode(Encode(new List<string> { "a", null, "b" }, container), container, typeof(List<string>))).Count == 3, "null list slots preserved");
+                Check(((List<string>)Decode(File.ReadAllBytes("Packages/com.dcfapixels.whimtex/Tests~/Fixtures/LegacyWriterV1/strings.bin"), container, typeof(List<string>))).Count == 3, "null list slots preserved");
             }
 
             var doc = Document(new Color(.18f, .3f, .5f, .25f));
@@ -170,7 +170,7 @@ public static class DocumentReliabilityTests
             pixels.filterMode = FilterMode.Point; pixels.wrapModeU = TextureWrapMode.Mirror; pixels.wrapModeV = TextureWrapMode.Clamp;
             using (var container = new WhimTexDocumentContainer())
             {
-                var restored = (Texture2D)Decode(Encode(pixels, container), container, typeof(Texture2D)); Owned.Add(restored);
+                var restored = (Texture2D)Call(Serializer, null, "DecodeTexture", Call(Serializer, null, "EncodeTexture", pixels, container, 0), container, null, null); Owned.Add(restored);
                 Check(restored.filterMode == FilterMode.Point && restored.wrapModeU == TextureWrapMode.Mirror && restored.wrapModeV == TextureWrapMode.Clamp, "embedded texture sampling restored");
             }
             var effect = (ShaderFX)Call(typeof(WhimTexDocument), paintDoc, "AddEmbeddedShaderFX", paintDoc.layers[0]);

@@ -21,7 +21,7 @@ namespace DCFApixels.WhimTex
             List<LayerNameCounter> Names=new();
             internal List<WhimTexAgentReceipt> Receipts=new();
             internal static readonly RecordSchema<SettingsRecord> Schema = new RecordSchema<SettingsRecord>(
-                "whimtex.document-settings", _ => new SettingsRecord(),new[]{new RecordLayout(1,1,
+                "whimtex.document-settings", _ => new SettingsRecord(),StorageSequences.Layouts(new[] {
                 new FieldKey(0,"outputFilter"),
                 new FieldKey(1,"outputPrecision"),
                 new FieldKey(2,"outputSrgb"),
@@ -34,12 +34,10 @@ namespace DCFApixels.WhimTex
                 new FieldKey(9,"layerNameCounters"),
                 new FieldKey(10,"nextCopyNumber"),
                 new FieldKey(11,"commentNumberSequence"),
-                new FieldKey(12,"agentReceipts")) });
+                new FieldKey(12,"agentReceipts") }, (6, 13, "colorHistoryChunks"), (9, 14, "layerNameCounterChunks")), canWrite: (in SettingsRecord value, int version) => version >= 2 || StorageSequences.Fits(value.ColorHistory) && StorageSequences.Fits(value.Names));
             internal static SettingsRecord Capture(WhimTexDocument doc, AssetStorageRecord mesh,
                 Func<object,string,Texture2D,TextureStorageRecord> captureTexture)
             {
-                // Retain the previous reader/writer for oversized otherwise valid histories.
-                if(!CanCapture(doc)) return null;
                 var result=new SettingsRecord { OutputFilter=doc.outputFilter, OutputPrecision=doc.outputPrecision,
                     OutputSrgb=doc.outputSrgb, UvMesh=mesh, UvChannel=doc.uvReferenceChannel, UvSubmesh=doc.uvReferenceSubmesh,
                     ColorHistory=doc.colorHistory, AmbientColor=doc.ambientColor, Names=doc.layerNameCounters,
@@ -51,9 +49,6 @@ namespace DCFApixels.WhimTex
                 }
                 return result;
             }
-            internal static bool CanCapture(WhimTexDocument doc) =>
-                !(doc.colorHistory?.Count>WhimTexDocumentStorage.MaximumSequenceItems) &&
-                !(doc.layerNameCounters?.Count>WhimTexDocumentStorage.MaximumSequenceItems);
             internal void Restore(WhimTexDocument doc,Mesh mesh,Func<TextureStorageRecord,object,string,Texture2D> texture)
             {
                 doc.outputFilter=OutputFilter;doc.outputPrecision=OutputPrecision;doc.outputSrgb=OutputSrgb;
@@ -95,13 +90,15 @@ namespace DCFApixels.WhimTex
                     case 3: rw.Field(ref UvMesh,AssetStorageRecord.Schema); break;
                     case 4: rw.Field(ref UvChannel); break;
                     case 5: rw.Field(ref UvSubmesh); break;
-                    case 6: LayerDataStorage.List(rw,ref ColorHistory,LayerDataStorage.ColorItem); break;
+                    case 6: if (rw.Version == 1) LayerDataStorage.List(rw,ref ColorHistory,LayerDataStorage.ColorItem); break;
                     case 7: rw.Items(ref Lights,LightRecord.Item); break;
                     case 8: OwnerStorage.Field(rw,ref AmbientColor); break;
-                    case 9: LayerDataStorage.List(rw,ref Names,NameRecord.Item); break;
+                    case 9: if (rw.Version == 1) LayerDataStorage.List(rw,ref Names,NameRecord.Item); break;
                     case 10: rw.Field(ref NextCopyNumber); break;
                     case 11: rw.Field(ref CommentNumberSequence); break;
                     case 12: LayerDataStorage.List(rw,ref Receipts,ReceiptRecord.Item); break;
+                    case 13: if (rw.Version >= 2) StorageSequences.List(rw, ref ColorHistory, LayerDataStorage.ColorItem); else rw.EndWrite(); break;
+                    case 14: if (rw.Version >= 2) StorageSequences.List(rw, ref Names, NameRecord.Item); else rw.EndWrite(); break;
                     default: rw.EndWrite(); break;
                 }
             }

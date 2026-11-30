@@ -1,0 +1,15 @@
+{
+  "description": "Pre-change large JSON owners and document settings; 65537 values per large field; old tagged comments. Gzip is only fixture packaging.",
+  "receipt": "large-before-5.json",
+  "productionFingerprint": "0381a8960d5f23d85485120e8857195e106b5dcf04a8a510f770bf1ba2a2618a",
+  "files": [
+    {
+      "file": "before.bin.gz",
+      "sha256": "26c16f796f3377a9a46770d6cbc0e7c58b38cb47af16f34e3a24fd7fda13bce2"
+    },
+    {
+      "file": "before.container.gz",
+      "sha256": "5ad4cdd7c747a635e41c1ca3430fcc118c73187f42527dfd12d13914db7cebef"
+    }
+  ]
+}

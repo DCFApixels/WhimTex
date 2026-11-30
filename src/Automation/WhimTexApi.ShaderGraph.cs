@@ -260,7 +260,8 @@ namespace DCFApixels.WhimTex
                         ["requiresDefinition"] = true, ["definitionField"] = "subGraphId",
                         ["definitionTable"] = "subGraphs", ["dynamicInputs"] = true, ["dynamicOutputs"] = true,
                         ["inputs"] = new JArray(), ["outputs"] = new JArray(),
-                        ["description"] = "Requires subGraphId referencing graph.subGraphs. Input/output port keys are stable interface IDs, not display names. Empty catalog ports are placeholders; read the referenced definition. SubGraphInput and SubGraphOutput are definition-only nodes. Definitions share root parameters/functions/sources and expand during compilation; no external dependency."
+                        ["dropdownSelectionsField"] = "dropdownSelections",
+                        ["description"] = "Requires subGraphId referencing graph.subGraphs. Input/output port keys are stable interface IDs, not display names. Empty catalog ports are placeholders; read the referenced definition. SubGraphInput and SubGraphOutput are definition-only nodes. Definitions share root parameters/functions/sources and expand during compilation. Optional dropdownSelections entries use {nodeId, optionId} of a Dropdown in the referenced definition."
                     });
                     continue;
                 }
@@ -281,6 +282,13 @@ namespace DCFApixels.WhimTex
                     entry["scope"] = "SubGraph";
                     entry["inputReferenceField"] = "parameterId";
                     entry["dynamicOutputs"] = true;
+                }
+                if (kind == ShaderGraphNodeKind.Dropdown)
+                {
+                    entry["scope"] = "SubGraph";
+                    entry["dynamicInputs"] = true;
+                    entry["dynamicOutputs"] = true;
+                    entry["optionInputsField"] = "dropdownOptions";
                 }
                 if (ShaderGraphNodes.UsesChannelMask(kind))
                 {
@@ -438,7 +446,7 @@ namespace DCFApixels.WhimTex
                     entry["dynamicOutputs"] = true;
                     entry["matrixTypes"] = new JArray("Matrix2x2", "Matrix3x3", "Matrix4x4");
                 }
-                if (kind == ShaderGraphNodeKind.Reroute)
+                if (kind is ShaderGraphNodeKind.Reroute or ShaderGraphNodeKind.Preview)
                 {
                     entry["dynamicInputs"] = true;
                     entry["dynamicOutputs"] = true;
@@ -810,7 +818,9 @@ namespace DCFApixels.WhimTex
             ShaderGraphNodeKind.ScatterInstance => "No inputs. UV is Float2 source-local sampling UV; Center is the Float2 canonical instance center, wrapped when periodic. Index is a stable hash-derived Float ID in 0..16777215, not a sequential number; Random is Float in 0..1. Available in Scatter Source and its center-sampled controls; nested Scatter uses the innermost context and restores the enclosing instance. Connect Random/Index explicitly to source seeds or other controls for per-instance variation. Evaluation outside Scatter reports a diagnostic; standalone source-node previews use Index=0, Random=0.5 and Center=(0.5,0.5). A buffer producer may not depend on a live instance. Native HLSL with SVM fallback; context values are not serialized.",
             ShaderGraphNodeKind.Parameter => "parameterId references graph.parameters[].id. Out follows that declaration: Float/Enum use Float (the Seed selection is a Float parameter with a Seed control), Vector2/Point use Float2, Vector3/Normal use Float3, Vector uses Float4, Color uses Color, Toggle uses Boolean, and Texture2D/Texture2DArray/Gradient/Curve/Transform2D use their matching resource ports. Enum stores float option values in controls[].optionNames/optionValues. Seed uses exact float integers from -16777216 through 16777216. Its control requires type=Seed, seed=true, valueType=float, hasMinimum=true, hasMaximum=true and explicit valueMinimum/valueMaximum for validation and Random. With Range off, parameter.hasMinimum/hasMaximum remain false but the control flags stay true and its valueMinimum/valueMaximum are -16777216/16777216. With Range on, parameter limits and the control's numeric generation bounds use the selected endpoints. Normal supplies a normalized float3. Preserve control labels, options, range flags, pixelUnits and values when replacing the complete graph; do not infer Out from the catalog's default node. This graph contract does not add typed integer ports or expanded color/toggle vectors.",
             ShaderGraphNodeKind.Reroute => "Pass In to Out without conversion. A chain without a source acts as disconnected: downstream inputs use their saved or default values, while nodes and edges remain stored. The connected type is retained, including Transform2D and other resources; a dynamic port here is not limited to numeric types. Transform2D cannot be used as a numeric vector or Color.",
+            ShaderGraphNodeKind.Preview => "Pass numeric In to Out at the same width. Unconnected In defaults to Float 0. The node can preview RGBA, R, G, B or A in Image or Height mode. previewOutput stores the display channel (default RGBA) and previewHeight selects the mode. These settings do not affect Out or shader compilation.",
             ShaderGraphNodeKind.BranchOnInputConnection => "Sub Graph definition only. parameterId selects the stable ID of an input in the containing definition. Connected is used when that port on this Sub Graph instance has a live incoming edge (a connected numeric zero counts). NotConnected is used for an open reroute, no selected input, or a standalone definition preview. Out has the widest numeric type of Connected and NotConnected. Only the chosen branch contributes to native HLSL and SVM.",
+            ShaderGraphNodeKind.Dropdown => "Sub Graph definition only. dropdownName labels the instance control (default Mode). dropdownOptions contains 2–26 ordered {id,name} entries whose IDs are input port keys. Omitted/null options give A and B. dropdownDefault is an option ID; omit to use the first option. Instance dropdownSelections entries use {nodeId, optionId}; an absent or unavailable override inherits the default. Out keeps the widest numeric input type; only the selected branch reaches HLSL and SVM.",
             ShaderGraphNodeKind.Value => "Editable node-local value with one Out port. Store Float, Vector2, Vector3, Vector (four components), Color, Toggle, Texture2D, Texture2DArray, Gradient, Curve or Transform2D in literal (ShaderParameter). Omit literal for Float 0. For matrices set valueType to Matrix2x2, Matrix3x3 or Matrix4x4 and use matrixRows in row order. Omitted rows give identity. Connect a matrix to a Custom Function input of the same size. A disconnected matrix input uses identity.",
             ShaderGraphNodeKind.MatrixConstruction => "Construct square matrices from Float4 M0–M3 (zero by default). Outputs 4x4, 3x3 and 2x2 keep the required vectors and their leading components. Axis option 0=Row (default) or 1=Column.",
             ShaderGraphNodeKind.MatrixSplit => "Split a 2x2, 3x3 or 4x4 matrix In into vectors M0–M3 of the corresponding width. Axis option 0=Row (default) or 1=Column. Unavailable rows or columns output zero. Without an input the node uses identity, 2x2 by default.",
@@ -873,6 +883,7 @@ namespace DCFApixels.WhimTex
             ShaderGraphNodeKind.Reflection => "Reflect Incident around Normal using the widest numeric input width. Inputs are not normalized automatically; supply a unit Normal. Defaults Incident=-1, Normal=1.",
             ShaderGraphNodeKind.Refract => "Float3 Incident=(0,0,1), Normal=(0,0,-1), scalar IORSource=1 and IORMedium=1.5. IOR inputs clamp to at least 1. Supply unit directions. Outputs Refracted(Float3) and Intensity(Float). Mode: option 0=Critical Angle, 1=Safe (default). Beyond the critical angle, Critical Angle reflects with Intensity=1; Safe returns the tangential component with Intensity=0.",
             ShaderGraphNodeKind.And => "Boolean Out = A && B. Both inputs default false; numeric/resource inputs are not Boolean conditions.",
+            ShaderGraphNodeKind.Nand => "Boolean Out = !(A && B). Both inputs default false; numeric/resource inputs are not Boolean conditions.",
             ShaderGraphNodeKind.Or => "Boolean Out = A || B. Both inputs default false; numeric/resource inputs are not Boolean conditions.",
             ShaderGraphNodeKind.Not => "Boolean Out = !In. In defaults false.",
             ShaderGraphNodeKind.NormalEncode => "Float3 Normal (default signed flat 0,0,1) to packed Float3 Out = Normal*0.5+0.5. No normalization, clamp, color conversion.",

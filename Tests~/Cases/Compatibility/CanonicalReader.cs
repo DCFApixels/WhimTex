@@ -76,18 +76,23 @@ public static class CanonicalReaderTests
             object result = BinaryRead(LayerPayload(name), container, typeof(Layer));
             var layer = (Layer)Property(result, "Model");
             Layer again = null;
+            WhimTexDocument document=null, restored=null;
             try
             {
                 context.Equal(0, ((IReadOnlyList<string>)Property(result, "SkippedFields")).Count, "Complete binary FX read");
                 context.True(layer.fx.Count == 3 && layer.fx[1] == null && ReferenceEquals(layer.fx[0], layer.fx[2]) && !((ShaderFX)layer.fx[0]).Active, "Binary list order, state and identity");
-                byte[] written = (byte[])Serializer.GetMethod("Serialize", Any).Invoke(null, new object[] { layer, container });
+                document=ScriptableObject.CreateInstance<WhimTexDocument>();document.layers.Add(layer);
+                typeof(WhimTexDocument).GetMethod("NormalizeModel",Any).Invoke(document,null);
+                byte[] written = (byte[])Serializer.GetMethod("Serialize", Any).Invoke(null, new object[] { document, container });
                 context.True(!Encoding.UTF8.GetString(written).Contains("modifiers"), "TIFF model writer omits old field name");
-                again = (Layer)Property(BinaryRead(written, container, typeof(Layer)), "Model");
-                context.True(again.fx.Count == 3 && ReferenceEquals(again.fx[0], again.fx[2]), "New TIFF model roundtrip");
+                restored=(WhimTexDocument)Property(BinaryRead(written,container,typeof(WhimTexDocument)),"Model");
+                again=restored.layers[0];
+                context.True(again.fx.Count == 3 && !ReferenceEquals(again.fx[0], again.fx[2]) && !again.fx[0].Active && !again.fx[2].Active, "Migrated TIFF FX remain independent with identical state");
             }
             finally
             {
-                if (again?.fx[0] != null) UnityEngine.Object.DestroyImmediate(again.fx[0]);
+                if(restored!=null)UnityEngine.Object.DestroyImmediate(restored);
+                if(document!=null)UnityEngine.Object.DestroyImmediate(document);
                 if (layer.fx[0] != null) UnityEngine.Object.DestroyImmediate(layer.fx[0]);
             }
         }
