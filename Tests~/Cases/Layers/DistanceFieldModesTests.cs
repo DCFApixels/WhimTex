@@ -137,18 +137,18 @@ public static class DistanceFieldModesTests
         }
     }
 
-    static IDisposable Read(string json) => (IDisposable)typeof(WhimTexApi).GetMethod("ReadProceduralClipboard", Static)
-        .Invoke(null, new object[] { json, 64, 64 });
-
-    static WhimTexDocument Document(IDisposable clipboard) => (WhimTexDocument)clipboard.GetType()
-        .GetField("Document", Instance).GetValue(clipboard);
+    static WhimTexJsonReadResult Fixture(string sdfData = "", string outlineData = "")
+    {
+        string Layer(string type, string data) => "{\"behaviour\":{\"type\":\"whimtex." + type + "\",\"data\":{" + data + "}}}";
+        return WhimTexDocumentJson.Read("{\"format\":\"whimtex.document\",\"document\":{\"width\":64,\"height\":64},\"layers\":["
+            + Layer("sdf", sdfData) + "," + Layer("outline", outlineData) + "]}", false);
+    }
 
     static void CheckRoundtrip(TestContext t)
     {
-        using (var defaults = Read("{\"format\":\"whimtex.document\",\"version\":3,\"layers\":["
-            + "{\"id\":\"sdf\",\"behaviour\":{\"$type\":\"SDFLayerBehaviour\"}},{\"id\":\"outline\",\"behaviour\":{\"$type\":\"OutlineLayerBehaviour\"}}]}"))
+        using (var defaults = Fixture())
         {
-            var document = Document(defaults);
+            var document = defaults.Document;
             var sdf = (SDFLayerBehaviour)document.layers[0].Behaviour;
             var outline = (OutlineLayerBehaviour)document.layers[1].Behaviour;
             t.Equal(DistanceMetric.EuclideanAntialiased, sdf.metric, "JSON without metric defaults SDF to Round AA");
@@ -159,17 +159,13 @@ public static class DistanceFieldModesTests
         }
         foreach (var mode in Modes)
         {
-            string json = "{\"format\":\"whimtex.document\",\"version\":3,\"layers\":["
-                + "{\"id\":\"sdf\",\"behaviour\":{\"$type\":\"SDFLayerBehaviour\",\"metric\":\"" + mode
-                + "\",\"miterLimit\":2.75,\"contourMergeDistance\":1.25,\"encoding\":\"LinearData\",\"sourceEdges\":\"Repeat\",\"sourceOffset\":[2.25,-1.5]}},"
-                + "{\"id\":\"outline\",\"behaviour\":{\"$type\":\"OutlineLayerBehaviour\",\"metric\":\"" + mode
-                + "\",\"miterLimit\":3.25,\"outlineWidth\":2.5,\"outlineOffset\":-1.25,\"fillCenter\":true}}]}";
-            using var original = Read(json);
-            var doc = Document(original);
-            string exported = (string)typeof(WhimTexApi).GetMethod("WritePortableClipboard", Static)
-                .Invoke(null, new object[] { doc, doc.layers });
-            using var copied = Read(exported);
-            var roundtrip = Document(copied);
+            string metric = "\"metric\":\"" + mode + "\",";
+            using var original = Fixture(metric + "\"miterLimit\":2.75,\"contourMergeDistance\":1.25,\"encoding\":\"LinearData\","
+                + "\"sourceEdges\":\"Repeat\",\"sourceOffset\":[2.25,-1.5]",
+                metric + "\"miterLimit\":3.25,\"outlineWidth\":2.5,\"outlineOffset\":-1.25,\"fillCenter\":true");
+            var doc = original.Document;
+            using var copied = WhimTexDocumentJson.Read(WhimTexDocumentJson.WriteLayers(doc, doc.layers).Json, false);
+            var roundtrip = copied.Document;
             t.Equal(2, roundtrip.layers.Count, "Current-format two-effect roundtrip");
             var sdf = (SDFLayerBehaviour)roundtrip.layers[0].Behaviour;
             var outline = (OutlineLayerBehaviour)roundtrip.layers[1].Behaviour;
@@ -184,8 +180,8 @@ public static class DistanceFieldModesTests
             t.True(outline.fillCenter, "Filled Outline roundtrip");
             t.Equal(SDFLayerBehaviour.OutputEncoding.LinearData, sdf.encoding, "Scalar encoding roundtrip");
         }
-        using (var multi = Read("{\"format\":\"whimtex.document\",\"version\":3,\"layers\":[{\"id\":\"sdf\",\"behaviour\":{\"$type\":\"SDFLayerBehaviour\",\"metric\":\"MTSDF\",\"encoding\":\"MultiChannelData\"}}]}"))
-            t.Equal(SDFLayerBehaviour.OutputEncoding.MultiChannelData, ((SDFLayerBehaviour)Document(multi).layers[0].Behaviour).encoding,
+        using (var multi = Fixture("\"metric\":\"MTSDF\",\"encoding\":\"MultiChannelData\""))
+            t.Equal(SDFLayerBehaviour.OutputEncoding.MultiChannelData, ((SDFLayerBehaviour)multi.Document.layers[0].Behaviour).encoding,
                 "Explicit MTSDF data output accepted");
         foreach (string properties in new[] {
             "\"metric\":\"EuclideanAntialiased\",\"encoding\":\"MultiChannelData\"",
@@ -200,10 +196,9 @@ public static class DistanceFieldModesTests
             bool rejected = false;
             try
             {
-                using var invalid = Read("{\"format\":\"whimtex.document\",\"version\":3,\"layers\":[{\"id\":\"sdf\",\"behaviour\":{\"$type\":\"SDFLayerBehaviour\","
-                    + properties + "}}]}");
+                using var invalid = Fixture(properties);
             }
-            catch (TargetInvocationException error) { rejected = error.GetBaseException() is WhimTexDocumentException; }
+            catch (WhimTexDocumentException) { rejected = true; }
             t.True(rejected, "Invalid current distance settings receive a diagnostic: " + properties);
         }
     }
@@ -221,10 +216,32 @@ public static class DistanceFieldModesTests
         {
             var encoding = mode == DistanceMetric.MTSDF ? SDFLayerBehaviour.OutputEncoding.MultiChannelData
                 : SDFLayerBehaviour.OutputEncoding.LinearData;
-            var sourceSdf = new SDFLayerBehaviour { metric = mode, miterLimit = 2.75f, contourMergeDistance = 2, encoding = encoding,
-                sourceOffset = new Vector2(2.25f, -1.5f), contourOffset = -.375f,
-                insideDistance = 3.5f, outsideDistance = 7.25f };
-            var sdf = (SDFLayerBehaviour)BinaryModelCopy(t, serialize, deserialize, sourceSdf);
+            using var source = Fixture();
+            var sourceSdf = (SDFLayerBehaviour)source.Document.layers[0].Behaviour;
+            sourceSdf.metric = mode;
+            sourceSdf.miterLimit = 2.75f;
+            sourceSdf.contourMergeDistance = 2;
+            sourceSdf.encoding = encoding;
+            sourceSdf.sourceOffset = new Vector2(2.25f, -1.5f);
+            sourceSdf.contourOffset = -.375f;
+            sourceSdf.insideDistance = 3.5f;
+            sourceSdf.outsideDistance = 7.25f;
+            var sourceOutline = (OutlineLayerBehaviour)source.Document.layers[1].Behaviour;
+            sourceOutline.metric = mode;
+            sourceOutline.miterLimit = 3.25f;
+            sourceOutline.outlineWidth = 2.5f;
+            sourceOutline.outlineOffset = -1.25f;
+            sourceOutline.fillCenter = true;
+            var copy = BinaryDocumentCopy(t, serialize, deserialize, source.Document);
+            try { CheckBinaryLayers(t, copy, mode, encoding); }
+            finally { UnityEngine.Object.DestroyImmediate(copy); }
+        }
+    }
+
+    static void CheckBinaryLayers(TestContext t, WhimTexDocument copy, DistanceMetric mode, SDFLayerBehaviour.OutputEncoding encoding)
+    {
+            t.Equal(2, copy.layers.Count, "Binary model preserves both layers");
+            var sdf = (SDFLayerBehaviour)copy.layers[0].Behaviour;
             t.Equal(mode, sdf.metric, "Binary model SDF metric roundtrip");
             t.Near(2.75, sdf.miterLimit, .0001, "Binary model SDF miter limit roundtrip");
             t.Near(2, sdf.contourMergeDistance, 0, "Binary model SDF contour merge roundtrip");
@@ -234,35 +251,32 @@ public static class DistanceFieldModesTests
             t.Near(3.5, sdf.insideDistance, .0001, "Binary model SDF inside distance roundtrip");
             t.Near(7.25, sdf.outsideDistance, .0001, "Binary model SDF outside distance roundtrip");
 
-            var sourceOutline = new OutlineLayerBehaviour { metric = mode, miterLimit = 3.25f,
-                outlineWidth = 2.5f, outlineOffset = -1.25f, fillCenter = true };
-            var outline = (OutlineLayerBehaviour)BinaryModelCopy(t, serialize, deserialize, sourceOutline);
+            var outline = (OutlineLayerBehaviour)copy.layers[1].Behaviour;
             t.Equal(mode, outline.metric, "Binary model Outline metric roundtrip");
             t.Near(3.25, outline.miterLimit, .0001, "Binary model Outline miter limit roundtrip");
             t.Near(2.5, outline.outlineWidth, .0001, "Binary model Outline width roundtrip");
             t.Near(-1.25, outline.outlineOffset, .0001, "Binary model Outline offset roundtrip");
             t.True(outline.fillCenter, "Binary model Outline fill roundtrip");
-        }
     }
 
-    static object BinaryModelCopy(TestContext t, MethodInfo serialize, MethodInfo deserialize, object source)
+    static WhimTexDocument BinaryDocumentCopy(TestContext t, MethodInfo serialize, MethodInfo deserialize, WhimTexDocument source)
     {
         using var container = new WhimTexDocumentContainer();
         var bytes = (byte[])serialize.Invoke(null, new object[] { source, container });
         t.True(bytes != null && bytes.Length > 0, "Binary model payload is nonempty");
-        object read = deserialize.Invoke(null, new object[] { bytes, container, source.GetType(), null, false });
+        object read = deserialize.Invoke(null, new object[] { bytes, container, typeof(WhimTexDocument), null, false });
         var model = read.GetType().GetProperty("Model", Instance);
         t.True(model != null, "Binary model read result exposes its package-owned model");
-        object copy = model.GetValue(read);
-        t.True(copy != null && copy.GetType() == source.GetType() && !ReferenceEquals(source, copy),
+        var copy = (WhimTexDocument)model.GetValue(read);
+        t.True(copy != null && !ReferenceEquals(source, copy),
             "Binary model roundtrip reconstructs a separate root of the expected type");
         return copy;
     }
 
     static void CheckMergeSettingsApi(TestContext t)
     {
-        using var parsed=Read("{\"format\":\"whimtex.document\",\"version\":3,\"layers\":[{\"id\":\"sdf\",\"behaviour\":{\"$type\":\"SDFLayerBehaviour\"}},{\"id\":\"outline\",\"behaviour\":{\"$type\":\"OutlineLayerBehaviour\"}}]}");
-        var doc=Document(parsed);
+        using var parsed = Fixture();
+        var doc = parsed.Document;
         var sdf=(SDFLayerBehaviour)doc.layers[0].Behaviour;
         var set=typeof(WhimTexApi).GetMethod("SetLayer",Static);
         var inspect=typeof(WhimTexApi).GetMethod("Snapshot",Static);
@@ -273,7 +287,7 @@ public static class DistanceFieldModesTests
         object Item(object token,object key) => token.GetType().GetProperty("Item",new[]{key.GetType()}).GetValue(token,new[]{key});
         foreach(float value in new[]{0f,1f,2f})
         {
-            set.Invoke(null,new object[]{doc,sdf.Owner,Settings(value)});
+            set.Invoke(null,new object[]{doc,sdf.Owner,Settings(value),null});
             t.Near(value,sdf.contourMergeDistance,0,"API stores contour merge while mode inactive");
             var snapshot=inspect.Invoke(null,new object[]{doc,null});
             var saved=Item(Item(Item(Item(snapshot,"layers"),0),"settings"),"contourMergeDistance");
@@ -282,21 +296,21 @@ public static class DistanceFieldModesTests
         foreach(double invalid in new[]{-1,2.01,double.NaN,double.PositiveInfinity})
         {
             bool rejected=false;
-            try { set.Invoke(null,new object[]{doc,sdf.Owner,Settings(invalid)}); }
+            try { set.Invoke(null,new object[]{doc,sdf.Owner,Settings(invalid),null}); }
             catch(TargetInvocationException) { rejected=true; }
             t.True(rejected,"API rejects invalid merge "+invalid);
             t.Near(2,sdf.contourMergeDistance,0,"Invalid merge does not replace value");
         }
         bool outlineRejected=false;
-        try { set.Invoke(null,new object[]{doc,doc.layers[1],Settings(1)}); }
+        try { set.Invoke(null,new object[]{doc,doc.layers[1],Settings(1),null}); }
         catch(TargetInvocationException) { outlineRejected=true; }
         t.True(outlineRejected,"SDF-only merge is rejected on Outline");
     }
 
     static void CheckAaedtSettingsApi(TestContext t)
     {
-        using var parsed = Read("{\"format\":\"whimtex.document\",\"version\":3,\"layers\":[{\"id\":\"sdf\",\"behaviour\":{\"$type\":\"SDFLayerBehaviour\"}},{\"id\":\"outline\",\"behaviour\":{\"$type\":\"OutlineLayerBehaviour\"}}]}");
-        var doc = Document(parsed);
+        using var parsed = Fixture();
+        var doc = parsed.Document;
         var set = typeof(WhimTexApi).GetMethod("SetLayer", Static);
         var inspect = typeof(WhimTexApi).GetMethod("Snapshot", Static);
         t.True(set != null && inspect != null, "AAEDT settings and snapshot API are available");
@@ -308,7 +322,7 @@ public static class DistanceFieldModesTests
         for (int i = 0; i < doc.layers.Count; i++)
         {
             object settings = parse.Invoke(null, new object[] { "{\"metric\":\"" + mode + "\",\"miterLimit\":3.25}" });
-            set.Invoke(null, new object[] { doc, doc.layers[i], settings });
+            set.Invoke(null, new object[] { doc, doc.layers[i], settings, null });
             var snapshot = inspect.Invoke(null, new object[] { doc, null });
             var saved = Item(Item(Item(Item(snapshot, "layers"), i), "settings"), "metric");
             t.Equal(mode.ToString(), saved.ToString(), "API snapshot preserves " + mode + " for effect " + i);

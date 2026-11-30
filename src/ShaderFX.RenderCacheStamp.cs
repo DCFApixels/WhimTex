@@ -107,10 +107,7 @@ namespace DCFApixels.WhimTex
                     hash = RenderFingerprint.Double(hash, transform.position.x); hash = RenderFingerprint.Double(hash, transform.position.y);
                     hash = RenderFingerprint.Double(hash, transform.size.x); hash = RenderFingerprint.Double(hash, transform.size.y);
                     hash = RenderFingerprint.Double(hash, transform.rotation); hash = Mix(hash, (ulong)transform.storage);
-                    var m = transform.matrix;
-                    hash = RenderFingerprint.Double(hash, m.m00); hash = RenderFingerprint.Double(hash, m.m01); hash = RenderFingerprint.Double(hash, m.m02);
-                    hash = RenderFingerprint.Double(hash, m.m10); hash = RenderFingerprint.Double(hash, m.m11); hash = RenderFingerprint.Double(hash, m.m12);
-                    hash = RenderFingerprint.Double(hash, m.m20); hash = RenderFingerprint.Double(hash, m.m21); hash = RenderFingerprint.Double(hash, m.m22);
+                    hash = RenderFingerprint.Matrix(hash, transform.matrix);
                     break;
                 case ShaderParameterType.Gradient:
                     hash = Mix(hash, value.gradientValue == null ? 0 : value.gradientValue.ContentFingerprint()); break;
@@ -165,6 +162,15 @@ namespace DCFApixels.WhimTex
     internal static class RenderFingerprint
     {
         internal static string LayerSettings(Layer layer) => NormalizeLayerSettings(layer, JsonUtility.ToJson(layer));
+
+        internal static string BehaviourSettings(LayerBehaviour behaviour)
+        {
+            string json = JsonUtility.ToJson(behaviour);
+            if (behaviour is not ShaderLayerBehaviour) return json;
+            var data = JObject.Parse(json);
+            NormalizeShaderSettings(data);
+            return data.ToString(Formatting.None);
+        }
 
         internal static string NormalizeLayerSettings(Layer layer, string json)
         {
@@ -245,6 +251,12 @@ namespace DCFApixels.WhimTex
         internal static ulong Mix(ulong hash, ulong value) => unchecked((hash ^ value) * 1099511628211UL);
         internal static ulong Float(ulong hash, float value) => Mix(hash, unchecked((uint)BitConverter.SingleToInt32Bits(value)));
         internal static ulong Double(ulong hash, double value) => Mix(hash, unchecked((ulong)BitConverter.DoubleToInt64Bits(value)));
+        internal static ulong Matrix(ulong hash, ProjectiveMatrix m)
+        {
+            hash = Double(hash, m.m00); hash = Double(hash, m.m01); hash = Double(hash, m.m02);
+            hash = Double(hash, m.m10); hash = Double(hash, m.m11); hash = Double(hash, m.m12);
+            hash = Double(hash, m.m20); hash = Double(hash, m.m21); return Double(hash, m.m22);
+        }
         internal struct TextStamp
         {
             string text;

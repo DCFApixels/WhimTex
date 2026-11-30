@@ -35,6 +35,7 @@ namespace DCFApixels.WhimTex
         private DrawingLayerBehaviour liveDrawing;
         private ShaderEvaluationContext evaluationContext;
         private bool cacheStaticSources;
+        private bool distanceInputs;
         internal bool HasTimeDependencies { get; private set; }
         private readonly bool snapshotShaders;
         private long clock, frame;
@@ -244,6 +245,32 @@ namespace DCFApixels.WhimTex
             if (effect.inputMode != EffectInputMode.AllBelow) return DependencyStamp(effect.Owner, Input(effect), "target input");
             return BelowStamp(effect.Owner);
         }
+
+        // Used by a document-owned stamp walker, including thumbnail/export paths without
+        // an image cache. Visit only this input's dependencies. BeginFrame would also
+        // visit the entire document and could evict the very field this query is testing.
+        internal ulong DistanceInputStamp(WhimTexDocument owner, TargetedLayerBehaviour effect)
+        {
+            document = owner;
+            evaluationContext = owner.EvaluationContext;
+            distanceInputs = true;
+            try
+            {
+                ulong hash = InputStamp(effect);
+                if (hash == 0) return 0;
+                hash = Mix(hash, (ulong)effect.inputMode);
+                hash = Mix(hash, (ulong)owner.width);
+                hash = Mix(hash, (ulong)owner.height);
+                hash = RenderFingerprint.Float(hash, owner.GetPixelScale());
+                hash = Mix(hash, (ulong)QualitySettings.activeColorSpace);
+                return hash == 0 ? 1 : hash;
+            }
+            finally
+            {
+                stamps.Clear(); visiting.Clear(); timeDependents.Clear();
+                distanceInputs = false;
+            }
+        }
         private ulong BelowStamp(Layer consumer, bool inheritBackdrop = false)
         {
             ulong hash = 14695981039346656037UL;
@@ -276,14 +303,17 @@ namespace DCFApixels.WhimTex
         internal ulong Stamp(Layer layer)
         {
             if (layer == null) return 1;
+            if (distanceInputs && layer.Behaviour == null) return 0;
             if (stamps.TryGetValue(layer, out ulong ready)) return ready;
             // A failed draft may retain a compiled program whose inputs are no longer
             // present in the editable graph. Do not reuse a stamp for that fallback.
-            if (layer.Behaviour is ShaderLayerBehaviour shaderLayer && shaderLayer.HasCompileError)
+            if (distanceInputs) layer.PrepareShaderPrograms(document);
+            if (layer.Behaviour is ShaderLayerBehaviour shaderLayer &&
+                (shaderLayer.HasCompileError || !snapshotShaders && shaderLayer.UsesUnityTimeInputs))
                 return stamps[layer] = 0;
             // Live stroke pixels change every input batch. Avoid serializing/hashing
             // their entire Drawing state and retaining a single-frame FX cache.
-            if (layer.Behaviour is DrawingLayerBehaviour live &&
+            if (!distanceInputs && layer.Behaviour is DrawingLayerBehaviour live &&
                 (live == liveDrawing || live.HasBufferedStroke)) return stamps[layer] = 0;
             if (!visiting.Add(layer)) return 0;
             try
@@ -292,7 +322,8 @@ namespace DCFApixels.WhimTex
                 // Thumbnail snapshots may explicitly capture their current result.
                 if (!snapshotShaders && layer.fx != null)
                     foreach (var fxEntry in layer.fx)
-                        if (fxEntry != null && !CanCacheFx(fxEntry)) return stamps[layer] = 0;
+                        if (fxEntry != null && (!CanCacheFx(fxEntry) || distanceInputs && fxEntry.Active && fxEntry.LastCompileFailed))
+                            return stamps[layer] = 0;
                 ulong dependencies = 14695981039346656037UL;
                 if (layer?.AsGroup() is Layer group && group.layers != null)
                     foreach (Layer child in group.layers)
@@ -316,11 +347,16 @@ namespace DCFApixels.WhimTex
                 }
                 ulong hash = Mix(Mix(14695981039346656037UL, layer.transformCache?.version ?? 0), dependencies);
                 if (layer.UsesTime) hash = RenderFingerprint.Float(hash, evaluationContext.Time);
+                if (layer.UsesInstanceIndex) hash = Mix(hash, evaluationContext.InstanceIndex);
                 if (layer.HasFeedback) hash = Mix(hash, document.FeedbackRevision);
                 if (layer.UsesLighting) hash = Mix(hash, document.LightingFingerprint);
-                string settings = CachedLayerSettings(layer);
-                WhimTexProfiler.ObserveSettings(document, layer, settings);
-                foreach (char c in settings) hash = Mix(hash, c);
+                if (distanceInputs) hash = DistanceLayerSettings(layer, hash);
+                else
+                {
+                    string settings = CachedLayerSettings(layer);
+                    WhimTexProfiler.ObserveSettings(document, layer, settings);
+                    foreach (char c in settings) hash = Mix(hash, c);
+                }
                 if (layer.Behaviour is TextLayerBehaviour text)
                 {
                     hash = Mix(hash, unchecked((uint)SystemFontCatalog.Revision));
@@ -357,13 +393,17 @@ namespace DCFApixels.WhimTex
                 if (layer.fx != null)
                     foreach (var fxEntry in layer.fx)
                     {
-                        if (fxEntry == null) continue;
+                        if (fxEntry == null || distanceInputs && !fxEntry.Active) continue;
                         hash = Mix(hash, unchecked((ulong)UnityEditor.EditorUtility.GetDirtyCount(fxEntry)));
                         if (fxEntry is ShaderFX shaderFX)
                         {
                             hash = Mix(hash, shaderFX.RenderCacheStamp());
                             foreach (var parameter in shaderFX.Parameters)
+                            {
                                 if (parameter?.textureValue != null) hash = MixTexture(hash, parameter.textureValue);
+                                if (parameter?.textureArrayValue != null) hash = MixTexture(hash, parameter.textureArrayValue);
+                                if (parameter?.texture3DValue != null) hash = MixTexture(hash, parameter.texture3DValue);
+                            }
                             foreach (var parameter in shaderFX.TextureLayerParameters())
                             {
                                 ulong dependency = DependencyStamp(layer, document.FindLayer(parameter.textureLayerId), "FX texture input");
@@ -373,6 +413,8 @@ namespace DCFApixels.WhimTex
                         }
                     }
                 Texture texture = layer.SamplingSource;
+                if (layer.Behaviour is FileLayerBehaviour file && !file.HasExternalSource)
+                    texture = document.ResolveOriginalFileTexture(file.sourceTexture);
                 bool paintSource = layer.Behaviour is DrawingLayerBehaviour sourceDrawing && sourceDrawing.HasPaintSurface;
                 if (texture != null)
                 {
@@ -393,6 +435,33 @@ namespace DCFApixels.WhimTex
                 return stamps[layer] = hash == 0 ? 1 : hash;
             }
             finally { visiting.Remove(layer); }
+        }
+
+        // The hierarchy revision already covers Transform and its parents. Children,
+        // clipping, texture inputs and FX are traversed separately by Stamp.
+        private static ulong DistanceLayerSettings(Layer layer, ulong hash)
+        {
+            foreach (char c in layer.Id ?? layer.BehaviourId ?? string.Empty) hash = Mix(hash, c);
+            hash = RenderFingerprint.Float(hash, layer.opacity);
+            hash = Mix(hash, (ulong)layer.blendMode);
+            hash = Mix(hash, (ulong)layer.blendRange);
+            hash = Mix(hash, (ulong)layer.colorRange);
+            hash = Mix(hash, (ulong)layer.filterMode);
+            hash = Mix(hash, (ulong)layer.compositing);
+            hash = Mix(hash, layer.groupFxInLayerSpace ? 1UL : 0UL);
+            hash = Mix(hash, (ulong)layer.booleanOperation);
+            hash = Mix(hash, layer.enabled ? 1UL : 0UL);
+            hash = Mix(hash, layer.clippingMask ? 1UL : 0UL);
+            hash = Mix(hash, (uint)layer.sourceCanvasSize.x);
+            hash = Mix(hash, (uint)layer.sourceCanvasSize.y);
+            hash = RenderFingerprint.Float(hash, layer.sourcePixelScale);
+            hash = RenderFingerprint.Float(hash, layer.sourceCanvasScale.x);
+            hash = RenderFingerprint.Float(hash, layer.sourceCanvasScale.y);
+            for (int i = 0; i < 4; i++) hash = Mix(hash, (ulong)layer.channelMapping[i]);
+            if (layer.Behaviour is DrawingLayerBehaviour drawing) return drawing.StampDrawingInput(hash);
+            string settings = RenderFingerprint.BehaviourSettings(layer.Behaviour);
+            foreach (char c in settings) hash = Mix(hash, c);
+            return hash;
         }
 
         // The raw quilting result does not depend on downstream Poisson, FX, transforms,

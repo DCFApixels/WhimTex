@@ -32,6 +32,7 @@ namespace DCFApixels.WhimTex.Storage
             internal HashSet<string> JsonNames;
             internal int Index;
             internal StorageRecordVisit Visit;
+            internal HashSet<AdapterExtension> AdapterWrites;
         }
         internal ReadWriter(StorageRegistry registry) { this.registry = registry; }
         internal void Attach(StorageWire backend, RecordSchema root) { wire = backend; rootSchema = root; diagnosedException = null; depth = 0; unknownBytes = 0; unknownFields = opaqueTypes = futureRecords = 0; }
@@ -107,6 +108,7 @@ namespace DCFApixels.WhimTex.Storage
         }
         bool EndRecord(ref Frame frame)
         {
+            RequireAdapterWrites(ref frame);
             if (frame.Extensions != null) ReplayExtensions(ref frame);
             wire.EndRecord(); frame.Finished = true; frame.Active = false; return false;
         }
@@ -280,28 +282,34 @@ namespace DCFApixels.WhimTex.Storage
             Next();
         }
 
-        public void Field(ref bool value) { Begin(WireKind.Bool); wire.Scalar(ref value); }
-        public void Field(ref int value) { Begin(WireKind.Int32); wire.Scalar(ref value); }
-        public void Field(ref uint value) { Begin(WireKind.UInt32); wire.Scalar(ref value); }
-        public void Field(ref long value) { Begin(WireKind.Int64); wire.Scalar(ref value); }
-        public void Field(ref ulong value) { Begin(WireKind.UInt64); wire.Scalar(ref value); }
-        public void Field(ref float value) { Begin(WireKind.Float32); wire.Scalar(ref value); }
-        public void Field(ref double value) { Begin(WireKind.Float64); wire.Scalar(ref value); }
-        public void Field(ref byte value) { uint x = value; Field(ref x); value = checked((byte)x); }
-        public void Field(ref sbyte value) { int x = value; Field(ref x); value = checked((sbyte)x); }
-        public void Field(ref short value) { int x = value; Field(ref x); value = checked((short)x); }
-        public void Field(ref ushort value) { uint x = value; Field(ref x); value = checked((ushort)x); }
-        public void Field(ref char value) { uint x = value; Field(ref x); value = checked((char)x); }
+        public void Field(ref bool value) { if (Storage.TryTransfer(this, ref value)) return; Begin(WireKind.Bool); wire.Scalar(ref value); }
+        public void Field(ref int value) { if (Storage.TryTransfer(this, ref value)) return; Begin(WireKind.Int32); wire.Scalar(ref value); }
+        public void Field(ref uint value) { if (Storage.TryTransfer(this, ref value)) return; Begin(WireKind.UInt32); wire.Scalar(ref value); }
+        public void Field(ref long value) { if (Storage.TryTransfer(this, ref value)) return; Begin(WireKind.Int64); wire.Scalar(ref value); }
+        public void Field(ref ulong value) { if (Storage.TryTransfer(this, ref value)) return; Begin(WireKind.UInt64); wire.Scalar(ref value); }
+        public void Field(ref float value) { if (Storage.TryTransfer(this, ref value)) return; Begin(WireKind.Float32); wire.Scalar(ref value); }
+        public void Field(ref double value) { if (Storage.TryTransfer(this, ref value)) return; Begin(WireKind.Float64); wire.Scalar(ref value); }
+        public void Field(ref byte value) { if (Storage.TryTransfer(this, ref value)) return; uint x = value; Begin(WireKind.UInt32); wire.Scalar(ref x); value = checked((byte)x); }
+        public void Field(ref sbyte value) { if (Storage.TryTransfer(this, ref value)) return; int x = value; Begin(WireKind.Int32); wire.Scalar(ref x); value = checked((sbyte)x); }
+        public void Field(ref short value) { if (Storage.TryTransfer(this, ref value)) return; int x = value; Begin(WireKind.Int32); wire.Scalar(ref x); value = checked((short)x); }
+        public void Field(ref ushort value) { if (Storage.TryTransfer(this, ref value)) return; uint x = value; Begin(WireKind.UInt32); wire.Scalar(ref x); value = checked((ushort)x); }
+        public void Field(ref char value) { if (Storage.TryTransfer(this, ref value)) return; uint x = value; Begin(WireKind.UInt32); wire.Scalar(ref x); value = checked((char)x); }
         public void Field(ref string value)
-        { if (Null(value == null)) { if (IsReading) value = null; return; } Begin(WireKind.String); wire.Text(ref value); }
+        { if (Storage.TryTransfer(this, ref value)) return; if (Null(value == null)) { if (IsReading) value = null; return; } Begin(WireKind.String); wire.Text(ref value); }
         public void Field(ref byte[] value)
-        { if (Null(value == null)) { if (IsReading) value = null; return; } Begin(WireKind.Bytes); wire.Bytes(ref value); }
+        { if (Storage.TryTransfer(this, ref value)) return; if (Null(value == null)) { if (IsReading) value = null; return; } Begin(WireKind.Bytes); wire.Bytes(ref value); }
         public void Field(ref float value, float defaultValue)
         { if (IsReading || BitConverter.SingleToInt32Bits(value) != BitConverter.SingleToInt32Bits(defaultValue)) Field(ref value); }
         public void Field(ref int value, int defaultValue) { if (IsReading || value != defaultValue) Field(ref value); }
         public void Field(ref bool value, bool defaultValue) { if (IsReading || value != defaultValue) Field(ref value); }
 
-        public void Field<T>(ref T value) where T : ITransferable => Field(ref value, registry.Get<T>());
+        public void Field<T>(ref T value)
+        {
+            if (Storage.TryTransfer(this, ref value)) return;
+            var builtin = GenericValueDefault<T>.Transfer;
+            if (builtin != null) { builtin(this, ref value); return; }
+            registry.Value<T>().Field(this, ref value, false, false);
+        }
         public void Field<T>(ref T value, RecordSchema<T> schema) where T : ITransferable
         {
             if (schema == null) Throw.ArgumentNull(nameof(schema));
@@ -312,7 +320,7 @@ namespace DCFApixels.WhimTex.Storage
             if (IsReading) value = ReadRecord(schema, wire.ReadHeader(schema));
             else WriteRecord(ref value, schema, false);
         }
-        public void Polymorphic<T>(ref T value) where T : class, ITransferable
+        public void Polymorphic<T>(ref T value) where T : class
         {
             // An unknown subtype is retained in the parent, even though no assignable CLR object exists.
             if (!IsReading && value == null && Current.Extensions != null)
@@ -324,7 +332,10 @@ namespace DCFApixels.WhimTex.Storage
             Begin(WireKind.Record);
             if (!IsReading)
             {
-                var schema = registry.Get(value.GetType()); schema.WriteObject(this, value); return;
+                var schema = registry.ValueSchema(value.GetType());
+                if (schema.Adapter != null) schema.Adapter.Write(this, value);
+                else schema.WriteObject(this, value);
+                return;
             }
             var header = wire.ReadHeader();
             if (string.IsNullOrEmpty(header.TypeId)) Throw.Storage("Polymorphic record requires a type ID.");
@@ -333,8 +344,8 @@ namespace DCFApixels.WhimTex.Storage
             {
                 AddUnknown(wire.Capture(Current.Id, Current.Name, WireKind.Record, depth, header)); value = null; return;
             }
-            if (!typeof(T).IsAssignableFrom(found.RuntimeType)) Throw.Storage("Registered type is not assignable to " + typeof(T));
-            value = (T)found.ReadObject(this, header);
+            if (!typeof(T).IsAssignableFrom(found.Adapter?.ValueType ?? found.RuntimeType)) Throw.Storage("Registered type is not assignable to " + typeof(T));
+            value = (T)(found.Adapter != null ? found.Adapter.Read(this, header) : found.ReadObject(this, header));
         }
 
         public void Items<T>(ref T[] values, TransferItem<T> transfer)

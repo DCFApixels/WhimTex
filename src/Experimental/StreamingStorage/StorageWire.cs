@@ -25,6 +25,9 @@ namespace DCFApixels.WhimTex.Storage
         internal abstract void Scalar(ref double value);
         internal abstract void Text(ref string value);
         internal abstract void Bytes(ref byte[] value);
+        internal abstract void Raw(Span<byte> value, bool lengthPrefix);
+        internal abstract void BeginExtended(uint layoutId, int byteCount);
+        internal abstract void EndExtended();
         internal abstract void FloatValues(ref float[] value);
         internal abstract void IntValues(ref int[] value);
         internal abstract void BeginComponents(int count);

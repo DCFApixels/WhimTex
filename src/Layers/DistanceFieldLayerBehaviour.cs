@@ -1,0 +1,249 @@
+using System;
+using System.Collections.Generic;
+using Unity.Collections;
+using Unity.Mathematics;
+using UnityEngine;
+using UnityEngine.Pool;
+
+namespace DCFApixels.WhimTex
+{
+    internal readonly struct DistanceFieldSpec
+    {
+        internal readonly DistanceMetric metric;
+        internal readonly int channel;
+        internal readonly byte threshold;
+        internal readonly Vector2 offset;
+        internal readonly SDFLayerBehaviour.SourceEdges edges;
+        internal readonly SharpDistanceMode sharp;
+        internal readonly float miter, merge;
+        internal readonly bool multi;
+
+        internal DistanceFieldSpec(DistanceMetric metric, int channel, byte threshold, Vector2 offset,
+            SDFLayerBehaviour.SourceEdges edges, SharpDistanceMode sharp, float miter, float merge, bool multi)
+        {
+            this.metric = metric; this.channel = channel; this.threshold = threshold;
+            this.offset = offset; this.edges = edges; this.sharp = sharp;
+            this.miter = miter; this.merge = merge; this.multi = multi;
+        }
+
+        internal ulong Stamp(ulong source, int w, int h)
+        {
+            if (source == 0) return 0;
+            ulong key = RenderFingerprint.Mix(source, (uint)w);
+            key = RenderFingerprint.Mix(key, (uint)h);
+            key = RenderFingerprint.Mix(key, (uint)metric);
+            key = RenderFingerprint.Mix(key, (uint)channel);
+            key = RenderFingerprint.Mix(key, threshold);
+            key = RenderFingerprint.Mix(key, (uint)edges);
+            key = RenderFingerprint.Float(RenderFingerprint.Float(key, offset.x), offset.y);
+            if (metric == DistanceMetric.Sharp || metric == DistanceMetric.MTSDF ||
+                metric == DistanceMetric.CornerFit || metric == DistanceMetric.Spring ||
+                metric == DistanceMetric.Rbf || metric == DistanceMetric.RbfDual)
+            {
+                key = RenderFingerprint.Mix(key, (uint)sharp);
+                key = RenderFingerprint.Float(key, miter);
+            }
+            if (metric == DistanceMetric.Sharp || metric == DistanceMetric.MTSDF)
+                key = RenderFingerprint.Float(key, merge);
+            return key;
+        }
+    }
+
+    [Serializable]
+    public abstract class DistanceFieldLayerBehaviour : TargetedLayerBehaviour
+    {
+        // One budget for all resident canonical fields, including documents shown in multiple windows.
+        const long FieldBudget = 256L * 1024 * 1024;
+        static readonly LinkedList<DistanceFieldLayerBehaviour> resident = new LinkedList<DistanceFieldLayerBehaviour>();
+        static long residentBytes;
+        [NonSerialized] LinkedListNode<DistanceFieldLayerBehaviour> entry;
+        [NonSerialized] WhimTexDocument residentDocument;
+        [NonSerialized] Texture2D field;
+        [NonSerialized] ulong version;
+        [NonSerialized] long bytes;
+        [NonSerialized] internal ReconstructedDistanceCache reconstructedCache;
+        [NonSerialized] Material material;
+
+        internal abstract DistanceFieldSpec Describe(float unit);
+        internal abstract void ConfigurePresentation(Material shader, int width, int height, float unit);
+        internal abstract string TimingName { get; }
+
+        internal Texture2D FindField(ulong key)
+        {
+            if (entry == null || key == 0 || key != version || field == null) return null;
+            resident.Remove(entry); resident.AddLast(entry);
+            return field;
+        }
+
+        internal void ForgetField()
+        {
+            if (entry != null) { resident.Remove(entry); entry = null; residentBytes -= bytes; }
+            DestroyField(field); field = null; bytes = 0; version = 0; residentDocument = null;
+        }
+
+        internal bool RetainField(WhimTexDocument document, Texture2D texture, ulong key, bool multi)
+        {
+            long size = (long)texture.width * texture.height * (multi ? 16 : 4);
+            if (key == 0 || size > FieldBudget) return false;
+            MakeRoom(size);
+            entry = resident.AddLast(this); residentDocument = document;
+            version = key; field = texture; bytes = size; residentBytes += size;
+            return true;
+        }
+
+        // Undo can replace a SerializeReference instance without detaching it, even when its ID survives.
+        internal static void Prune(WhimTexDocument document, bool closing = false)
+        {
+            if (resident.Count == 0) return;
+            using var pooled = HashSetPool<DistanceFieldLayerBehaviour>.Get(out var removed);
+            foreach (var layer in resident)
+                if (ReferenceEquals(layer.residentDocument, document)) removed.Add(layer);
+            if (!closing && removed.Count != 0) Keep(document.layers);
+            foreach (var orphan in removed) orphan.ReleaseTransientResources();
+
+            void Keep(List<Layer> layers)
+            {
+                if (layers == null) return;
+                foreach (var layer in layers)
+                {
+                    if (layer?.BehaviourWithoutBinding is DistanceFieldLayerBehaviour distance) removed.Remove(distance);
+                    if (removed.Count == 0) return;
+                    if (layer?.children != null) Keep(layer.children);
+                }
+            }
+        }
+
+        private static void MakeRoom(long size)
+        {
+            while (resident.Count > 0 && residentBytes + size > FieldBudget) resident.First.Value.ForgetField();
+        }
+
+        internal static void DestroyField(Texture2D texture)
+        {
+            if (texture == null) return;
+            WhimTexProfiler.ReleaseTexture(texture);
+            UnityEngine.Object.DestroyImmediate(texture);
+        }
+
+        internal Texture2D BuildField(NativeArray<Color32> pixels, int width, int height, DistanceFieldSpec spec, bool direct)
+        {
+            if (direct && ReconstructedDistanceCache.Supports(spec.metric)) reconstructedCache ??= new ReconstructedDistanceCache();
+            else ReleaseDistancePreparation();
+            if (!direct) MakeRoom((long)width * height * (spec.multi ? 16 : 4));
+            var texture = new Texture2D(width, height, spec.multi ? TextureFormat.RGBAFloat : TextureFormat.RFloat, false, true)
+                { hideFlags = HideFlags.HideAndDontSave, filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
+            try
+            {
+                // Solve into the upload texture's own CPU storage. Apply drops that copy immediately afterwards.
+                using var scalarScratch = spec.multi ? new NativeArray<float>(pixels.Length, Allocator.TempJob, NativeArrayOptions.UninitializedMemory) : default;
+                var scalar = spec.multi ? scalarScratch : texture.GetRawTextureData<float>();
+                var channels = spec.multi ? texture.GetRawTextureData<float4>() : default;
+                SDFLayerBehaviour.ComputeCachedSourceFieldCore(pixels, scalar, width, height, spec.threshold, spec.channel,
+                    spec.metric, spec.offset, spec.edges, spec.miter, channels, spec.merge, reconstructedCache, spec.sharp);
+                using (DistanceFieldTiming.Measure("output.upload")) texture.Apply(false, true);
+                WhimTexProfiler.TrackTexture(texture, "distance field");
+                return texture;
+            }
+            catch { DestroyField(texture); throw; }
+        }
+
+        // Direct callers supply an external RT without a dependency stamp. Keep exact pixel validation on that path.
+        internal override RenderTexture Render(in LayerRenderContext context)
+        {
+            using var timing = DistanceFieldTiming.Measure(TimingName);
+            if (context.input == null) { ReleaseDistancePreparation(); return null; }
+            float unit = context.pixelScale / context.scaleMultiplier;
+            var spec = Describe(unit);
+            SDFLayerBehaviour.ValidateSourceFieldSize(context.width, context.height, spec.metric, spec.offset, spec.edges);
+            Texture2D input = null, built = null;
+            try
+            {
+                using (DistanceFieldTiming.Measure("input.readback"))
+                    input = WhimTexDocument.CopyToTexture2D(context.input, uploadToGpu: false);
+                built = BuildField(input.GetRawTextureData<Color32>(), context.width, context.height, spec, true);
+                return Present(built, context, unit);
+            }
+            finally { DestroyField(input); DestroyField(built); }
+        }
+
+        internal RenderTexture Present(Texture2D source, in LayerRenderContext context, float unit)
+        {
+            using var submit = DistanceFieldTiming.Measure("output.submit");
+            if (material == null)
+            {
+                var shader = Shader.Find("Hidden/WhimTex/SdfGradient");
+                if (shader == null || !shader.isSupported) throw new InvalidOperationException("Distance field output shader unavailable.");
+                material = new Material(shader) { hideFlags = HideFlags.HideAndDontSave };
+                if (this is OutlineLayerBehaviour) material.EnableKeyword("WHIMTEX_OUTLINE");
+            }
+            ConfigurePresentation(material, source.width, source.height, unit);
+            RenderTexture previous = RenderTexture.active, level = null;
+            bool srgb = GL.sRGBWrite;
+            try
+            {
+                GL.sRGBWrite = false;
+                // Shade native texels before averaging: profiles, narrow outlines and MTSDF medians are nonlinear.
+                bool regional = context.activeDocument.RenderingViewport;
+                var region = regional ? context.activeDocument.ViewportToCanvas : ProjectiveMatrix.Identity;
+                int nativeWidth = Mathf.Max(1, Mathf.RoundToInt((float)(region.m00 * source.width)));
+                int nativeHeight = Mathf.Max(1, Mathf.RoundToInt((float)(region.m11 * source.height)));
+                int w = Mathf.Max(context.width, (nativeWidth + 1) / 2);
+                int h = Mathf.Max(context.height, (nativeHeight + 1) / 2);
+                bool averageColor = this is OutlineLayerBehaviour || this is SDFLayerBehaviour sdf && sdf.encoding == SDFLayerBehaviour.OutputEncoding.Gradient;
+                material.SetFloat("_AveragingColor", averageColor ? 1 : 0);
+                material.SetFloat("_ShadedInput", 0);
+                material.SetVector("_FieldRegion", new Vector4((float)region.m00, (float)region.m11, (float)region.m02, (float)region.m12));
+                // Each step covers at most two texel widths, hence at most three intersected texels per axis.
+                bool SetFootprint(int fromW, int fromH, int toW, int toH, float scaleX, float scaleY)
+                {
+                    bool fractional = fromW > toW && fromW != 2 * toW || fromH > toH && fromH != 2 * toH;
+                    material.SetVector("_BoxSpan", fractional ? new Vector2(fromW > toW ? (float)fromW / toW : 0,
+                        fromH > toH ? (float)fromH / toH : 0) : Vector2.zero);
+                    material.SetVector("_ReduceUv", new Vector2(fromW > toW ? scaleX * .25f / toW : 0, fromH > toH ? scaleY * .25f / toH : 0));
+                    return fractional;
+                }
+                SetFootprint(nativeWidth, nativeHeight, w, h, (float)region.m00, (float)region.m11);
+                level = HdrUtility.Temporary(w, h, fullPrecision: true);
+                Graphics.Blit(source, level, material, 0);
+                while (w > context.width || h > context.height)
+                {
+                    int lastWidth = w, lastHeight = h;
+                    w = Mathf.Max(context.width, (w + 1) / 2);
+                    h = Mathf.Max(context.height, (h + 1) / 2);
+                    var next = HdrUtility.Temporary(w, h, fullPrecision: true);
+                    try
+                    {
+                        bool fractional = SetFootprint(lastWidth, lastHeight, w, h, 1, 1);
+                        if (averageColor || fractional)
+                        {
+                            level.filterMode = FilterMode.Point;
+                            material.SetFloat("_ShadedInput", 1);
+                            material.SetVector("_FieldRegion", new Vector4(1, 1, 0, 0));
+                            Graphics.Blit(level, next, material, 0);
+                        }
+                        else Graphics.Blit(level, next);
+                    }
+                    catch { ProfiledRenderTexture.ReleaseTemporary(next); throw; }
+                    ProfiledRenderTexture.ReleaseTemporary(level); level = next;
+                }
+                return regional && context.applyTransform
+                    ? Owner.ApplyTransformAndFx(level, context, sourceToLocal: region)
+                    : ApplyTransformAndFx(level, context);
+            }
+            finally
+            {
+                RenderTexture.active = previous; GL.sRGBWrite = srgb;
+                if (level != null) ProfiledRenderTexture.ReleaseTemporary(level);
+            }
+        }
+
+        internal void ReleaseDistancePreparation() { reconstructedCache?.Dispose(); reconstructedCache = null; }
+        internal override void ReleaseTransientResources()
+        {
+            ForgetField(); ReleaseDistancePreparation();
+            if (material != null) UnityEngine.Object.DestroyImmediate(material);
+            material = null;
+            base.ReleaseTransientResources();
+        }
+    }
+}

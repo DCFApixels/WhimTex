@@ -120,6 +120,7 @@ namespace DCFApixels.WhimTex.Storage
         internal override void EndRecord() { writeDepth -= 2; writer.WriteEndObject(); writer.WriteEndObject(); }
         internal override bool Matches(WireKind actual, WireKind expected)
         {
+            if (expected == WireKind.Extended) return actual == WireKind.Record;
             if (actual == expected) return true;
             if (expected >= WireKind.Int32 && expected <= WireKind.Float64)
                 return actual == WireKind.Int64 || actual == WireKind.Float64 || actual == WireKind.String && expected >= WireKind.Float32;
@@ -199,6 +200,40 @@ namespace DCFApixels.WhimTex.Storage
                 if ((long)text.Length > ((long)Limits.MaxBlobBytes + 2) / 3 * 4) Throw.Storage("Blob limit.");
                 value = Convert.FromBase64String(text); Count(value.Length, Limits.MaxBlobBytes); Advance();
             }
+        }
+        internal override void Raw(Span<byte> value, bool lengthPrefix)
+        {
+            Count(value.Length, Limits.MaxBlobBytes);
+            if (Stage == RWStage.Write)
+            {
+                if (((long)value.Length + 2) / 3 * 4 > Limits.MaxStringBytes) Throw.Storage("Base64 string limit.");
+                writer.WriteValue(Convert.ToBase64String(value));
+            }
+            else
+            {
+                Expect(JsonToken.String);
+                if (!Convert.TryFromBase64String((string)reader.Value, value, out int written) || written != value.Length)
+                    Throw.Storage("Raw block size does not match the destination.");
+                Advance();
+            }
+        }
+        internal override void BeginExtended(uint layoutId, int byteCount)
+        {
+            if (Stage == RWStage.Write)
+            {
+                writeDepth++; writer.WriteStartObject(); WriteProperty("$layout"); writer.WriteValue(layoutId); WriteProperty("$value");
+            }
+            else
+            {
+                Expect(JsonToken.StartObject); Advance(); Property("$layout");
+                uint found = 0; Scalar(ref found); if (found != layoutId) Throw.Storage("Wrong StorageLayout ID.");
+                Property("$value");
+            }
+        }
+        internal override void EndExtended()
+        {
+            if (Stage == RWStage.Write) { writeDepth--; writer.WriteEndObject(); }
+            else { Expect(JsonToken.EndObject); Advance(); }
         }
         internal override void FloatValues(ref float[] value)
         {

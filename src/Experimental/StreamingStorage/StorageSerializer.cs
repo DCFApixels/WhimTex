@@ -10,6 +10,8 @@ namespace DCFApixels.WhimTex.Storage
         readonly BinaryStorageWire binary;
         readonly ReadWriter rw;
         readonly StorageLimits limits;
+        readonly StorageRegistry registry;
+        readonly bool registrationProbe;
         int busy;
         internal Action<StorageRecordVisit, bool> Observer { get => rw.Observer; set => rw.Observer = value; }
         internal byte[] KnownBytes(ITransferable value, RecordSchema schema)
@@ -28,17 +30,22 @@ namespace DCFApixels.WhimTex.Storage
         /// <summary>Only set by a successful read; includes unknown data at every nesting level.</summary>
         public StorageReadReport? LastReadReport { get; private set; }
         public StorageSerializer(StorageRegistry registry, StorageLimits limits = null)
+            : this(registry, limits, false) { }
+        internal StorageSerializer(StorageRegistry registry, StorageLimits limits, bool registrationProbe)
         {
             if (registry == null) Throw.ArgumentNull(nameof(registry));
-            registry.RequireSealed(); this.limits = limits ?? new StorageLimits();
+            registry.RequireSealed(); this.registry = registry; this.limits = limits ?? new StorageLimits();
+            this.registrationProbe = registrationProbe;
             binary = new BinaryStorageWire(this.limits); rw = new ReadWriter(registry);
         }
         void Enter(RecordSchema schema)
         {
             if (schema == null) Throw.ArgumentNull(nameof(schema));
             if (Interlocked.Exchange(ref busy, 1) != 0) Throw.InvalidOperation("Serializer is already in use.");
+            try { if (registrationProbe) Storage.RequireRegistrationProbe(); else Storage.Enter(registry); }
+            catch { Volatile.Write(ref busy, 0); throw; }
         }
-        void Exit() { rw.Reset(); binary.Detach(); Volatile.Write(ref busy, 0); }
+        void Exit() { try { rw.Reset(); binary.Detach(); } finally { if (!registrationProbe) Storage.Exit(); Volatile.Write(ref busy, 0); } }
         public T ReadBinary<T>(Stream input, RecordSchema<T> schema) where T : ITransferable
         {
             Enter(schema);

@@ -39,7 +39,19 @@ namespace DCFApixels.WhimTex.Storage
         }
 
         internal static void TransferObject(ReadWriter rw, AttributedStorageObject value) => Get(value.GetType()).TransferObject(rw, value);
-        static Contract<T> Get<T>() where T : ITransferable => (Contract<T>)Get(typeof(T));
+        static Contract<T> Get<T>() where T : ITransferable
+        {
+            var cached = Volatile.Read(ref TypedContract<T>.Value);
+            if (cached != null) return cached;
+            cached = (Contract<T>)Get(typeof(T));
+            Volatile.Write(ref TypedContract<T>.Value, cached);
+            return cached;
+        }
+        static class TypedContract<T> where T : ITransferable
+        {
+            // Publish only completed contracts. Failed construction keeps its original exception type.
+            internal static Contract<T> Value;
+        }
         static Contract Get(Type type) => Contracts.GetOrAdd(type,
             key => new Lazy<Contract>(() => Build(key), LazyThreadSafetyMode.ExecutionAndPublication)).Value;
 

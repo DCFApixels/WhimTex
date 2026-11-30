@@ -70,7 +70,7 @@ Canvas annotations are stored in the optional `comments` block, separate from th
 resolved threads remain stored. Missing blocks load as an empty list. A malformed known
 block fails loading with a comment-specific diagnostic rather than silently losing notes.
 
-Its payload uses WTRW encoding 1 with a `whimtex.comments` record (layout 1), whose field 0
+Its payload uses WTRW encoding 2 with a `whimtex.comments` record (layout 1), whose field 0
 contains threads. Previous tagged comment payloads are unsupported.
 Malformed WTRW is rejected without trying another decoder. Each thread has a stable `id`, permanent `number`,
 bottom-left normalized canvas `anchor`, opaque RGB `color`, mutually exclusive `resolved` / `awaitingReview`
@@ -168,10 +168,11 @@ platform overrides belong to Unity's normal Texture Importer and are not part of
 
 ## Blocks and model
 
-The `document` block uses `WTRW` encoding 1 and explicit typed records. This pre-release
+The `document` block uses `WTRW` encoding 2 and explicit typed records. This pre-release
 cleanup deliberately stops reading the preceding tagged model, `WTDocument\0` JSON,
-and intermediate WTRW layouts. Their originals are never converted or overwritten on
-open. The TIFF/container framing and StreamingStorage wire encoding have not changed.
+and intermediate WTRW layouts, including encoding 1. Their originals are never converted
+or overwritten on open. TIFF/container framing is unchanged. StreamingStorage encoding 2
+adds extended StorageLayout IDs with bounded payloads; record versions remain independent.
 
 ### Streaming model records
 

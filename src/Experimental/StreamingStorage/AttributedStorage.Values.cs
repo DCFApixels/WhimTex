@@ -20,7 +20,7 @@ namespace DCFApixels.WhimTex.Storage
                 for (int i = 0; i < args.Length; i++) Collect(args[i], args.Length == 2 && i == 0 ? StorageFieldEncoding.Default : encoding, field, result);
                 return;
             }
-            if (!typeof(ITransferable).IsAssignableFrom(type) || encoding == StorageFieldEncoding.Polymorphic ||
+            if (StorageValueTransfer.IsBuiltIn(type) || encoding == StorageFieldEncoding.Polymorphic ||
                 encoding == StorageFieldEncoding.Default && (type.IsAbstract || type.IsInterface)) return;
             result.Add(new RecordDependency(type, field.Id, field.Name));
         }

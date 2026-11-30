@@ -12,12 +12,21 @@ The module depends on portable managed C#,
 Unity value types and the JSON reader/writer already available in the project.
 The manual transfer path does not discover fields or generate code at runtime.
 The optional attribute layer reflects contracts and compiles typed delegates once
-per CLR type. Neither path stores CLR type names or uses native memory dumps,
-unsafe code or a global cache of serialized objects.
+per CLR type. Neither path stores CLR type names or uses a global cache of
+serialized objects. Explicit `Raw` calls can copy unmanaged memory; ordinary
+value fields keep their portable component representation.
 
 Explicit exception throws are centralized in the internal `Throw` class. Its
 methods use `NoInlining` to keep exception construction outside normal execution
 paths, preserving exception types, messages and argument names.
+
+The adjacent `csc.rsp` enables C# compiler optimizations (`-optimize+`) only for
+the StreamingStorage assembly. Sources remain editable; Unity generates the DLL
+under `Library/ScriptAssemblies`. The main assembly and the Editor's global code
+optimization mode are unchanged. Debug symbols remain available, but optimized
+locals and statement stepping may differ. This is not a global Editor Release
+configuration or a guarantee of lower first-call latency; see the
+[measurements](../../../Tests~/Cases/Documents/StreamingStorageMeasurements.md).
 
 ## One transfer contract, two encodings
 
@@ -196,6 +205,83 @@ objects. Factories should leave native fields uncreated, including native values
 inside managed collections; replacing a managed collection does not dispose its
 previous elements. Transfer callbacks/migrations must not publish or independently
 dispose allocations still owned by the ongoing read transaction.
+
+## External adapters
+
+`StorageAdapter<T>` describes a concrete type that cannot implement `ITransferable`
+or receive field attributes. The adapter uses the same `Transfer`, record layouts,
+wire kinds, limits, error paths and version-selection rules as manual records.
+Registration is explicit, either on a `StorageRegistry` or through the shared
+`Storage.RegisterAdapter` API described below.
+
+```csharp
+sealed class BoundsAdapter : StorageAdapter<UnityEngine.Bounds>
+{
+    public BoundsAdapter() : base("example.bounds", new[] {
+        new RecordLayout(1, 1, new FieldKey(0, "center"), new FieldKey(1, "size"))
+    }) { }
+
+    public override void Transfer(ReadWriter rw, ref UnityEngine.Bounds value)
+    {
+        var center = value.center;
+        var size = value.size;
+        while (rw.Next()) switch (rw.FieldID)
+        {
+            case 0: rw.Field(ref center); break;
+            case 1: rw.Field(ref size); break;
+            default: rw.EndWrite(); break;
+        }
+        if (rw.IsReading) value = new UnityEngine.Bounds(center, size);
+    }
+}
+
+var adapter = new BoundsAdapter();
+var registry = new StorageRegistry().RegisterAdapter(adapter).Seal();
+var serializer = new StorageSerializer(registry);
+var root = adapter.Wrap(bounds);
+serializer.WriteBinary(stream, ref root, adapter.Schema);
+```
+
+For a root, `ReadBinary(stream, adapter.Schema)` returns `AdaptedValue<T>` with
+`Value` and `Storage`. Keep that container when editing and resaving. The wrapper
+adds no wire record or tag. A default-initialized wrapper cannot be written; use
+`adapter.Wrap(value)` or the returned read result.
+
+Inside a record, ordinary `rw.Field(ref value)`, `rw.JsonField(ref value)`, automatic
+`rw.Items(ref collection)` and `[StorageField]` resolve the registered adapter.
+The explicit `rw.Field(ref value, adapter)` overload also exists. Supported nested,
+rectangular, dictionary, set, queue, stack and native collections share this path.
+Do not override primitive or collection encodings with adapters, or register an
+adapter for an `ITransferable` type. Use one contract for each concrete CLR type.
+
+An immutable class can start as null from `Create(version)` and be constructed
+at the end of `Transfer`. A non-null record must produce a non-null concrete value;
+null fields keep the existing Null encoding. `Create(version)` supplies defaults;
+`AfterRead(ref value, version)` performs structural migrations. `CanWrite(in value,
+version)` certifies lossless export; the default chooses the newest layout. Stable
+IDs, explicit aliases and minimum-reader versions work as for ordinary schemas.
+Polymorphic external base/interface fields resolve only registered concrete types.
+Unknown polymorphic collection elements still require a wrapper record, just as
+for manual records.
+
+Unknown fields of a directly adapted member are retained in its owning record's
+`ExtensionData`. Copy that state with `Clone()` when making an independent owner.
+For raw collection elements the state is positional; known encoded values guard
+against detectable moves/changes, and omission fails instead of discarding data.
+Do not use this positional state to edit/reorder elements indistinguishable to
+an older contract. Use `List<AdaptedValue<T>>` when elements must carry their own
+unknown fields through edits or reordering. This also works for root values.
+`DiscardField(id)` / `DiscardJsonField(name)` explicitly discard retained adapter
+states for the corresponding owner field. Unknown payloads cannot change encoding.
+No global object-identity cache is used; understood fields need no extension state.
+
+Adapters and factories must be reusable and must not publish partially read data.
+Mutating shared external objects during a read is the adapter author's responsibility;
+construct a fresh value and assign it after validation. Unity asset references need
+an application-owned resolver and ownership rules; generic adapters do not serialize
+Unity engine objects or create assets automatically. Registration/sealing validates
+attribute dependencies; dependencies hidden inside handwritten Transfer code are
+checked when that code transfers them.
 
 ## Attribute contracts
 
@@ -380,11 +466,98 @@ inside those values are checked too. Formatting/whitespace are not preserved.
 separate string/unknown limits count UTF-8 bytes. JSON prioritizes clarity and
 correctness over allocations; it still uses the same transfer and version rules.
 
-## Binary v1 wire contract
+## Value layouts and shared registrations
 
-The file starts with the five bytes `57 54 52 57 01` (hex, `WTRW` + encoding v1),
+`StorageLayout` describes a representation, not a CLR type. `StorageLayouts.Float4`
+has permanent ID 13 and four float32 components. Color, Vector4, Quaternion and
+System.Numerics.Vector4 already use it without color-space or normalization changes.
+A third-party type can use the same ID and exact bytes:
+
+```csharp
+Storage.RegisterValueAdapter<MyVector4>(StorageLayouts.Float4,
+    (ReadWriter rw, ref MyVector4 v) => rw.Components(ref v.X, ref v.Y, ref v.Z, ref v.W));
+```
+
+The same handler is selected by `Field`, attributed fields and collection elements.
+An enum override also applies to attributed fields and enum collections. Explicit
+`Items` still requests sequence semantics. Use `Scalar`, `Components`, `Text`,
+`Blob` or `Raw` inside a value handler, not nested `Field` calls. Exactly one complete
+payload must be transferred. `ITransferable` types keep their record contract;
+versioned structures and polymorphism belong to records/external record adapters.
+
+For an application-owned representation, allocate a permanent numeric ID >= 32:
+
+```csharp
+var float5 = StorageLayout.Float32Components(70001, 5);
+var customInt = new StorageLayout(70002, StorageLayouts.Int32);
+var raw16 = StorageLayout.Raw(70003, 16);
+```
+
+IDs are not registration-order indices and must not be generated from runtime
+hash codes. Multiple CLR types may share one ID only with an identical descriptor.
+An ID remains reserved even after removing a handler. A conflicting description
+is rejected before publication. The first implementation supports fixed float32
+or int32 component sequences, fixed raw blocks and aliases of fixed built-in layouts.
+It does not add a file-level schema table or arbitrary user wire parsers.
+
+Registration runs real binary and JSON test streams against an independent layout
+writer. Fourteen deterministic samples include asymmetric components, signed zero,
+non-finite float bits and raw patterns. Decode/re-encode must preserve the bytes;
+JSON must match the representation and reproduce the binary payload. A failing
+candidate is never published. These finite probes detect structural and sampled
+conversion errors; they cannot prove semantics for every value or detect two
+mutually inverse component permutations. The adapter author still defines X/Y/Z/W
+meaning and must test it. Probe allocations occur at registration, not per field.
+
+`Storage.RegisterValueAdapter(..., replace: true)` can replace built-in handling;
+`UnregisterValueAdapter<T>()` restores the default. Registration, replacement and
+removal are allowed only when no read/write operation or probe is active.
+The restriction covers both binary and JSON sessions, including explicit registries.
+Existing idle serializers observe the next registration. Value selection uses a
+static generic cache; registered record selection uses a cached type slot and array.
+
+Ordinary operations acquire and release an atomic admission counter instead of
+locking the registration gate twice. Registration reserves an exclusive state;
+concurrent IO waits until candidate verification finishes. Private binary/JSON
+probes run under that reservation and are excluded from `ActiveStreams`. Public
+IO reentered by a registration callback is rejected to avoid waiting on itself.
+Exceptions release admission; a rejected candidate leaves the former handler intact.
+The shared registry is sealed under the gate only when it has new registrations.
+`TryTransfer<T>` requests aggressive inlining without duplicating its cache check
+in every field overload. These changes preserve the API and WTRW 2 bytes.
+
+Generic manual record fields bypass automatic value-handler discovery for
+`ITransferable` types. Typed attribute contracts and automatic `Items<T>` keep
+their completed dispatch delegates in generic caches; runtime-type attribute
+dispatch still uses the shared dictionary. Default built-in value delegates bind
+directly to existing `Field` overloads, without compiling an expression.
+Collection orchestration, enum conversion and full attribute contracts retain
+their generated transfers. Cached dispatch still consults current registrations;
+replacement/unregistration does not leave captured old value handlers behind.
+Failed contract construction keeps the existing diagnostic and exception path.
+
+`Storage.RegisterRecord(schema)`, `Storage.RegisterAdapter(adapter)` and
+`Storage.CreateSerializer()` provide a shared, extensible registry. Existing
+`StorageRegistry` constructors/sealing APIs remain available for source compatibility.
+Optional Mathematics support needs only a typed adapter in code that already
+references that package. The core has no Mathematics dependency, assembly scan or
+type-name lookup. Without Mathematics, the Float4 bytes can still be read as Color
+or Vector4.
+
+`rw.Raw(ref unmanagedValue)` copies exact in-memory bytes. `rw.Raw(Span<byte>)`
+transfers an exact-sized buffer. Binary uses Bytes (or a registered fixed raw layout);
+JSON uses Base64, preserving all bits. Failed raw reads leave the destination
+unchanged. Padding, byte order and runtime struct layout are the caller's contract:
+use Components for portable vectors. Raw memory does not establish semantic type
+compatibility and should not expose uninitialized padding.
+
+## Binary v2 wire contract
+
+The file starts with the five bytes `57 54 52 57 02` (hex, `WTRW` + encoding v2),
 then one root record. Trailing bytes and truncated files are rejected. Streams
 need not support `Seek`, `Position` or `Length`; short reads are handled.
+Encoding v1 is deliberately rejected; no legacy decoder is retained. Record
+versions/migration hooks and the JSON `$storage: 1` envelope are independent.
 
 Record header:
 
@@ -419,9 +592,10 @@ nested records rely on their field schema, avoiding repeated type-name storage.
 | Record | 18 | Header, fields, matching zero terminator |
 | Sequence | 19 | Count varint, then kind byte + payload per element |
 | Float32Array / Int32Array | 20 / 21 | Count varint, packed fixed-width values without per-element tags |
+| Extended layout | 31 | Layout ID varint (>= 32), byte count varint, payload |
 
-All fixed-width values are explicitly little-endian. There are no managed layout,
-padding or platform-endianness assumptions. Byte/short/char values currently use
+All ordinary fixed-width values are explicitly little-endian. Only explicit Raw
+calls use caller-owned memory representation. Byte/short/char values currently use
 UInt32/Int32 with checked narrowing. A GUID uses a 16-byte blob in `ToByteArray`
 order. Unity and System.Numerics Vector2/3/4, Quaternion, Color, Color32,
 Vector2Int/3Int and Unity Matrix4x4 have explicit overloads. Color/Quaternion/Vector4
@@ -429,8 +603,12 @@ share Float4 storage without normalization or color-space transforms; Color32 is
 a separate packed UInt32 layout. A schema must not infer semantic compatibility
 merely because two unrelated types happen to have the same byte length.
 
-Unknown **field IDs** are skippable because the wire kind is known. A genuinely
-new wire kind is a change to the encoding contract and is rejected by a v1 reader.
+Unknown **field IDs** are skippable because the wire kind is known. Extended layout
+IDs are uint varints, so registration is not restricted to 255 types. Their bounded
+payload length allows unknown fields to be retained without a registered handler.
+Known extended reads verify both ID and exact length. JSON represents them as
+`{"$layout":70001,"$value":[1,2,3,4]}`. Reserved kinds 22-30 remain invalid;
+adding a genuinely new wire kind would require a new encoding version.
 Fixed-width values do not have redundant lengths. Strings/blobs have lengths;
 records end with a marker. Skipping an unknown record therefore scans its tags,
 not a constant-time seek. Preservation retains its encoded payload.
@@ -487,7 +665,7 @@ vectors, Color, Quaternion and matrices transfer components in one group using
 stack storage and explicit fixed-width words for up to 16 components; they do not
 initialize the generic block/cast path on first use. Larger numeric arrays retain
 bounded Span block transfer. Component order is explicit, including row-major matrix order;
-no Unity struct is dumped from memory. The binary encoding remains little-endian,
+no Unity struct is implicitly dumped from memory. The binary encoding remains little-endian,
 with scalar conversion on hosts whose native order differs.
 
 Strings up to 16 KiB of UTF-8 encode/decode directly in the IO buffer; fragmented

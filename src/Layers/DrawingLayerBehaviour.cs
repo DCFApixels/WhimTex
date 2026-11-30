@@ -91,6 +91,21 @@ namespace DCFApixels.WhimTex
         [NonSerialized] private bool paintSurfaceDirty;
         [NonSerialized] private ulong paintSurfaceRevision;
         internal ulong PaintSurfaceRevision => paintSurfaceRevision;
+
+        // Stamps advance paintSurfaceRevision when their pixels are submitted, also for
+        // pending tiled strokes. Brush options describe the next stroke, not this image.
+        internal ulong StampDrawingInput(ulong hash)
+        {
+            hash = RenderFingerprint.Mix(hash, PaintGpuRecoveryVersion);
+            hash = RenderFingerprint.Mix(hash, (uint)TiledSourceWidth);
+            hash = RenderFingerprint.Mix(hash, (uint)TiledSourceHeight);
+            hash = RenderFingerprint.Mix(hash, (ulong)((tiledSourceEnabled ? 1 : 0) | (tiledBaseEmpty ? 2 : 0) |
+                (processorSnapshot ? 4 : 0) | (processorNormalBlend ? 8 : 0) | (hasBakedPixelFrame ? 16 : 0) |
+                (hasBakedFxFrame ? 32 : 0) | (preserveStraightPaintRgb ? 64 : 0)));
+            if (hasBakedPixelFrame) hash = RenderFingerprint.Matrix(hash, bakedCanvasToLayer);
+            if (hasBakedFxFrame) hash = RenderFingerprint.Matrix(hash, bakedLayerToFx);
+            return hash;
+        }
         [NonSerialized] private List<Vector2> symmetryPoints;
         [NonSerialized] private List<PaintStamp> patternStamps;
         [NonSerialized] private HashSet<PaintStamp> patternStampSet;

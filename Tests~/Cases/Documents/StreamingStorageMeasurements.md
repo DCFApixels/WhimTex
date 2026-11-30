@@ -1,5 +1,363 @@
 # Streaming storage verification and measurements
 
+## Per-assembly compiler optimization — 2026-11-30
+
+Result: retain the local `src/Experimental/StreamingStorage/csc.rsp` with
+`-optimize+`. The controlled paired comparison reduced warm numeric transfer time
+by about 15–19%. A first-call improvement is not established. No serializer C#
+implementation, public API, WTRW 2 encoding or JSON representation changed.
+The main WhimTex assembly and global Editor optimization mode remain Debug.
+This change was not exported to the standalone repository.
+
+### Confirmed compilation scope
+
+Test6.6, Unity 6000.7.0a6 Editor/Mono. The generated serializer response file adds
+`-optimize+` after the Editor's default `/optimize-`; the main assembly does not.
+The loaded serializer changes DebuggableAttribute from DisableOptimizations to
+IgnoreSymbolStoreSequencePoints only. Its public Float32 Field method's IL changes
+accordingly, and the generated DLL shrinks from 118,784 to 110,592 bytes. The main
+assembly retains DisableOptimizations. These are compiler/metadata observations,
+not native JIT disassembly or proof of inlining a particular method.
+
+Sources remain editable and the generated assemblies remain in Library. Debug
+symbols are retained. This local compiler option is not the global Editor Release
+setting. Initial reapplication of the response file returned `up_to_date` while
+the loaded metadata was still unoptimized; the final configuration therefore uses
+a confirmed normal Editor compilation with CleanBuildCache and a loaded-assembly
+metadata check. No external project build tool was used.
+
+### Production assembly: before / optimized / restored control
+
+Three domain reloads per configuration, unchanged dispatch-performance and hot-path
+scenarios. The cold scenario rejects a surviving domain marker. Each warm result
+below is the median of per-reload batch medians: five batches for dispatch fixtures,
+seven for the mixed numeric and packed fixtures. Calibration, compilation, CLI,
+file IO and JSON snapshot creation are outside timing. Cold records execute in
+manual, collection, attributed order; the later fixtures share earlier initialization.
+First read follows first write and is not an independently cold reader measurement.
+
+| Metric | Before median [range], ms | Optimized median [range], ms | Restored control median [range], ms |
+| --- | ---: | ---: | ---: |
+| Manual first write | 4.121 [4.087, 4.532] | 5.628 [4.626, 5.827] | 5.941 [5.155, 6.597] |
+| Manual first read after write | 2.178 [1.958, 2.412] | 2.834 [2.149, 2.898] | 3.563 [2.865, 3.615] |
+| Manual setup + constructor + first write/read | 9.785 [9.588, 10.055] | 13.176 [10.321, 13.274] | 14.260 [12.886, 14.356] |
+| Collection first write | 32.650 [31.776, 34.085] | 38.803 [34.152, 39.255] | 40.992 [38.268, 47.153] |
+| Attributed schema setup | 22.983 [22.646, 23.221] | 26.785 [24.056, 31.953] | 29.357 [26.829, 57.114] |
+| Sum of measured first-use phases | 68.469 [67.093, 69.057] | 78.956 [74.036, 87.647] | 91.427 [86.675, 112.371] |
+| Mixed numeric writes, 50,000 | 119.968 [118.447, 128.616] | 131.615 [124.390, 137.484] | 157.915 [155.242, 163.328] |
+| Mixed numeric reads, 50,000 | 165.706 [157.072, 168.897] | 164.740 [146.289, 171.415] | 216.576 [213.605, 217.418] |
+| Packed 16 KiB writes, 1,000 | 1.925 [1.864, 2.007] | 2.058 [1.794, 2.218] | 2.359 [2.125, 3.097] |
+| Packed 16 KiB reads, 1,000 | 4.901 [4.070, 7.677] | 29.919 [5.370, 33.491] | 5.211 [4.942, 25.548] |
+
+The restored original also became slower. Raw between-reload timings therefore
+cannot attribute the apparent slowdown to this compiler option. Packed reads are
+particularly noisy and allocate an array per operation; no packed-throughput
+improvement is claimed. These results do not establish a cold-start regression or
+speedup and motivated a separate paired warm comparison.
+
+### Paired warm comparison
+
+Two copies of the same current module sources, differing only in namespace, are
+compiled into separate temporary assemblies with public Unity AssemblyBuilder:
+CodeOptimization.Debug and CodeOptimization.Release. A third, common Debug assembly
+contains both identical fixture/loop implementations and the measuring harness.
+Thus optimizing a test loop or its user Transfer method does not account for the
+difference. Metadata checks require the expected optimization flags on all three
+assemblies. The global Editor remains Debug. All compilations run sequentially.
+
+Each fixture warms both implementations with 1,000 writes and reads. Nine pairs
+alternate implementation and read/write order. Each side performs 50,000 complete
+binary operations through reused serializers and pre-sized MemoryStreams. Scalar
+records contain Bool, Int32, UInt32, Int64, UInt64, Float32 and Float64. Mixed records
+contain Float32, Int32, UInt64, Color, Vector3Int and Matrix4x4. Binary bytes and JSON
+text must match exactly before timing; the calibrated thread-local allocation
+recorder must report zero events for every measured numeric batch.
+
+| Operation, 50,000 transfers | Debug median, ms | Optimized median, ms | Median paired time change | Faster pairs |
+| --- | ---: | ---: | ---: | ---: |
+| Scalar write | 124.801 | 100.882 | -18.9% | 9/9 |
+| Scalar read | 132.440 | 113.243 | -16.0% | 9/9 |
+| Mixed write | 131.214 | 112.235 | -14.7% | 9/9 |
+| Mixed read | 178.778 | 149.157 | -16.1% | 9/9 |
+
+Percentages are medians of the paired ratios, not ratios of the two medians.
+These are synthetic module-throughput measurements, not full document save/load,
+an Editor process launch, global Release mode or a Player build. The isolated
+compiler API emits a deprecation warning; it is used only by the temporary test
+driver and is not introduced into production code.
+
+### Allocation and correctness checks
+
+All nine production-series binary/JSON snapshots match exactly. Warm numeric
+operations allocate nothing on the measured thread; list reads still allocate
+two managed objects and packed reads one result array per operation. Measured
+first-use phases report 1,792 allocation events before, 1,791–1,792 optimized,
+and 1,791–1,792 in the restored control. This does not establish an allocation
+reduction. The byte counter is Editor-wide; exact thread-local byte totals are
+not claimed. All serializer `.cs` hashes match their pre-experiment values.
+
+The optimized production candidate passed all 29 streaming-layouts scenarios,
+3,370 assertions. This covers binary/JSON roundtrips, invalid input, layouts,
+collections, external adapters, migrations, unknown fields, registration and
+concurrency. The final optimized state passed the same 29 scenarios / 3,370
+assertions after its last compilation, and the loaded-assembly check confirmed
+optimized storage with unchanged Debug main/global settings. Documentation source
+validation (94 pages) and whitespace checks passed.
+
+Evidence under project Temp/WhimTex: optimize-before/after/final-info.json,
+optimize-before/after.rsp, optimize-source-hashes.json and optimize-paired-pipeline.json.
+StreamingStorage contains optimize-before/after/control-cold/hot/wire-1..3.txt,
+optimize-summary.json, optimize-paired.txt and optimize-paired-summary.json.
+Scenario receipts are under test-runs, including optimize-candidate-regressions.json
+and optimize-final-regressions.json. Temporary harnesses and compiler drivers stay
+outside package sources and assets.
+
+## Enum routing experiment — 2026-11-30
+
+Result: rejected for the current Editor workload. The three runtime files were
+restored byte-for-byte to their pre-experiment contents. Public API, WTRW 2,
+JSON, validation, registrations and migration/extension behavior are unchanged.
+No runtime change from this experiment was exported to the standalone repository.
+
+The candidate replaced the seven virtual scalar overloads (Bool, Int32, UInt32,
+Int64, UInt64, Float32, Float64) with a shared switch over a readonly StorageFormat.
+The base constructor derived that enum from the actual sealed backend class,
+never from file data. Each branch used the public
+UnsafeUtility.As<StorageWire, BinaryStorageWire/JsonStorageWire>(ref reference)
+and called a nonvirtual ScalarDirect method. Numeric payload algorithms and their
+checks were unchanged. Existing calls inside a concrete backend went directly
+to its implementation. The format getter also became a readonly field.
+
+Test6.6 uses Unity 6000.7.0a6 Editor/Mono with CodeOptimization.Debug. Public
+metadata reports AggressiveInlining on UnsafeUtility.As; this is not evidence
+that any particular call was actually inlined. No native JIT disassembly or CPU
+cache-miss counters were collected. Editor optimization settings were not changed.
+
+### Separate reload series
+
+Three original and three candidate runs used the unchanged dispatch-performance
+and hot-path diagnostics. Every cold run followed a confirmed assembly reload;
+the diagnostic rejects a surviving AppDomain marker. First-use fixtures run in
+manual nested record, collection, attributed record order and therefore share
+initialization. CLI, compilation, disk IO and JSON snapshots are outside timings.
+
+| Metric | Original median [range], ms | Candidate median [range], ms |
+| --- | ---: | ---: |
+| Manual first write | 4.866 [3.587, 5.259] | 4.722 [3.753, 4.808] |
+| Sum of measured first-use phases | 71.334 [67.669, 82.429] | 67.865 [60.233, 70.192] |
+| Mixed numeric writes, 50,000 | 127.338 [112.515, 159.354] | 121.831 [111.190, 121.867] |
+| Mixed numeric reads, 50,000 | 163.293 [158.143, 163.313] | 168.893 [153.286, 169.518] |
+
+Ranges overlap and throughput varied substantially between reloads, including
+the packed-array control whose payload path was unchanged. These series do not
+establish a speedup. First-use allocation events were 1,792 before and 1,794–1,795
+after. Repeated numeric operations remained allocation-free; packed-array reads
+still allocate exactly one destination array. All three fixtures produced identical
+binary bytes and JSON text before/after across all six runs.
+
+### Paired comparison in one Editor session
+
+To reduce between-session noise, both complete implementations were compiled into
+one isolated temporary assembly with different namespaces using the public Editor
+AssemblyBuilder. The original used the saved pre-experiment files; all other
+module sources and benchmark fixtures were identical. Each fixture warms up with
+1,000 writes and reads. Nine pairs alternate implementation order and read/write
+order, measuring 50,000 full serialization operations per side. Both sides use
+reused serializers, pre-sized MemoryStreams and the same data and schemas.
+Allocation recording is calibrated; every repeated numeric batch had zero events.
+Binary and JSON outputs were compared exactly before timing.
+
+Scalars contains all seven scalar kinds. Mixed contains float, int, ulong, Color,
+Vector3Int and Matrix4x4, matching the existing hot-path diagnostic. Values below
+are median batch times; paired percentage is the median of the nine individual
+after/before ratios, which can differ from the ratio of the two medians.
+
+| Variant | Operation | Original, ms | Candidate, ms | Paired change |
+| --- | --- | ---: | ---: | ---: |
+| Shared switch | Scalar write | 91.170 | 100.622 | +8.0% |
+| Shared switch | Scalar read | 106.585 | 111.194 | +1.4% |
+| Shared switch | Mixed write | 109.984 | 113.366 | +4.4% |
+| Shared switch | Mixed read | 145.909 | 152.485 | +8.2% |
+| Also force inline on binary scalar methods | Scalar write | 100.448 | 106.677 | +5.4% |
+| Also force inline on binary scalar methods | Scalar read | 113.433 | 119.433 | +4.7% |
+| Also force inline on binary scalar methods | Mixed write | 114.561 | 120.170 | +7.2% |
+| Also force inline on binary scalar methods | Mixed read | 158.308 | 161.181 | +8.2% |
+| Switch directly in seven Field overloads | Scalar write | 102.784 | 111.763 | +9.4% |
+| Switch directly in seven Field overloads | Scalar read | 123.043 | 119.954 | +1.4% |
+| Switch directly in seven Field overloads | Mixed write | 115.684 | 116.969 | -1.2% |
+| Switch directly in seven Field overloads | Mixed read | 154.627 | 149.460 | -3.3% |
+
+The call-site variant improved mixed reads in eight of nine pairs, but scalar
+writes regressed in eight of nine. Additional AggressiveInlining did not rescue
+the shared-switch variant. The extra dispatch/cast/call chain is a possible
+explanation, not a measured native-code diagnosis. This result does not establish
+behavior in Release, IL2CPP or a different JIT. Removing a virtual call alone is
+not sufficient evidence of an optimization, so the production implementation
+keeps its prior virtual scalar dispatch.
+
+Evidence under project Temp/WhimTex/StreamingStorage: enum-before/after-cold-1..3.txt,
+enum-before/after-hot-1..3.txt, enum-summary.json, enum-before/after-wire-1..3.txt,
+enum-paired-initial.txt, enum-paired-inline.txt and enum-paired-callsite.txt.
+The isolated comparison generator and saved original/candidate files are under
+Temp/WhimTex; normal scenario receipts are under Temp/WhimTex/test-runs.
+After restoring the original runtime files, normal Unity compilation and all
+29 streaming-layouts scenarios passed (3,370 assertions, enum-restored-final.json).
+The production fingerprint matches the pre-experiment implementation. Documentation
+source validation and whitespace checks passed. The changelog receives no completed
+optimization entry because this experiment was reverted.
+
+## Typed dispatch and first-use preparation — 2026-11-30
+
+Three changes: manual ITransferable record fields skip automatic value discovery;
+typed attribute/Items dispatch caches completed handlers; simple built-in handlers
+bind open instance delegates to existing Field methods instead of compiling expressions.
+Complex collection/enum/attribute transfers still use generated expressions.
+Runtime-type attribute-object dispatch still uses its dictionary.
+
+Test6.6, Unity 6000.7.0a6 Editor/Mono. Three separate script recompilations/reloads
+before and three after; the benchmark rejects a surviving AppDomain marker.
+An initial reload-only request left that marker alive and its rejected run is
+excluded. Successful baseline runs are dispatch-before-2/3/4.json, corresponding
+to raw dispatch-before-1/2/3.txt. After runs/raw files are dispatch-after-1/2/3.
+The compiled diagnostic and timed fixture data were identical on both revisions.
+
+Each run measures manual nested structs, List<float> with four items, then a
+two-field attributed struct in that order. Later fixtures share initialization
+paid by earlier fixtures. Each phase includes schema/registry setup, constructor,
+first binary write and first read after that write. It is not an independent
+cold-read benchmark. Caller streams, CLI, test compilation, JSON snapshot capture
+and file IO are outside the timed intervals. Between first-use phases, each
+fixture performs its warm batches. The total below is the sum of the measured
+first-use intervals, not elapsed Editor startup or whole-document IO.
+
+| First-use metric | Before median [range], ms | After median [range], ms |
+| --- | ---: | ---: |
+| Manual nested first write | 5.655 [5.304, 5.906] | 3.860 [3.656, 6.408] |
+| Manual setup + constructor + write + read | 10.788 [10.187, 11.271] | 9.035 [8.568, 14.171] |
+| Collection setup + constructor + write + read | 27.764 [25.460, 29.422] | 30.795 [29.274, 31.734] |
+| Attributed setup + constructor + write + read | 22.454 [20.335, 29.504] | 21.537 [19.887, 30.388] |
+| Sum of all measured first-use phases | 60.404 [56.584, 70.196] | 66.503 [57.730, 71.156] |
+
+Manual initialization no longer builds the automatic-handler method table. When
+collections follow, they now pay for that table. Thus the manual first-write
+improvement cannot be applied to the entire workload. Aggregate cold latency did
+not reliably improve: ranges overlap and the final median is higher. No claim
+of a general cold-start speedup is supported by these samples.
+
+First-use allocation events across all three phases fell from 1,909 to 1,791–1,792.
+Manual first-write events fell from 575 to 39, while collection first-write events
+rose from 447 to 869 due to deferred automatic discovery. Recorded aggregate bytes
+were 159,178 before and 152,729–152,777 after. Events use calibrated GC.Alloc on the
+current thread; bytes are editor-wide counters during synchronous slices, so the
+event counts are the stronger attribution evidence.
+
+After 200 write/read pairs per fixture, each run measures five batches alternating
+read/write order. Table values are the median of the three per-run batch medians:
+
+| Repeated operation | Before, ms/batch | After, ms/batch |
+| --- | ---: | ---: |
+| Manual write, 20,000 | 37.821 | 33.099 |
+| Manual read, 20,000 | 43.600 | 42.736 |
+| Collection write, 5,000 | 13.017 | 11.064 |
+| Collection read, 5,000 | 15.408 | 13.325 |
+| Attributed write, 20,000 | 27.697 | 25.463 |
+| Attributed read, 20,000 | 32.065 | 32.358 |
+
+Repeated writes improved about 12.5%, 15.0% and 8.1% in these fixtures. Their per-run
+median ranges do not overlap; this is workload-specific, not a universal guarantee.
+Read ranges overlap. Numeric writes/reads and collection writes remain allocation
+free; reading List<float> allocates its result list and backing array, two events
+per operation, on both revisions. No result reuse or ownership change was introduced.
+
+All 29 streaming-layouts regression scenarios passed (dispatch-final.json), including
+32 built-in generic/direct overload pairs, nulls, binary/JSON roundtrips and handler
+replacement after caches are populated. Before/after binary bytes and JSON text
+of all three performance fixtures match exactly (dispatch-wire-before.txt and
+dispatch-wire-current.txt). Existing malformed input, migrations, unknown fields,
+concurrent registration and native ownership tests remain green. API and WTRW 2
+are unchanged. The standalone copy separately passed 31 scenarios / 3,368 assertions.
+Raw data and dispatch-summary.json are under Temp/WhimTex/StreamingStorage.
+
+## Inlining and atomic admission — 2026-11-30
+
+Test6.6, Unity 6000.7.0a6 Editor/Mono. Three successive source revisions:
+the WTRW 2 implementation before these optimizations, `TryTransfer<T>` with
+AggressiveInlining only, then the same attribute plus atomic admission instead
+of two registration locks per operation. The third, cold-initialization proposal
+is deferred in [T06](../../../Context~/Backlog/STREAMING_STORAGE_FIRST_CALL.md).
+
+Each revision compiled through Unity, then ran `streaming-hot-path`: 1,000 warmup
+write/read pairs, seven measured batches with alternating read/write order,
+reused sessions and pre-sized memory streams. Numbers has six fields and a
+138-byte payload; packed data is a 4,096-float array (16 KiB). No disk IO, CLI,
+test-source compilation, schema construction or registration probes are timed.
+These are repeated-call results, not first-call measurements.
+
+| Operation and batch size | Before: median [min, max], ms | Inline only | Inline + atomic |
+| --- | ---: | ---: | ---: |
+| Numbers write, 50,000 | 122.95 [111.91, 137.28] | 118.35 [114.88, 138.47] | 119.92 [118.05, 128.52] |
+| Numbers read, 50,000 | 169.83 [155.34, 194.29] | 164.38 [154.58, 168.51] | 165.21 [158.47, 193.42] |
+| Packed write, 1,000 | 2.11 [1.90, 2.93] | 2.39 [2.12, 2.96] | 2.83 [2.05, 3.14] |
+| Packed read, 1,000 | 28.45 [3.45, 40.75] | 30.34 [3.97, 34.98] | 5.19 [4.01, 42.55] |
+
+Numeric medians improved about 2.5–2.7% overall, but the ranges overlap. These
+sequential runs do not establish a stable gain or isolate an atomic-counter gain
+from the inline-only result. Packed reads show large GC variation; the smaller
+final median is not evidence of a several-fold deserialization speedup. Packed
+write intervals also overlap. Cold costs and whole-document timings remain untested
+by this diagnostic.
+
+The calibrated, current-thread `GC.Alloc` recorder reports zero events for numeric
+reads/writes and packed writes, and exactly one destination-array allocation per
+packed read, on all three revisions. The event recorder does not measure bytes.
+Roundtrips and expected allocation counts are assertions, not informational output.
+
+All 28 `streaming-layouts` scenarios passed after the final Unity compilation.
+The concurrency regression covers IO waiting during successful/failed registration,
+parallel binary/JSON operations with racing registrations, callback reentrancy,
+failed streams and balanced operation counts. Reports and raw timing batches:
+`Temp/WhimTex/test-runs/hot-before.json`, `hot-inline.json`, `hot-atomic.json`,
+`hot-concurrency.json`, `hot-final.json`, and
+`Temp/WhimTex/StreamingStorage/hot-before.txt`, `hot-inline.txt`, `hot-atomic.txt`.
+
+## StorageLayout and encoding 2 — 2026-11-30
+
+Test6.6, Unity 6000.7.0a6 Editor/Mono. Each first-use measurement followed a public
+script-domain reload (the prior AppDomain marker was absent). No serializer warmup
+preceded either numeric fixture. The 138-byte payload and six fields stayed equal;
+only the encoding marker changed. These are individual cold samples, not a confidence
+interval or whole-document saving benchmark.
+
+| Phase | Before | After |
+| --- | ---: | ---: |
+| Schema and registry | 1.7552 ms | 2.5813 ms |
+| First session | 0.5417 ms | 0.7264 ms |
+| First write | 3.6410 ms | 5.2826 ms |
+| First read after write | 2.1069 ms | 2.2475 ms |
+| Median 20,000 reused writes, five batches | 43.3242 ms | 51.1709 ms |
+| Median 20,000 reused reads, five batches | 56.4111 ms | 62.6733 ms |
+| Reused numeric allocation events | 0 | 0 |
+| One reused session's retained buffers/objects | 18,704 B | 18,720 B |
+
+First-write managed events rose from 24 to 34 (reported bytes 1,906 to 2,418).
+The extensible lookup and global active-operation guard have a measurable cost;
+this change is not claimed as a speed optimization. Warm batch variance is visible
+in the raw files. Byte counters are editor-wide; thread-local allocation events
+are the evidence for zero allocations in the repeated numeric loop. First calls
+still allocate/JIT. The optional user-adapter registration probe is additional setup
+work and is not included in the table: no value adapter is registered by this fixture.
+
+All 27 `streaming-layouts` scenarios passed, including original malformed-input,
+migration/unknown-data, collection and external-adapter checks. New tests cover
+extended IDs through uint.MaxValue, failed registration rollback, active stream
+guards, raw read failure atomicity, enum overrides and optional Mathematics Float4
+interchange with Unity Color/Vector4 and System.Numerics.Vector4.
+
+Evidence: `Temp/WhimTex/test-runs/layouts-final.json`, `layouts-before.json`,
+`layouts-after.json`; raw numbers in
+`Temp/WhimTex/StreamingStorage/layouts-before.txt` and `layouts-after.txt`.
+Earlier sections below describe their own historical code snapshots.
+
 ## Reliability and simplification — 2026-11-29
 
 The audit kept Binary v1, JSON v1, the public transfer contract and migration

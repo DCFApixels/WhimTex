@@ -10,6 +10,7 @@ const modes = ['EuclideanAntialiased', 'Sharp', 'Bevel', 'Diamond', 'Square', 'M
 const enumModes = [...modes, 'Rbf', 'RbfDual'];
 const sdf = read('src/Layers/SDFLayerBehaviour.cs');
 const outline = read('src/Layers/OutlineLayerBehaviour.cs');
+const shared = read('src/Layers/DistanceFieldLayerBehaviour.cs');
 const artistic = read('src/Layers/ArtisticDistanceField.cs');
 const shader = read('src/Shaders/SdfGradient.shader');
 
@@ -51,11 +52,14 @@ context.case('Shared source contour, explicit miter limit and image borders', ()
         assert.match(text, /metric\s*=\s*DistanceMetric\.EuclideanAntialiased/, name + ' defaults to Round AA');
         assert.match(text, /public\s+float\s+miterLimit\s*=\s*4f/, name + ' declares join control');
         assert.match(text, /RequiresColorInput\s*=>\s*sourceChannel\s*!=\s*SourceChannel\.Alpha/, name + ' respects chosen data channels');
-        assert.match(text, /ComputeCachedSourceField\(/, name + ' uses the shared source field with optional retained preparation');
+        assert.match(text, /:\s*DistanceFieldLayerBehaviour\b/, name + ' uses the shared preparation and output path');
     }
-    assert.match(outline, /metric,\s*Vector2\.zero,\s*SDFLayerBehaviour\.SourceEdges\.Transparent,\s*miterLimit,\s*default/,
+    assert.match(shared, /SDFLayerBehaviour\.ComputeCachedSourceFieldCore\(/, 'Canonical and direct inputs use the same field solver in physical pixels');
+    assert.match(outline, /128,\s*Vector2\.zero,\s*SDFLayerBehaviour\.SourceEdges\.Transparent/,
         'Outline includes the transparent image-border contour');
-    assert.match(outline, /antialiasedDistance\s*=\s*true/, 'Every Outline selection consumes subpixel distance');
+    assert.match(shared, /OutlineLayerBehaviour\)\s*material\.EnableKeyword\("WHIMTEX_OUTLINE"\)/, 'Outline uses the GPU remap');
+    assert.match(shader, /#if defined\(WHIMTEX_OUTLINE\)[\s\S]*?float d\s*=\s*field\.r[\s\S]*?dx\s*\+\s*dy/,
+        'Outline remaps native subpixel distances and uses the neighbouring slopes for coverage');
 });
 
 context.case('Round preserves the sampled threshold-crossing AA baseline', () => {
@@ -80,8 +84,9 @@ context.case('MTSDF keeps RGB edge distances and alpha true distance through SDF
     assert.match(artistic, /trueDistance\s*=\s*math\.min\(trueDistance,\s*euclidean\)/, 'Alpha keeps finite-edge Euclidean distance');
     assert.match(artistic, /new\s+float4\((?:sign\s*\*\s*)?pseudo,\s*sign\s*\*\s*trueDistance\)/, 'RGB and alpha store separate quantities');
     assert.match(artistic, /Median\(result\.xyz\)/, 'Scalar MTSDF consumes stored RGB median');
-    assert.match(sdf, /resultTexture\.SetPixelData\(multiChannel,\s*0\)/, 'SDF uploads the four-channel buffer');
-    assert.match(sdf, /SetInt\("_MultiChannel",\s*multiChannel\.IsCreated\s*\?\s*1\s*:\s*0\)/, 'Shader knows which texture contains MTSDF');
+    assert.match(shared, /spec\.multi\s*\?\s*TextureFormat\.RGBAFloat\s*:\s*TextureFormat\.RFloat/, 'MTSDF stores four full-precision channels');
+    assert.match(shared, /texture\.GetRawTextureData<float4>\(\)[\s\S]*?texture\.Apply\(/, 'SDF writes the four-channel texture before upload');
+    assert.match(sdf, /SetInt\("_MultiChannel",\s*metric\s*==\s*DistanceMetric\.MTSDF\s*\?\s*1\s*:\s*0\)/, 'Shader knows which texture contains MTSDF');
     assert.match(sdf, /SetInt\("_DataOutput",\s*encoding\s*==\s*OutputEncoding\.MultiChannelData\s*\?\s*1\s*:\s*0\)/,
         'Data output is explicitly selected');
     assert.match(shader, /if\s*\(_DataOutput\s*!=\s*0\)\s*return\s+saturate\(\.5\s*\+\s*\.5\s*\*\s*field\s*\/\s*_MaxDistance\)/,

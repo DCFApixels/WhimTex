@@ -124,8 +124,10 @@ The reconstructed contour can slightly alter tiny corners and subpixel details; 
 **Source Edges** extends it as Transparent (default), Clamp, Repeat (including distance across seams) or Mirror.
 It cannot recover details already clipped by the source layer.
 
-Large offsets and Repeat need more memory. If the extended calculation exceeds 64 million pixels,
-reduce the offset or resolution; WhimTex reports an error instead of silently cropping.
+SDF and Outline measure distances in document pixels. Zooming out filters the finished effect,
+so fine contours still contribute to the canvas and layer previews. Round AA supports an
+8192 × 8192 canvas with all four Source Edges modes. Other algorithms can reach their
+working-size limit sooner, particularly with Repeat or large offsets.
 
 **Distance Algorithm** offers ten antialiased modes for both Outline and SDF:
 

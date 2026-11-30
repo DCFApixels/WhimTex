@@ -1,5 +1,10 @@
 # Карта тестов WhimTex
 
+`streaming-adapters` adds external contracts to the complete streaming profile.
+The three focused cases cover automatic fields/collections, immutable values,
+binary/JSON parity with manual records, versions, unknown data and editable wrappers.
+Use `streaming-adapters-focused` for just these cases.
+
 `streaming-collections` adds automatic Dictionary/HashSet/Queue/Stack, rectangular
 arrays and native containers to the streaming regressions. The four focused cases
 are available as `streaming-collections-focused`; see

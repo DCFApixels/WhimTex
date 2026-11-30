@@ -80,7 +80,7 @@ public static class StreamingStorageBlockTests
     static byte[] Golden(Payload p)
     {
         using var stream = new MemoryStream(); using var writer = new BinaryWriter(stream, Utf8, true);
-        writer.Write(new byte[] {87,84,82,87,1}); var type = Utf8.GetBytes("test.blocks");
+        writer.Write(new byte[] {87,84,82,87,2}); var type = Utf8.GetBytes("test.blocks");
         Var(writer, (uint)type.Length); writer.Write(type); Var(writer, 1); Var(writer, 1);
         Tag(writer, 0, p.Prefix == null ? 1 : 10);
         if (p.Prefix != null) { Var(writer, (uint)p.Prefix.Length); writer.Write(p.Prefix); }
@@ -127,7 +127,7 @@ public static class StreamingStorageBlockTests
             E=new System.Numerics.Vector2(-1,2),F=new System.Numerics.Vector3(-1,2,3),G=new System.Numerics.Vector4(-1,2,3,4),
             H=new System.Numerics.Quaternion(-1,2,3,4),I=new Vector2Int(-1,2),J=new Vector3Int(-1,2,3) };
         using var golden = new MemoryStream(); using var writer = new BinaryWriter(golden,Utf8,true);
-        writer.Write(new byte[]{87,84,82,87,1});byte[] type=Utf8.GetBytes("test.vectors");Var(writer,(uint)type.Length);writer.Write(type);Var(writer,1);Var(writer,1);
+        writer.Write(new byte[]{87,84,82,87,2});byte[] type=Utf8.GetBytes("test.vectors");Var(writer,(uint)type.Length);writer.Write(type);Var(writer,1);Var(writer,1);
         int[] counts={2,3,4,4,2,3,4,4,2,3};
         for(int field=0;field<counts.Length;field++)
         {
@@ -147,7 +147,7 @@ public static class StreamingStorageBlockTests
     static byte[] Envelope(Action<BinaryWriter> fields, int version = 1, int minimum = 1)
     {
         using var stream = new MemoryStream(); using var writer = new BinaryWriter(stream,Utf8,true);
-        writer.Write(new byte[]{87,84,82,87,1}); var type=Utf8.GetBytes("test.blocks");
+        writer.Write(new byte[]{87,84,82,87,2}); var type=Utf8.GetBytes("test.blocks");
         Var(writer,(uint)type.Length);writer.Write(type);Var(writer,(uint)version);Var(writer,(uint)minimum);
         fields(writer);Var(writer,0);return stream.ToArray();
     }

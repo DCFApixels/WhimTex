@@ -32,6 +32,9 @@ namespace DCFApixels.WhimTex
             var tiling = layer.EffectiveTiling;
             switch (layer.Behaviour)
             {
+                // A prepared field uses document coordinates. With an identity frame we can shade just the view.
+                case DistanceFieldLayerBehaviour:
+                    return layer.RenderTransform.ToMatrix(width, height).Equals(ProjectiveMatrix.Identity);
                 // Graph UV math and texture reads require the complete logical image.
                 case ShaderLayerBehaviour: return CanGenerateRegionalShaderInput(layer);
                 case GroupLayerBehaviour: return true;

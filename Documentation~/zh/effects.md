@@ -124,8 +124,9 @@ Inverted、Profile 和调色板不改变此输出。合成或导出原始 RGBA �
 **Source Edges** 可选 Transparent（默认）、Clamp、Repeat（包括跨接缝距离）或 Mirror。
 它无法恢复已被来源图层裁切的内容。
 
-大偏移和 Repeat 需要更多内存。扩展计算区域超过 6400 万像素时，
-请减小偏移或分辨率；WhimTex 会报错而非静默裁切。
+SDF 和 Outline 以文档像素为单位计算距离。缩小视图时会对着色后的结果进行过滤，
+因此细轮廓仍会影响画布和图层预览的颜色。Round AA 的四种 Source Edges 模式均支持
+8192 × 8192 画布。其他算法可能更早达到工作尺寸上限，尤其是使用 Repeat 或较大偏移时。
 
 **Distance Algorithm** 为 Outline 与 SDF 提供十种抗锯齿模式：
 

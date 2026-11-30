@@ -37,7 +37,7 @@ public static class StreamingStorageReliabilityTests
     static byte[] FileBytes(Action<BinaryWriter> fields)
     {
         using var s=new MemoryStream();using var w=new BinaryWriter(s,Encoding.UTF8,true);
-        w.Write(new byte[]{87,84,82,87,1,1,(byte)'t',1,1});fields(w);w.Write((byte)0);return s.ToArray();
+        w.Write(new byte[]{87,84,82,87,2,1,(byte)'t',1,1});fields(w);w.Write((byte)0);return s.ToArray();
     }
     static string Json(string fields)=>"{\"$storage\":1,\"$root\":{\"$type\":\"t\",\"recordVersion\":1,\"$minimumReaderVersion\":1,\"$fields\":{"+fields+"}}}";
     static string WriteJson(StorageSerializer session,Data value,RecordSchema<Data> schema)

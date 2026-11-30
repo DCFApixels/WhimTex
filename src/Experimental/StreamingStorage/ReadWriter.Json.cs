@@ -7,8 +7,12 @@ namespace DCFApixels.WhimTex.Storage
     public sealed partial class ReadWriter
     {
         /// <summary>Transfers a record as a JSON document inside a String field in either outer encoding.</summary>
-        public void JsonField<T>(ref T value, bool indent = false) where T : ITransferable
-            => JsonField(ref value, registry.Get<T>(), indent);
+        public void JsonField<T>(ref T value, bool indent = false)
+        {
+            var handler = ValueCache<T>.Handler;
+            if (handler != null) { AdaptedField(ref value, handler.JsonAdapter, true, indent); return; }
+            registry.Value<T>().Field(this, ref value, true, indent);
+        }
 
         /// <summary>
         /// Explicit JSON storage for this field; does not change ordinary Field encoding.

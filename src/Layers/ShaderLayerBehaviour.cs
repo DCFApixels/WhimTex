@@ -62,6 +62,7 @@ namespace DCFApixels.WhimTex
         public override bool UsesLighting => Runtime?.UsesLighting == true;
         public override bool UsesInstanceIndex => Runtime?.UsesInstanceIndex == true;
         internal bool HasCompileError => CurrentState.HasError;
+        internal bool UsesUnityTimeInputs => Runtime?.Analysis.UnityTimeWarning != null;
         internal string CodeDiagnostics => codeState?.Diagnostics ?? "Not compiled yet.";
         public override TransformTilingMode SourceTiling => TransformTilingMode.Unbounded;
         public override string ToString() => "Shader";

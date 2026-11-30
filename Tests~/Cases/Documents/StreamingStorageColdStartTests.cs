@@ -156,7 +156,7 @@ public static class StreamingStorageColdStartTests
     static byte[] GoldenNumbers(Numbers value)
     {
         using var stream=new MemoryStream();using var w=new BinaryWriter(stream,Encoding.UTF8,true);
-        w.Write(new byte[]{87,84,82,87,1,12});w.Write(Encoding.UTF8.GetBytes("test.numbers"));w.Write(new byte[]{1,1});
+        w.Write(new byte[]{87,84,82,87,2,12});w.Write(Encoding.UTF8.GetBytes("test.numbers"));w.Write(new byte[]{1,1});
         w.Write((byte)39);w.Write(value.Number);w.Write((byte)67);w.Write(value.Signed);w.Write((byte)102);w.Write(value.Wide);
         w.Write(new byte[]{141,1});for(int i=0;i<4;i++)w.Write(value.Color[i]);
         w.Write(new byte[]{175,1});for(int i=0;i<3;i++)w.Write(value.Integer[i]);

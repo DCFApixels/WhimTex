@@ -10,7 +10,7 @@ namespace DCFApixels.WhimTex.Storage
     internal sealed class BinaryStorageWire : StorageWire
     {
         static readonly UTF8Encoding Utf8 = new UTF8Encoding(false, true);
-        static readonly byte[] Magic = { 87, 84, 82, 87, 1 };
+        static readonly byte[] Magic = { 87, 84, 82, 87, 2 };
         readonly byte[] buffer = new byte[16384];
         readonly byte[] textBuffer = new byte[1024];
         Stream stream;
@@ -198,7 +198,7 @@ namespace DCFApixels.WhimTex.Storage
         }
         internal override void BeginFile()
         {
-            // WTRW, encoding version 1; independent of record versions.
+            // WTRW, encoding version 2; independent of record versions. No v1 reader.
             foreach (byte b in Magic)
                 if (Stage == RWStage.Write) WriteByte(b);
                 else if (ReadByte() != b) Throw.Storage("Unknown storage encoding.");
@@ -239,11 +239,34 @@ namespace DCFApixels.WhimTex.Storage
             uint tag = ReadVar(); name = null; id = -1; kind = 0;
             if (tag == 0) return false;
             id = checked((int)(tag >> 5) - 1); kind = (WireKind)(tag & 31);
-            if (id < 0 || kind < WireKind.Null || kind > WireKind.Int32Array) Throw.Storage("Invalid field tag.");
+            if (id < 0 || !ValidKind(kind)) Throw.Storage("Invalid field tag.");
             return true;
         }
         internal override void WriteField(int id, string name, WireKind kind) => WriteVar(((uint)id + 1) << 5 | (uint)kind);
         internal override void EndRecord() => WriteVar(0);
+        static bool ValidKind(WireKind kind) => kind >= WireKind.Null && kind <= WireKind.Int32Array || kind == WireKind.Extended;
+        internal override void Raw(Span<byte> value, bool lengthPrefix)
+        {
+            Count(value.Length, Limits.MaxBlobBytes);
+            if (lengthPrefix)
+            {
+                if (Stage == RWStage.Write) WriteVar((uint)value.Length);
+                else if (ReadCount(Limits.MaxBlobBytes) != value.Length) Throw.Storage("Raw block size does not match the destination.");
+            }
+            RequireBytes(value.Length); TransferBytes(value);
+        }
+        internal override void BeginExtended(uint layoutId, int byteCount)
+        {
+            Count(byteCount, Limits.MaxBlobBytes);
+            if (Stage == RWStage.Write) { WriteVar(layoutId); WriteVar((uint)byteCount); }
+            else
+            {
+                if (ReadVar() != layoutId) Throw.Storage("Wrong StorageLayout ID.");
+                if (ReadCount(Limits.MaxBlobBytes) != byteCount) Throw.Storage("Wrong StorageLayout payload size.");
+            }
+            RequireBytes(byteCount);
+        }
+        internal override void EndExtended() { }
         internal override void Scalar(ref bool value)
         {
             if (Stage == RWStage.Write) WriteByte(value ? (byte)1 : (byte)0);
@@ -323,7 +346,7 @@ namespace DCFApixels.WhimTex.Storage
         {
             if (Stage == RWStage.Write) { WriteByte((byte)kind); return kind; }
             kind = (WireKind)ReadByte();
-            if (kind < WireKind.Null || kind > WireKind.Int32Array) Throw.Storage("Invalid item kind.");
+            if (!ValidKind(kind)) Throw.Storage("Invalid item kind.");
             return kind;
         }
         internal override void EndSequence() { }
@@ -346,6 +369,9 @@ namespace DCFApixels.WhimTex.Storage
                 case WireKind.Matrix4: count = 64; break;
                 case WireKind.String: CaptureBytes(ReadCount(Limits.MaxStringBytes), Utf8.GetDecoder()); return;
                 case WireKind.Bytes: count = ReadCount(Limits.MaxBlobBytes); break;
+                case WireKind.Extended:
+                    if (ReadVar() < 32) Throw.Storage("Invalid extended StorageLayout ID.");
+                    count = ReadCount(Limits.MaxBlobBytes); break;
                 case WireKind.Float32Array: case WireKind.Int32Array: count = checked(ReadCount(Limits.MaxItems) * 4); break;
                 case WireKind.Record: ReadHeader(); SkipRecord(depth + 1); return;
                 case WireKind.Sequence:

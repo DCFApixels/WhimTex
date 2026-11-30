@@ -318,7 +318,7 @@ public static class StreamingStorageTests
         }
         var trailing=new byte[bytes.Length+1]; Array.Copy(bytes,trailing,bytes.Length);
         Fails(c,()=>Read(serializer,trailing,DocumentSchema),"trailing bytes");
-        var damaged=(byte[])bytes.Clone(); damaged[4]=2; Fails(c,()=>Read(serializer,damaged,DocumentSchema),"unknown encoding");
+        var damaged=(byte[])bytes.Clone(); damaged[4]=3; Fails(c,()=>Read(serializer,damaged,DocumentSchema),"unknown encoding");
         string json=Json(serializer,Sample(),DocumentSchema);
         Fails(c,()=>ReadJson(serializer,json.Replace("\"title\":","\"title\":\"duplicate\",\"title\":"),DocumentSchema),"duplicate property");
         Fails(c,()=>ReadJson(serializer,json.Replace("\"signed\":-2147483648","\"signed\":1.25"),DocumentSchema),"no fractional integer coercion");
@@ -374,8 +374,8 @@ public static class StreamingStorageTests
             var result=binary?Read(serializer,Binary(serializer,source,colorSchema),vectorSchema):ReadJson(serializer,Json(serializer,source,colorSchema),vectorSchema);
             c.Equal(-1f,result.Value.X,"Color to Vector4 X");c.Equal(2f,result.Value.Y,"Color to Vector4 Y");c.Equal(0.25f,result.Value.W,"alpha preserved");
         }
-        // Independently specified wire bytes: WTRW1; UTF8 type; v1/min1; field0 Float4; XYZW LE; End.
-        var expected=new byte[]{87,84,82,87,1,9,116,101,115,116,46,102,111,117,114,1,1,45,
+        // Independently specified wire bytes: WTRW2; UTF8 type; v1/min1; field0 Float4; XYZW LE; End.
+        var expected=new byte[]{87,84,82,87,2,9,116,101,115,116,46,102,111,117,114,1,1,45,
             0,0,128,191,0,0,0,64,0,0,64,64,0,0,128,62,0};
         c.Equal(Convert.ToBase64String(expected),Convert.ToBase64String(Binary(serializer,source,colorSchema)),"frozen little-endian wire");
         var duplicate=new byte[expected.Length+17]; Array.Copy(expected,duplicate,expected.Length-1);
@@ -634,12 +634,12 @@ public static class StreamingStorageTests
             " writeAlloc="+wa.Bytes+" writeEvents="+wa.Events+" readAlloc="+ra.Bytes+" readEvents="+ra.Events;
     }
 
-    // Independent canonical WTRW1 input: every field is an unknown byte blob.
+    // Independent canonical WTRW2 input: every field is an unknown byte blob.
     static byte[] UnknownBytes(int fields,int size)
     {
         using var stream=new MemoryStream();
         void Var(uint n){while(n>=128){stream.WriteByte((byte)(n|128));n>>=7;}stream.WriteByte((byte)n);}
-        stream.Write(new byte[]{87,84,82,87,1},0,5);
+        stream.Write(new byte[]{87,84,82,87,2},0,5);
         byte[] type=Encoding.UTF8.GetBytes("test.unknown.bench");Var((uint)type.Length);stream.Write(type,0,type.Length);Var(1);Var(1);
         byte[] blob=new byte[size];for(int i=0;i<size;i++)blob[i]=(byte)i;
         for(int i=0;i<fields;i++){Var(((uint)i+1)<<5|10);Var((uint)size);stream.Write(blob,0,blob.Length);}

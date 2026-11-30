@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Linq.Expressions;
 using System.Reflection;
+using System.Threading;
 using Unity.Collections;
 
 namespace DCFApixels.WhimTex.Storage
@@ -18,11 +19,28 @@ namespace DCFApixels.WhimTex.Storage
             .Where(m => m.Name == nameof(ReadWriter.Field) && !m.IsGenericMethod && m.GetParameters().Length == 1)
             .ToDictionary(m => m.GetParameters()[0].ParameterType.GetElementType());
 
-        internal static TransferItem<T> Get<T>(bool collection = false) =>
-            (TransferItem<T>)Get(typeof(T), StorageFieldEncoding.Default, collection);
+        internal static TransferItem<T> Get<T>(bool collection = false) => collection
+            ? GetCached(ref TypedTransfer<T>.Collection, true)
+            : GetCached(ref TypedTransfer<T>.Value, false);
+        static TransferItem<T> GetCached<T>(ref TransferItem<T> slot, bool collection)
+        {
+            var cached = Volatile.Read(ref slot);
+            if (cached != null) return cached;
+            cached = (TransferItem<T>)Get(typeof(T), StorageFieldEncoding.Default, collection);
+            Volatile.Write(ref slot, cached);
+            return cached;
+        }
+        static class TypedTransfer<T>
+        {
+            // Cache the dispatch delegate, not a replaceable value/record registration.
+            internal static TransferItem<T> Value, Collection;
+        }
         static Delegate Get(Type type, StorageFieldEncoding encoding, bool collection = false) =>
             Cache.GetOrAdd((type, encoding, collection), key => new Lazy<Delegate>(() =>
             {
+                // An open instance delegate has exactly (ReadWriter, ref T); no expression is needed.
+                if (!key.Item3 && key.Item2 == StorageFieldEncoding.Default && Values.TryGetValue(key.Item1, out var method))
+                    return method.CreateDelegate(typeof(TransferItem<>).MakeGenericType(key.Item1));
                 var rw = Expression.Parameter(typeof(ReadWriter), "rw");
                 var value = Expression.Parameter(key.Item1.MakeByRefType(), "value");
                 var body = key.Item3 ? Collection(rw, value, key.Item2) : Value(rw, value, key.Item2);
@@ -37,6 +55,7 @@ namespace DCFApixels.WhimTex.Storage
             return shape == typeof(List<>) || shape == typeof(Dictionary<,>) || shape == typeof(HashSet<>) ||
                 shape == typeof(Queue<>) || shape == typeof(Stack<>) || shape == typeof(NativeArray<>) || shape == typeof(NativeList<>);
         }
+        internal static bool IsBuiltIn(Type type) => Values.ContainsKey(type) || type.IsEnum;
 
         internal static Expression Value(ParameterExpression rw, Expression value, StorageFieldEncoding encoding)
         {
@@ -45,12 +64,16 @@ namespace DCFApixels.WhimTex.Storage
             if (type.IsEnum && encoding == StorageFieldEncoding.Default)
             {
                 var raw = Expression.Variable(Enum.GetUnderlyingType(type), "raw");
-                return Expression.Block(new[] { raw }, Expression.Assign(raw, Expression.Convert(value, raw.Type)), Value(rw, raw, encoding),
-                    Expression.IfThen(Expression.Property(rw, nameof(ReadWriter.IsReading)), Expression.Assign(value, Expression.Convert(raw, type))));
+                return WithValueOverride(rw, value, Expression.Block(new[] { raw }, Expression.Assign(raw, Expression.Convert(value, raw.Type)), Value(rw, raw, encoding),
+                    Expression.IfThen(Expression.Property(rw, nameof(ReadWriter.IsReading)), Expression.Assign(value, Expression.Convert(raw, type)))));
             }
-            if (IsCollection(type)) return Collection(rw, value, encoding);
-            if (!typeof(ITransferable).IsAssignableFrom(type))
-                return Throw.Storage<Expression>("Unsupported storage value type: " + type + ". Use an explicit transferable record.");
+            if (IsCollection(type))
+            {
+                var collection = Collection(rw, value, encoding);
+                return encoding == StorageFieldEncoding.Default ? WithValueOverride(rw, value, collection) : collection;
+            }
+            if (type.IsPointer || type.IsByRef || type.ContainsGenericParameters || type == typeof(IntPtr) || type == typeof(UIntPtr))
+                return Throw.Storage<Expression>("Unsupported storage value type: " + type);
             bool polymorphic = encoding == StorageFieldEncoding.Polymorphic || encoding == StorageFieldEncoding.Default && (type.IsAbstract || type.IsInterface);
             if (polymorphic && type.IsValueType || encoding == StorageFieldEncoding.Json && (type.IsAbstract || type.IsInterface))
                 return Throw.Storage<Expression>("Invalid record encoding for " + type);
@@ -63,6 +86,10 @@ namespace DCFApixels.WhimTex.Storage
                     .MakeGenericMethod(type), rw, value), body);
             return body;
         }
+
+        static Expression WithValueOverride(ParameterExpression rw, Expression value, Expression fallback) =>
+            Expression.IfThenElse(Expression.Call(typeof(Storage).GetMethod(nameof(Storage.TryTransfer), BindingFlags.Static | BindingFlags.NonPublic)
+                .MakeGenericMethod(value.Type), rw, value), Expression.Empty(), fallback);
 
         static Expression Collection(ParameterExpression rw, Expression value, StorageFieldEncoding encoding)
         {

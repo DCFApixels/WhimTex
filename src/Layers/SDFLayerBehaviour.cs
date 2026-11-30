@@ -12,7 +12,7 @@ namespace DCFApixels.WhimTex
     public enum SharpDistanceMode { Unrestricted, GuardedSharp }
 
     [Serializable]
-    public sealed partial class SDFLayerBehaviour : TargetedLayerBehaviour
+    public sealed partial class SDFLayerBehaviour : DistanceFieldLayerBehaviour
     {
         public enum OutputEncoding { LinearData, Gradient, MultiChannelData }
         public DistanceMetric metric = DistanceMetric.EuclideanAntialiased;
@@ -34,150 +34,52 @@ namespace DCFApixels.WhimTex
         public WhimTexGradient gradient = new WhimTexGradient();
 
         [NonSerialized] private WhimTexGradientTexture gradientLut;
-        [NonSerialized] private Material gradientMaterial;
         [NonSerialized] private WhimTexCurveTexture profileLut;
-        [NonSerialized] private ReconstructedDistanceCache reconstructedCache;
         internal override bool RequiresColorInput => sourceChannel != SourceChannel.Alpha;
+        internal override string TimingName => "render.sdf";
 
-        internal override RenderTexture Render(in LayerRenderContext context)
+        internal override DistanceFieldSpec Describe(float unit)
         {
-            using var timing = DistanceFieldTiming.Measure("render.sdf");
-            if (WhimTexProfiler.Recording) WhimTexProfiler.Event("sdf.algorithm", "counter", metric.ToString(), (int)metric);
-            if (context.input == null)
-            {
-                ReleaseDistancePreparation();
-                return null;
-            }
             if (encoding == OutputEncoding.MultiChannelData && metric != DistanceMetric.MTSDF)
                 throw new InvalidOperationException("Multi Channel Data output requires the MTSDF distance algorithm.");
+            return new DistanceFieldSpec(metric, (int)sourceChannel, threshold, sourceOffset * unit,
+                sourceEdges, sharpMode, miterLimit, contourMergeDistance * unit, metric == DistanceMetric.MTSDF);
+        }
 
-            Texture2D inputTexture = null;
-            NativeArray<float> signedDistances = default;
-            NativeArray<float4> multiChannel = default;
-            Texture2D resultTexture = null;
-            RenderTexture colored = null;
-            RenderTexture previous = RenderTexture.active;
-            bool srgb = GL.sRGBWrite;
-            try
+        internal override void ConfigurePresentation(Material shader, int width, int height, float unit)
+        {
+            shader.SetInt("_MultiChannel", metric == DistanceMetric.MTSDF ? 1 : 0);
+            shader.SetInt("_DataOutput", encoding == OutputEncoding.MultiChannelData ? 1 : 0);
+            bool applyGradient = encoding == OutputEncoding.Gradient;
+            shader.SetInt("_UseGradient", applyGradient ? 1 : 0);
+            if (applyGradient)
             {
-                using (DistanceFieldTiming.Measure("input.readback"))
-                    inputTexture = WhimTexDocument.CopyToTexture2D(context.input, uploadToGpu: false);
-                NativeArray<Color32> inputPixels = inputTexture.GetRawTextureData<Color32>();
-                signedDistances = new NativeArray<float>(
-                    inputPixels.Length,
-                    Allocator.TempJob,
-                    NativeArrayOptions.UninitializedMemory);
-                if (metric == DistanceMetric.MTSDF)
-                    multiChannel = new NativeArray<float4>(inputPixels.Length, Allocator.TempJob, NativeArrayOptions.UninitializedMemory);
-                bool cacheDistances = ReconstructedDistanceCache.Supports(metric);
-                if (cacheDistances) reconstructedCache ??= new ReconstructedDistanceCache();
-                else ReleaseDistancePreparation();
-                ComputeCachedSourceFieldCore(
-                    inputPixels,
-                    signedDistances,
-                    context.width,
-                    context.height,
-                    threshold,
-                    (int)sourceChannel,
-                    metric, sourceOffset * context.pixelScale / context.scaleMultiplier, sourceEdges, miterLimit, multiChannel,
-                    contourMergeDistance * context.pixelScale / context.scaleMultiplier, reconstructedCache, sharpMode);
-
-                using (DistanceFieldTiming.Measure("output.upload"))
-                {
-                    resultTexture = new Texture2D(context.width, context.height, multiChannel.IsCreated ? TextureFormat.RGBAFloat : TextureFormat.RFloat, false, true)
-                    {
-                        hideFlags = HideFlags.HideAndDontSave,
-                        filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp
-                    };
-                    if (multiChannel.IsCreated) resultTexture.SetPixelData(multiChannel, 0);
-                    else resultTexture.SetPixelData(signedDistances, 0);
-                    resultTexture.Apply(false, false);
-                    WhimTexProfiler.TrackTexture(resultTexture, "distance field upload");
-                }
-                using var submitTiming = DistanceFieldTiming.Measure("output.submit");
-                if (gradientMaterial == null)
-                {
-                    var shader = Shader.Find("Hidden/WhimTex/SdfGradient");
-                    if (shader == null || !shader.isSupported) throw new InvalidOperationException("SDF gradient shader unavailable.");
-                    gradientMaterial = new Material(shader) { hideFlags = HideFlags.HideAndDontSave };
-                }
-                bool applyGradient = encoding == OutputEncoding.Gradient;
-                gradientMaterial.SetInt("_MultiChannel", multiChannel.IsCreated ? 1 : 0);
-                gradientMaterial.SetInt("_DataOutput", encoding == OutputEncoding.MultiChannelData ? 1 : 0);
-                gradientMaterial.SetInt("_UseGradient", applyGradient ? 1 : 0);
-                if (applyGradient)
-                {
-                    gradient ??= new WhimTexGradient();
-                    gradientLut ??= new WhimTexGradientTexture();
-                    gradientMaterial.SetTexture("_GradientLut", gradientLut.GetTexture(gradient, ColorSpace.Gamma));
-                    gradientMaterial.SetInt("_GradientWrapMode", (int)gradient.WrapMode);
-                }
-                gradientMaterial.SetFloat("_MaxDistance", GetNormalizationDistance(context));
-                float fallback = GetNormalizationDistance(context);
-                gradientMaterial.SetFloat("_InsideDistance", insideDistance > 0 ? insideDistance * context.pixelScale / context.scaleMultiplier : fallback);
-                gradientMaterial.SetFloat("_OutsideDistance", outsideDistance > 0 ? outsideDistance * context.pixelScale / context.scaleMultiplier : fallback);
-                gradientMaterial.SetFloat("_ContourOffset", contourOffset * context.pixelScale / context.scaleMultiplier);
-                profileLut ??= new WhimTexCurveTexture();
-                gradientMaterial.SetTexture("_ProfileLut", profileLut.GetNormalizedTexture(profile));
-                gradientMaterial.SetInt("_Position", (int)distancePosition);
-                gradientMaterial.SetInt("_Inverted", inverted ? 1 : 0);
-                colored = ProfiledRenderTexture.GetTemporary(context.width, context.height, 0, RenderTextureFormat.ARGBFloat, RenderTextureReadWrite.Linear);
-                GL.sRGBWrite = false;
-                Graphics.Blit(resultTexture, colored, gradientMaterial);
-                var result = ApplyTransformAndFx(colored, context);
-                return result;
+                gradient ??= new WhimTexGradient();
+                gradientLut ??= new WhimTexGradientTexture();
+                shader.SetTexture("_GradientLut", gradientLut.GetTexture(gradient, ColorSpace.Gamma));
+                shader.SetInt("_GradientWrapMode", (int)gradient.WrapMode);
             }
-            finally
-            {
-                RenderTexture.active = previous; GL.sRGBWrite = srgb;
-                if (colored != null) ProfiledRenderTexture.ReleaseTemporary(colored);
-                if (signedDistances.IsCreated)
-                    signedDistances.Dispose();
-                if (multiChannel.IsCreated) multiChannel.Dispose();
-                WhimTexProfiler.ReleaseTexture(inputTexture);
-                WhimTexProfiler.ReleaseTexture(resultTexture);
-                if (inputTexture != null)
-                    UnityEngine.Object.DestroyImmediate(inputTexture);
-                if (resultTexture != null)
-                    UnityEngine.Object.DestroyImmediate(resultTexture);
-            }
+            float range = maxDistanceNormalization > 0 ? Mathf.Max(.0001f, maxDistanceNormalization * unit) :
+                metric == DistanceMetric.Diamond ? width + height :
+                metric == DistanceMetric.Square ? Mathf.Max(width, height) : Mathf.Sqrt((float)width * width + (float)height * height);
+            shader.SetFloat("_MaxDistance", range);
+            shader.SetFloat("_InsideDistance", insideDistance > 0 ? insideDistance * unit : range);
+            shader.SetFloat("_OutsideDistance", outsideDistance > 0 ? outsideDistance * unit : range);
+            shader.SetFloat("_ContourOffset", contourOffset * unit);
+            profileLut ??= new WhimTexCurveTexture();
+            shader.SetTexture("_ProfileLut", profileLut.GetNormalizedTexture(profile));
+            shader.SetInt("_Position", (int)distancePosition);
+            shader.SetInt("_Inverted", inverted ? 1 : 0);
         }
 
         internal override void ReleaseTransientResources()
         {
-            ReleaseDistancePreparation();
             gradientLut?.Dispose(); gradientLut = null;
             profileLut?.Dispose(); profileLut = null;
-            if (gradientMaterial != null) UnityEngine.Object.DestroyImmediate(gradientMaterial);
-            gradientMaterial = null;
             base.ReleaseTransientResources();
         }
 
-        internal void ReleaseDistancePreparation()
-        {
-            reconstructedCache?.Dispose(); reconstructedCache = null;
-        }
-
-        public override string ToString()
-        {
-            return "SDF";
-        }
-
-        private float GetNormalizationDistance(in LayerRenderContext context)
-        {
-            if (maxDistanceNormalization > 0f)
-                return Mathf.Max(0.0001f, maxDistanceNormalization * context.pixelScale / context.scaleMultiplier);
-
-            switch (metric)
-            {
-                case DistanceMetric.Diamond:
-                    return Mathf.Max(1f, context.width + context.height);
-                case DistanceMetric.Square:
-                    return Mathf.Max(context.width, context.height);
-                default:
-                    return Mathf.Max(1f, Mathf.Sqrt((float)context.width * context.width + (float)context.height * context.height));
-            }
-        }
+        public override string ToString() => "SDF";
 
         public enum SourceChannel
         {
@@ -206,37 +108,60 @@ namespace DCFApixels.WhimTex
             SharpDistanceMode sharpMode = SharpDistanceMode.Unrestricted)
         {
             DistanceFieldUtility.Validate(source.Length, output.Length, width, height, channel, metric, miterLimit, contourMergeDistance);
-            DistanceFieldUtility.ValidateSharpMode(sharpMode);
             ComputeCachedSourceFieldCore(source, output, width, height, threshold, channel, metric, offset, edges,
                 miterLimit, multiChannel, contourMergeDistance, cache, sharpMode);
         }
 
-        private static void ComputeCachedSourceFieldCore(NativeArray<Color32> source, NativeArray<float> output,
-            int width, int height, byte threshold, int channel, DistanceMetric metric, Vector2 offset, SourceEdges edges,
-            float miterLimit, NativeArray<float4> multiChannel, float contourMergeDistance, ReconstructedDistanceCache cache, SharpDistanceMode sharpMode)
+        internal static void ValidateSourceFieldSize(int width, int height, DistanceMetric metric, Vector2 offset, SourceEdges edges)
         {
-            using var timing = DistanceFieldTiming.Measure("field.total");
-            // Translation commutes with the distance transform. Keep the source contour intact,
-            // then sample the translated field; do not crop a shifted mask first.
-            if (float.IsNaN(offset.x) || float.IsInfinity(offset.x) || float.IsNaN(offset.y) || float.IsInfinity(offset.y))
+            if (!float.IsFinite(offset.x) || !float.IsFinite(offset.y))
                 throw new InvalidOperationException("SDF source offset must be finite.");
-            if (edges == SourceEdges.Repeat || edges == SourceEdges.Mirror)
-            {
-                offset.x = Mathf.Repeat(offset.x, width * (edges == SourceEdges.Mirror ? 2 : 1));
-                offset.y = Mathf.Repeat(offset.y, height * (edges == SourceEdges.Mirror ? 2 : 1));
-            }
-            else if (Mathf.Abs(offset.x) > 67108860f || Mathf.Abs(offset.y) > 67108860f)
+            if (width < 1 || height < 1 || (long)width * height > 67108864 ||
+                ((edges == SourceEdges.Transparent || edges == SourceEdges.Clamp) &&
+                 (Mathf.Abs(offset.x) > 67108860f || Mathf.Abs(offset.y) > 67108860f)))
                 throw new InvalidOperationException("SDF source offset/edge expansion exceeds 64 million pixels. Reduce the source offset or canvas resolution.");
+            if (metric == DistanceMetric.EuclideanAntialiased) return;
+            var rect = ExpandedFieldRect(width, height, offset, edges);
+            if ((long)rect.width * rect.height > 67108864)
+                throw new InvalidOperationException("SDF source offset/edge expansion exceeds 64 million pixels. Reduce the source offset or canvas resolution.");
+            if ((metric == DistanceMetric.Rbf || metric == DistanceMetric.RbfDual) &&
+                (2L * rect.width - 1) * (2L * rect.height - 1) > 16777216)
+                throw new InvalidOperationException("Experimental RBF reconstruction exceeds 16 million refinement samples. Reduce source resolution.");
+        }
+
+        private static RectInt ExpandedFieldRect(int width, int height, Vector2 offset, SourceEdges edges)
+        {
+            if (edges == SourceEdges.Mirror) return new RectInt(-1, -1, width + 2, height + 2);
             int left = edges == SourceEdges.Repeat ? -width : Mathf.Min(-1, Mathf.FloorToInt(-offset.x) - 1);
             int bottom = edges == SourceEdges.Repeat ? -height : Mathf.Min(-1, Mathf.FloorToInt(-offset.y) - 1);
             int right = edges == SourceEdges.Repeat ? width * 2 : Mathf.Max(width, Mathf.CeilToInt(width - 1 - offset.x) + 1);
             int top = edges == SourceEdges.Repeat ? height * 2 : Mathf.Max(height, Mathf.CeilToInt(height - 1 - offset.y) + 1);
-            // Mirror queries are folded into the original tile; reflected contours cannot be
-            // closer than their counterpart inside that tile.
-            if (edges == SourceEdges.Mirror) { left = bottom = -1; right = width; top = height; }
-            int w = right - left + 1, h = top - bottom + 1;
-            if ((long)w * h > 67108864 || w <= 0 || h <= 0)
-                throw new InvalidOperationException("SDF source offset/edge expansion exceeds 64 million pixels. Reduce the source offset or canvas resolution.");
+            return new RectInt(left, bottom, right - left + 1, top - bottom + 1);
+        }
+
+        internal static void ComputeCachedSourceFieldCore(NativeArray<Color32> source, NativeArray<float> output,
+            int width, int height, byte threshold, int channel, DistanceMetric metric, Vector2 offset, SourceEdges edges,
+            float miterLimit, NativeArray<float4> multiChannel, float contourMergeDistance, ReconstructedDistanceCache cache, SharpDistanceMode sharpMode)
+        {
+            using var timing = DistanceFieldTiming.Measure("field.total");
+            ValidateSourceFieldSize(width, height, metric, offset, edges);
+            DistanceFieldUtility.ValidatePhysical(source.Length, output.Length, width, height, channel, metric, miterLimit, contourMergeDistance);
+            DistanceFieldUtility.ValidateSharpMode(sharpMode);
+            if (edges == SourceEdges.Repeat || edges == SourceEdges.Mirror)
+            {
+                int period = edges == SourceEdges.Mirror ? 2 : 1;
+                offset.x = Mathf.Repeat(offset.x, width * period);
+                offset.y = Mathf.Repeat(offset.y, height * period);
+            }
+            var rect = ExpandedFieldRect(width, height, offset, edges);
+            int left = rect.x, bottom = rect.y, w = rect.width, h = rect.height;
+            if (metric == DistanceMetric.EuclideanAntialiased &&
+                (cache == null || (long)w * h * 8 > ReconstructedDistanceCache.BudgetBytes))
+            {
+                cache?.Dispose();
+                SdfRoundField.Compute(source, output, width, height, threshold, channel, offset, edges);
+                return;
+            }
             using var extended = new NativeArray<Color32>(w * h, Allocator.TempJob, NativeArrayOptions.UninitializedMemory);
             using var distances = new NativeArray<float>(w * h, Allocator.TempJob, NativeArrayOptions.UninitializedMemory);
             using (DistanceFieldTiming.Measure("source.extend"))
@@ -256,10 +181,7 @@ namespace DCFApixels.WhimTex
                 return;
             }
             if (cache != null)
-            {
-                DistanceFieldUtility.ValidatePhysical(extended.Length, distances.Length, w, h, channel, metric, miterLimit, contourMergeDistance);
                 cache.ComputeField(extended, distances, default, w, h, threshold, channel, metric, miterLimit, contourMergeDistance, sharpMode);
-            }
             else DistanceFieldUtility.ComputeArtisticDistancePhysical(extended, distances, w, h, threshold, channel, metric, miterLimit, contourMergeDistance, sharpMode);
             using (DistanceFieldTiming.Measure("source.sample"))
             new SdfSampleSourceJob { source = distances, output = output, width = width, height = height,
@@ -313,6 +235,14 @@ namespace DCFApixels.WhimTex
             x -= left; y -= bottom;
             int x0 = math.clamp((int)math.floor(x), 0, extendedWidth - 1), y0 = math.clamp((int)math.floor(y), 0, extendedHeight - 1);
             int x1 = math.min(x0 + 1, extendedWidth - 1), y1 = math.min(y0 + 1, extendedHeight - 1);
+            if (edges == 2 && extendedWidth == width)
+            {
+                // A tiny negative coordinate can wrap to exactly width/height in float.
+                if (x >= width) x0 = 0;
+                if (y >= height) y0 = 0;
+                x1 = x0 + 1 == width ? 0 : x0 + 1;
+                y1 = y0 + 1 == height ? 0 : y0 + 1;
+            }
             output[i] = math.lerp(math.lerp(source[y0 * extendedWidth + x0], source[y0 * extendedWidth + x1], math.frac(x)),
                 math.lerp(source[y1 * extendedWidth + x0], source[y1 * extendedWidth + x1], math.frac(x)), math.frac(y));
         }

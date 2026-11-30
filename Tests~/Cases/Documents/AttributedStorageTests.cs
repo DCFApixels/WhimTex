@@ -148,7 +148,7 @@ public static class AttributedStorageTests
     public static string Validation()=>TestContext.Run("Attribute validation and normal safety limits",t=>{
         Fails(t,()=>AttributedStorage.Schema<Duplicate>(),"duplicate inherited ID");Fails(t,()=>AttributedStorage.Schema<DuplicateName>(),"duplicate JSON key");
         Fails(t,()=>AttributedStorage.Schema<StaticField>(),"static rejected");Fails(t,()=>AttributedStorage.Schema<ReadonlyField>(),"readonly rejected");
-        Fails(t,()=>AttributedStorage.Schema<DictionaryField>(),"unsupported rejected");Fails(t,()=>AttributedStorage.Schema<Interval>(),"interval rejected");
+        Fails(t,()=>new StorageRegistry().RegisterAttributed<DictionaryField>().Seal(),"external type without adapter rejected");Fails(t,()=>AttributedStorage.Schema<Interval>(),"interval rejected");
         Fails(t,()=>AttributedStorage.Schema<Absent>(),"unreachable field rejected");Fails(t,()=>AttributedStorage.Schema<Versions>(),"duplicate versions");
         Fails(t,()=>AttributedStorage.Schema<Missing>(),"record identity required");Fails(t,()=>AttributedStorage.Schema<JsonAbstract>(),"abstract JSON rejected");
         Fails(t,()=>AttributedStorage.Schema<PolyStruct>(),"struct polymorphism rejected");Fails(t,()=>AttributedStorage.Schema<NoCtor>(),"factory required");

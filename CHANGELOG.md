@@ -6,6 +6,19 @@ All notable changes to WhimTex are documented in this file.
 
 ### Added
 
+- Streaming storage adds permanent numeric `StorageLayout` IDs, shared registrations,
+  cached value handlers and explicit Raw/component transfers. Compatible CLR types
+  share one layout; registration verifies binary and JSON test streams before
+  publication. Overrides are refused while any serialization operation is active.
+  Binary encoding is now WTRW 2, with bounded extended-layout payloads; WTRW 1 is
+  intentionally unsupported. Record migrations and unknown-field retention remain.
+
+- Streaming storage supports external `StorageAdapter<T>` contracts with one Transfer
+  method and automatic field/collection resolution.
+  Adapters retain migrations, polymorphism and unknown fields; `AdaptedValue<T>`
+  carries extension state for roots and editable collection elements. Raw collection
+  slots reject detectable ambiguous edits instead of silently losing retained data.
+
 - Streaming storage automatically handles Dictionary, HashSet, Queue, Stack,
   NativeArray, NativeList and rectangular arrays in manual and attribute contracts.
   Comparers remain caller-owned; queue/stack order, native allocation ownership,
@@ -1191,6 +1204,22 @@ All notable changes to WhimTex are documented in this file.
 
 ### Changed
 
+- StreamingStorage enables C# compiler optimizations for its own assembly through
+  a local response file. Package sources remain editable; the main assembly,
+  global Editor mode, serializer API and data encodings are unchanged.
+
+- Streaming storage skips automatic value discovery for manual transferable records,
+  caches typed attribute/collection dispatch and binds built-in value delegates
+  directly to existing Field methods without expression compilation. Public APIs,
+  WTRW 2/JSON output, migrations and replaceable handlers are preserved. Focused
+  repeated writes improved; aggregate cold-start timings still overlap.
+
+- Streaming storage requests inlining for cached value dispatch and replaces the
+  two ordinary IO registration locks with atomic admission. Exclusive registration,
+  failed-probe rollback, binary/JSON validation and the WTRW 2 contract remain.
+  Repeated numeric transfers still allocate nothing; measured timing differences
+  overlap run-to-run variation, so no stable throughput gain is claimed.
+
 - Document storage now uses only current typed records. Removed the historical tagged
   reader, intermediate JSON/model adapters and pre-release record layouts. Old files
   are rejected without rewriting originals. StreamingStorage APIs, binary encoding,
@@ -1845,6 +1874,10 @@ All notable changes to WhimTex are documented in this file.
 
 ### Fixed
 
+- SDF and Outline keep fine contours when zooming out and share the document-resolution
+  distance field with layer previews. Edits to the output gradient reuse the field.
+  Round AA supports 8192 × 8192 sources, including distances across a repeating edge.
+
 - Saving an unchanged document no longer rewrites its TIFF after switching to
   Float32 or Auto HDR output. The stored model and image now agree on linear/sRGB
   encoding before the file is committed; cancelling a save retains the pending
@@ -2295,9 +2328,10 @@ All notable changes to WhimTex are documented in this file.
 - This unreleased version intentionally stops reading earlier tagged, WTDocument JSON
   and transitional WTRW document layouts. Keep a matching older checkout for those
   files; opening them here fails without modifying the originals. Future migrations
-  remain supported by StreamingStorage. Its wire format is unchanged.
+  remain supported by StreamingStorage. Its current binary encoding is WTRW 2;
+  encoding 1 is deliberately rejected, including standalone serializer inputs.
 
-- New TIFF saves use WTRW model encoding v1 inside the existing container. Builds
+- New TIFF saves use WTRW model encoding v2 inside the existing container. Builds
   without that decoder cannot reopen the editable model; keep a separate copy
   when returning to an older build. WTDocument, pre-v1 and .asset document inputs
   are unsupported.

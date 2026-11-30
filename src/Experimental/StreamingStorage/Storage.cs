@@ -1,0 +1,164 @@
+using System;
+using System.Collections.Generic;
+using System.Runtime.CompilerServices;
+using System.Threading;
+
+namespace DCFApixels.WhimTex.Storage
+{
+    /// <summary>Process-wide, extensible value registrations. Mutation requires no active serialization.</summary>
+    public static class Storage
+    {
+        static readonly object Gate = new object();
+        static readonly Dictionary<uint, StorageLayout> Layouts = new Dictionary<uint, StorageLayout>();
+        static readonly Dictionary<Type, object> Values = new Dictionary<Type, object>();
+        // >= 0: public IO count; -1: exclusive registration (private probes do not enter the count).
+        static int active;
+        static bool validating;
+        static StorageRegistry shared;
+        public static int ActiveStreams => Math.Max(0, Volatile.Read(ref active));
+
+        public static void RegisterRecord<T>(RecordSchema<T> schema, params string[] aliases) where T : ITransferable
+        { lock (Gate) { BeginRegistration(); try { Shared.RegisterShared(schema, aliases); } finally { EndRegistration(); } } }
+        public static void RegisterAdapter<T>(StorageAdapter<T> adapter, params string[] aliases)
+        { lock (Gate) { BeginRegistration(); try { Shared.RegisterSharedAdapter(adapter, aliases); } finally { EndRegistration(); } } }
+        public static StorageSerializer CreateSerializer(StorageLimits limits = null)
+        { lock (Gate) { return new StorageSerializer(Shared.Seal(), limits); } }
+        static StorageRegistry Shared => shared ?? (shared = new StorageRegistry(true));
+
+        public static void RegisterValueAdapter<T>(StorageLayout layout, TransferItem<T> transfer, bool replace = false)
+        {
+            if (layout == null) Throw.ArgumentNull(nameof(layout));
+            if (transfer == null) Throw.ArgumentNull(nameof(transfer));
+            var type = typeof(T);
+            if (type.IsAbstract || type.IsInterface || type.ContainsGenericParameters || typeof(ITransferable).IsAssignableFrom(type))
+                Throw.Argument("Value adapters require a concrete value type or class; ITransferable records keep their record contract.");
+            lock (Gate)
+            {
+                BeginRegistration();
+                try
+                {
+                    var known = layout.Id < 32 ? StorageLayouts.BuiltIn(layout.Id) :
+                        Layouts.TryGetValue(layout.Id, out var found) ? found : null;
+                    if (known != null && !known.SameDescription(layout)) Throw.Argument("Conflicting StorageLayout ID: " + layout.Id);
+                    if (!replace && (ValueCache<T>.Handler != null || StorageValueTransfer.IsBuiltIn(typeof(T))))
+                        Throw.Argument("Value handler already exists. Use replace: true explicitly.");
+                    var candidate = new StorageValueHandler<T>(known ?? layout, transfer);
+                    validating = true;
+                    try { StorageLayoutProbe.Verify(candidate); }
+                    finally { validating = false; }
+                    // The complete candidate is published only after binary AND JSON verification.
+                    Layouts[layout.Id] = candidate.Layout;
+                    Values[typeof(T)] = candidate;
+                    ValueCache<T>.Handler = candidate;
+                }
+                finally { EndRegistration(); }
+            }
+        }
+
+        /// <summary>Remove an override; built-in Field overloads resume their normal implementation.</summary>
+        public static bool UnregisterValueAdapter<T>()
+        {
+            lock (Gate)
+            {
+                BeginRegistration();
+                try
+                {
+                    if (!Values.Remove(typeof(T))) return false;
+                    ValueCache<T>.Handler = null;
+                    return true;
+                }
+                finally { EndRegistration(); }
+            }
+        }
+        static void BeginRegistration()
+        {
+            if (Interlocked.CompareExchange(ref active, -1, 0) != 0)
+                Throw.InvalidOperation("Storage registration cannot change while a stream or registration probe is active.");
+        }
+        static void EndRegistration() => Volatile.Write(ref active, 0);
+        internal static bool HasValue(Type type) { lock (Gate) return Values.ContainsKey(type); }
+        internal static void Enter(StorageRegistry registry)
+        {
+            while (true)
+            {
+                int count = Volatile.Read(ref active);
+                if (count < 0) { WaitForRegistration(); continue; }
+                if (count == int.MaxValue) Throw.InvalidOperation("Too many active storage operations.");
+                if (Interlocked.CompareExchange(ref active, count + 1, count) == count) break;
+            }
+            // Only the first operation after extending a shared registry may need this lock.
+            if (registry.IsShared && !registry.IsSealed)
+            {
+                try { lock (Gate) registry.Seal(); }
+                catch { Exit(); throw; }
+            }
+        }
+        static void WaitForRegistration()
+        {
+            lock (Gate)
+                // Monitor is reentrant: a callback on the registration thread must fail, not wait on itself.
+                if (Volatile.Read(ref active) < 0)
+                    Throw.InvalidOperation("Public storage IO cannot start from a registration probe callback.");
+        }
+        internal static void RequireRegistrationProbe()
+        {
+            if (!Monitor.IsEntered(Gate) || !validating || Volatile.Read(ref active) != -1)
+                Throw.InvalidOperation("Internal layout probes require exclusive registration access.");
+        }
+        internal static void Exit() => Interlocked.Decrement(ref active);
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal static bool TryTransfer<T>(ReadWriter rw, ref T value)
+        {
+            var handler = ValueCache<T>.Handler;
+            if (handler == null) return false;
+            rw.TransferValue(ref value, handler);
+            return true;
+        }
+    }
+
+    internal static class ValueCache<T>
+    {
+        // No type lookup, delegate creation or negative dictionary lookup on the value path.
+        internal static StorageValueHandler<T> Handler;
+    }
+    internal static class GenericValueDefault<T>
+    {
+        internal static readonly TransferItem<T> Transfer =
+            typeof(ITransferable).IsAssignableFrom(typeof(T)) ? null :
+            StorageValueTransfer.IsBuiltIn(typeof(T)) || StorageValueTransfer.IsCollection(typeof(T)) ? StorageValueTransfer.Get<T>() : null;
+    }
+    internal sealed class StorageValueHandler<T>
+    {
+        internal readonly StorageLayout Layout;
+        internal readonly TransferItem<T> Transfer;
+        internal StorageValueHandler(StorageLayout layout, TransferItem<T> transfer) { Layout = layout; Transfer = transfer; }
+        StorageAdapter<T> jsonAdapter;
+        internal StorageAdapter<T> JsonAdapter => System.Threading.Volatile.Read(ref jsonAdapter) ??
+            System.Threading.LazyInitializer.EnsureInitialized(ref jsonAdapter, () => new JsonValueAdapter(this));
+        sealed class JsonValueAdapter : StorageAdapter<T>
+        {
+            readonly StorageValueHandler<T> handler;
+            internal JsonValueAdapter(StorageValueHandler<T> handler) : base("storage.value." + handler.Layout.Id,
+                new[] { new RecordLayout(1, 1, new FieldKey(0, "value")) }) { this.handler = handler; }
+            public override void Transfer(ReadWriter rw, ref T value)
+            { while (rw.Next()) switch (rw.FieldID) { case 0: rw.TransferValue(ref value, handler); break; default: rw.EndWrite(); break; } }
+        }
+    }
+
+    internal static class StorageTypeSlots
+    {
+        static readonly Dictionary<Type, int> Slots = new Dictionary<Type, int>();
+        internal static int Get(Type type)
+        {
+            lock (Slots)
+            {
+                if (!Slots.TryGetValue(type, out int slot)) Slots.Add(type, slot = Slots.Count);
+                return slot;
+            }
+        }
+    }
+    internal static class StorageTypeSlot<T>
+    {
+        internal static readonly int Id = StorageTypeSlots.Get(typeof(T));
+    }
+}

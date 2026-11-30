@@ -99,14 +99,10 @@ namespace DCFApixels.WhimTex
             CaptureNativeUndoVersions();
         }
 
-        private void OnValidate()
-        {
-            NormalizeModel();
-        }
-
         private void OnDisable()
         {
             EditorApplication.update -= PollExternalFiles;
+            DistanceFieldLayerBehaviour.Prune(this, closing: true);
             ReleaseExternalFileTextures();
             ReleaseLightCookies();
             ForgetLayerPreviewCache();
@@ -587,6 +583,15 @@ namespace DCFApixels.WhimTex
 
         internal void NormalizeModel()
         {
+            NormalizeModelData();
+            DistanceFieldLayerBehaviour.Prune(this);
+        }
+
+        // Validation may run during deserialization. Unity dispatches our Undo refresh on the main thread.
+        private void OnValidate() => NormalizeModelData();
+
+        private void NormalizeModelData()
+        {
             NormalizeLights();
             NormalizeComments();
             GetPixelScale();
@@ -953,7 +958,7 @@ namespace DCFApixels.WhimTex
                         return bypass;
                     }
                 }
-                if (layer?.Behaviour is TargetedLayerBehaviour effect)
+                if (layer.Behaviour is TargetedLayerBehaviour effect && !(effect is DistanceFieldLayerBehaviour))
                 {
                     if (effect.inputMode == EffectInputMode.AllBelow && accumulatedInput != null && HasCyclicAllBelowInput(effect, container, index)) return null;
                     input = effect.inputMode == EffectInputMode.AllBelow && accumulatedInput != null ? accumulatedInput : RenderEffectInput(
@@ -974,7 +979,9 @@ namespace DCFApixels.WhimTex
                     scaleMultiplier,
                     applyTransform,
                     applyFx).WithShaderGraphPreviewTime(shaderGraphPreviewTime);
-                RenderTexture raw = layer.Render(context);
+                RenderTexture raw = layer.Behaviour is DistanceFieldLayerBehaviour distance
+                    ? RenderDocumentDistance(distance, context, container, index, renderStack)
+                    : layer.Render(context);
                 try
                 {
                     if (finishLayer)

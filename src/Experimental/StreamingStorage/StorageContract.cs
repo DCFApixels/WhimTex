@@ -119,6 +119,7 @@ namespace DCFApixels.WhimTex.Storage
         internal readonly RecordLayout[] layouts;
         // Only generated contracts can declare dependencies without executing user Transfer code.
         internal RecordDependency[] Dependencies;
+        internal StorageAdapter Adapter;
         protected RecordSchema(Type type, string typeId, string versionKey, RecordLayout[] versions)
         {
             if (string.IsNullOrWhiteSpace(typeId) || string.IsNullOrWhiteSpace(versionKey) || versionKey[0] == '$')
@@ -149,7 +150,7 @@ namespace DCFApixels.WhimTex.Storage
         internal abstract void WriteObject(ReadWriter rw, object value);
     }
 
-    public sealed class RecordSchema<T> : RecordSchema where T : ITransferable
+    public sealed class RecordSchema<T> : RecordSchema, IStorageValue<T> where T : ITransferable
     {
         internal readonly RecordFactory<T> Factory;
         internal readonly CompleteRead<T> Completed;
@@ -173,6 +174,8 @@ namespace DCFApixels.WhimTex.Storage
         }
         internal override object ReadObject(ReadWriter rw, RecordHeader header) => rw.ReadRecord(this, header);
         internal override void WriteObject(ReadWriter rw, object value) { var typed = (T)value; rw.WriteRecord(ref typed, this, true); }
+        void IStorageValue<T>.Field(ReadWriter rw, ref T value, bool json, bool indent)
+        { if (json) rw.JsonField(ref value, this, indent); else rw.Field(ref value, this); }
     }
 
     /// <summary>Explicit factories only. Seal once, then share across independent serializer sessions.</summary>
@@ -180,17 +183,50 @@ namespace DCFApixels.WhimTex.Storage
     {
         readonly Dictionary<string, RecordSchema> ids = new Dictionary<string, RecordSchema>(StringComparer.Ordinal);
         readonly Dictionary<Type, RecordSchema> types = new Dictionary<Type, RecordSchema>();
+        readonly Dictionary<Type, StorageAdapter> adapters = new Dictionary<Type, StorageAdapter>();
         bool sealedRegistry;
+        internal bool IsSealed => sealedRegistry;
+        object[] handlers = Array.Empty<object>();
+        internal readonly bool IsShared;
+        public StorageRegistry() { }
+        internal StorageRegistry(bool shared) { IsShared = shared; }
         public StorageRegistry Register<T>(RecordSchema<T> schema, params string[] aliases) where T : ITransferable
-            => RegisterSchema(schema, aliases);
+        {
+            if (IsShared) { Storage.RegisterRecord(schema, aliases); return this; }
+            return RegisterSchema(schema, aliases);
+        }
+        internal void RegisterShared<T>(RecordSchema<T> schema, string[] aliases) where T : ITransferable
+        { RegisterSchema(schema, aliases); sealedRegistry = false; }
+        public StorageRegistry RegisterAdapter<T>(StorageAdapter<T> adapter, params string[] aliases)
+        {
+            if (IsShared) { Storage.RegisterAdapter(adapter, aliases); return this; }
+            return RegisterAdapterCore(adapter, aliases);
+        }
+        internal void RegisterSharedAdapter<T>(StorageAdapter<T> adapter, string[] aliases)
+        { RegisterAdapterCore(adapter, aliases); sealedRegistry = false; }
+        StorageRegistry RegisterAdapterCore<T>(StorageAdapter<T> adapter, string[] aliases)
+        {
+            if (adapter == null) Throw.ArgumentNull(nameof(adapter));
+            if (sealedRegistry && !IsShared) Throw.InvalidOperation("Registry is sealed.");
+            var type = typeof(T);
+            if (type.IsAbstract || type.IsInterface || type.ContainsGenericParameters || type.IsPointer || type.IsByRef ||
+                typeof(ITransferable).IsAssignableFrom(type) || StorageValueTransfer.IsBuiltIn(type) ||
+                StorageValueTransfer.IsCollection(type) || adapters.ContainsKey(type) || types.ContainsKey(type))
+                Throw.Argument("An adapter requires a distinct concrete external type: " + type);
+            RegisterSchema(adapter.Schema, aliases);
+            adapters.Add(type, adapter);
+            Bind(type, adapter);
+            return this;
+        }
         StorageRegistry RegisterSchema(RecordSchema schema, string[] aliases)
         {
-            if (sealedRegistry) Throw.InvalidOperation("Registry is sealed.");
+            if (sealedRegistry && !IsShared) Throw.InvalidOperation("Registry is sealed.");
             if (schema == null || types.ContainsKey(schema.RuntimeType) || ids.ContainsKey(schema.TypeId))
                 Throw.Argument("Duplicate or null registration.");
             if (aliases == null) Throw.ArgumentNull(nameof(aliases));
             if (aliases.Length > 0) ValidateAliases(schema.TypeId, aliases);
             types.Add(schema.RuntimeType, schema); ids.Add(schema.TypeId, schema);
+            Bind(schema.RuntimeType, schema);
             foreach (string alias in aliases) ids.Add(alias, schema);
             return this;
         }
@@ -210,7 +246,7 @@ namespace DCFApixels.WhimTex.Storage
                 var schema = entry.Value;
                 if (schema.Dependencies != null)
                     foreach (var dependency in schema.Dependencies)
-                        if (!types.ContainsKey(dependency.Type))
+                        if (!types.ContainsKey(dependency.Type) && !adapters.ContainsKey(dependency.Type) && !Storage.HasValue(dependency.Type))
                             Throw.Storage("Unregistered concrete record " + dependency.Type + " at " + schema.TypeId +
                                 "." + dependency.Name + " (FieldID " + dependency.Id + "). Register nested records before Seal().");
             }
@@ -220,6 +256,19 @@ namespace DCFApixels.WhimTex.Storage
         internal void RequireSealed() { if (!sealedRegistry) Throw.InvalidOperation("Seal the registry before use."); }
         internal RecordSchema Resolve(string id) => ids.TryGetValue(id, out var schema) ? schema : null;
         internal RecordSchema Get(Type type) => types.TryGetValue(type, out var schema) ? schema : Throw.Storage<RecordSchema>("Unregistered type: " + type);
+        void Bind(Type type, object handler)
+        {
+            int slot = StorageTypeSlots.Get(type);
+            if (slot >= handlers.Length) Array.Resize(ref handlers, Math.Max(slot + 1, Math.Max(8, handlers.Length * 2)));
+            handlers[slot] = handler;
+        }
+        internal IStorageValue<T> Value<T>()
+        {
+            int slot = StorageTypeSlot<T>.Id;
+            if ((uint)slot < (uint)handlers.Length && handlers[slot] is IStorageValue<T> found) return found;
+            return Throw.Storage<IStorageValue<T>>("Unregistered type: " + typeof(T));
+        }
+        internal RecordSchema ValueSchema(Type type) => adapters.TryGetValue(type, out var adapter) ? adapter.RecordSchema : Get(type);
         public RecordSchema<T> Get<T>() where T : ITransferable => (RecordSchema<T>)Get(typeof(T));
     }
 
@@ -235,21 +284,33 @@ namespace DCFApixels.WhimTex.Storage
     public sealed class ExtensionData
     {
         internal readonly List<UnknownField> Fields = new List<UnknownField>();
+        internal List<AdapterExtension> Adapters;
         internal int SourceVersion, MinimumReader;
-        public int UnknownFieldCount => Fields.Count;
+        public int UnknownFieldCount
+        {
+            get { int count = Fields.Count; if (Adapters != null) foreach (var entry in Adapters) count += entry.Data.UnknownFieldCount; return count; }
+        }
         public bool HasOpaqueTypes
         {
-            get { foreach (var field in Fields) if (field.Opaque) return true; return false; }
+            get {
+                foreach (var field in Fields) if (field.Opaque) return true;
+                if (Adapters != null) foreach (var entry in Adapters) if (entry.Data.HasOpaqueTypes) return true;
+                return false;
+            }
         }
-        public bool IsFullyUnderstood => Fields.Count == 0 && SourceVersion == 0;
+        public bool IsFullyUnderstood => Fields.Count == 0 && SourceVersion == 0 && (Adapters == null || Adapters.Count == 0);
         /// <summary>Explicit, potentially destructive operation; use only after deciding to replace unknown data.</summary>
-        public void DiscardField(int fieldId) => Fields.RemoveAll(x => x.Id == fieldId);
-        public void DiscardJsonField(string name) => Fields.RemoveAll(x => x.Name == name);
+        public void DiscardField(int fieldId)
+        { Fields.RemoveAll(x => x.Id == fieldId); Adapters?.RemoveAll(x => x.FieldId == fieldId); }
+        public void DiscardJsonField(string name)
+        { Fields.RemoveAll(x => x.Name == name); Adapters?.RemoveAll(x => x.FieldName == name); }
         /// <summary>Bytes/tokens are immutable; independent owners get their own field collection.</summary>
         public ExtensionData Clone()
         {
             var copy = new ExtensionData { SourceVersion = SourceVersion, MinimumReader = MinimumReader };
-            copy.Fields.AddRange(Fields); return copy;
+            copy.Fields.AddRange(Fields);
+            if (Adapters != null) { copy.Adapters = new List<AdapterExtension>(); foreach (var entry in Adapters) copy.Adapters.Add(entry.Clone()); }
+            return copy;
         }
         internal UnknownField Find(int id, string name)
         {
@@ -287,6 +348,7 @@ namespace DCFApixels.WhimTex.Storage
     internal enum WireKind : byte
     {
         Null = 1, Bool, Int32, UInt32, Int64, UInt64, Float32, Float64, String, Bytes,
-        Float2, Float3, Float4, Int2, Int3, Matrix4, Decimal, Record, Sequence, Float32Array, Int32Array
+        Float2, Float3, Float4, Int2, Int3, Matrix4, Decimal, Record, Sequence, Float32Array, Int32Array,
+        Extended = 31
     }
 }

@@ -1,5 +1,17 @@
 # Running WhimTex tests
 
+## External adapters
+
+On 2026-11-30, Unity 6000.7.0a6 passed all 23 `streaming-adapters` scenarios,
+2,460 assertions. Report: `Temp/WhimTex/test-runs/adapters-all-1.json`.
+The three new scenarios contribute 80 assertions: immutable structs/classes,
+Unity Bounds, manual/attribute fields, all supported collection shapes, native
+ownership, exact manual binary/JSON equivalence, aliases, minimum versions,
+migrations, error paths, opaque subtypes and new-old-new extension preservation.
+Explicit wrappers retain item extensions through reordering and edits. Raw
+collections preserve positional state and reject detectable ambiguous changes.
+No assets, scenes or user documents were created or changed by these scenarios.
+
 ## Current document storage
 
 Use the `current-storage` profile for typed document records, TIFF save/reopen,
