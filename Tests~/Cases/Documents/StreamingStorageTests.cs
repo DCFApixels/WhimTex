@@ -393,9 +393,27 @@ public static class StreamingStorageTests
             int rest=6+original[5];aliasStream.Write(original,rest,original.Length-rest);
             var restored=Read(serializer,aliasStream.ToArray(),NumbersSchema);
             c.Equal(Convert.ToBase64String(original),Convert.ToBase64String(Binary(serializer,restored,NumbersSchema)),"binary root alias decodes and saves canonical ID");
+            using var chunks=new ChunkStream(aliasStream.ToArray());
+            c.Equal(SampleNumbers().Wide,serializer.ReadBinary(chunks,NumbersSchema).Wide,"fragmented alias header");
         }
         var wrongType=(byte[])original.Clone();wrongType[6]=(byte)'b';
         Fails(c,()=>Read(serializer,wrongType,NumbersSchema),"same-length wrong type cannot pass cached UTF8 comparison");
+        var invalidUtf8=(byte[])original.Clone();invalidUtf8[6]=255;
+        Fails(c,()=>Read(serializer,invalidUtf8,NumbersSchema),"contiguous header validates UTF8");
+        using(var chunks=new ChunkStream(invalidUtf8))
+            Fails(c,()=>serializer.ReadBinary(chunks,NumbersSchema),"fragmented header validates UTF8");
+        foreach(int size in new[]{1023,1024,1025,16380,16385})
+        {
+            var longSchema=new RecordSchema<ColorRecord>("type."+new string('x',size),v=>default,new[]{L(1,1,K(0,"value"))});
+            var data=Binary(serializer,source,longSchema);
+            c.Equal(source.Value,Read(serializer,data,longSchema).Value,"long contiguous type ID "+size);
+            using var chunks=new ChunkStream(data);
+            c.Equal(source.Value,serializer.ReadBinary(chunks,longSchema).Value,"long fragmented type ID "+size);
+        }
+        var headerLimited=new StorageSerializer(Registry(),new StorageLimits(maxBytes:10));
+        Fails(c,()=>Read(headerLimited,original,NumbersSchema),"direct header retains byte budget");
+        using(var chunks=new ChunkStream(original))
+            Fails(c,()=>headerLimited.ReadBinary(chunks,NumbersSchema),"fragmented header retains byte budget");
         foreach(int last in new[]{4095,4096})
         {
             // Out-of-order declarations, gaps, bitmap/hash-set boundary, dense/sparse lookup boundary.

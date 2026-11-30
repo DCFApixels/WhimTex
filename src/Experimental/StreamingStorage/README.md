@@ -328,13 +328,29 @@ types; `Contract<T>` and the typed static slots retain their existing roles.
 Reads do not lock; first construction and publication use an exclusive writer lock.
 It does not allocate `Lazy<Contract>` wrappers. Validation failures retain their
 original exception in a separate failure-only cache. Generic callers retain their
-typed static cache; schema/factory laziness and the value-handler cache are unchanged.
+typed static cache; schema/factory laziness is unchanged.
 Each contract prepares its validated schema definition once, before compiling
 transfers: strict UTF-8 type ID bytes and a private sorted layout array are reused
 by default and custom schemas. Factories, minimum-version selection and read hooks
 remain separate for each schema. Public schema constructors still validate and
 copy caller-owned layout arrays.
 See the package's `ThirdPartyNotices.md` for the pinned revision and MIT license.
+
+Built-in value handlers allocate metadata only for requested types; checking whether
+a type is supported does not construct the full built-in handler map. Collection
+and record handlers use a separate concrete append-only cache keyed by type,
+encoding and `Field`/`Items` mode. Completed reads do not lock; construction is
+serialized and may resolve other keys recursively. Re-entering the same unfinished
+key fails explicitly. Successful delegates and original failures are retained;
+there are no `ConcurrentDictionary` or `Lazy<Delegate>` wrappers on this path.
+Typed static slots continue to serve repeated generic calls.
+
+User layout/handler tables are allocated after the first successful registration
+probe. Binary and JSON probes, conflict checks and active-stream exclusion remain
+mandatory. Ordinary binary IO allocates its auxiliary text buffer only when needed;
+a buffered type ID is compared or decoded directly from the primary buffer.
+Fragmented input, aliases, strict UTF-8, byte limits and opaque capture retain their
+existing validation and fallback behavior.
 
 `CreateSchema<T>(factory, canWrite, afterRead)` creates a schema with the existing
 explicit factory, minimum-lossless-version and migration delegates. The same

@@ -1,5 +1,118 @@
 # Streaming storage verification and measurements
 
+## Lazy value metadata and buffers — 2026-12-01
+
+Built-in support checks no longer build 32 handler objects and a dictionary.
+Metadata/delegates are created only for requested types. Non-built-in handlers
+use a private concrete append-only cache keyed by Type, encoding and Field/Items
+mode, replacing ConcurrentDictionary/Lazy entries. Completed reads do not lock;
+construction is serialized, distinct nested keys are allowed, same-key recursion
+is rejected, and failures retain their original exception. Generic typed slots
+remain. User registration maps are created after successful binary/JSON probes.
+The binary auxiliary text buffer is lazy; contiguous type IDs are compared or
+strictly decoded directly from the primary buffer. API, WTRW 2, JSON and early
+validation are unchanged.
+
+Baseline `85ceb82260d422496538932a54176b77b9b296cf` was captured before edits in
+`Temp/WhimTex/value-startup-before.json`. Only StorageValueTransfer.cs, Storage.cs
+and BinaryStorageWire.cs differ in the paired module sources. Eight fresh pairs
+exercise a three-scalar attributed class; another eight exercise the same class
+plus List<Vector4> and Dictionary<string,List<int>>. Four control pairs additionally
+start with an explicit custom Float4 adapter registration, including its mandatory
+binary/JSON probes. Candidate and baseline run first equally often.
+
+Public Unity AssemblyBuilder creates fresh Release module assemblies with checked
+optimization metadata and a Debug harness. Unity 6000.7.0a6 Editor/Mono is already
+running: serializer module statics/JIT are fresh, framework/Editor code is shared.
+There is no serializer warm-up before preparation or first IO. Half of the pairs
+write first; half read baseline bytes with no prior write. Construction is measured
+separately. Registration control pairs perform no artificial warm-up, but their
+mandatory probes naturally execute IO before the first public operation.
+Compilation/loading, CLI overhead and disk throughput are excluded.
+
+Medians in ms; totals are summed within each sample before taking the median:
+
+| Workload / phase | Fresh pairs | Before | After | Change |
+| --- | ---: | ---: | ---: | ---: |
+| Scalars: first preparation | 8 | 68.0527 | 68.3187 | +0.39% |
+| Scalars: construction | 8 | 21.6129 | 20.7375 | -4.05% |
+| Scalars: first write | 4 | 40.6818 | 39.6870 | -2.45% |
+| Scalars: independent first read | 4 | 42.4997 | 42.2814 | -0.51% |
+| Scalars: total through first write | 4 | 135.5686 | 132.1486 | -2.52% |
+| Scalars: total through first read | 4 | 131.2780 | 131.7789 | +0.38% |
+| Nested collections: first preparation | 8 | 91.9857 | 89.5148 | -2.69% |
+| Nested collections: construction | 8 | 20.6501 | 20.5219 | -0.62% |
+| Nested collections: first write | 4 | 134.9623 | 132.1332 | -2.10% |
+| Nested collections: independent first read | 4 | 143.6974 | 142.7625 | -0.65% |
+| Nested collections: total through first write | 4 | 240.8293 | 247.7677 | +2.88% |
+| Nested collections: total through first read | 4 | 256.9620 | 254.4914 | -0.96% |
+
+**No consistent cold-start speedup is established.** Scalar preparation improves
+in 5/8 pairs, scalar totals in 3/4 write-first and 2/4 read-first pairs. Collection
+preparation improves in 5/8 pairs; both collection totals improve in 2/4 pairs.
+Ranges overlap. The collection write-first total median is worse by 2.88%; its
+candidate preparation in pair 1 takes 118.2058 ms versus 85.2249 ms baseline.
+This sample is retained, not discarded. Reduced work and allocations should not
+be presented as a demonstrated reduction in first-call latency.
+
+Calibrated current-thread GC.Alloc **event counts**, not byte sizes:
+
+| Workload / phase | Before | After |
+| --- | ---: | ---: |
+| Scalars: preparation | 1294 | 1210 |
+| Scalars: construction | 76 | 75 |
+| Scalars: first write | 34 | 31 |
+| Scalars: independent first read | 46 | 42 |
+| Scalars: total through first write | 1404 | 1316 |
+| Scalars: total through first read | 1416 | 1327 |
+| Nested collections: preparation | 1705 | 1615 |
+| Nested collections: construction | 84 | 83 |
+| Nested collections: first write | 87 | 84 |
+| Nested collections: independent first read | 110 | 106 |
+| Nested collections: total through first write | 1876 | 1782 |
+| Nested collections: total through first read | 1899 | 1804 |
+
+First-use framework differences are retained in raw data but not credited to the
+optimization: scalar baseline pair 0 has 1,458 preparation and 80 construction
+events; its later fresh pairs have 1,294 / 76. The first collection baseline has
+1,717 preparation events, later ones 1,705. All candidate scalar preparations
+have 1,210 events and collection preparations 1,615. The Editor's GC.Alloc samples
+do not provide usable per-thread byte sizes, so no total byte savings are claimed.
+The auxiliary buffer's 1,024-byte payload is no longer allocated by an ordinary
+binary session that does not need it.
+
+The registration control includes the work deferred to real registration:
+registration median 70.9906 → 67.3882 ms, events 1,851 → 1,759. Subsequent preparation
+has 1,297 → 1,304 events (some work moves to that stage); complete totals still
+decrease from 3,201 → 3,115 events through first write and 3,202 → 3,116 through
+first read. Including registration, time is 139.2725 → 136.6428 ms through write
+(1/2 pairs faster) and 142.7005 → 138.4712 ms through read (2/2). Four control
+pairs do not establish a general registration speedup. No probe/check was removed.
+
+Warm measurements follow the cold measurements, never precede them. Each main
+workload has 72 alternating warm pairs. Cached lookup and writes retain zero
+managed allocations. Scalar reads allocate one returned instance; collection
+reads allocate ten objects per result, unchanged. Scalar read median improves
+22.3227 → 20.3544 ms per 10,000 reads (53/72 pairs faster); collection reads
+7.2072 → 7.0530 ms per 1,000 (46/72). Other warm medians differ by less than 2%.
+All 20 pairs verify identical exported API signatures, exact binary/JSON and
+restored values. Source manifests match final production C#.
+
+Unity production compilation passes. The streaming-layouts profile passes
+**32 scenarios / 4,549 assertions**: 182 new handler-cache assertions cover
+collisions, growth, six modes, nested preparation with resize, concurrent first
+construction and existing reads, cached failures and same-key recursion. Fifteen
+additional binary-header checks cover aliases, invalid UTF-8, fragmented input,
+1KiB/16KiB boundaries and byte budgets. Existing early-diagnostic, migrations,
+unknown-field, collection ownership, override and registration-race checks pass.
+No assets, documents or project settings were changed.
+
+Evidence under Temp/WhimTex: test-runs/value-startup-1.json,
+value-startup-summary.json, value-startup-sources.json, value-collections-sources.json,
+value-{startup,collections}-timing-{0..7}.txt, value-registration-timing-{0..3}.txt,
+the matching paired-result files, prepare-value-startup.py,
+prepare-value-registration.py, and summarize-value-startup.py.
+
 ## Single schema preparation — 2026-12-01
 
 Attributed contracts retain one validated `RecordSchema.Definition` instead of

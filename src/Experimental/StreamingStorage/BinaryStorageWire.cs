@@ -12,7 +12,7 @@ namespace DCFApixels.WhimTex.Storage
         static readonly UTF8Encoding Utf8 = new UTF8Encoding(false, true);
         static readonly byte[] Magic = { 87, 84, 82, 87, 2 };
         readonly byte[] buffer = new byte[16384];
-        readonly byte[] textBuffer = new byte[1024];
+        byte[] textBuffer;
         Stream stream;
         int offset, length;
         long bytes;
@@ -27,6 +27,7 @@ namespace DCFApixels.WhimTex.Storage
             Stage = stage; offset = length = 0; bytes = 0; capture = null;
         }
         internal void Detach() { stream = null; capture = null; offset = length = 0; }
+        byte[] TextBuffer(int size) => size <= 1024 ? textBuffer ?? (textBuffer = new byte[1024]) : new byte[size];
         void Account(int size)
         { RequireBytes(size); bytes += size; }
         void RequireBytes(long size)
@@ -266,11 +267,15 @@ namespace DCFApixels.WhimTex.Storage
             string type = string.Empty;
             if (n > 0)
             {
-                byte[] data = n <= textBuffer.Length ? textBuffer : new byte[n];
-                TransferBytes(data.AsSpan(0, n));
+                byte[] data;
+                int start;
+                if (capture == null && n <= length - offset)
+                { data = buffer; start = offset; Account(n); offset += n; }
+                else
+                { data = TextBuffer(n); start = 0; TransferBytes(data.AsSpan(0, n)); }
                 bool match = expected != null && expected.TypeBytes.Length == n;
-                if (match) for (int i = 0; i < n; i++) if (data[i] != expected.TypeBytes[i]) { match = false; break; }
-                type = match ? expected.TypeId : Utf8.GetString(data, 0, n);
+                if (match) for (int i = 0; i < n; i++) if (data[start + i] != expected.TypeBytes[i]) { match = false; break; }
+                type = match ? expected.TypeId : Utf8.GetString(data, start, n);
             }
             var header = new RecordHeader { TypeId = type, Version = ReadCount(int.MaxValue), MinimumReader = ReadCount(int.MaxValue) };
             if (header.Version < 1 || header.MinimumReader < 1 || header.MinimumReader > header.Version)
@@ -361,7 +366,7 @@ namespace DCFApixels.WhimTex.Storage
                     value = Utf8.GetString(buffer, offset, n); offset += n;
                     return;
                 }
-                byte[] data = n <= textBuffer.Length ? textBuffer : new byte[n];
+                byte[] data = TextBuffer(n);
                 TransferBytes(data.AsSpan(0, n)); value = Utf8.GetString(data, 0, n);
             }
         }
@@ -481,7 +486,7 @@ namespace DCFApixels.WhimTex.Storage
                 {
                     string type = header.Value.TypeId; int n = Utf8.GetByteCount(type);
                     Count(n, Limits.MaxStringBytes); WriteCapturedVar(saved, (uint)n);
-                    byte[] data = n <= textBuffer.Length ? textBuffer : new byte[n];
+                    byte[] data = TextBuffer(n);
                     Utf8.GetBytes(type, 0, type.Length, data, 0); saved.Write(data, 0, n);
                     WriteCapturedVar(saved, (uint)header.Value.Version); WriteCapturedVar(saved, (uint)header.Value.MinimumReader);
                 }

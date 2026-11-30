@@ -1204,6 +1204,13 @@ All notable changes to WhimTex are documented in this file.
 
 ### Changed
 
+- Streaming storage prepares built-in metadata on demand and uses a concrete
+  append-only value-handler cache without ConcurrentDictionary/Lazy wrappers.
+  User registration tables and the auxiliary binary text buffer are allocated
+  only when needed. Early errors, probes, API and binary/JSON encodings remain.
+  Fresh-module checks reduce allocations through first IO by about 5–6%; a
+  consistent cold-start latency improvement is not established.
+
 - Attributed storage prepares schema metadata once before compiling transfers,
   reusing validated UTF-8 type IDs and sorted layouts for default and custom schemas.
   Early contract errors, independent factory/migration callbacks, public APIs and

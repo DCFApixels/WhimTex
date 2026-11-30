@@ -9,8 +9,9 @@ namespace DCFApixels.WhimTex.Storage
     public static class Storage
     {
         static readonly object Gate = new object();
-        static readonly Dictionary<uint, StorageLayout> Layouts = new Dictionary<uint, StorageLayout>();
-        static readonly Dictionary<Type, object> Values = new Dictionary<Type, object>();
+        // Allocated only after a user registration has passed both format probes, under Gate.
+        static Dictionary<uint, StorageLayout> Layouts;
+        static Dictionary<Type, object> Values;
         // >= 0: public IO count; -1: exclusive registration (private probes do not enter the count).
         static int active;
         static bool validating;
@@ -38,7 +39,7 @@ namespace DCFApixels.WhimTex.Storage
                 try
                 {
                     var known = layout.Id < 32 ? StorageLayouts.BuiltIn(layout.Id) :
-                        Layouts.TryGetValue(layout.Id, out var found) ? found : null;
+                        Layouts != null && Layouts.TryGetValue(layout.Id, out var found) ? found : null;
                     if (known != null && !known.SameDescription(layout)) Throw.Argument("Conflicting StorageLayout ID: " + layout.Id);
                     if (!replace && (ValueCache<T>.Handler != null || StorageValueTransfer.IsBuiltIn(typeof(T))))
                         Throw.Argument("Value handler already exists. Use replace: true explicitly.");
@@ -47,8 +48,8 @@ namespace DCFApixels.WhimTex.Storage
                     try { StorageLayoutProbe.Verify(candidate); }
                     finally { validating = false; }
                     // The complete candidate is published only after binary AND JSON verification.
-                    Layouts[layout.Id] = candidate.Layout;
-                    Values[typeof(T)] = candidate;
+                    (Layouts ?? (Layouts = new Dictionary<uint, StorageLayout>()))[layout.Id] = candidate.Layout;
+                    (Values ?? (Values = new Dictionary<Type, object>()))[typeof(T)] = candidate;
                     ValueCache<T>.Handler = candidate;
                 }
                 finally { EndRegistration(); }
@@ -63,7 +64,7 @@ namespace DCFApixels.WhimTex.Storage
                 BeginRegistration();
                 try
                 {
-                    if (!Values.Remove(typeof(T))) return false;
+                    if (Values == null || !Values.Remove(typeof(T))) return false;
                     ValueCache<T>.Handler = null;
                     return true;
                 }
@@ -76,7 +77,7 @@ namespace DCFApixels.WhimTex.Storage
                 Throw.InvalidOperation("Storage registration cannot change while a stream or registration probe is active.");
         }
         static void EndRegistration() => Volatile.Write(ref active, 0);
-        internal static bool HasValue(Type type) { lock (Gate) return Values.ContainsKey(type); }
+        internal static bool HasValue(Type type) { lock (Gate) return Values != null && Values.ContainsKey(type); }
         internal static void Enter(StorageRegistry registry)
         {
             while (true)

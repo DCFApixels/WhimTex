@@ -1,5 +1,20 @@
 # Running WhimTex tests
 
+## Lazy value metadata and buffers
+
+On 2026-12-01, Unity 6000.7.0a6 passed `streaming-layouts`: **32 scenarios /
+4,549 assertions**. Receipt: `Temp/WhimTex/test-runs/value-startup-1.json`.
+Ordinary compilation passes. New checks cover concurrent handler publication,
+nested preparation, separate encoding/Items modes, failure caching and binary
+header fast-path validation. No assets or user documents are touched.
+
+Twenty fresh module pairs compare scalar, nested-collection and custom-registration
+paths. API signatures and binary/JSON outputs match. Allocations through first IO
+decrease by 5–6%; cold latency has no consistent improvement. See the
+[complete measurements](Cases/Documents/StreamingStorageMeasurements.md#lazy-value-metadata-and-buffers--2026-12-01)
+for all phases, distributions and the distinction between cold modules and a cold
+Editor process.
+
 ## Attribute type cache
 
 On 2026-12-01, Unity 6000.7.0a6 passed the final `streaming-layouts` profile:

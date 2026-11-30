@@ -18,7 +18,10 @@ immutable head-inserted chains with acquire/release operations, fixes the load
 factor at 0.75, and omits unused mutation/debug APIs. Failed factories publish
 no entry; recursive factory misses fail explicitly. The private table is
 specialized for `AttributedStorage.Contract` rather than a generic value type.
-Attribution-layer failures are cached separately. No MessagePack serialization
+Attribution-layer failures are cached separately. The private `TransferCache` in
+`src/Experimental/StreamingStorage/StorageValueTransfer.cs` uses the same publication
+scheme for delegates, with encoding/collection modes in the key, cached failures,
+and nested preparation of distinct keys. No MessagePack serialization
 format or package is included.
 
 MessagePack for C#

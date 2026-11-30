@@ -187,4 +187,89 @@ public static class AttributedTypeCacheTests
         foreach (var error in errors) t.True(ReferenceEquals(errors[0], error), "failed contract caches original exception without Lazy");
         t.True(ReferenceEquals(schemas[0], AttributedStorage.Schema<Valid>()), "failure does not poison valid contracts");
     }
+
+    sealed class ValueCache
+    {
+        internal readonly Func<Type, StorageFieldEncoding, bool, Func<Type, StorageFieldEncoding, bool, Delegate>, Delegate> Get;
+        internal ValueCache()
+        {
+            var type = typeof(AttributedStorage).Assembly.GetType("DCFApixels.WhimTex.Storage.StorageValueTransfer")
+                .GetNestedType("TransferCache", BindingFlags.NonPublic);
+            var instance = Activator.CreateInstance(type, true);
+            Get = (Func<Type, StorageFieldEncoding, bool, Func<Type, StorageFieldEncoding, bool, Delegate>, Delegate>)
+                type.GetMethod("GetOrAdd", BindingFlags.Instance | BindingFlags.NonPublic).CreateDelegate(
+                    typeof(Func<Type, StorageFieldEncoding, bool, Func<Type, StorageFieldEncoding, bool, Delegate>, Delegate>), instance);
+        }
+    }
+
+    public static string Values() => TestContext.Run("Value handler publication, nested factories, modes and cached failures", t =>
+    {
+        var cache = new ValueCache();
+        const StorageFieldEncoding normal = StorageFieldEncoding.Default;
+        var keys = new Type[160];
+        for (int i = 0; i < keys.Length; i++) keys[i] = new CollisionType();
+        int calls = 0;
+        Func<Type, StorageFieldEncoding, bool, Delegate> factory = (key, encoding, collection) =>
+        { Interlocked.Increment(ref calls); return (Func<string>)(() => KeyText(key) + encoding + collection); };
+        var first = cache.Get(keys[0], normal, false, factory);
+        var workers = new Task[4];
+        workers[0] = Task.Run(() => { for (int i = 1; i < keys.Length; i++) cache.Get(keys[i], normal, false, factory); });
+        for (int i = 1; i < workers.Length; i++) workers[i] = Task.Run(() =>
+        {
+            for (int pass = 0; pass < 10000; pass++)
+                if (!ReferenceEquals(first, cache.Get(keys[0], normal, false, factory))) throw new Exception("Published delegate changed");
+        });
+        Join(Task.WhenAll(workers));
+        t.Equal(160, calls, "one creation per key through collisions and growth");
+        for (int i = 0; i < keys.Length; i++)
+            t.Equal(KeyText(keys[i]) + normal + false, ((Func<string>)cache.Get(keys[i], normal, false, factory))(), "retained handler " + i);
+        foreach (StorageFieldEncoding encoding in Enum.GetValues(typeof(StorageFieldEncoding)))
+            foreach (bool items in new[] { false, true })
+                t.Equal(KeyText(keys[0]) + encoding + items, ((Func<string>)cache.Get(keys[0], encoding, items, factory))(), "independent mode");
+        t.Equal(165, calls, "six modes of the same type do not alias");
+
+        // Real collection factories request other keys while holding the reentrant writer lock.
+        var nested = cache.Get(typeof(decimal), normal, false, (key, mode, items) =>
+        {
+            for (int i = 0; i < 80; i++) cache.Get(new CollisionType(), normal, false, factory);
+            return cache.Get(typeof(long), normal, true, factory);
+        });
+        t.True(ReferenceEquals(nested, cache.Get(typeof(long), normal, true, factory)), "nested creation and resizing retain outer result");
+        using var entered = new ManualResetEventSlim(false);
+        using var release = new ManualResetEventSlim(false);
+        int waitingCalls = 0;
+        Func<Type, StorageFieldEncoding, bool, Delegate> slow = (key, mode, items) =>
+        { Interlocked.Increment(ref waitingCalls); entered.Set(); if (!release.Wait(5000)) throw new TimeoutException(); return first; };
+        var writer = Task.Run(() => cache.Get(typeof(double), normal, false, slow));
+        Task<Delegate> same = null;
+        Task reader = null;
+        try
+        {
+            t.True(entered.Wait(5000), "factory entered");
+            same = Task.Run(() => cache.Get(typeof(double), normal, false, slow));
+            reader = Task.Run(() => { if (!ReferenceEquals(first, cache.Get(keys[0], normal, false, factory))) throw new Exception("Existing hit changed"); });
+            t.True(reader.Wait(2000), "published lookup does not wait for writer");
+        }
+        finally { release.Set(); Join(writer); if (same != null) Join(same); if (reader != null) Join(reader); }
+        t.Equal(1, waitingCalls, "concurrent first creation executes once");
+        t.True(ReferenceEquals(first, writer.Result) && ReferenceEquals(first, same.Result), "only complete value published");
+
+        var error = new InvalidOperationException("value factory failure"); int errors = 0;
+        Func<Type, StorageFieldEncoding, bool, Delegate> fail = (key, mode, items) => { errors++; throw error; };
+        for (int i = 0; i < 3; i++)
+        {
+            try { cache.Get(typeof(Guid), normal, false, fail); t.True(false, "expected failure"); }
+            catch (InvalidOperationException actual) { t.True(ReferenceEquals(error, actual), "original failure cached"); }
+        }
+        t.Equal(1, errors, "failed preparation does not run again");
+        Exception recursive = null;
+        try { cache.Get(typeof(float), normal, false, (key, mode, items) => cache.Get(key, mode, items, factory)); }
+        catch (InvalidOperationException actual) { recursive = actual; }
+        t.True(recursive != null && recursive.Message.Contains("Recursive"), "same-key recursion diagnosed");
+        try { cache.Get(typeof(float), normal, false, factory); t.True(false, "recursive error should stay cached"); }
+        catch (InvalidOperationException actual) { t.True(ReferenceEquals(recursive, actual), "recursive failure cached"); }
+        t.True(cache.Get(typeof(float), normal, true, factory) != null, "other mode remains usable after failure");
+        t.True(cache.Get(typeof(string), normal, false, (_, __, ___) => null) == null, "cached null result");
+        t.True(cache.Get(typeof(string), normal, false, (_, __, ___) => throw new Exception("must not rebuild")) == null, "null is distinct from missing");
+    });
 }

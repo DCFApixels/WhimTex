@@ -1,8 +1,9 @@
 using System;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq.Expressions;
 using System.Reflection;
+using System.Runtime.CompilerServices;
+using System.Runtime.ExceptionServices;
 using System.Threading;
 using Unity.Collections;
 
@@ -11,8 +12,12 @@ namespace DCFApixels.WhimTex.Storage
     // Resolve only the requested Field/factory on first use. No method scans or compiled collection expressions.
     internal static class StorageValueTransfer
     {
-        static readonly ConcurrentDictionary<(Type, StorageFieldEncoding, bool), Lazy<Delegate>> Cache =
-            new ConcurrentDictionary<(Type, StorageFieldEncoding, bool), Lazy<Delegate>>();
+        // Ordinary scalar preparation does not initialize the collection/record cache.
+        static class Handlers
+        {
+            internal static readonly TransferCache Cache = new TransferCache();
+            internal static readonly Func<Type, StorageFieldEncoding, bool, Delegate> Factory = Create;
+        }
 
         sealed class BuiltIn
         {
@@ -32,45 +37,50 @@ namespace DCFApixels.WhimTex.Storage
                 }
             }
         }
+        static int BuiltInIndex(Type type)
+        {
+            if (type == typeof(bool)) return 0;
+            if (type == typeof(int)) return 1;
+            if (type == typeof(uint)) return 2;
+            if (type == typeof(long)) return 3;
+            if (type == typeof(ulong)) return 4;
+            if (type == typeof(float)) return 5;
+            if (type == typeof(double)) return 6;
+            if (type == typeof(byte)) return 7;
+            if (type == typeof(sbyte)) return 8;
+            if (type == typeof(short)) return 9;
+            if (type == typeof(ushort)) return 10;
+            if (type == typeof(char)) return 11;
+            if (type == typeof(string)) return 12;
+            if (type == typeof(byte[])) return 13;
+            if (type == typeof(float[])) return 14;
+            if (type == typeof(int[])) return 15;
+            if (type == typeof(string[])) return 16;
+            if (type == typeof(UnityEngine.Vector2)) return 17;
+            if (type == typeof(UnityEngine.Vector3)) return 18;
+            if (type == typeof(UnityEngine.Vector4)) return 19;
+            if (type == typeof(UnityEngine.Color)) return 20;
+            if (type == typeof(UnityEngine.Quaternion)) return 21;
+            if (type == typeof(UnityEngine.Color32)) return 22;
+            if (type == typeof(UnityEngine.Vector2Int)) return 23;
+            if (type == typeof(UnityEngine.Vector3Int)) return 24;
+            if (type == typeof(System.Numerics.Vector2)) return 25;
+            if (type == typeof(System.Numerics.Vector3)) return 26;
+            if (type == typeof(System.Numerics.Vector4)) return 27;
+            if (type == typeof(System.Numerics.Quaternion)) return 28;
+            if (type == typeof(UnityEngine.Matrix4x4)) return 29;
+            if (type == typeof(decimal)) return 30;
+            if (type == typeof(Guid)) return 31;
+            return -1;
+        }
         static class BuiltIns
         {
-            internal static readonly Dictionary<Type, BuiltIn> Values = Create();
-            static Dictionary<Type, BuiltIn> Create()
+            static readonly BuiltIn[] Values = new BuiltIn[32];
+            internal static BuiltIn Get(Type type, int index)
             {
-                var result = new Dictionary<Type, BuiltIn>(32);
-                result.Add(typeof(bool), new BuiltIn(typeof(bool)));
-                result.Add(typeof(int), new BuiltIn(typeof(int)));
-                result.Add(typeof(uint), new BuiltIn(typeof(uint)));
-                result.Add(typeof(long), new BuiltIn(typeof(long)));
-                result.Add(typeof(ulong), new BuiltIn(typeof(ulong)));
-                result.Add(typeof(float), new BuiltIn(typeof(float)));
-                result.Add(typeof(double), new BuiltIn(typeof(double)));
-                result.Add(typeof(byte), new BuiltIn(typeof(byte)));
-                result.Add(typeof(sbyte), new BuiltIn(typeof(sbyte)));
-                result.Add(typeof(short), new BuiltIn(typeof(short)));
-                result.Add(typeof(ushort), new BuiltIn(typeof(ushort)));
-                result.Add(typeof(char), new BuiltIn(typeof(char)));
-                result.Add(typeof(string), new BuiltIn(typeof(string)));
-                result.Add(typeof(byte[]), new BuiltIn(typeof(byte[])));
-                result.Add(typeof(float[]), new BuiltIn(typeof(float[])));
-                result.Add(typeof(int[]), new BuiltIn(typeof(int[])));
-                result.Add(typeof(string[]), new BuiltIn(typeof(string[])));
-                result.Add(typeof(UnityEngine.Vector2), new BuiltIn(typeof(UnityEngine.Vector2)));
-                result.Add(typeof(UnityEngine.Vector3), new BuiltIn(typeof(UnityEngine.Vector3)));
-                result.Add(typeof(UnityEngine.Vector4), new BuiltIn(typeof(UnityEngine.Vector4)));
-                result.Add(typeof(UnityEngine.Color), new BuiltIn(typeof(UnityEngine.Color)));
-                result.Add(typeof(UnityEngine.Quaternion), new BuiltIn(typeof(UnityEngine.Quaternion)));
-                result.Add(typeof(UnityEngine.Color32), new BuiltIn(typeof(UnityEngine.Color32)));
-                result.Add(typeof(UnityEngine.Vector2Int), new BuiltIn(typeof(UnityEngine.Vector2Int)));
-                result.Add(typeof(UnityEngine.Vector3Int), new BuiltIn(typeof(UnityEngine.Vector3Int)));
-                result.Add(typeof(System.Numerics.Vector2), new BuiltIn(typeof(System.Numerics.Vector2)));
-                result.Add(typeof(System.Numerics.Vector3), new BuiltIn(typeof(System.Numerics.Vector3)));
-                result.Add(typeof(System.Numerics.Vector4), new BuiltIn(typeof(System.Numerics.Vector4)));
-                result.Add(typeof(System.Numerics.Quaternion), new BuiltIn(typeof(System.Numerics.Quaternion)));
-                result.Add(typeof(UnityEngine.Matrix4x4), new BuiltIn(typeof(UnityEngine.Matrix4x4)));
-                result.Add(typeof(decimal), new BuiltIn(typeof(decimal)));
-                result.Add(typeof(Guid), new BuiltIn(typeof(Guid)));
-                return result;
+                var cached = Volatile.Read(ref Values[index]);
+                if (cached != null) return cached;
+                return Interlocked.CompareExchange(ref Values[index], new BuiltIn(type), null) ?? Values[index];
             }
         }
         internal static TransferItem<T> Get<T>(bool collection = false) => collection
@@ -86,8 +96,98 @@ namespace DCFApixels.WhimTex.Storage
         static class TypedTransfer<T> { internal static TransferItem<T> Value, Collection; }
         static Delegate Get(Type type, StorageFieldEncoding encoding, bool collection = false)
         {
-            if (!collection && encoding == StorageFieldEncoding.Default && BuiltIns.Values.TryGetValue(type, out var builtin)) return builtin.Transfer;
-            return Cache.GetOrAdd((type, encoding, collection), key => new Lazy<Delegate>(() => Create(key.Item1, key.Item2, key.Item3))).Value;
+            if (!collection && encoding == StorageFieldEncoding.Default)
+            {
+                int index = BuiltInIndex(type);
+                if (index >= 0) return BuiltIns.Get(type, index).Transfer;
+            }
+            return Handlers.Cache.GetOrAdd(type, encoding, collection, Handlers.Factory);
+        }
+        // Append-only publication follows ContractCache (MessagePack MIT attribution in ThirdPartyNotices.md).
+        // Entries are private during construction and never changed after publication. Completed reads do not lock.
+        sealed class TransferCache
+        {
+            Entry[] buckets = new Entry[8];
+            readonly object writerLock = new object();
+            Entry creating;
+            int count;
+
+            sealed class Entry
+            {
+                internal readonly Type Type;
+                internal readonly StorageFieldEncoding Encoding;
+                internal readonly bool Collection;
+                internal readonly int Hash;
+                internal Delegate Value;
+                internal ExceptionDispatchInfo Error;
+                internal Entry Next;
+                internal Entry(Type type, StorageFieldEncoding encoding, bool collection, int hash)
+                { Type = type; Encoding = encoding; Collection = collection; Hash = hash; }
+                internal bool Matches(Type type, StorageFieldEncoding encoding, bool collection)
+                    => Type == type && Encoding == encoding && Collection == collection;
+                internal Delegate Result => Error == null ? Value : ThrowFailure(Error);
+            }
+
+            static int Hash(Type type, StorageFieldEncoding encoding, bool collection)
+                => unchecked((type.GetHashCode() * 397) ^ ((int)encoding * 2 + (collection ? 1 : 0)));
+            Entry Find(Type type, StorageFieldEncoding encoding, bool collection, int hash)
+            {
+                var table = Volatile.Read(ref buckets);
+                for (var entry = Volatile.Read(ref table[hash & (table.Length - 1)]); entry != null; entry = entry.Next)
+                    if (entry.Hash == hash && entry.Matches(type, encoding, collection)) return entry;
+                return null;
+            }
+            internal Delegate GetOrAdd(Type type, StorageFieldEncoding encoding, bool collection,
+                Func<Type, StorageFieldEncoding, bool, Delegate> factory)
+            {
+                int hash = Hash(type, encoding, collection);
+                var entry = Find(type, encoding, collection, hash);
+                return entry != null ? entry.Result : Add(type, encoding, collection, hash, factory);
+            }
+            [MethodImpl(MethodImplOptions.NoInlining)]
+            Delegate Add(Type type, StorageFieldEncoding encoding, bool collection, int hash,
+                Func<Type, StorageFieldEncoding, bool, Delegate> factory)
+            {
+                lock (writerLock)
+                {
+                    var entry = Find(type, encoding, collection, hash);
+                    if (entry != null) return entry.Result;
+                    // A collection legitimately resolves other keys recursively. Only its own unfinished key is invalid.
+                    for (var pending = creating; pending != null; pending = pending.Next)
+                        if (pending.Matches(type, encoding, collection)) Throw.InvalidOperation("Recursive value-transfer factory.");
+                    entry = new Entry(type, encoding, collection, hash) { Next = creating };
+                    creating = entry;
+                    try { entry.Value = factory(type, encoding, collection); }
+                    catch (Exception error) { entry.Error = ExceptionDispatchInfo.Capture(error); }
+                    finally { creating = entry.Next; }
+
+                    // Nested factories may have resized the table. Re-read it before linking this completed entry.
+                    var table = buckets;
+                    bool expand = count >= table.Length - (table.Length >> 2);
+                    if (expand) table = Expand(table);
+                    int slot = hash & (table.Length - 1);
+                    entry.Next = table[slot];
+                    if (expand) { table[slot] = entry; Volatile.Write(ref buckets, table); }
+                    else Volatile.Write(ref table[slot], entry);
+                    count++;
+                    return entry.Result;
+                }
+            }
+            [MethodImpl(MethodImplOptions.NoInlining)]
+            static Delegate ThrowFailure(ExceptionDispatchInfo error) { error.Throw(); return null; }
+            [MethodImpl(MethodImplOptions.NoInlining)]
+            static Entry[] Expand(Entry[] table)
+            {
+                var expanded = new Entry[checked(table.Length * 2)];
+                foreach (var head in table)
+                    for (var entry = head; entry != null; entry = entry.Next)
+                    {
+                        int slot = entry.Hash & (expanded.Length - 1);
+                        expanded[slot] = new Entry(entry.Type, entry.Encoding, entry.Collection, entry.Hash)
+                        { Value = entry.Value, Error = entry.Error, Next = expanded[slot] };
+                    }
+                return expanded;
+            }
         }
         static Delegate Create(Type type, StorageFieldEncoding encoding, bool collection)
         {
@@ -200,11 +300,14 @@ namespace DCFApixels.WhimTex.Storage
             return shape == typeof(List<>) || shape == typeof(Dictionary<,>) || shape == typeof(HashSet<>) ||
                 shape == typeof(Queue<>) || shape == typeof(Stack<>) || shape == typeof(NativeArray<>) || shape == typeof(NativeList<>);
         }
-        internal static bool IsBuiltIn(Type type) => BuiltIns.Values.ContainsKey(type) || type.IsEnum;
+        internal static bool IsBuiltIn(Type type) => BuiltInIndex(type) >= 0 || type.IsEnum;
         internal static Expression Value(ParameterExpression rw, Expression value, StorageFieldEncoding encoding)
         {
-            if (encoding == StorageFieldEncoding.Default && BuiltIns.Values.TryGetValue(value.Type, out var builtin))
-                return Expression.Call(rw, builtin.Method, value);
+            if (encoding == StorageFieldEncoding.Default)
+            {
+                int index = BuiltInIndex(value.Type);
+                if (index >= 0) return Expression.Call(rw, BuiltIns.Get(value.Type, index).Method, value);
+            }
             return Expression.Invoke(Expression.Constant(Get(value.Type, encoding)), rw, value);
         }
         static Expression WithValueOverride(ParameterExpression rw, Expression value, Expression fallback) =>
