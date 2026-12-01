@@ -1,5 +1,19 @@
 # Running WhimTex tests
 
+## Collection delegate layer
+
+On 2026-12-01, Unity 6000.7.0a6 passed `streaming-layouts`: **33 scenarios /
+4,709 assertions**. Receipt: `Temp/WhimTex/test-runs/collection-layer-layouts.json`.
+Ordinary compilation passes. The new 160-assertion override case covers all nine
+collection shapes; existing corruption, limits, migration, unknown-data and
+concurrency checks remain. No assets or user documents are touched.
+
+Sixteen paired groups use fresh Release modules before and after the change,
+with GC.Alloc separately off/on. Full cold attributed collection write/read
+medians decrease by about 10%/7% without the recorder, with nine fewer allocation
+events during preparation. Public API signatures and exact binary/JSON output
+match. See [measurements and limits](Cases/Documents/StreamingStorageMeasurements.md#collection-delegate-layer--2026-12-01).
+
 ## Lazy value metadata and buffers
 
 On 2026-12-01, Unity 6000.7.0a6 passed `streaming-layouts`: **32 scenarios /

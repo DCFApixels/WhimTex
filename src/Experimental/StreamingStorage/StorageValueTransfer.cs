@@ -232,55 +232,70 @@ namespace DCFApixels.WhimTex.Storage
             };
         }
         static TransferItem<T> Element<T>(StorageFieldEncoding encoding) => (TransferItem<T>)Get(typeof(T), encoding);
-        static Delegate CollectionValue<T>(TransferItem<T> transfer, StorageFieldEncoding encoding, bool collection)
-        {
-            if (collection || encoding != StorageFieldEncoding.Default) return transfer;
-            return (TransferItem<T>)((ReadWriter rw, ref T value) => { if (!Storage.TryTransfer(rw, ref value)) transfer(rw, ref value); });
-        }
+        // Keep the live override check in the same closure as the collection transfer.
+        // Explicit Items and non-default element encodings bypass collection-level overrides.
         static Delegate ArrayTransfer<T>(StorageFieldEncoding encoding, bool collection)
         {
             var item = Element<T>(encoding);
-            return CollectionValue<T[]>((ReadWriter rw, ref T[] value) => rw.Items(ref value, item), encoding, collection);
+            bool checkOverride = !collection && encoding == StorageFieldEncoding.Default;
+            return (TransferItem<T[]>)((ReadWriter rw, ref T[] value) =>
+            { if (!checkOverride || !Storage.TryTransfer(rw, ref value)) rw.Items(ref value, item); });
         }
         static Delegate ListTransfer<T>(StorageFieldEncoding encoding, bool collection)
         {
             var item = Element<T>(encoding);
-            return CollectionValue<List<T>>((ReadWriter rw, ref List<T> value) => rw.Items(ref value, item), encoding, collection);
+            bool checkOverride = !collection && encoding == StorageFieldEncoding.Default;
+            return (TransferItem<List<T>>)((ReadWriter rw, ref List<T> value) =>
+            { if (!checkOverride || !Storage.TryTransfer(rw, ref value)) rw.Items(ref value, item); });
         }
         static Delegate SetTransfer<T>(StorageFieldEncoding encoding, bool collection)
         {
             var item = Element<T>(encoding);
-            return CollectionValue<HashSet<T>>((ReadWriter rw, ref HashSet<T> value) => rw.Items(ref value, item), encoding, collection);
+            bool checkOverride = !collection && encoding == StorageFieldEncoding.Default;
+            return (TransferItem<HashSet<T>>)((ReadWriter rw, ref HashSet<T> value) =>
+            { if (!checkOverride || !Storage.TryTransfer(rw, ref value)) rw.Items(ref value, item); });
         }
         static Delegate QueueTransfer<T>(StorageFieldEncoding encoding, bool collection)
         {
             var item = Element<T>(encoding);
-            return CollectionValue<Queue<T>>((ReadWriter rw, ref Queue<T> value) => rw.Items(ref value, item), encoding, collection);
+            bool checkOverride = !collection && encoding == StorageFieldEncoding.Default;
+            return (TransferItem<Queue<T>>)((ReadWriter rw, ref Queue<T> value) =>
+            { if (!checkOverride || !Storage.TryTransfer(rw, ref value)) rw.Items(ref value, item); });
         }
         static Delegate StackTransfer<T>(StorageFieldEncoding encoding, bool collection)
         {
             var item = Element<T>(encoding);
-            return CollectionValue<Stack<T>>((ReadWriter rw, ref Stack<T> value) => rw.Items(ref value, item), encoding, collection);
+            bool checkOverride = !collection && encoding == StorageFieldEncoding.Default;
+            return (TransferItem<Stack<T>>)((ReadWriter rw, ref Stack<T> value) =>
+            { if (!checkOverride || !Storage.TryTransfer(rw, ref value)) rw.Items(ref value, item); });
         }
         static Delegate NativeArrayTransfer<T>(StorageFieldEncoding encoding, bool collection) where T : unmanaged
         {
             var item = Element<T>(encoding);
-            return CollectionValue<NativeArray<T>>((ReadWriter rw, ref NativeArray<T> value) => rw.Items(ref value, item), encoding, collection);
+            bool checkOverride = !collection && encoding == StorageFieldEncoding.Default;
+            return (TransferItem<NativeArray<T>>)((ReadWriter rw, ref NativeArray<T> value) =>
+            { if (!checkOverride || !Storage.TryTransfer(rw, ref value)) rw.Items(ref value, item); });
         }
         static Delegate NativeListTransfer<T>(StorageFieldEncoding encoding, bool collection) where T : unmanaged
         {
             var item = Element<T>(encoding);
-            return CollectionValue<NativeList<T>>((ReadWriter rw, ref NativeList<T> value) => rw.Items(ref value, item), encoding, collection);
+            bool checkOverride = !collection && encoding == StorageFieldEncoding.Default;
+            return (TransferItem<NativeList<T>>)((ReadWriter rw, ref NativeList<T> value) =>
+            { if (!checkOverride || !Storage.TryTransfer(rw, ref value)) rw.Items(ref value, item); });
         }
         static Delegate DictionaryTransfer<TKey, TValue>(StorageFieldEncoding encoding, bool collection)
         {
             var key = Element<TKey>(StorageFieldEncoding.Default); var item = Element<TValue>(encoding);
-            return CollectionValue<Dictionary<TKey, TValue>>((ReadWriter rw, ref Dictionary<TKey, TValue> value) => rw.Items(ref value, key, item), encoding, collection);
+            bool checkOverride = !collection && encoding == StorageFieldEncoding.Default;
+            return (TransferItem<Dictionary<TKey, TValue>>)((ReadWriter rw, ref Dictionary<TKey, TValue> value) =>
+            { if (!checkOverride || !Storage.TryTransfer(rw, ref value)) rw.Items(ref value, key, item); });
         }
         static Delegate RectangularTransfer<TArray, T>(StorageFieldEncoding encoding, bool collection) where TArray : class
         {
             var item = Element<T>(encoding);
-            return CollectionValue<TArray>((ReadWriter rw, ref TArray value) => rw.RectangularItems(ref value, item), encoding, collection);
+            bool checkOverride = !collection && encoding == StorageFieldEncoding.Default;
+            return (TransferItem<TArray>)((ReadWriter rw, ref TArray value) =>
+            { if (!checkOverride || !Storage.TryTransfer(rw, ref value)) rw.RectangularItems(ref value, item); });
         }
         static Delegate RecordTransfer<T>(StorageFieldEncoding encoding, bool collection)
         {

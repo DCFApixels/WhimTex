@@ -1,5 +1,285 @@
 # Streaming storage verification and measurements
 
+## Collection delegate layer — 2026-12-01
+
+`StorageValueTransfer.CollectionValue` previously wrapped a collection-transfer
+delegate in another delegate/closure for the live override check. Each of the
+nine existing collection factories now puts that check and the Items call in
+one closure. There are no per-element-type implementations, generated production
+sources, API changes or wire-format changes. Overrides are still looked up at
+transfer time, so registration, replacement and removal after caching remain
+visible. Explicit Items and non-default element encodings bypass collection-level
+overrides as before. Item adapters and all underlying validation stay in place.
+
+### Method
+
+Before is the captured source snapshot at
+`cd61d6035e4af413bbe9c3daf2fffef9030e1e56`; after differs only in
+`StorageValueTransfer.cs`. The ordinary Editor compilation completed without
+errors. Paired measurements use public Editor AssemblyBuilder and fresh Release
+copies of all 26 module sources, with JIT optimization metadata verified. Unity
+6000.7.0a6 / Mono; Editor global optimization is Debug. Module bodies have no
+inserted timing scopes. CLI, compilation, assembly load and disk IO are outside
+timed intervals. The construction phase includes creating the input record and
+MemoryStream, registering/sealing the registry and creating the serializer.
+Read timings include the same small result checks in both versions.
+This measures cold module preparation and
+IO in an already-running Editor, not Editor startup or a WhimTex document save.
+
+Two workloads use the same float/int/ulong, List<Vector4> and
+Dictionary<string,List<int>> values: an attributed record and a manual record
+calling explicit Items. Each has eight groups of four fresh modules:
+before/off, after/off, before/GC.Alloc, after/GC.Alloc; order is balanced.
+Four groups write first and four read frozen input without a previous write.
+All 64 module variants reproduce the retained binary exactly, restore expected
+values and match JSON and public API signatures. No serializer warm-up preceded
+the preparation/construction/first-IO sequence; only harness code was warmed.
+
+GC.Alloc uses a current-thread recorder calibrated with two allocations. It is
+absent from off variants. Numbers below are allocation **events, not bytes**;
+the runtime did not expose usable per-event byte sizes through this recorder.
+No GC collection occurred in any cold interval. One short warm-read batch in
+the attributed before/on series collected; it was retained in the raw results.
+
+### Cold results
+
+Medians in milliseconds. Prepare/construction n=8 per variant; first write/read
+n=4 independently. Totals sum prepare + construction + first IO for each sample
+before taking the median, rather than adding separate phase medians.
+
+| Attributed collections | Recorder off: before → after | Recorder on: before → after | Allocation events: before → after |
+| --- | ---: | ---: | ---: |
+| Prepare contract | 87.854 → 87.210 | 90.487 → 88.038 | 1,613 → 1,604 |
+| Construct fixture, registry and serializer | 21.130 → 20.506 | 21.397 → 21.402 | 64 → 64 |
+| First write alone | 143.269 → 122.428 | 143.869 → 126.285 | 84 → 84 |
+| First read alone | 136.413 → 116.944 | 141.993 → 116.775 | 106 → 106 |
+| Total through first write | 255.137 → 229.726 | 257.014 → 243.178 | 1,761 → 1,752 |
+| Total through first read | 244.360 → 227.389 | 252.316 → 224.354 | 1,783 → 1,774 |
+
+Recorder-off totals improve by 10.0% for write and 6.9% for read. After wins all
+four paired totals in each direction, both with and without the recorder.
+This is primarily a reduction in first IO cost; the small preparation-time
+difference does not establish a separate speedup. Attributed total-write ranges
+without the recorder are 241.454–269.012 before and 225.262–253.968 after;
+total-read ranges are 241.167–252.443 and 218.584–243.210. The before/on write
+outlier of 352.078 ms is retained; no sample was dropped.
+
+| Manual explicit Items | Recorder off: before → after | Recorder on: before → after | Allocation events: before → after |
+| --- | ---: | ---: | ---: |
+| Prepare manual schema | 20.059 → 20.592 | 20.233 → 20.157 | 42 → 42 |
+| Construct fixture, registry and serializer | 20.497 → 21.583 | 21.272 → 21.009 | 67 → 67 |
+| First write alone | 162.469 → 142.146 | 161.707 → 143.032 | 646 → 639 |
+| First read alone | 161.915 → 146.686 | 162.894 → 143.320 | 668 → 661 |
+| Total through first write | 202.453 → 183.487 | 206.496 → 184.044 | 755 → 748 |
+| Total through first read | 203.034 → 190.768 | 202.901 → 184.498 | 777 → 770 |
+
+Explicit Items totals improve by 9.4%/6.0% without the recorder, also winning all
+four pairs in each direction. Its handler discovery happens during first IO,
+not manual schema preparation. This record also contains a nested List handler;
+the result is not a measurement of an isolated primitive-array Items call.
+
+### Repeated IO and verification
+
+Short 1,000-operation batches were noisy, so a separate control used two fresh
+before/after pairs per workload, warmed them, then alternated 12 groups of
+10,000-operation batches without GC.Alloc. All samples are retained. Medians in
+microseconds per operation (24 batches per cell):
+
+| Workload | Write before → after | Read before → after |
+| --- | ---: | ---: |
+| Attributed collections | 5.961 → 5.926 | 7.004 → 7.502 |
+| Explicit Items | 5.749 → 5.567 | 8.179 → 7.174 |
+
+Warm speed is not a demonstrated benefit of this change. Attributed reads are
+slower by the aggregate median in this control; ranges overlap substantially
+(6.235–10.886 before, 6.381–12.433 after), and after wins only 10/24 read pairs.
+The median paired difference is +0.165 microseconds; excluding pairs containing
+GC leaves that difference unchanged. Explicit Items reads trend the other way.
+These results do not support promising a universal warm speedup or zero warm
+regression. Allocation counts are unchanged: zero objects per warm write and
+ten per restored collection record in both versions.
+
+The `streaming-layouts` profile passes all **33 scenarios / 4,709 assertions**.
+The new 160-assertion case covers all nine collection shapes, exactly-once cached
+overrides, replacement/removal and explicit Items/JSON/polymorphic bypass rules.
+Existing checks cover malformed/truncated input, limits, native ownership,
+indexed errors, migration, unknown fields, binary oracles and concurrency.
+No Unity assets or user documents were changed.
+
+Raw before snapshot/hashes, paired source preparation, 16 cold TSVs, two warm
+TSVs, Release metadata and aggregate JSON are in
+`Temp/WhimTex/CollectionLayer/`. Test receipt:
+`Temp/WhimTex/test-runs/collection-layer-layouts.json`.
+
+## Cold-call attribution, GC.Alloc on/off — 2026-12-01
+
+Diagnostic-only follow-up on `cd61d6035e4af413bbe9c3daf2fffef9030e1e56`.
+Production sources, public API, binary/JSON format and architecture were not
+modified. Source generation and manually expanded generic implementations were
+not introduced. All instrumented copies and raw results are under project
+`Temp/WhimTex`; no user document or Unity asset was modified.
+
+### Method and limits
+
+Unity 6000.7.0a6 / Mono, public Editor AssemblyBuilder, fresh Release assemblies
+with checked `IsJITOptimizerDisabled == false`. Editor global optimization is
+Debug; module IL optimization metadata is Release. Compilation, assembly loading,
+CLI overhead and disk IO are excluded. The Editor and framework are already
+running: these are cold serializer-module measurements, **not** a fresh Editor
+process or complete WhimTex document-save benchmark.
+
+Three workloads, eight independent groups each, four fresh module copies/group:
+pristine without/with GC.Alloc, instrumented without/with GC.Alloc. Order is
+balanced. Half write first; half read retained input bytes without a prior write.
+Only benchmark infrastructure is warmed before measurement. Warm IO follows
+all cold measurements. The scalar record has float/int/ulong fields. The
+collection record adds two Vector4s and a Dictionary<string,List<int>> containing
+one three-item list and one null value. The manual control has the same three
+scalar fields and a hand-written Transfer/schema. Production WhimTex records use
+manual Transfer, so attributed preparation must not be presented as their cost.
+
+GC.Alloc uses a current-thread ProfilerRecorder, calibrated with two allocations,
+and reports **events, not bytes**. It is absent during the corresponding off
+variant. Profiler.enabled is false throughout the main suite. GC collection
+counts remain unchanged in every timed interval, including warm IO.
+
+### Pristine module results
+
+Medians, milliseconds. Preparation/construction n=8; independent first-write
+and first-read n=4 each. Totals are summed per sample before taking the median.
+
+| Workload / phase | GC.Alloc off | GC.Alloc on | Allocation events (on) |
+| --- | ---: | ---: | ---: |
+| Attributed scalars: preparation | 65.8395 | 64.6210 | 1,208 |
+| Attributed scalars: construction | 20.5583 | 20.3262 | 56 |
+| Attributed scalars: first write | 38.3192 | 40.0028 | 31 |
+| Attributed scalars: first read | 38.4890 | 39.1266 | 42 |
+| Attributed scalars: total through first write | 124.2642 | 125.2044 | 1,295 |
+| Attributed scalars: total through first read | 125.4431 | 124.2982 | 1,306 |
+| Nested collections: preparation | 89.7974 | 90.3252 | 1,613 |
+| Nested collections: construction | 20.7521 | 20.1262 | 64 |
+| Nested collections: first write | 146.1472 | 149.3910 | 84 |
+| Nested collections: first read | 133.1684 | 132.5003 | 106 |
+| Nested collections: total through first write | 266.2990 | 271.9293 | 1,761 |
+| Nested collections: total through first read | 237.3233 | 239.3443 | 1,783 |
+| Manual scalars: preparation | 19.1341 | 19.2425 | 40 |
+| Manual scalars: construction | 20.6470 | 20.6554 | 58 |
+| Manual scalars: first write | 38.6420 | 38.3461 | 31 |
+| Manual scalars: first read | 38.5413 | 38.4303 | 42 |
+| Manual scalars: total through first write | 78.6410 | 78.0876 | 129 |
+| Manual scalars: total through first read | 77.6337 | 78.8252 | 140 |
+
+Ranges overlap; the sign of the on/off difference changes across phases. These
+samples do not establish a precise recorder overhead percentage. They do show
+that disabling this recorder does not remove the large cold delay. Warm pristine
+scalar write/read medians are approximately 1.56/1.80 microseconds without the
+recorder; collection write/read are 5.18/6.40 microseconds. Warm writes allocate
+zero managed objects; reads allocate one object for scalars, ten for collections.
+
+### Where time goes
+
+Stopwatch scopes were inserted only into temporary copies. Scopes include the
+first-entry cost of called methods but cannot include their own method's JIT
+before entry. Nested durations are not additive. Instrumentation changes the
+compiled code: use these as approximate attribution, not exact percentages of
+the pristine totals. In particular, instrumented collection write totals are
+about 246 ms versus 266 ms pristine in this suite; detailed timings must not be
+reported as an optimization of production.
+
+No-GC scope medians:
+
+| Scope | Scalars, ms | Collections, ms |
+| --- | ---: | ---: |
+| Field reflection + field validation | 1.70 | 1.70 |
+| Layout creation + layout validation | 1.27 | 1.28 |
+| Transfer expression tree, excluding nested handler preparation | 1.65 | 3.14 |
+| Transfer Expression.Compile | 1.04 | 1.20 |
+| Factory Expression.Compile | 0.40 | 0.39 |
+| Handler reflection/binding | — | 0.50 |
+| Handler factories, excluding nested factory scopes | — | 18.54 |
+| Registry construction/registration/sealing | 18.86 | 19.25 |
+| StorageSerializer constructor itself | 0.80 | 0.89 |
+| First write: consumer Transfer, including first-entry costs | 1.62 | 99.04 |
+| First read: consumer Transfer, including first-entry costs | 1.01 | 95.80 |
+
+Expression building/compilation creates many managed objects (scalar transfer
+tree 749 events, Compile 162; factory tree 43, Compile 69 in the counted trace),
+but it is not the dominant wall-time component. Moving validation to first IO
+would weaken early errors without solving the large delays.
+
+### Separate runtime-entry diagnostic
+
+The public Mono.JIT recorder is discoverable but returned no samples in this
+synchronous harness, even in a separate trial with Profiler.enabled temporarily
+enabled and restored in finally. No JIT duration is inferred from those zeros.
+Those two profiler trials are excluded from the main numbers.
+
+Instead, a separate set of fresh copies measures
+`MethodHandle.GetFunctionPointer()` on closed methods before invoking them.
+Pointers are never called or persisted. Reflection/binding is timed separately
+from the pointer request. This isolates runtime preparation of the entry point
+(JIT and associated runtime work); it does not distinguish every native loader,
+generic-instantiation and JIT component. This is **not a warm-up optimization**:
+its time must remain in the full first-use budget.
+
+Four additional groups/workload, two write-first and two read-first, with both
+pristine and instrumented controls. Scalar pointer-request medians:
+
+| Closed method | Runtime entry preparation, ms |
+| --- | ---: |
+| AttributedStorage.Schema<T> | 18.76 |
+| StorageRegistry.Register<T> | 17.91 |
+| StorageSerializer.WriteBinary<T> | 17.78 |
+| ReadWriter.WriteRecord<T> | 17.84 |
+| StorageSerializer.ReadBinary<T> | 18.06 |
+| ReadWriter.ReadRecord<T> | 18.05 |
+
+In the pristine entry diagnostic, write-body time changes from 37.85 to 3.93 ms
+and read-body time from 38.86 to 3.64 ms after separately paying for those entry
+points. The cost is moved into preparation, not eliminated. The original
+Schema<T> is only 11 IL bytes and Register<T> 26: a large generic body alone is
+not an adequate explanation, and simply shortening those wrappers is not a
+demonstrated remedy.
+
+Collection diagnostics additionally prepare the actual handler delegates and
+delegates captured by their closures. The first CollectionValue wrapper costs
+about 18–23 ms; subsequent reference-type instantiations of that wrapper are
+about 0.003–0.005 ms. The DictionaryTransfer closure costs about 19.45 ms. Simple
+ListTransfer closures and primitive Field delegates cost tenths of a millisecond.
+Preparing these and the root entry points reduces the *remaining* pristine IO
+body from about 152 to 72–74 ms; their separate preparation still has to be paid.
+
+A standalone tiny Release control, with no serializer, measures generic method
+entry, interface-constrained generic entry and a generic constructor at
+0.025–0.082 ms. Thus these measurements do not justify declaring all generics
+inherently slow or expanding every type by hand.
+
+### Next experiments, not implemented
+
+1. Remove redundant collection delegate/closure layers while retaining one
+   implementation per collection shape, the existing generic API, adapter
+   override semantics and null/limit checks. CollectionValue wrapping another
+   transfer is the most concrete local candidate. Validate both cold total and
+   warm throughput; removing a layer is not proof that all its current runtime
+   preparation disappears.
+2. Inspect the runtime dependency chain reached by RecordSchema<T>, its typed
+   handler interface and the root IO entry points. Test selective inlining
+   boundaries/cold-branch separation rather than blanket AggressiveInlining.
+   Preserve one generic implementation and shared non-generic mechanics; no
+   per-type copies. The exact causal native cost and attainable gain remain
+   unproven, so a radical speedup is not promised.
+3. Reduce expression-construction and reflected-binding allocations only after
+   these larger costs. In these small records, the measured Compile calls total
+   about 1.4–1.6 ms; replacing them alone cannot recover tens of milliseconds.
+   Existing early validation and unknown-field/migration behavior must remain.
+
+All 96 main variants and 32 entry-diagnostic variants restore expected values
+and reproduce retained binary bytes exactly. Additional profiler/control trials
+are kept separate. No general regression suite was rerun because production
+code did not change. Raw evidence: `cold-breakdown-*.tsv`, `cold-breakdown-*.json`,
+`ColdEntry/`, `ColdJit/`, `ColdMicro.*.dll.txt`, source hashes and preparation
+scripts in `Temp/WhimTex`.
+
 ## Lazy value metadata and buffers — 2026-12-01
 
 Built-in support checks no longer build 32 handler objects and a dictionary.

@@ -1,5 +1,10 @@
 # Карта тестов WhimTex
 
+`streaming-storage-collections-overrides` checks cached handlers for all nine
+collection shapes, late adapter registration/replacement/removal, exactly-once
+transfer and explicit Items/JSON/polymorphic bypass rules. It adds 160 assertions
+to `streaming-layouts` and the collection profiles, using owned in-memory values.
+
 `streaming-storage-attributes-cache` checks forced collisions, resize publication,
 concurrent first creation, readers during a blocked writer, failure recovery and
 cached attribute errors. It is included in attribute/storage profiles; the table
@@ -18,7 +23,7 @@ binary/JSON parity with manual records, versions, unknown data and editable wrap
 Use `streaming-adapters-focused` for just these cases.
 
 `streaming-collections` adds automatic Dictionary/HashSet/Queue/Stack, rectangular
-arrays and native containers to the streaming regressions. The four focused cases
+arrays and native containers to the streaming regressions. The five focused cases
 are available as `streaming-collections-focused`; see
 [wire, ownership and allocation checks](RUNNING_TESTS.md#collection-handlers).
 

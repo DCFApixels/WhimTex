@@ -1204,6 +1204,11 @@ All notable changes to WhimTex are documented in this file.
 
 ### Changed
 
+- Streaming storage collection handlers perform override checks and item transfer
+  in one cached delegate, removing the intermediate closure. Explicit Items and
+  non-default element encodings retain their override rules; APIs, binary/JSON
+  encodings, migrations, unknown fields and validation remain unchanged.
+
 - Streaming storage prepares built-in metadata on demand and uses a concrete
   append-only value-handler cache without ConcurrentDictionary/Lazy wrappers.
   User registration tables and the auxiliary binary text buffer are allocated
