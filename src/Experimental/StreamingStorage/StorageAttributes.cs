@@ -26,6 +26,14 @@ namespace DCFApixels.WhimTex.Storage
 
     public enum StorageFieldEncoding { Default, Polymorphic, Json }
 
+    /// <summary>Instance bool Method(int version): certify a lossless representation of the owner.</summary>
+    [AttributeUsage(AttributeTargets.Method, Inherited = false)]
+    public sealed class StorageCanWriteVersionAttribute : Attribute { }
+
+    /// <summary>Instance void Method(int version): migrate/validate after all fields have been read.</summary>
+    [AttributeUsage(AttributeTargets.Method, Inherited = false)]
+    public sealed class StorageAfterReadAttribute : Attribute { }
+
     /// <summary>Opt-in fields only. Freeze both ID and JSON key; CLR names/order are not stored.</summary>
     [AttributeUsage(AttributeTargets.Field, Inherited = false)]
     public sealed class StorageFieldAttribute : Attribute

@@ -15,11 +15,13 @@ public static partial class DocumentVersioningTests
     static object LargeRecordRoundtrip(string name,object data)
     {
         var type=RasterType(name);var record=Activator.CreateInstance(type,Instance,null,new[]{data},null);
-        var schema=type.GetField("Schema",BindingFlags.Static|BindingFlags.NonPublic).GetValue(null);
+        var schema=type.GetProperty("Schema",BindingFlags.Static|BindingFlags.NonPublic)?.GetValue(null)
+            ?? type.GetField("Schema",BindingFlags.Static|BindingFlags.NonPublic)?.GetValue(null)
+            ?? throw new MissingMemberException(type.FullName,"Schema");
         var codec=new StorageSerializer(new StorageRegistry().Seal(),new StorageLimits(maxItems:65536,maxBytes:64*1024*1024,maxDepth:256));
         using var stream=new MemoryStream();
-        Invoke(typeof(StorageSerializer).GetMethod("WriteBinary").MakeGenericMethod(type),codec,stream,record,schema);
-        stream.Position=0;var loaded=Invoke(typeof(StorageSerializer).GetMethod("ReadBinary").MakeGenericMethod(type),codec,stream,schema);
+        Invoke(Array.Find(typeof(StorageSerializer).GetMethods(),m=>m.Name=="WriteBinary"&&m.GetParameters().Length==3).MakeGenericMethod(type),codec,stream,record,schema);
+        stream.Position=0;var loaded=Invoke(Array.Find(typeof(StorageSerializer).GetMethods(),m=>m.Name=="ReadBinary"&&m.GetParameters().Length==2).MakeGenericMethod(type),codec,stream,schema);
         return RasterGet(loaded,"Data");
     }
     public static string RunLargeNested()=>TestContext.Run("Large nested Morph lists and nullable partitions",t=> {

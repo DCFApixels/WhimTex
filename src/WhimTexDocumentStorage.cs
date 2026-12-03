@@ -12,6 +12,12 @@ namespace DCFApixels.WhimTex
         internal const int MaximumSequenceItems = 65536;
         static readonly StorageLimits Limits = new StorageLimits(maxDepth: 256, maxItems: MaximumSequenceItems,
             maxStringBytes: MaximumBytes, maxBytes: MaximumBytes);
+        // This holder has no Registry dependency, even when the runtime initializes a child record first.
+        static class LayerItems
+        {
+            internal static readonly TransferItem<LayerRecord> Value =
+                (ReadWriter rw, ref LayerRecord value) => rw.Value(ref value, LayerRecord.Schema);
+        }
         static readonly StorageRegistry Registry = new StorageRegistry()
             .Register(DocumentRecord.Schema).Register(LayerRecord.Schema)
             .Register(ColorFillLayerBehaviour.StorageRecord.Schema)
@@ -33,8 +39,6 @@ namespace DCFApixels.WhimTex
             .Register(DrawingLayerBehaviour.StorageRecord.Schema)
             .Register(FileLayerBehaviour.StorageRecord.Schema)
             .Register(TextLayerBehaviour.StorageRecord.Schema).Seal();
-        static readonly TransferItem<LayerRecord> LayerItem =
-            (ReadWriter rw, ref LayerRecord value) => rw.Value(ref value, LayerRecord.Schema);
 
         internal sealed class DocumentRecord : StorageObject
         {
@@ -45,14 +49,11 @@ namespace DCFApixels.WhimTex
             internal LayerRecord[] Layers = Array.Empty<LayerRecord>();
 
             internal const int CurrentVersion = 3;
-            internal static readonly RecordSchema<DocumentRecord> Schema = new RecordSchema<DocumentRecord>(
-                "whimtex.document", _ => new DocumentRecord(), new[] { new RecordLayout(CurrentVersion, CurrentVersion,
-                    new FieldKey(0,"width"), new FieldKey(1,"height"), new FieldKey(2,"pixelScale"),
-                    new FieldKey(4,"layers"), new FieldKey(5,"writeMode"), new FieldKey(6,"settings")) },
-                versionKey: "documentVersion");
 
             public override void Transfer(ReadWriter rw)
             {
+                rw.Record("whimtex.document", "documentVersion");
+                rw.DefineVersion(CurrentVersion, CurrentVersion);
                 while (rw.Next())
                     switch (rw.FieldID)
                     {
@@ -60,13 +61,16 @@ namespace DCFApixels.WhimTex
                         case 1: rw.Field(ref Height, "height"); break;
                         case 2: rw.Field(ref PixelScale, "pixelScale"); break;
                         case 3: break;
-                        case 4: rw.Items(ref Layers, LayerItem); break;
+                        case 4: rw.Items(ref Layers, "layers", LayerItems.Value); break;
                         case 5: rw.Field(ref WriteMode, "writeMode"); break;
                         case 6: rw.Field(ref TypedSettings, "settings",WhimTexDocument.SettingsRecord.Schema); break;
                         default: rw.EndWrite(); break;
                     }
+                if (rw.IsPreparing) return;
                 if(TypedSettings==null) throw new WhimTexDocumentException("Document settings are required.");
             }
+            internal static readonly RecordSchema<DocumentRecord> Schema =
+                TransferStorage.CreateSchema<DocumentRecord>(_ => new DocumentRecord());
         }
 
         internal sealed class LayerRecord : StorageObject
@@ -80,14 +84,11 @@ namespace DCFApixels.WhimTex
             static readonly TransferItem<ShaderFX.StorageRecord> EffectItem =
                 (ReadWriter rw, ref ShaderFX.StorageRecord value) => rw.Value(ref value, ShaderFX.StorageRecord.Schema);
 
-            internal static readonly RecordSchema<LayerRecord> Schema = new RecordSchema<LayerRecord>(
-                "whimtex.layer", _ => new LayerRecord(), new[] {
-                    new RecordLayout(4,4, new FieldKey(0,"id"), new FieldKey(1,"name"), new FieldKey(2,"enabled"),
-                        new FieldKey(3,"clippingMask"), new FieldKey(4,"children"), new FieldKey(7,"settings"),
-                        new FieldKey(8,"behaviour"), new FieldKey(10,"effects")) }, versionKey: "layerVersion");
 
             public override void Transfer(ReadWriter rw)
             {
+                rw.Record("whimtex.layer", "layerVersion");
+                rw.DefineVersion(4, 4);
                 while (rw.Next())
                     switch (rw.FieldID)
                     {
@@ -95,16 +96,19 @@ namespace DCFApixels.WhimTex
                         case 1: rw.Field(ref Name, "name"); break;
                         case 2: rw.Field(ref Enabled, "enabled"); break;
                         case 3: rw.Field(ref ClippingMask, "clippingMask"); break;
-                        case 4: rw.Items(ref Children, LayerItem); break;
+                        case 4: rw.Items(ref Children, "children", LayerItems.Value); break;
                         case 5: case 6: case 9: break;
                         case 7: rw.Field(ref Common, "settings", Layer.StorageRecord.Schema); break;
-                        case 8: rw.Polymorphic(ref Generator); break;
-                        case 10: rw.Items(ref TypedEffects, EffectItem); break;
+                        case 8: rw.Polymorphic(ref Generator, "behaviour"); break;
+                        case 10: rw.Items(ref TypedEffects, "effects", EffectItem); break;
                         default: rw.EndWrite(); break;
                     }
+                if (rw.IsPreparing) return;
                 if (Common == null || Generator == null)
                     throw new WhimTexDocumentException("A typed layer requires settings and a behaviour record.");
             }
+            internal static readonly RecordSchema<LayerRecord> Schema =
+                TransferStorage.CreateSchema<LayerRecord>(_ => new LayerRecord());
         }
 
         internal static byte[] EncodeRecords(DocumentRecord record) => EncodePreserving(record, null);

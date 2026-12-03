@@ -7,29 +7,38 @@ namespace DCFApixels.WhimTex.Storage
     /// <summary>Build a cached contract from a side-effect-free Transfer on factory-owned instances.</summary>
     public static class TransferStorage
     {
-        static class Cache<T> where T : ITransferable, new()
+        static class Cache<T> where T : ITransferable
         {
             internal static readonly object Gate = new object();
             internal static RecordSchema<T> Value;
             internal static bool Building;
         }
-        public static RecordSchema<T> Schema<T>() where T : ITransferable, new()
+        static class DefaultFactory<T> where T : ITransferable, new()
+        { internal static readonly RecordFactory<T> Value = _ => new T(); }
+        public static RecordSchema<T> Schema<T>() where T : ITransferable, new() => Schema(DefaultFactory<T>.Value);
+        public static RecordSchema<T> Schema<T>(RecordFactory<T> factory) where T : ITransferable
         {
+            if (factory == null) Throw.ArgumentNull(nameof(factory));
             var cached = Volatile.Read(ref Cache<T>.Value);
-            if (cached != null) return cached;
+            if (cached != null) { RequireFactory(cached, factory); return cached; }
             lock (Cache<T>.Gate)
             {
-                if (Cache<T>.Value != null) return Cache<T>.Value;
+                if (Cache<T>.Value != null) { RequireFactory(Cache<T>.Value, factory); return Cache<T>.Value; }
                 if (Cache<T>.Building) Throw.InvalidOperation("Recursive Transfer contract preparation: " + typeof(T));
                 Cache<T>.Building = true;
                 try
                 {
-                    cached = CreateSchema<T>(_ => new T());
+                    cached = CreateSchema(factory);
                     Volatile.Write(ref Cache<T>.Value, cached);
                     return cached;
                 }
                 finally { Cache<T>.Building = false; }
             }
+        }
+        static void RequireFactory<T>(RecordSchema<T> schema, RecordFactory<T> factory) where T : ITransferable
+        {
+            if (!ReferenceEquals(schema.Factory, factory) && !schema.Factory.Equals(factory))
+                Throw.InvalidOperation("A cached Transfer contract already uses a different factory. Use CreateSchema for an independent contract.");
         }
         public static RecordSchema<T> CreateSchema<T>(RecordFactory<T> factory, CompleteRead<T> afterRead = null) where T : ITransferable
         {
@@ -39,35 +48,39 @@ namespace DCFApixels.WhimTex.Storage
             if (discovery.TypeId == null) Throw.Storage("Transfer must declare Record: " + typeof(T));
             var versions = discovery.Versions;
             int declared = versions.Count;
-            if (declared == 0) versions.Add(1);
+            if (declared == 0) versions.Add(new TransferVersion(1, 1, true));
             var layouts = new RecordLayout[versions.Count];
             var dependencies = new List<RecordDependency>();
-            var names = new Dictionary<int, string>();
-            var ids = new Dictionary<string, int>(StringComparer.Ordinal);
+            // One layout already validates unique fields. Cross-version identity needs maps only for multiple layouts.
+            var names = versions.Count > 1 ? new Dictionary<int, string>() : null;
+            var ids = versions.Count > 1 ? new Dictionary<string, int>(StringComparer.Ordinal) : null;
             for (int i = 0; i < versions.Count; i++)
             {
-                var part = new TransferPreparation(versions[i]);
+                var part = new TransferPreparation(versions[i].Version);
                 Prepare(factory, part);
                 if (part.TypeId != discovery.TypeId || part.VersionKey != discovery.VersionKey || part.Versions.Count != declared)
                     Throw.Storage("Record declarations must not depend on record values or the selected version.");
                 for (int v = 0; v < declared; v++)
-                    if (part.Versions[v] != versions[v]) Throw.Storage("Version declarations changed during preparation.");
-                foreach (var key in part.Fields)
+                    if (!part.Versions[v].Equals(versions[v])) Throw.Storage("Version declarations changed during preparation.");
+                if (part.Aliases.Count != discovery.Aliases.Count) Throw.Storage("Type aliases changed during preparation.");
+                for (int a = 0; a < part.Aliases.Count; a++)
+                    if (part.Aliases[a] != discovery.Aliases[a]) Throw.Storage("Type aliases changed during preparation.");
+                if (names != null) foreach (var key in part.Fields)
                 {
                     if (names.TryGetValue(key.Id, out var name) && name != key.Name ||
                         ids.TryGetValue(key.Name, out int id) && id != key.Id)
                         Throw.Storage("Field IDs and JSON keys must retain their identity across versions: " + discovery.TypeId + "." + key.Name);
                     names[key.Id] = key.Name; ids[key.Name] = key.Id;
                 }
-                layouts[i] = new RecordLayout(versions[i], part.Fields.ToArray());
+                layouts[i] = new RecordLayout(versions[i].Version, versions[i].Minimum, part.Fields.ToArray()) { StrictVersion = versions[i].Strict };
                 dependencies.AddRange(part.Dependencies);
             }
             return new RecordSchema<T>(discovery.TypeId, factory, layouts, afterRead: afterRead, versionKey: discovery.VersionKey)
-            { TransferDefined = true, DeclaredVersions = declared, Dependencies = dependencies.ToArray() };
+            { TransferDefined = true, DeclaredVersions = declared, Dependencies = dependencies.ToArray(), Aliases = discovery.Aliases.ToArray() };
         }
         static void Prepare<T>(RecordFactory<T> factory, TransferPreparation part) where T : ITransferable
         {
-            var rw = new ReadWriter(null) { preparation = part };
+            var rw = new ReadWriter(null, part);
             try
             {
                 var value = factory(part.Version == 0 ? 1 : part.Version);
@@ -84,14 +97,25 @@ namespace DCFApixels.WhimTex.Storage
                 throw;
             }
         }
+        public static StorageRegistry RegisterTransfer<T>(this StorageRegistry registry, RecordFactory<T> factory) where T : ITransferable
+        { if (registry == null) Throw.ArgumentNull(nameof(registry)); return registry.Register(Schema(factory)); }
         public static StorageRegistry RegisterTransfer<T>(this StorageRegistry registry) where T : ITransferable, new()
         { if (registry == null) Throw.ArgumentNull(nameof(registry)); return registry.Register(Schema<T>()); }
+    }
+
+    internal readonly struct TransferVersion : IEquatable<TransferVersion>
+    {
+        internal readonly int Version, Minimum;
+        internal readonly bool Strict;
+        internal TransferVersion(int version, int minimum, bool strict) { Version = version; Minimum = minimum; Strict = strict; }
+        public bool Equals(TransferVersion other) => Version == other.Version && Minimum == other.Minimum && Strict == other.Strict;
     }
 
     internal sealed class TransferPreparation
     {
         internal readonly int Version;
-        internal readonly List<int> Versions = new List<int>();
+        internal readonly List<TransferVersion> Versions = new List<TransferVersion>();
+        internal readonly List<string> Aliases = new List<string>();
         internal readonly List<FieldKey> Fields = new List<FieldKey>();
         readonly HashSet<string> fieldNames = new HashSet<string>(StringComparer.Ordinal);
         internal readonly List<RecordDependency> Dependencies = new List<RecordDependency>();

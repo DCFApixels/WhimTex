@@ -6,6 +6,10 @@ All notable changes to WhimTex are documented in this file.
 
 ### Added
 
+- Streaming storage adapters can declare their contract in Transfer after construction.
+  Attribute records can own version-selection and after-read hooks; aliases and custom
+  factories no longer require a handwritten field table. Registered roots support IO
+  without an explicit schema argument.
 - Streaming storage can prepare cached record contracts directly from named
   Transfer fields and version declarations. Compatible additions retain their
   version; owners choose the oldest lossless write and migrate structural changes.
@@ -1214,6 +1218,10 @@ All notable changes to WhimTex are documented in this file.
 - Mapping adds `1 - Luminance` and an inverse-luminance-to-alpha preset. On Windows, pixel-copy commands also publish a transparent PNG to the system clipboard while retaining the internal HDR copy for same-session pasting.
 
 ### Changed
+
+- Built-in document, layer, behaviour, Shader Graph and resource records now derive
+  their cached schemas from Transfer. Duplicate field/version tables were removed;
+  stored IDs, defaults, version policies and binary bytes are preserved.
 
 - Streaming storage requires a stable name in every public `Field` overload;
   unnamed overloads are removed. WhimTex records, tests and examples use named

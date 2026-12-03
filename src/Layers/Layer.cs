@@ -598,7 +598,7 @@ namespace DCFApixels.WhimTex
         [SerializeField] private string recoveryId = Guid.NewGuid().ToString("N");
         internal string RecoveryId => recoveryId ??= Guid.NewGuid().ToString("N");
         internal string StoredRecoveryId => recoveryId;
-        internal void TransferRecoveryId(Storage.ReadWriter rw) => rw.Value(ref recoveryId);
+        internal void TransferRecoveryId(Storage.ReadWriter rw, string name = null) { if (name != null && rw.PrepareCustomField(name)) return; rw.Value(ref recoveryId); }
         internal void AssignRecoveryId() => recoveryId = Guid.NewGuid().ToString("N");
         public Layer Owner => owner ?? new Layer(this);
         internal Layer BoundOwner => owner;

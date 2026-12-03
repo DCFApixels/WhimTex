@@ -19,26 +19,24 @@ namespace DCFApixels.WhimTex
                 edgeMode = default,
                 appearance = default
             };
-            internal static readonly RecordSchema<StorageRecord> Schema = new RecordSchema<StorageRecord>(
-                "whimtex.booleangroup", _ => new StorageRecord(CreateV1()), new[] { new RecordLayout(1,1,
-                    new FieldKey(0,"style"),
-                    new FieldKey(1,"referenceSize"),
-                    new FieldKey(2,"edgeMode"),
-                    new FieldKey(3,"appearance"),
-                    new FieldKey(4,"recoveryId")) }, versionKey: "behaviourVersion");
             public override void Transfer(ReadWriter rw)
             {
+                rw.Record("whimtex.booleangroup", "behaviourVersion");
+                rw.DefineVersion(1, 1);
                 while (rw.Next()) switch (rw.FieldID)
                 {
-                    case 0: LayerDataStorage.VectorShapeRecord.TransferValue(rw, ref Data.style); break;
-                    case 1: OwnerStorage.Field(rw, ref Data.referenceSize); break;
-                    case 2: OwnerStorage.Enum(rw, ref Data.edgeMode); break;
-                    case 3: OwnerStorage.Enum(rw, ref Data.appearance); break;
-                    case 4: Data.TransferRecoveryId(rw); break;
+                    case 0: LayerDataStorage.VectorShapeRecord.TransferValue(rw, ref Data.style, "style"); break;
+                    case 1: OwnerStorage.Field(rw, ref Data.referenceSize, "referenceSize"); break;
+                    case 2: OwnerStorage.Enum(rw, ref Data.edgeMode, "edgeMode"); break;
+                    case 3: OwnerStorage.Enum(rw, ref Data.appearance, "appearance"); break;
+                    case 4: Data.TransferRecoveryId(rw, "recoveryId"); break;
                     default: rw.EndWrite(); break;
                 }
+                if (rw.IsPreparing) return;
                 WhimTexDocumentJson.ValidateVectorStorage(Data);
             }
+            internal static readonly RecordSchema<StorageRecord> Schema =
+                TransferStorage.CreateSchema<StorageRecord>(_ => new StorageRecord(CreateV1()));
         }
     }
 }

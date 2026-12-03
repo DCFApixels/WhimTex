@@ -34,40 +34,32 @@ namespace DCFApixels.WhimTex
             internal NoteRecord[] notesRecords = Array.Empty<NoteRecord>();
             internal GroupRecord[] groupsRecords = Array.Empty<GroupRecord>();
             internal SubGraphRecord[] subGraphsRecords = Array.Empty<SubGraphRecord>();
-            internal static readonly RecordSchema<GraphRecord> Schema = new RecordSchema<GraphRecord>(
-                "whimtex.graph", _ => new GraphRecord(CreateV1()), new[] { new RecordLayout(1, 1,
-                    new FieldKey(0, "version"),
-                    new FieldKey(1, "parameters"),
-                    new FieldKey(2, "parameterLayout"),
-                    new FieldKey(3, "nodes"),
-                    new FieldKey(4, "edges"),
-                    new FieldKey(5, "functions"),
-                    new FieldKey(6, "sources"),
-                    new FieldKey(7, "notes"),
-                    new FieldKey(8, "groups"),
-                    new FieldKey(9, "subGraphs")) });
             internal static readonly TransferItem<GraphRecord> Item =
                 (ReadWriter rw, ref GraphRecord value) => rw.Value(ref value, Schema);
             public override void Transfer(ReadWriter rw)
             {
+                rw.Record("whimtex.graph", "recordVersion");
+                rw.DefineVersion(1, 1);
                 while (rw.Next())
                 {
                     switch (rw.FieldID)
                     {
                         case 0: rw.Field(ref Value.version, "version"); break;
-                        case 1: rw.Items(ref parametersRecords, ParameterItem); break;
-                        case 2: rw.Items(ref parameterLayoutRecords, LayoutRecord.Item); break;
-                        case 3: rw.Items(ref nodesRecords, NodeRecord.Item); break;
-                        case 4: rw.Items(ref edgesRecords, EdgeRecord.Item); break;
-                        case 5: rw.Items(ref functionsRecords, FunctionRecord.Item); break;
-                        case 6: rw.Items(ref sourcesRecords, SourceRecord.Item); break;
-                        case 7: rw.Items(ref notesRecords, NoteRecord.Item); break;
-                        case 8: rw.Items(ref groupsRecords, GroupRecord.Item); break;
-                        case 9: rw.Items(ref subGraphsRecords, SubGraphRecord.Item); break;
+                        case 1: rw.Items(ref parametersRecords, "parameters", ParameterItem); break;
+                        case 2: rw.Items(ref parameterLayoutRecords, "parameterLayout", LayoutRecord.Item); break;
+                        case 3: rw.Items(ref nodesRecords, "nodes", NodeRecord.Item); break;
+                        case 4: rw.Items(ref edgesRecords, "edges", EdgeRecord.Item); break;
+                        case 5: rw.Items(ref functionsRecords, "functions", FunctionRecord.Item); break;
+                        case 6: rw.Items(ref sourcesRecords, "sources", SourceRecord.Item); break;
+                        case 7: rw.Items(ref notesRecords, "notes", NoteRecord.Item); break;
+                        case 8: rw.Items(ref groupsRecords, "groups", GroupRecord.Item); break;
+                        case 9: rw.Items(ref subGraphsRecords, "subGraphs", SubGraphRecord.Item); break;
                         default: rw.EndWrite(); break;
                     }
                 }
             }
+            internal static readonly RecordSchema<GraphRecord> Schema =
+                TransferStorage.CreateSchema<GraphRecord>(_ => new GraphRecord(CreateV1()));
         }
 
         internal sealed class NodeRecord : StorageObject
@@ -135,70 +127,13 @@ namespace DCFApixels.WhimTex
             internal InputRecord[] inputsRecords = Array.Empty<InputRecord>();
             internal DropdownOptionRecord[] dropdownOptionsRecords;
             internal DropdownSelectionRecord[] dropdownSelectionsRecords;
-            static readonly FieldKey[] Fields =
-            {
-                    new FieldKey(0, "id"),
-                    new FieldKey(1, "kind"),
-                    new FieldKey(2, "position"),
-                    new FieldKey(3, "valueType"),
-                    new FieldKey(4, "literal"),
-                    new FieldKey(5, "matrixRows"),
-                    new FieldKey(6, "constant"),
-                    new FieldKey(7, "swizzle"),
-                    new FieldKey(8, "expression"),
-                    new FieldKey(9, "loopPartnerId"),
-                    new FieldKey(10, "parameterId"),
-                    new FieldKey(11, "option"),
-                    new FieldKey(12, "filterQuality"),
-                    new FieldKey(13, "floorPredicate"),
-                    new FieldKey(14, "adaptiveSharpen"),
-                    new FieldKey(15, "kuwaharaHighPrecision"),
-                    new FieldKey(16, "paletteKeys"),
-                    new FieldKey(17, "rangeLuminance"),
-                    new FieldKey(18, "switchCases"),
-                    new FieldKey(19, "fractal"),
-                    new FieldKey(20, "noiseDimensions"),
-                    new FieldKey(21, "noiseDistribution"),
-                    new FieldKey(22, "noiseMetric"),
-                    new FieldKey(23, "noiseOutput"),
-                    new FieldKey(24, "noiseFiltering"),
-                    new FieldKey(25, "noisePeriodic"),
-                    new FieldKey(26, "scatterPeriodic"),
-                    new FieldKey(27, "halftoneFixedShape"),
-                    new FieldKey(28, "halftoneInverted"),
-                    new FieldKey(29, "noiseInverted"),
-                    new FieldKey(30, "causticsWhiteBalance"),
-                    new FieldKey(31, "inputAngleUnit"),
-                    new FieldKey(32, "outputAngleUnit"),
-                    new FieldKey(33, "rotationOrder"),
-                    new FieldKey(34, "inputColorSpace"),
-                    new FieldKey(35, "outputColorSpace"),
-                    new FieldKey(36, "channel"),
-                    new FieldKey(37, "derivative"),
-                    new FieldKey(38, "heightSource"),
-                    new FieldKey(39, "hdr"),
-                    new FieldKey(40, "wrap"),
-                    new FieldKey(41, "filter"),
-                    new FieldKey(42, "bufferResolution"),
-                    new FieldKey(43, "bufferSize"),
-                    new FieldKey(44, "inputs"),
-                    new FieldKey(45, "functionId"),
-                    new FieldKey(46, "subGraphId"),
-                    new FieldKey(47, "codeSize"),
-                    new FieldKey(48, "codeExpanded"),
-                    new FieldKey(49, "previewExpanded"),
-                    new FieldKey(50, "previewHeight"),
-                    new FieldKey(51, "previewOutput"),
-                    new FieldKey(52, "userColor"),
-                    new FieldKey(53, "dropdownName"), new FieldKey(54, "dropdownDefault"),
-                    new FieldKey(55, "dropdownOptions"), new FieldKey(56, "dropdownSelections"), new FieldKey(57, "portsCollapsed")
-            };
-            internal static readonly RecordSchema<NodeRecord> Schema = new RecordSchema<NodeRecord>(
-                "whimtex.graph-node", _ => new NodeRecord(CreateV1()), new[] { new RecordLayout(3, 3, Fields) });
+
             internal static readonly TransferItem<NodeRecord> Item =
                 (ReadWriter rw, ref NodeRecord value) => rw.Value(ref value, Schema);
             public override void Transfer(ReadWriter rw)
             {
+                rw.Record("whimtex.graph-node", "recordVersion");
+                rw.DefineVersion(3, 3);
                 ulong present = 0;
                 while (rw.Next())
                 {
@@ -206,29 +141,29 @@ namespace DCFApixels.WhimTex
                     switch (rw.FieldID)
                     {
                         case 0: rw.Field(ref Value.id, "id"); break;
-                        case 1: OwnerStorage.Enum(rw, ref Value.kind); break;
-                        case 2: OwnerStorage.Field(rw, ref Value.position); break;
-                        case 3: OwnerStorage.Enum(rw, ref Value.valueType); break;
+                        case 1: OwnerStorage.Enum(rw, ref Value.kind, "kind"); break;
+                        case 2: OwnerStorage.Field(rw, ref Value.position, "position"); break;
+                        case 3: OwnerStorage.Enum(rw, ref Value.valueType, "valueType"); break;
                         case 4: rw.Field(ref literalRecords, "literal", ShaderParameter.StorageRecord.Schema); break;
-                        case 5: rw.Items(ref Value.matrixRows, VectorItem); break;
-                        case 6: OwnerStorage.Enum(rw, ref Value.constant); break;
+                        case 5: rw.Items(ref Value.matrixRows, "matrixRows", VectorItem); break;
+                        case 6: OwnerStorage.Enum(rw, ref Value.constant, "constant"); break;
                         case 7: rw.Field(ref Value.swizzle, "swizzle"); break;
                         case 8: rw.Field(ref Value.expression, "expression"); break;
                         case 9: rw.Field(ref Value.loopPartnerId, "loopPartnerId"); break;
                         case 10: rw.Field(ref Value.parameterId, "parameterId"); break;
                         case 11: rw.Field(ref Value.option, "option"); break;
-                        case 12: OwnerStorage.Enum(rw, ref Value.filterQuality); break;
+                        case 12: OwnerStorage.Enum(rw, ref Value.filterQuality, "filterQuality"); break;
                         case 13: rw.Field(ref Value.floorPredicate, "floorPredicate"); break;
                         case 14: rw.Field(ref Value.adaptiveSharpen, "adaptiveSharpen"); break;
                         case 15: rw.Field(ref Value.kuwaharaHighPrecision, "kuwaharaHighPrecision"); break;
                         case 16: rw.Field(ref Value.paletteKeys, "paletteKeys"); break;
                         case 17: rw.Field(ref Value.rangeLuminance, "rangeLuminance"); break;
-                        case 18: rw.Items(ref switchCasesRecords, SwitchCaseRecord.Item); break;
-                        case 19: OwnerStorage.Enum(rw, ref Value.fractal); break;
-                        case 20: OwnerStorage.Enum(rw, ref Value.noiseDimensions); break;
-                        case 21: OwnerStorage.Enum(rw, ref Value.noiseDistribution); break;
-                        case 22: OwnerStorage.Enum(rw, ref Value.noiseMetric); break;
-                        case 23: OwnerStorage.Enum(rw, ref Value.noiseOutput); break;
+                        case 18: rw.Items(ref switchCasesRecords, "switchCases", SwitchCaseRecord.Item); break;
+                        case 19: OwnerStorage.Enum(rw, ref Value.fractal, "fractal"); break;
+                        case 20: OwnerStorage.Enum(rw, ref Value.noiseDimensions, "noiseDimensions"); break;
+                        case 21: OwnerStorage.Enum(rw, ref Value.noiseDistribution, "noiseDistribution"); break;
+                        case 22: OwnerStorage.Enum(rw, ref Value.noiseMetric, "noiseMetric"); break;
+                        case 23: OwnerStorage.Enum(rw, ref Value.noiseOutput, "noiseOutput"); break;
                         case 24: rw.Field(ref Value.noiseFiltering, "noiseFiltering"); break;
                         case 25: rw.Field(ref Value.noisePeriodic, "noisePeriodic"); break;
                         case 26: rw.Field(ref Value.scatterPeriodic, "scatterPeriodic"); break;
@@ -236,23 +171,23 @@ namespace DCFApixels.WhimTex
                         case 28: rw.Field(ref Value.halftoneInverted, "halftoneInverted"); break;
                         case 29: rw.Field(ref Value.noiseInverted, "noiseInverted"); break;
                         case 30: rw.Field(ref Value.causticsWhiteBalance, "causticsWhiteBalance"); break;
-                        case 31: OwnerStorage.Enum(rw, ref Value.inputAngleUnit); break;
-                        case 32: OwnerStorage.Enum(rw, ref Value.outputAngleUnit); break;
-                        case 33: OwnerStorage.Enum(rw, ref Value.rotationOrder); break;
-                        case 34: OwnerStorage.Enum(rw, ref Value.inputColorSpace); break;
-                        case 35: OwnerStorage.Enum(rw, ref Value.outputColorSpace); break;
-                        case 36: OwnerStorage.Enum(rw, ref Value.channel); break;
-                        case 37: OwnerStorage.Enum(rw, ref Value.derivative); break;
-                        case 38: OwnerStorage.Enum(rw, ref Value.heightSource); break;
+                        case 31: OwnerStorage.Enum(rw, ref Value.inputAngleUnit, "inputAngleUnit"); break;
+                        case 32: OwnerStorage.Enum(rw, ref Value.outputAngleUnit, "outputAngleUnit"); break;
+                        case 33: OwnerStorage.Enum(rw, ref Value.rotationOrder, "rotationOrder"); break;
+                        case 34: OwnerStorage.Enum(rw, ref Value.inputColorSpace, "inputColorSpace"); break;
+                        case 35: OwnerStorage.Enum(rw, ref Value.outputColorSpace, "outputColorSpace"); break;
+                        case 36: OwnerStorage.Enum(rw, ref Value.channel, "channel"); break;
+                        case 37: OwnerStorage.Enum(rw, ref Value.derivative, "derivative"); break;
+                        case 38: OwnerStorage.Enum(rw, ref Value.heightSource, "heightSource"); break;
                         case 39: rw.Field(ref Value.hdr, "hdr"); break;
-                        case 40: OwnerStorage.Enum(rw, ref Value.wrap); break;
-                        case 41: OwnerStorage.Enum(rw, ref Value.filter); break;
-                        case 42: OwnerStorage.Enum(rw, ref Value.bufferResolution); break;
+                        case 40: OwnerStorage.Enum(rw, ref Value.wrap, "wrap"); break;
+                        case 41: OwnerStorage.Enum(rw, ref Value.filter, "filter"); break;
+                        case 42: OwnerStorage.Enum(rw, ref Value.bufferResolution, "bufferResolution"); break;
                         case 43: rw.Field(ref Value.bufferSize, "bufferSize"); break;
-                        case 44: rw.Items(ref inputsRecords, InputRecord.Item); break;
+                        case 44: rw.Items(ref inputsRecords, "inputs", InputRecord.Item); break;
                         case 45: rw.Field(ref Value.functionId, "functionId"); break;
                         case 46: rw.Field(ref Value.subGraphId, "subGraphId"); break;
-                        case 47: OwnerStorage.Field(rw, ref Value.codeSize); break;
+                        case 47: OwnerStorage.Field(rw, ref Value.codeSize, "codeSize"); break;
                         case 48: rw.Field(ref Value.codeExpanded, "codeExpanded"); break;
                         case 49: rw.Field(ref Value.previewExpanded, "previewExpanded"); break;
                         case 50: rw.Field(ref Value.previewHeight, "previewHeight"); break;
@@ -260,26 +195,28 @@ namespace DCFApixels.WhimTex
                         case 52: rw.Field(ref Value.userColor, "userColor"); break;
                         case 53: rw.Field(ref Value.dropdownName, "dropdownName"); break;
                         case 54: rw.Field(ref Value.dropdownDefault, "dropdownDefault"); break;
-                        case 55: rw.Items(ref dropdownOptionsRecords, DropdownOptionRecord.Item); break;
-                        case 56: rw.Items(ref dropdownSelectionsRecords, DropdownSelectionRecord.Item); break;
+                        case 55: rw.Items(ref dropdownOptionsRecords, "dropdownOptions", DropdownOptionRecord.Item); break;
+                        case 56: rw.Items(ref dropdownSelectionsRecords, "dropdownSelections", DropdownSelectionRecord.Item); break;
                         case 57: rw.Field(ref Value.portsCollapsed, "portsCollapsed"); break;
                         default: rw.EndWrite(); break;
                     }
                 }
+                if (rw.IsPreparing) return;
                 if (rw.IsReading) ApplyNodeDefaultsV1(Value, present);
             }
+            internal static readonly RecordSchema<NodeRecord> Schema =
+                TransferStorage.CreateSchema<NodeRecord>(_ => new NodeRecord(CreateV1()));
         }
 
         internal sealed class DropdownOptionRecord : StorageObject
         {
             internal readonly ShaderGraphDropdownOption Value;
             internal DropdownOptionRecord(ShaderGraphDropdownOption value) { Value = value; }
-            static readonly RecordSchema<DropdownOptionRecord> Schema = new(
-                "whimtex.graph-dropdown-option", _ => new DropdownOptionRecord(new() { id = null, name = null }),
-                new[] { new RecordLayout(1, 1, new FieldKey(0, "id"), new FieldKey(1, "name")) });
             internal static readonly TransferItem<DropdownOptionRecord> Item = (ReadWriter rw, ref DropdownOptionRecord value) => rw.Value(ref value, Schema);
             public override void Transfer(ReadWriter rw)
             {
+                rw.Record("whimtex.graph-dropdown-option", "recordVersion");
+                rw.DefineVersion(1, 1);
                 while (rw.Next()) switch (rw.FieldID)
                 {
                     case 0: rw.Field(ref Value.id, "id"); break;
@@ -287,18 +224,19 @@ namespace DCFApixels.WhimTex
                     default: rw.EndWrite(); break;
                 }
             }
+            static readonly RecordSchema<DropdownOptionRecord> Schema =
+                TransferStorage.CreateSchema<DropdownOptionRecord>(_ => new DropdownOptionRecord(new() { id = null, name = null }));
         }
 
         internal sealed class DropdownSelectionRecord : StorageObject
         {
             internal readonly ShaderGraphDropdownSelection Value;
             internal DropdownSelectionRecord(ShaderGraphDropdownSelection value) { Value = value; }
-            static readonly RecordSchema<DropdownSelectionRecord> Schema = new(
-                "whimtex.graph-dropdown-selection", _ => new DropdownSelectionRecord(new()),
-                new[] { new RecordLayout(1, 1, new FieldKey(0, "nodeId"), new FieldKey(1, "optionId")) });
             internal static readonly TransferItem<DropdownSelectionRecord> Item = (ReadWriter rw, ref DropdownSelectionRecord value) => rw.Value(ref value, Schema);
             public override void Transfer(ReadWriter rw)
             {
+                rw.Record("whimtex.graph-dropdown-selection", "recordVersion");
+                rw.DefineVersion(1, 1);
                 while (rw.Next()) switch (rw.FieldID)
                 {
                     case 0: rw.Field(ref Value.nodeId, "nodeId"); break;
@@ -306,6 +244,8 @@ namespace DCFApixels.WhimTex
                     default: rw.EndWrite(); break;
                 }
             }
+            static readonly RecordSchema<DropdownSelectionRecord> Schema =
+                TransferStorage.CreateSchema<DropdownSelectionRecord>(_ => new DropdownSelectionRecord(new()));
         }
 
         internal sealed class InputRecord : StorageObject
@@ -321,30 +261,27 @@ namespace DCFApixels.WhimTex
                 resource = default
             };
             internal ShaderParameter.StorageRecord resourceRecords;
-            internal static readonly RecordSchema<InputRecord> Schema = new RecordSchema<InputRecord>(
-                "whimtex.graph-input", _ => new InputRecord(CreateV1()), new[] { new RecordLayout(1, 1,
-                    new FieldKey(0, "port"),
-                    new FieldKey(1, "type"),
-                    new FieldKey(2, "value"),
-                    new FieldKey(3, "source"),
-                    new FieldKey(4, "resource")) });
             internal static readonly TransferItem<InputRecord> Item =
                 (ReadWriter rw, ref InputRecord value) => rw.Value(ref value, Schema);
             public override void Transfer(ReadWriter rw)
             {
+                rw.Record("whimtex.graph-input", "recordVersion");
+                rw.DefineVersion(1, 1);
                 while (rw.Next())
                 {
                     switch (rw.FieldID)
                     {
                         case 0: rw.Field(ref Value.port, "port"); break;
-                        case 1: OwnerStorage.Enum(rw, ref Value.type); break;
-                        case 2: OwnerStorage.Field(rw, ref Value.value); break;
-                        case 3: OwnerStorage.Enum(rw, ref Value.source); break;
+                        case 1: OwnerStorage.Enum(rw, ref Value.type, "type"); break;
+                        case 2: OwnerStorage.Field(rw, ref Value.value, "value"); break;
+                        case 3: OwnerStorage.Enum(rw, ref Value.source, "source"); break;
                         case 4: rw.Field(ref resourceRecords, "resource", ShaderParameter.StorageRecord.Schema); break;
                         default: rw.EndWrite(); break;
                     }
                 }
             }
+            internal static readonly RecordSchema<InputRecord> Schema =
+                TransferStorage.CreateSchema<InputRecord>(_ => new InputRecord(CreateV1()));
         }
 
         internal sealed class EdgeRecord : StorageObject
@@ -358,16 +295,12 @@ namespace DCFApixels.WhimTex
                 inputNode = default,
                 inputPort = default
             };
-            internal static readonly RecordSchema<EdgeRecord> Schema = new RecordSchema<EdgeRecord>(
-                "whimtex.graph-edge", _ => new EdgeRecord(CreateV1()), new[] { new RecordLayout(1, 1,
-                    new FieldKey(0, "outputNode"),
-                    new FieldKey(1, "outputPort"),
-                    new FieldKey(2, "inputNode"),
-                    new FieldKey(3, "inputPort")) });
             internal static readonly TransferItem<EdgeRecord> Item =
                 (ReadWriter rw, ref EdgeRecord value) => rw.Value(ref value, Schema);
             public override void Transfer(ReadWriter rw)
             {
+                rw.Record("whimtex.graph-edge", "recordVersion");
+                rw.DefineVersion(1, 1);
                 while (rw.Next())
                 {
                     switch (rw.FieldID)
@@ -380,6 +313,8 @@ namespace DCFApixels.WhimTex
                     }
                 }
             }
+            internal static readonly RecordSchema<EdgeRecord> Schema =
+                TransferStorage.CreateSchema<EdgeRecord>(_ => new EdgeRecord(CreateV1()));
         }
 
         internal sealed class NoteRecord : StorageObject
@@ -397,20 +332,12 @@ namespace DCFApixels.WhimTex
                 theme = default,
                 hueShift = default
             };
-            internal static readonly RecordSchema<NoteRecord> Schema = new RecordSchema<NoteRecord>(
-                "whimtex.graph-note", _ => new NoteRecord(CreateV1()), new[] { new RecordLayout(1, 1,
-                    new FieldKey(0, "id"),
-                    new FieldKey(1, "title"),
-                    new FieldKey(2, "contents"),
-                    new FieldKey(3, "position"),
-                    new FieldKey(4, "size"),
-                    new FieldKey(5, "theme"),
-                    new FieldKey(6, "fontSize"),
-                    new FieldKey(7, "hueShift")) });
             internal static readonly TransferItem<NoteRecord> Item =
                 (ReadWriter rw, ref NoteRecord value) => rw.Value(ref value, Schema);
             public override void Transfer(ReadWriter rw)
             {
+                rw.Record("whimtex.graph-note", "recordVersion");
+                rw.DefineVersion(1, 1);
                 while (rw.Next())
                 {
                     switch (rw.FieldID)
@@ -418,15 +345,17 @@ namespace DCFApixels.WhimTex
                         case 0: rw.Field(ref Value.id, "id"); break;
                         case 1: rw.Field(ref Value.title, "title"); break;
                         case 2: rw.Field(ref Value.contents, "contents"); break;
-                        case 3: OwnerStorage.Field(rw, ref Value.position); break;
-                        case 4: OwnerStorage.Field(rw, ref Value.size); break;
+                        case 3: OwnerStorage.Field(rw, ref Value.position, "position"); break;
+                        case 4: OwnerStorage.Field(rw, ref Value.size, "size"); break;
                         case 5: rw.Field(ref Value.theme, "theme"); break;
                         case 6: rw.Field(ref Value.fontSize, "fontSize"); break;
-                        case 7: OwnerStorage.Field(rw, ref Value.hueShift); break;
+                        case 7: OwnerStorage.Field(rw, ref Value.hueShift, "hueShift"); break;
                         default: rw.EndWrite(); break;
                     }
                 }
             }
+            internal static readonly RecordSchema<NoteRecord> Schema =
+                TransferStorage.CreateSchema<NoteRecord>(_ => new NoteRecord(CreateV1()));
         }
 
         internal sealed class GroupRecord : StorageObject
@@ -440,28 +369,26 @@ namespace DCFApixels.WhimTex
                 position = default,
                 elements = new List<string>()
             };
-            internal static readonly RecordSchema<GroupRecord> Schema = new RecordSchema<GroupRecord>(
-                "whimtex.graph-group", _ => new GroupRecord(CreateV1()), new[] { new RecordLayout(1, 1,
-                    new FieldKey(0, "id"),
-                    new FieldKey(1, "title"),
-                    new FieldKey(2, "position"),
-                    new FieldKey(3, "elements")) });
             internal static readonly TransferItem<GroupRecord> Item =
                 (ReadWriter rw, ref GroupRecord value) => rw.Value(ref value, Schema);
             public override void Transfer(ReadWriter rw)
             {
+                rw.Record("whimtex.graph-group", "recordVersion");
+                rw.DefineVersion(1, 1);
                 while (rw.Next())
                 {
                     switch (rw.FieldID)
                     {
                         case 0: rw.Field(ref Value.id, "id"); break;
                         case 1: rw.Field(ref Value.title, "title"); break;
-                        case 2: OwnerStorage.Field(rw, ref Value.position); break;
-                        case 3: StringList(rw, ref Value.elements); break;
+                        case 2: OwnerStorage.Field(rw, ref Value.position, "position"); break;
+                        case 3: StringList(rw, ref Value.elements, "elements"); break;
                         default: rw.EndWrite(); break;
                     }
                 }
             }
+            internal static readonly RecordSchema<GroupRecord> Schema =
+                TransferStorage.CreateSchema<GroupRecord>(_ => new GroupRecord(CreateV1()));
         }
 
         internal sealed class LayoutRecord : StorageObject
@@ -480,36 +407,30 @@ namespace DCFApixels.WhimTex
                 children = default
             };
             internal LayoutRecord[] childrenRecords = Array.Empty<LayoutRecord>();
-            internal static readonly RecordSchema<LayoutRecord> Schema = new RecordSchema<LayoutRecord>(
-                "whimtex.graph-parameter-layout", _ => new LayoutRecord(CreateV1()), new[] { new RecordLayout(1, 1,
-                    new FieldKey(0, "id"),
-                    new FieldKey(1, "parameterId"),
-                    new FieldKey(2, "kind"),
-                    new FieldKey(3, "containerId"),
-                    new FieldKey(4, "title"),
-                    new FieldKey(5, "hideTitle"),
-                    new FieldKey(6, "headerParameterId"),
-                    new FieldKey(7, "children")) });
             internal static readonly TransferItem<LayoutRecord> Item =
                 (ReadWriter rw, ref LayoutRecord value) => rw.Value(ref value, Schema);
             public override void Transfer(ReadWriter rw)
             {
+                rw.Record("whimtex.graph-parameter-layout", "recordVersion");
+                rw.DefineVersion(1, 1);
                 while (rw.Next())
                 {
                     switch (rw.FieldID)
                     {
                         case 0: rw.Field(ref Value.id, "id"); break;
                         case 1: rw.Field(ref Value.parameterId, "parameterId"); break;
-                        case 2: OwnerStorage.Enum(rw, ref Value.kind); break;
+                        case 2: OwnerStorage.Enum(rw, ref Value.kind, "kind"); break;
                         case 3: rw.Field(ref Value.containerId, "containerId"); break;
                         case 4: rw.Field(ref Value.title, "title"); break;
                         case 5: rw.Field(ref Value.hideTitle, "hideTitle"); break;
                         case 6: rw.Field(ref Value.headerParameterId, "headerParameterId"); break;
-                        case 7: rw.Items(ref childrenRecords, LayoutRecord.Item); break;
+                        case 7: rw.Items(ref childrenRecords, "children", LayoutRecord.Item); break;
                         default: rw.EndWrite(); break;
                     }
                 }
             }
+            internal static readonly RecordSchema<LayoutRecord> Schema =
+                TransferStorage.CreateSchema<LayoutRecord>(_ => new LayoutRecord(CreateV1()));
         }
 
         internal sealed class SwitchCaseRecord : StorageObject
@@ -522,26 +443,25 @@ namespace DCFApixels.WhimTex
                 comparison = ShaderGraphComparison.Equal,
                 threshold = default
             };
-            internal static readonly RecordSchema<SwitchCaseRecord> Schema = new RecordSchema<SwitchCaseRecord>(
-                "whimtex.graph-switch-case", _ => new SwitchCaseRecord(CreateV1()), new[] { new RecordLayout(1, 1,
-                    new FieldKey(0, "port"),
-                    new FieldKey(1, "comparison"),
-                    new FieldKey(2, "threshold")) });
             internal static readonly TransferItem<SwitchCaseRecord> Item =
                 (ReadWriter rw, ref SwitchCaseRecord value) => rw.Value(ref value, Schema);
             public override void Transfer(ReadWriter rw)
             {
+                rw.Record("whimtex.graph-switch-case", "recordVersion");
+                rw.DefineVersion(1, 1);
                 while (rw.Next())
                 {
                     switch (rw.FieldID)
                     {
                         case 0: rw.Field(ref Value.port, "port"); break;
-                        case 1: OwnerStorage.Enum(rw, ref Value.comparison); break;
-                        case 2: OwnerStorage.Field(rw, ref Value.threshold); break;
+                        case 1: OwnerStorage.Enum(rw, ref Value.comparison, "comparison"); break;
+                        case 2: OwnerStorage.Field(rw, ref Value.threshold, "threshold"); break;
                         default: rw.EndWrite(); break;
                     }
                 }
             }
+            internal static readonly RecordSchema<SwitchCaseRecord> Schema =
+                TransferStorage.CreateSchema<SwitchCaseRecord>(_ => new SwitchCaseRecord(CreateV1()));
         }
 
         internal sealed class InterfaceRecord : StorageObject
@@ -556,30 +476,27 @@ namespace DCFApixels.WhimTex
                 value = default,
                 uvDefault = default
             };
-            internal static readonly RecordSchema<InterfaceRecord> Schema = new RecordSchema<InterfaceRecord>(
-                "whimtex.graph-interface", _ => new InterfaceRecord(CreateV1()), new[] { new RecordLayout(1, 1,
-                    new FieldKey(0, "id"),
-                    new FieldKey(1, "name"),
-                    new FieldKey(2, "type"),
-                    new FieldKey(3, "value"),
-                    new FieldKey(4, "uvDefault")) });
             internal static readonly TransferItem<InterfaceRecord> Item =
                 (ReadWriter rw, ref InterfaceRecord value) => rw.Value(ref value, Schema);
             public override void Transfer(ReadWriter rw)
             {
+                rw.Record("whimtex.graph-interface", "recordVersion");
+                rw.DefineVersion(1, 1);
                 while (rw.Next())
                 {
                     switch (rw.FieldID)
                     {
                         case 0: rw.Field(ref Value.id, "id"); break;
                         case 1: rw.Field(ref Value.name, "name"); break;
-                        case 2: OwnerStorage.Enum(rw, ref Value.type); break;
-                        case 3: OwnerStorage.Field(rw, ref Value.value); break;
+                        case 2: OwnerStorage.Enum(rw, ref Value.type, "type"); break;
+                        case 3: OwnerStorage.Field(rw, ref Value.value, "value"); break;
                         case 4: rw.Field(ref Value.uvDefault, "uvDefault"); break;
                         default: rw.EndWrite(); break;
                     }
                 }
             }
+            internal static readonly RecordSchema<InterfaceRecord> Schema =
+                TransferStorage.CreateSchema<InterfaceRecord>(_ => new InterfaceRecord(CreateV1()));
         }
 
         internal sealed class FunctionPortRecord : StorageObject
@@ -600,42 +517,33 @@ namespace DCFApixels.WhimTex
                 hasRange = default,
                 minimum = default
             };
-            internal static readonly RecordSchema<FunctionPortRecord> Schema = new RecordSchema<FunctionPortRecord>(
-                "whimtex.graph-function-port", _ => new FunctionPortRecord(CreateV1()), new[] { new RecordLayout(1, 1,
-                    new FieldKey(0, "name"),
-                    new FieldKey(1, "label"),
-                    new FieldKey(2, "type"),
-                    new FieldKey(3, "direction"),
-                    new FieldKey(4, "value"),
-                    new FieldKey(5, "uvDefault"),
-                    new FieldKey(6, "option"),
-                    new FieldKey(7, "visibleIf"),
-                    new FieldKey(8, "hasRange"),
-                    new FieldKey(9, "minimum"),
-                    new FieldKey(10, "maximum")) });
             internal static readonly TransferItem<FunctionPortRecord> Item =
                 (ReadWriter rw, ref FunctionPortRecord value) => rw.Value(ref value, Schema);
             public override void Transfer(ReadWriter rw)
             {
+                rw.Record("whimtex.graph-function-port", "recordVersion");
+                rw.DefineVersion(1, 1);
                 while (rw.Next())
                 {
                     switch (rw.FieldID)
                     {
                         case 0: rw.Field(ref Value.name, "name"); break;
                         case 1: rw.Field(ref Value.label, "label"); break;
-                        case 2: OwnerStorage.Enum(rw, ref Value.type); break;
-                        case 3: OwnerStorage.Enum(rw, ref Value.direction); break;
-                        case 4: OwnerStorage.Field(rw, ref Value.value); break;
+                        case 2: OwnerStorage.Enum(rw, ref Value.type, "type"); break;
+                        case 3: OwnerStorage.Enum(rw, ref Value.direction, "direction"); break;
+                        case 4: OwnerStorage.Field(rw, ref Value.value, "value"); break;
                         case 5: rw.Field(ref Value.uvDefault, "uvDefault"); break;
                         case 6: rw.Field(ref Value.option, "option"); break;
-                        case 7: ConditionField(rw, ref Value.visibleIf); break;
+                        case 7: ConditionField(rw, ref Value.visibleIf, "visibleIf"); break;
                         case 8: rw.Field(ref Value.hasRange, "hasRange"); break;
-                        case 9: OwnerStorage.Field(rw, ref Value.minimum); break;
-                        case 10: OwnerStorage.Field(rw, ref Value.maximum); break;
+                        case 9: OwnerStorage.Field(rw, ref Value.minimum, "minimum"); break;
+                        case 10: OwnerStorage.Field(rw, ref Value.maximum, "maximum"); break;
                         default: rw.EndWrite(); break;
                     }
                 }
             }
+            internal static readonly RecordSchema<FunctionPortRecord> Schema =
+                TransferStorage.CreateSchema<FunctionPortRecord>(_ => new FunctionPortRecord(CreateV1()));
         }
 
         internal sealed class ConditionRecord : StorageObject
@@ -648,26 +556,25 @@ namespace DCFApixels.WhimTex
                 notEqual = default,
                 value = default
             };
-            internal static readonly RecordSchema<ConditionRecord> Schema = new RecordSchema<ConditionRecord>(
-                "whimtex.graph-enable-condition", _ => new ConditionRecord(CreateV1()), new[] { new RecordLayout(1, 1,
-                    new FieldKey(0, "parameter"),
-                    new FieldKey(1, "notEqual"),
-                    new FieldKey(2, "value")) });
             internal static readonly TransferItem<ConditionRecord> Item =
                 (ReadWriter rw, ref ConditionRecord value) => rw.Value(ref value, Schema);
             public override void Transfer(ReadWriter rw)
             {
+                rw.Record("whimtex.graph-enable-condition", "recordVersion");
+                rw.DefineVersion(1, 1);
                 while (rw.Next())
                 {
                     switch (rw.FieldID)
                     {
                         case 0: rw.Field(ref Value.parameter, "parameter"); break;
                         case 1: rw.Field(ref Value.notEqual, "notEqual"); break;
-                        case 2: OwnerStorage.Field(rw, ref Value.value); break;
+                        case 2: OwnerStorage.Field(rw, ref Value.value, "value"); break;
                         default: rw.EndWrite(); break;
                     }
                 }
             }
+            internal static readonly RecordSchema<ConditionRecord> Schema =
+                TransferStorage.CreateSchema<ConditionRecord>(_ => new ConditionRecord(CreateV1()));
         }
 
         internal sealed class FunctionRecord : StorageObject
@@ -701,32 +608,12 @@ namespace DCFApixels.WhimTex
             internal FunctionPortRecord[] draftPortsRecords;
             internal string bodyBlock;
             internal string draftBlock;
-            internal static readonly RecordSchema<FunctionRecord> Schema = new RecordSchema<FunctionRecord>(
-                "whimtex.graph-function", _ => new FunctionRecord(CreateV1()), new[] { new RecordLayout(1, 1,
-                    new FieldKey(0, "id"),
-                    new FieldKey(1, "name"),
-                    new FieldKey(2, "menuPath"),
-                    new FieldKey(3, "inline"),
-                    new FieldKey(4, "fullSource"),
-                    new FieldKey(5, "entryPoint"),
-                    new FieldKey(6, "returnType"),
-                    new FieldKey(7, "returnName"),
-                    new FieldKey(8, "returnValueType"),
-                    new FieldKey(9, "ports"),
-                    new FieldKey(10, "draftPorts"),
-                    new FieldKey(11, "hasDraftPorts"),
-                    new FieldKey(12, "bodyBlock"),
-                    new FieldKey(13, "draftBlock"),
-                    new FieldKey(14, "sourceId"),
-                    new FieldKey(15, "sourcePath"),
-                    new FieldKey(16, "presetId"),
-                    new FieldKey(17, "sourceFingerprint"),
-                    new FieldKey(18, "presetVersion"),
-                    new FieldKey(19, "reflected")) });
             internal static readonly TransferItem<FunctionRecord> Item =
                 (ReadWriter rw, ref FunctionRecord value) => rw.Value(ref value, Schema);
             public override void Transfer(ReadWriter rw)
             {
+                rw.Record("whimtex.graph-function", "recordVersion");
+                rw.DefineVersion(1, 1);
                 while (rw.Next())
                 {
                     switch (rw.FieldID)
@@ -739,9 +626,9 @@ namespace DCFApixels.WhimTex
                         case 5: rw.Field(ref Value.entryPoint, "entryPoint"); break;
                         case 6: rw.Field(ref Value.returnType, "returnType"); break;
                         case 7: rw.Field(ref Value.returnName, "returnName"); break;
-                        case 8: OwnerStorage.Enum(rw, ref Value.returnValueType); break;
-                        case 9: rw.Items(ref portsRecords, FunctionPortRecord.Item); break;
-                        case 10: rw.Items(ref draftPortsRecords, FunctionPortRecord.Item); break;
+                        case 8: OwnerStorage.Enum(rw, ref Value.returnValueType, "returnValueType"); break;
+                        case 9: rw.Items(ref portsRecords, "ports", FunctionPortRecord.Item); break;
+                        case 10: rw.Items(ref draftPortsRecords, "draftPorts", FunctionPortRecord.Item); break;
                         case 11: rw.Field(ref Value.hasDraftPorts, "hasDraftPorts"); break;
                         case 12: rw.Field(ref bodyBlock, "bodyBlock"); break;
                         case 13: rw.Field(ref draftBlock, "draftBlock"); break;
@@ -755,6 +642,8 @@ namespace DCFApixels.WhimTex
                     }
                 }
             }
+            internal static readonly RecordSchema<FunctionRecord> Schema =
+                TransferStorage.CreateSchema<FunctionRecord>(_ => new FunctionRecord(CreateV1()));
         }
 
         internal sealed class SourceRecord : StorageObject
@@ -769,26 +658,25 @@ namespace DCFApixels.WhimTex
             };
             internal string codeBlock;
             internal IncludeRecord[] includesRecords = Array.Empty<IncludeRecord>();
-            internal static readonly RecordSchema<SourceRecord> Schema = new RecordSchema<SourceRecord>(
-                "whimtex.graph-source", _ => new SourceRecord(CreateV1()), new[] { new RecordLayout(1, 1,
-                    new FieldKey(0, "id"),
-                    new FieldKey(1, "codeBlock"),
-                    new FieldKey(2, "includes")) });
             internal static readonly TransferItem<SourceRecord> Item =
                 (ReadWriter rw, ref SourceRecord value) => rw.Value(ref value, Schema);
             public override void Transfer(ReadWriter rw)
             {
+                rw.Record("whimtex.graph-source", "recordVersion");
+                rw.DefineVersion(1, 1);
                 while (rw.Next())
                 {
                     switch (rw.FieldID)
                     {
                         case 0: rw.Field(ref Value.id, "id"); break;
                         case 1: rw.Field(ref codeBlock, "codeBlock"); break;
-                        case 2: rw.Items(ref includesRecords, IncludeRecord.Item); break;
+                        case 2: rw.Items(ref includesRecords, "includes", IncludeRecord.Item); break;
                         default: rw.EndWrite(); break;
                     }
                 }
             }
+            internal static readonly RecordSchema<SourceRecord> Schema =
+                TransferStorage.CreateSchema<SourceRecord>(_ => new SourceRecord(CreateV1()));
         }
 
         internal sealed class IncludeRecord : StorageObject
@@ -800,14 +688,12 @@ namespace DCFApixels.WhimTex
                 requested = default,
                 sourceId = default
             };
-            internal static readonly RecordSchema<IncludeRecord> Schema = new RecordSchema<IncludeRecord>(
-                "whimtex.graph-include", _ => new IncludeRecord(CreateV1()), new[] { new RecordLayout(1, 1,
-                    new FieldKey(0, "requested"),
-                    new FieldKey(1, "sourceId")) });
             internal static readonly TransferItem<IncludeRecord> Item =
                 (ReadWriter rw, ref IncludeRecord value) => rw.Value(ref value, Schema);
             public override void Transfer(ReadWriter rw)
             {
+                rw.Record("whimtex.graph-include", "recordVersion");
+                rw.DefineVersion(1, 1);
                 while (rw.Next())
                 {
                     switch (rw.FieldID)
@@ -818,6 +704,8 @@ namespace DCFApixels.WhimTex
                     }
                 }
             }
+            internal static readonly RecordSchema<IncludeRecord> Schema =
+                TransferStorage.CreateSchema<IncludeRecord>(_ => new IncludeRecord(CreateV1()));
         }
 
         internal sealed class SubGraphRecord : StorageObject
@@ -841,36 +729,30 @@ namespace DCFApixels.WhimTex
             internal EdgeRecord[] edgesRecords = Array.Empty<EdgeRecord>();
             internal NoteRecord[] notesRecords = Array.Empty<NoteRecord>();
             internal GroupRecord[] groupsRecords = Array.Empty<GroupRecord>();
-            internal static readonly RecordSchema<SubGraphRecord> Schema = new RecordSchema<SubGraphRecord>(
-                "whimtex.graph-subgraph", _ => new SubGraphRecord(CreateV1()), new[] { new RecordLayout(1, 1,
-                    new FieldKey(0, "id"),
-                    new FieldKey(1, "name"),
-                    new FieldKey(2, "inputs"),
-                    new FieldKey(3, "outputs"),
-                    new FieldKey(4, "nodes"),
-                    new FieldKey(5, "edges"),
-                    new FieldKey(6, "notes"),
-                    new FieldKey(7, "groups")) });
             internal static readonly TransferItem<SubGraphRecord> Item =
                 (ReadWriter rw, ref SubGraphRecord value) => rw.Value(ref value, Schema);
             public override void Transfer(ReadWriter rw)
             {
+                rw.Record("whimtex.graph-subgraph", "recordVersion");
+                rw.DefineVersion(1, 1);
                 while (rw.Next())
                 {
                     switch (rw.FieldID)
                     {
                         case 0: rw.Field(ref Value.id, "id"); break;
                         case 1: rw.Field(ref Value.name, "name"); break;
-                        case 2: rw.Items(ref inputsRecords, InterfaceRecord.Item); break;
-                        case 3: rw.Items(ref outputsRecords, InterfaceRecord.Item); break;
-                        case 4: rw.Items(ref nodesRecords, NodeRecord.Item); break;
-                        case 5: rw.Items(ref edgesRecords, EdgeRecord.Item); break;
-                        case 6: rw.Items(ref notesRecords, NoteRecord.Item); break;
-                        case 7: rw.Items(ref groupsRecords, GroupRecord.Item); break;
+                        case 2: rw.Items(ref inputsRecords, "inputs", InterfaceRecord.Item); break;
+                        case 3: rw.Items(ref outputsRecords, "outputs", InterfaceRecord.Item); break;
+                        case 4: rw.Items(ref nodesRecords, "nodes", NodeRecord.Item); break;
+                        case 5: rw.Items(ref edgesRecords, "edges", EdgeRecord.Item); break;
+                        case 6: rw.Items(ref notesRecords, "notes", NoteRecord.Item); break;
+                        case 7: rw.Items(ref groupsRecords, "groups", GroupRecord.Item); break;
                         default: rw.EndWrite(); break;
                     }
                 }
             }
+            internal static readonly RecordSchema<SubGraphRecord> Schema =
+                TransferStorage.CreateSchema<SubGraphRecord>(_ => new SubGraphRecord(CreateV1()));
         }
 
     }

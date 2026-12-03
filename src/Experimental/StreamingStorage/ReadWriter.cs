@@ -11,7 +11,7 @@ namespace DCFApixels.WhimTex.Storage
         StorageWire wire;
         RecordSchema rootSchema;
         Exception diagnosedException;
-        Frame[] frames = new Frame[8];
+        Frame[] frames;
         int depth;
         long unknownBytes;
         int unknownFields, opaqueTypes, futureRecords;
@@ -33,11 +33,17 @@ namespace DCFApixels.WhimTex.Storage
             internal int Index;
             internal StorageRecordVisit Visit;
             internal HashSet<AdapterExtension> AdapterWrites;
-            internal int DefinedVersions;
+            internal int DefinedVersions, DefinedAliases;
             internal RecordLayout ChosenLayout;
             internal bool HeaderPending, IncludeType, RecordDeclared;
         }
-        internal ReadWriter(StorageRegistry registry) { this.registry = registry; }
+        internal ReadWriter(StorageRegistry registry, TransferPreparation preparation = null)
+        {
+            this.registry = registry;
+            this.preparation = preparation;
+            // Preparation walks declarations only; it never opens IO record scopes.
+            frames = preparation == null ? new Frame[8] : Array.Empty<Frame>();
+        }
         internal void Attach(StorageWire backend, RecordSchema root) { wire = backend; rootSchema = root; diagnosedException = null; depth = 0; unknownBytes = 0; unknownFields = opaqueTypes = futureRecords = 0; }
         internal void Reset() { RollbackNativeReads(0); Array.Clear(frames, 0, frames.Length); depth = 0; wire = null; rootSchema = null; diagnosedException = null; }
         public RWStage Stage { get { if (wire != null) return wire.Stage; if (preparation != null) return RWStage.Prepare; Throw.InvalidOperation("No record scope."); return default; } }
@@ -197,6 +203,9 @@ namespace DCFApixels.WhimTex.Storage
                     Current.Extensions = header.Version > schema.CurrentVersion ? FutureRecord(header) : null;
                     if (Observer != null) Current.Visit = Visit(value, schema);
                     value.Transfer(this);
+                    if (schema.TransferDefined && (!Current.RecordDeclared || Current.DefinedVersions != schema.DeclaredVersions ||
+                        Current.DefinedAliases != schema.Aliases.Length))
+                        Throw.Storage("Missing prepared record/version/alias declarations.");
                     // A consumer may exit early; still consume/preserve the rest of this scope.
                     while (Next()) { }
                     value.Storage = Current.Extensions;

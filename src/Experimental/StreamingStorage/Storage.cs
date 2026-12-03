@@ -20,6 +20,10 @@ namespace DCFApixels.WhimTex.Storage
 
         public static void RegisterRecord<T>(RecordSchema<T> schema, params string[] aliases) where T : ITransferable
         { lock (Gate) { BeginRegistration(); try { Shared.RegisterShared(schema, aliases); } finally { EndRegistration(); } } }
+        public static void RegisterTransfer<T>() where T : ITransferable, new() => RegisterRecord(TransferStorage.Schema<T>());
+        public static void RegisterTransfer<T>(RecordFactory<T> factory) where T : ITransferable => RegisterRecord(TransferStorage.Schema(factory));
+        public static void RegisterAttributed<T>(RecordFactory<T> factory = null) where T : ITransferable
+        { lock (Gate) { Shared.RegisterAttributed(factory); } }
         public static void RegisterAdapter<T>(StorageAdapter<T> adapter, params string[] aliases)
         { lock (Gate) { BeginRegistration(); try { Shared.RegisterSharedAdapter(adapter, aliases); } finally { EndRegistration(); } } }
         public static StorageSerializer CreateSerializer(StorageLimits limits = null)
@@ -139,10 +143,17 @@ namespace DCFApixels.WhimTex.Storage
         sealed class JsonValueAdapter : StorageAdapter<T>
         {
             readonly StorageValueHandler<T> handler;
-            internal JsonValueAdapter(StorageValueHandler<T> handler) : base("storage.value." + handler.Layout.Id,
-                new[] { new RecordLayout(1, 1, new FieldKey(0, "value")) }) { this.handler = handler; }
+            readonly string typeId;
+            internal JsonValueAdapter(StorageValueHandler<T> handler) { this.handler = handler; typeId = "storage.value." + handler.Layout.Id; }
             public override void Transfer(ReadWriter rw, ref T value)
-            { while (rw.Next()) switch (rw.FieldID) { case 0: rw.TransferValue(ref value, handler); break; default: rw.EndWrite(); break; } }
+            {
+                rw.Record(typeId); rw.DefineVersion(1, 1);
+                while (rw.Next()) switch (rw.FieldID)
+                {
+                    case 0: if (!rw.PrepareCustomField("value")) rw.TransferValue(ref value, handler); break;
+                    default: rw.EndWrite(); break;
+                }
+            }
         }
     }
 

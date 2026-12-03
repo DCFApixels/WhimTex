@@ -42,16 +42,18 @@ namespace DCFApixels.WhimTex
             return chunks;
         }
 
-        internal static void List<T>(ReadWriter rw, ref List<T> values, TransferItem<T> item)
+        internal static void List<T>(ReadWriter rw, ref List<T> values, TransferItem<T> item, string name = null)
         {
+            if (name != null && rw.PrepareCustomField(name)) return;
             var chunks = Transfer(rw, values, item, out int count);
             if (!rw.IsReading) return;
             values = chunks == null ? null : new List<T>(count);
             if (chunks != null) foreach (var chunk in chunks) values.AddRange(chunk);
         }
 
-        internal static void Items<T>(ReadWriter rw, ref T[] values, TransferItem<T> item)
+        internal static void Items<T>(ReadWriter rw, ref T[] values, TransferItem<T> item, string name = null)
         {
+            if (name != null && rw.PrepareCustomField(name)) return;
             var chunks = Transfer(rw, values, item, out int count);
             if (!rw.IsReading) return;
             values = chunks == null ? null : new T[count];

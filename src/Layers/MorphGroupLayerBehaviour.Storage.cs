@@ -24,36 +24,30 @@ namespace DCFApixels.WhimTex
                 interpolation = default,
                 transitions = new List<MorphTransition>()
             };
-            internal static readonly RecordSchema<StorageRecord> Schema = new RecordSchema<StorageRecord>(
-                "whimtex.morphgroup", _ => new StorageRecord(CreateV1()), new[] { new RecordLayout(2, 2,new FieldKey(0,"mode"),
-                    new FieldKey(1,"classicLiao"),
-                    new FieldKey(2,"matching"),
-                    new FieldKey(3,"visibilityMask"),
-                    new FieldKey(4,"maskBlend"),
-                    new FieldKey(5,"preserveGeometry"),
-                    new FieldKey(6,"preserveStationaryDetails"),
-                    new FieldKey(7,"interpolation"),
-                    new FieldKey(9,"recoveryId"),
-                    new FieldKey(10,"transitionChunks")) }, versionKey: "behaviourVersion");
             public override void Transfer(ReadWriter rw)
             {
+                rw.Record("whimtex.morphgroup", "behaviourVersion");
+                rw.DefineVersion(2, 2);
                 while (rw.Next()) switch (rw.FieldID)
                 {
-                    case 0: OwnerStorage.Enum(rw, ref Data.mode); break;
+                    case 0: OwnerStorage.Enum(rw, ref Data.mode, "mode"); break;
                     case 1: rw.Field(ref Data.classicLiao, "classicLiao"); break;
-                    case 2: OwnerStorage.Enum(rw, ref Data.matching); break;
+                    case 2: OwnerStorage.Enum(rw, ref Data.matching, "matching"); break;
                     case 3: rw.Field(ref Data.visibilityMask, "visibilityMask"); break;
-                    case 4: OwnerStorage.Enum(rw, ref Data.maskBlend); break;
+                    case 4: OwnerStorage.Enum(rw, ref Data.maskBlend, "maskBlend"); break;
                     case 5: rw.Field(ref Data.preserveGeometry, "preserveGeometry"); break;
                     case 6: rw.Field(ref Data.preserveStationaryDetails, "preserveStationaryDetails"); break;
-                    case 7: OwnerStorage.Enum(rw, ref Data.interpolation); break;
+                    case 7: OwnerStorage.Enum(rw, ref Data.interpolation, "interpolation"); break;
                     case 8: break;
-                    case 9: Data.TransferRecoveryId(rw); break;
-                    case 10: StorageSequences.List(rw, ref Data.transitions, LayerDataStorage.MorphTransitionRecord.Item); break;
+                    case 9: Data.TransferRecoveryId(rw, "recoveryId"); break;
+                    case 10: StorageSequences.List(rw, ref Data.transitions, LayerDataStorage.MorphTransitionRecord.Item, "transitionChunks"); break;
                     default: rw.EndWrite(); break;
                 }
+                if (rw.IsPreparing) return;
                 WhimTexDocumentJson.ValidateVectorStorage(Data);
             }
+            internal static readonly RecordSchema<StorageRecord> Schema =
+                TransferStorage.CreateSchema<StorageRecord>(_ => new StorageRecord(CreateV1()));
         }
     }
 }

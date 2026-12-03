@@ -1,4 +1,6 @@
 using System;
+using System.Runtime.CompilerServices;
+using System.Threading;
 
 namespace DCFApixels.WhimTex.Storage
 {
@@ -19,19 +21,42 @@ namespace DCFApixels.WhimTex.Storage
     public abstract class StorageAdapter<T> : StorageAdapter, IStorageValue<T>
     {
         public sealed override Type ValueType => typeof(T);
-        public RecordSchema<AdaptedValue<T>> Schema { get; }
+        RecordSchema<AdaptedValue<T>> schema;
+        readonly object schemaGate = new object();
+        bool preparingSchema;
+        public RecordSchema<AdaptedValue<T>> Schema => Volatile.Read(ref schema) ?? PrepareSchema();
         internal sealed override RecordSchema RecordSchema => Schema;
+
+        /// <summary>Declare Record, versions and named fields in Transfer. Preparation occurs after construction.</summary>
+        protected StorageAdapter() { }
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        RecordSchema<AdaptedValue<T>> PrepareSchema()
+        {
+            lock (schemaGate)
+            {
+                if (schema != null) return schema;
+                if (preparingSchema) Throw.InvalidOperation("Recursive adapter contract preparation: " + typeof(T));
+                preparingSchema = true;
+                try
+                {
+                    var prepared = TransferStorage.CreateSchema<AdaptedValue<T>>(
+                        version => new AdaptedValue<T>(this, Create(version)), Complete);
+                    prepared.Adapter = this;
+                    Volatile.Write(ref schema, prepared);
+                    return prepared;
+                }
+                finally { preparingSchema = false; }
+            }
+        }
+        void Complete(ref AdaptedValue<T> value, int version)
+        { AfterRead(ref value.Value, version); RequireValue(value.Value); }
 
         protected StorageAdapter(string typeId, RecordLayout[] versions, string versionKey = "recordVersion")
         {
-            Schema = new RecordSchema<AdaptedValue<T>>(typeId,
+            schema = new RecordSchema<AdaptedValue<T>>(typeId,
                 version => new AdaptedValue<T>(this, Create(version)), versions,
                 (in AdaptedValue<T> value, int version) => CanWrite(in value.Value, version),
-                (ref AdaptedValue<T> value, int version) =>
-                {
-                    AfterRead(ref value.Value, version);
-                    RequireValue(value.Value);
-                }, versionKey) { Adapter = this };
+                Complete, versionKey) { Adapter = this };
         }
 
         /// <summary>Initialize defaults for the selected layout. Immutable values can be constructed in Transfer.</summary>
@@ -65,7 +90,7 @@ namespace DCFApixels.WhimTex.Storage
         public void Transfer(ReadWriter rw)
         {
             if (adapter == null) Throw.InvalidOperation("Create an adapted root with adapter.Wrap(value).");
-            if (!rw.IsReading) adapter.RequireValue(Value);
+            if (!rw.IsReading && !rw.IsPreparing) adapter.RequireValue(Value);
             adapter.Transfer(rw, ref Value);
         }
     }

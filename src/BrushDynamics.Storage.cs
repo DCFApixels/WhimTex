@@ -10,23 +10,25 @@ namespace DCFApixels.WhimTex
         internal sealed class StorageRecord : StorageObject
         {
             internal BrushPressureBinding Data;
-            internal static readonly RecordSchema<StorageRecord> Schema = new RecordSchema<StorageRecord>(
-                "whimtex.brush-pressure", _ => new StorageRecord { Data=new BrushPressureBinding {enabled=false,curve=AnimationCurve.Linear(0,0,1,1)} },
-                new[] {new RecordLayout(1,1,new FieldKey(0,"enabled"),new FieldKey(1,"curve"))});
-            internal static void TransferValue(ReadWriter rw,ref BrushPressureBinding data)
+            internal static void TransferValue(ReadWriter rw,ref BrushPressureBinding data, string name = null)
             {
+                if (name != null && rw.PrepareCustomField(name)) return;
                 var record=rw.IsReading||data==null ? null : new StorageRecord {Data=data};
                 rw.Value(ref record,Schema);if(rw.IsReading)data=record?.Data;
             }
             public override void Transfer(ReadWriter rw)
             {
+                rw.Record("whimtex.brush-pressure", "recordVersion");
+                rw.DefineVersion(1, 1);
                 while(rw.Next())switch(rw.FieldID)
                 {
                     case 0: rw.Field(ref Data.enabled, "enabled");break;
-                    case 1: CurveStorageRecord.TransferValue(rw,ref Data.curve);break;
+                    case 1: CurveStorageRecord.TransferValue(rw, ref Data.curve, "curve");break;
                     default: rw.EndWrite();break;
                 }
             }
+            internal static readonly RecordSchema<StorageRecord> Schema =
+                TransferStorage.CreateSchema<StorageRecord>(_ => new StorageRecord { Data=new BrushPressureBinding {enabled=false,curve=AnimationCurve.Linear(0,0,1,1)} });
         }
     }
     internal sealed partial class BrushDynamics
@@ -76,37 +78,6 @@ namespace DCFApixels.WhimTex
                 blendApplication = BrushBlendApplication.Stroke,
                 seed = 1
             };
-            internal static readonly RecordSchema<StorageRecord> Schema = new RecordSchema<StorageRecord>(
-                "whimtex.brush-dynamics", _ => new StorageRecord {Data=CreateV1(),Parameters=Array.Empty<ShaderParameter.StorageRecord>()},
-                new[] { new RecordLayout(2, 2,new FieldKey(0,"opacity"),
-                    new FieldKey(1,"flow"),
-                    new FieldKey(2,"pressure"),
-                    new FieldKey(3,"pressureSize"),
-                    new FieldKey(4,"pressureOpacity"),
-                    new FieldKey(5,"pressureFlow"),
-                    new FieldKey(6,"writeChannels"),
-                    new FieldKey(7,"scatter"),
-                    new FieldKey(8,"scatterBias"),
-                    new FieldKey(9,"sizeJitter"),
-                    new FieldKey(10,"angleJitter"),
-                    new FieldKey(11,"angleOffset"),
-                    new FieldKey(12,"flipX"),
-                    new FieldKey(13,"flipY"),
-                    new FieldKey(14,"rotationMode"),
-                    new FieldKey(15,"randomAlgorithm"),
-                    new FieldKey(16,"tintGradient"),
-                    new FieldKey(17,"tip"),
-                    new FieldKey(18,"source"),
-                    new FieldKey(19,"hlslCode"),
-                    new FieldKey(20,"hlslResolution"),
-                    new FieldKey(22,"tipChannel"),
-                    new FieldKey(23,"tipSdf"),
-                    new FieldKey(24,"proceduralMode"),
-                    new FieldKey(25,"tipGradient"),
-                    new FieldKey(26,"blend"),
-                    new FieldKey(27,"blendApplication"),
-                    new FieldKey(28,"seed"),
-                    new FieldKey(29,"parameterChunks")) });
             static readonly TransferItem<ShaderParameter.StorageRecord> Item=(ReadWriter rw,ref ShaderParameter.StorageRecord item)=>rw.Value(ref item,ShaderParameter.StorageRecord.Schema);
             internal static StorageRecord Capture(BrushDynamics value,Func<object,string,Texture2D,TextureStorageRecord> texture,Func<ShaderParameter,ShaderParameter.StorageRecord> parameter)
             {
@@ -132,41 +103,45 @@ namespace DCFApixels.WhimTex
             }
             public override void Transfer(ReadWriter rw)
             {
+                rw.Record("whimtex.brush-dynamics", "recordVersion");
+                rw.DefineVersion(2, 2);
                 while(rw.Next())switch(rw.FieldID)
                 {
-                    case 0: OwnerStorage.Field(rw,ref Data.opacity);break;
-                    case 1: OwnerStorage.Field(rw,ref Data.flow);break;
+                    case 0: OwnerStorage.Field(rw, ref Data.opacity, "opacity");break;
+                    case 1: OwnerStorage.Field(rw, ref Data.flow, "flow");break;
                     case 2: rw.Field(ref Data.pressure, "pressure");break;
-                    case 3: BrushPressureBinding.StorageRecord.TransferValue(rw,ref Data.pressureSize);break;
-                    case 4: BrushPressureBinding.StorageRecord.TransferValue(rw,ref Data.pressureOpacity);break;
-                    case 5: BrushPressureBinding.StorageRecord.TransferValue(rw,ref Data.pressureFlow);break;
+                    case 3: BrushPressureBinding.StorageRecord.TransferValue(rw, ref Data.pressureSize, "pressureSize");break;
+                    case 4: BrushPressureBinding.StorageRecord.TransferValue(rw, ref Data.pressureOpacity, "pressureOpacity");break;
+                    case 5: BrushPressureBinding.StorageRecord.TransferValue(rw, ref Data.pressureFlow, "pressureFlow");break;
                     case 6: rw.Field(ref Data.writeChannels, "writeChannels");break;
-                    case 7: OwnerStorage.Field(rw,ref Data.scatter);break;
-                    case 8: OwnerStorage.Field(rw,ref Data.scatterBias);break;
-                    case 9: OwnerStorage.Field(rw,ref Data.sizeJitter);break;
-                    case 10: OwnerStorage.Field(rw,ref Data.angleJitter);break;
-                    case 11: OwnerStorage.Field(rw,ref Data.angleOffset);break;
-                    case 12: OwnerStorage.Field(rw,ref Data.flipX);break;
-                    case 13: OwnerStorage.Field(rw,ref Data.flipY);break;
-                    case 14: OwnerStorage.Enum(rw,ref Data.rotationMode);break;
-                    case 15: OwnerStorage.Enum(rw,ref Data.randomAlgorithm);break;
-                    case 16: WhimTexGradient.StorageRecord.TransferValue(rw,ref Data.tintGradient);break;
+                    case 7: OwnerStorage.Field(rw, ref Data.scatter, "scatter");break;
+                    case 8: OwnerStorage.Field(rw, ref Data.scatterBias, "scatterBias");break;
+                    case 9: OwnerStorage.Field(rw, ref Data.sizeJitter, "sizeJitter");break;
+                    case 10: OwnerStorage.Field(rw, ref Data.angleJitter, "angleJitter");break;
+                    case 11: OwnerStorage.Field(rw, ref Data.angleOffset, "angleOffset");break;
+                    case 12: OwnerStorage.Field(rw, ref Data.flipX, "flipX");break;
+                    case 13: OwnerStorage.Field(rw, ref Data.flipY, "flipY");break;
+                    case 14: OwnerStorage.Enum(rw, ref Data.rotationMode, "rotationMode");break;
+                    case 15: OwnerStorage.Enum(rw, ref Data.randomAlgorithm, "randomAlgorithm");break;
+                    case 16: WhimTexGradient.StorageRecord.TransferValue(rw, ref Data.tintGradient, "tintGradient");break;
                     case 17: rw.Field(ref Tip, "tip",TextureStorageRecord.Schema);break;
-                    case 18: OwnerStorage.Enum(rw,ref Data.source);break;
+                    case 18: OwnerStorage.Enum(rw, ref Data.source, "source");break;
                     case 19: rw.Field(ref Data.hlslCode, "hlslCode");break;
                     case 20: rw.Field(ref Data.hlslResolution, "hlslResolution");break;
                     case 21: break;
-                    case 22: OwnerStorage.Enum(rw,ref Data.tipChannel);break;
+                    case 22: OwnerStorage.Enum(rw, ref Data.tipChannel, "tipChannel");break;
                     case 23: rw.Field(ref Data.tipSdf, "tipSdf");break;
-                    case 24: OwnerStorage.Enum(rw,ref Data.proceduralMode);break;
-                    case 25: WhimTexGradient.StorageRecord.TransferValue(rw,ref Data.tipGradient);break;
-                    case 26: OwnerStorage.Enum(rw,ref Data.blend);break;
-                    case 27: OwnerStorage.Enum(rw,ref Data.blendApplication);break;
+                    case 24: OwnerStorage.Enum(rw, ref Data.proceduralMode, "proceduralMode");break;
+                    case 25: WhimTexGradient.StorageRecord.TransferValue(rw, ref Data.tipGradient, "tipGradient");break;
+                    case 26: OwnerStorage.Enum(rw, ref Data.blend, "blend");break;
+                    case 27: OwnerStorage.Enum(rw, ref Data.blendApplication, "blendApplication");break;
                     case 28: rw.Field(ref Data.seed, "seed");break;
-                    case 29: StorageSequences.Items(rw, ref Parameters, Item); break;
+                    case 29: StorageSequences.Items(rw, ref Parameters, Item, "parameterChunks"); break;
                     default: rw.EndWrite(); break;
                 }
             }
+            internal static readonly RecordSchema<StorageRecord> Schema =
+                TransferStorage.CreateSchema<StorageRecord>(_ => new StorageRecord {Data=CreateV1(),Parameters=Array.Empty<ShaderParameter.StorageRecord>()});
         }
     }
 }

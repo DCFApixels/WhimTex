@@ -53,93 +53,56 @@ namespace DCFApixels.WhimTex
                 startAngle = default,
                 sweepAngle = 90f
             };
-            internal static readonly RecordSchema<StorageRecord> Schema = new RecordSchema<StorageRecord>(
-                "whimtex.shape", _ => new StorageRecord(CreateV1()), new[] { new RecordLayout(2, 2,new FieldKey(0,"kind"),
-                    new FieldKey(1,"fillColor"),
-                    new FieldKey(2,"fillMode"),
-                    new FieldKey(3,"gradient"),
-                    new FieldKey(4,"freeform"),
-                    new FieldKey(5,"gradientStart"),
-                    new FieldKey(6,"gradientEnd"),
-                    new FieldKey(7,"gradientRepetitions"),
-                    new FieldKey(8,"fill"),
-                    new FieldKey(9,"stroke"),
-                    new FieldKey(10,"strokeColor"),
-                    new FieldKey(11,"strokeMode"),
-                    new FieldKey(12,"strokeGradient"),
-                    new FieldKey(13,"strokeFreeform"),
-                    new FieldKey(14,"strokeGradientStart"),
-                    new FieldKey(15,"strokeGradientEnd"),
-                    new FieldKey(16,"strokeGradientRepetitions"),
-                    new FieldKey(17,"strokeWidth"),
-                    new FieldKey(18,"arcThickness"),
-                    new FieldKey(19,"strokePosition"),
-                    new FieldKey(20,"strokeJoin"),
-                    new FieldKey(21,"strokeCap"),
-                    new FieldKey(22,"miterLimit"),
-                    new FieldKey(24,"dashOffset"),
-                    new FieldKey(25,"lineCap"),
-                    new FieldKey(26,"edgeMode"),
-                    new FieldKey(27,"feather"),
-                    new FieldKey(28,"featherPosition"),
-                    new FieldKey(29,"rectangleCorners"),
-                    new FieldKey(30,"polygonCorners"),
-                    new FieldKey(31,"outerCorner"),
-                    new FieldKey(32,"innerCorner"),
-                    new FieldKey(33,"linkCorners"),
-                    new FieldKey(34,"sides"),
-                    new FieldKey(35,"innerRadius"),
-                    new FieldKey(36,"startAngle"),
-                    new FieldKey(37,"sweepAngle"),
-                    new FieldKey(38,"recoveryId"),
-                    new FieldKey(39,"dashPatternChunks")) }, versionKey: "behaviourVersion");
             public override void Transfer(ReadWriter rw)
             {
+                rw.Record("whimtex.shape", "behaviourVersion");
+                rw.DefineVersion(2, 2);
                 bool rectanglePresent = false, polygonPresent = false;
                 while (rw.Next()) switch (rw.FieldID)
                 {
-                    case 0: OwnerStorage.Enum(rw, ref Data.kind); break;
-                    case 1: OwnerStorage.Field(rw, ref Data.fillColor); break;
-                    case 2: OwnerStorage.Enum(rw, ref Data.fillMode); break;
-                    case 3: WhimTexGradient.StorageRecord.TransferValue(rw, ref Data.gradient); break;
-                    case 4: LayerDataStorage.FreeformGradientRecord.TransferValue(rw, ref Data.freeform); break;
-                    case 5: OwnerStorage.Field(rw, ref Data.gradientStart); break;
-                    case 6: OwnerStorage.Field(rw, ref Data.gradientEnd); break;
-                    case 7: OwnerStorage.Field(rw, ref Data.gradientRepetitions); break;
+                    case 0: OwnerStorage.Enum(rw, ref Data.kind, "kind"); break;
+                    case 1: OwnerStorage.Field(rw, ref Data.fillColor, "fillColor"); break;
+                    case 2: OwnerStorage.Enum(rw, ref Data.fillMode, "fillMode"); break;
+                    case 3: WhimTexGradient.StorageRecord.TransferValue(rw, ref Data.gradient, "gradient"); break;
+                    case 4: LayerDataStorage.FreeformGradientRecord.TransferValue(rw, ref Data.freeform, "freeform"); break;
+                    case 5: OwnerStorage.Field(rw, ref Data.gradientStart, "gradientStart"); break;
+                    case 6: OwnerStorage.Field(rw, ref Data.gradientEnd, "gradientEnd"); break;
+                    case 7: OwnerStorage.Field(rw, ref Data.gradientRepetitions, "gradientRepetitions"); break;
                     case 8: rw.Field(ref Data.fill, "fill"); break;
                     case 9: rw.Field(ref Data.stroke, "stroke"); break;
-                    case 10: OwnerStorage.Field(rw, ref Data.strokeColor); break;
-                    case 11: OwnerStorage.Enum(rw, ref Data.strokeMode); break;
-                    case 12: WhimTexGradient.StorageRecord.TransferValue(rw, ref Data.strokeGradient); break;
-                    case 13: LayerDataStorage.FreeformGradientRecord.TransferValue(rw, ref Data.strokeFreeform); break;
-                    case 14: OwnerStorage.Field(rw, ref Data.strokeGradientStart); break;
-                    case 15: OwnerStorage.Field(rw, ref Data.strokeGradientEnd); break;
-                    case 16: OwnerStorage.Field(rw, ref Data.strokeGradientRepetitions); break;
-                    case 17: OwnerStorage.Field(rw, ref Data.strokeWidth); break;
-                    case 18: OwnerStorage.Field(rw, ref Data.arcThickness); break;
-                    case 19: OwnerStorage.Enum(rw, ref Data.strokePosition); break;
-                    case 20: OwnerStorage.Enum(rw, ref Data.strokeJoin); break;
-                    case 21: OwnerStorage.Enum(rw, ref Data.strokeCap); break;
-                    case 22: OwnerStorage.Field(rw, ref Data.miterLimit); break;
+                    case 10: OwnerStorage.Field(rw, ref Data.strokeColor, "strokeColor"); break;
+                    case 11: OwnerStorage.Enum(rw, ref Data.strokeMode, "strokeMode"); break;
+                    case 12: WhimTexGradient.StorageRecord.TransferValue(rw, ref Data.strokeGradient, "strokeGradient"); break;
+                    case 13: LayerDataStorage.FreeformGradientRecord.TransferValue(rw, ref Data.strokeFreeform, "strokeFreeform"); break;
+                    case 14: OwnerStorage.Field(rw, ref Data.strokeGradientStart, "strokeGradientStart"); break;
+                    case 15: OwnerStorage.Field(rw, ref Data.strokeGradientEnd, "strokeGradientEnd"); break;
+                    case 16: OwnerStorage.Field(rw, ref Data.strokeGradientRepetitions, "strokeGradientRepetitions"); break;
+                    case 17: OwnerStorage.Field(rw, ref Data.strokeWidth, "strokeWidth"); break;
+                    case 18: OwnerStorage.Field(rw, ref Data.arcThickness, "arcThickness"); break;
+                    case 19: OwnerStorage.Enum(rw, ref Data.strokePosition, "strokePosition"); break;
+                    case 20: OwnerStorage.Enum(rw, ref Data.strokeJoin, "strokeJoin"); break;
+                    case 21: OwnerStorage.Enum(rw, ref Data.strokeCap, "strokeCap"); break;
+                    case 22: OwnerStorage.Field(rw, ref Data.miterLimit, "miterLimit"); break;
                     case 23: break;
-                    case 24: OwnerStorage.Field(rw, ref Data.dashOffset); break;
-                    case 25: OwnerStorage.Enum(rw, ref Data.lineCap); break;
-                    case 26: OwnerStorage.Enum(rw, ref Data.edgeMode); break;
-                    case 27: OwnerStorage.Field(rw, ref Data.feather); break;
-                    case 28: OwnerStorage.Enum(rw, ref Data.featherPosition); break;
-                    case 29: rectanglePresent = true; rw.Items(ref Data.rectangleCorners, LayerDataStorage.ShapeCornerRecord.Item); break;
-                    case 30: polygonPresent = true; rw.Items(ref Data.polygonCorners, LayerDataStorage.ShapeCornerRecord.Item); break;
-                    case 31: LayerDataStorage.ShapeCornerRecord.TransferValue(rw, ref Data.outerCorner); break;
-                    case 32: LayerDataStorage.ShapeCornerRecord.TransferValue(rw, ref Data.innerCorner); break;
+                    case 24: OwnerStorage.Field(rw, ref Data.dashOffset, "dashOffset"); break;
+                    case 25: OwnerStorage.Enum(rw, ref Data.lineCap, "lineCap"); break;
+                    case 26: OwnerStorage.Enum(rw, ref Data.edgeMode, "edgeMode"); break;
+                    case 27: OwnerStorage.Field(rw, ref Data.feather, "feather"); break;
+                    case 28: OwnerStorage.Enum(rw, ref Data.featherPosition, "featherPosition"); break;
+                    case 29: rectanglePresent = true; rw.Items(ref Data.rectangleCorners, "rectangleCorners", LayerDataStorage.ShapeCornerRecord.Item); break;
+                    case 30: polygonPresent = true; rw.Items(ref Data.polygonCorners, "polygonCorners", LayerDataStorage.ShapeCornerRecord.Item); break;
+                    case 31: LayerDataStorage.ShapeCornerRecord.TransferValue(rw, ref Data.outerCorner, "outerCorner"); break;
+                    case 32: LayerDataStorage.ShapeCornerRecord.TransferValue(rw, ref Data.innerCorner, "innerCorner"); break;
                     case 33: rw.Field(ref Data.linkCorners, "linkCorners"); break;
                     case 34: rw.Field(ref Data.sides, "sides"); break;
-                    case 35: OwnerStorage.Field(rw, ref Data.innerRadius); break;
-                    case 36: OwnerStorage.Field(rw, ref Data.startAngle); break;
-                    case 37: OwnerStorage.Field(rw, ref Data.sweepAngle); break;
-                    case 38: Data.TransferRecoveryId(rw); break;
-                    case 39: StorageSequences.List(rw, ref Data.dashPattern, LayerDataStorage.floatItem); break;
+                    case 35: OwnerStorage.Field(rw, ref Data.innerRadius, "innerRadius"); break;
+                    case 36: OwnerStorage.Field(rw, ref Data.startAngle, "startAngle"); break;
+                    case 37: OwnerStorage.Field(rw, ref Data.sweepAngle, "sweepAngle"); break;
+                    case 38: Data.TransferRecoveryId(rw, "recoveryId"); break;
+                    case 39: StorageSequences.List(rw, ref Data.dashPattern, LayerDataStorage.floatItem, "dashPatternChunks"); break;
                     default: rw.EndWrite(); break;
                 }
+                if (rw.IsPreparing) return;
                 if (rw.IsReading)
                 {
                     if (rectanglePresent && (Data.rectangleCorners == null || Data.rectangleCorners.Length != 4))
@@ -149,6 +112,8 @@ namespace DCFApixels.WhimTex
                 }
                 WhimTexDocumentJson.ValidateVectorStorage(Data);
             }
+            internal static readonly RecordSchema<StorageRecord> Schema =
+                TransferStorage.CreateSchema<StorageRecord>(_ => new StorageRecord(CreateV1()));
         }
     }
 }

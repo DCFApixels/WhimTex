@@ -29,46 +29,33 @@ namespace DCFApixels.WhimTex
                 sourceCanvasSize = Vector2Int.zero, sourcePixelScale = 0, sourceCanvasScale = Vector2.one,
                 filterMode = LayerFilterMode.Source, behaviourId = null, group = false, compositing = default, groupFxInLayerSpace = false
             };
-            internal static readonly RecordSchema<StorageRecord> Schema = new RecordSchema<StorageRecord>(
-                "whimtex.layer-settings", _ => new StorageRecord(CreateV1()), new[] { new RecordLayout(1, 1,
-                    new FieldKey(0, "opacity"),
-                    new FieldKey(1, "blendMode"),
-                    new FieldKey(2, "colorRange"),
-                    new FieldKey(3, "blendRange"),
-                    new FieldKey(4, "channelMapping"),
-                    new FieldKey(5, "transform"),
-                    new FieldKey(6, "booleanOperation"),
-                    new FieldKey(7, "sourceCanvasSize"),
-                    new FieldKey(8, "sourcePixelScale"),
-                    new FieldKey(9, "sourceCanvasScale"),
-                    new FieldKey(10, "filterMode"),
-                    new FieldKey(11, "behaviourId"),
-                    new FieldKey(12, "group"),
-                    new FieldKey(13, "compositing"),
-                    new FieldKey(14, "groupFxInLayerSpace")) });
             public override void Transfer(ReadWriter rw)
             {
+                rw.Record("whimtex.layer-settings", "recordVersion");
+                rw.DefineVersion(1, 1);
                 while (rw.Next())
                     switch (rw.FieldID)
                     {
-                        case 0: OwnerStorage.Field(rw, ref Value.opacity); break;
-                        case 1: OwnerStorage.Enum(rw, ref Value.blendMode); break;
-                        case 2: OwnerStorage.Enum(rw, ref Value.colorRange); break;
-                        case 3: OwnerStorage.Enum(rw, ref Value.blendRange); break;
-                        case 4: Value.channelMapping.TransferStorage(rw); break;
-                        case 5: TextureTransform.StorageRecord.TransferValue(rw, ref Value.transform); break;
-                        case 6: OwnerStorage.Enum(rw, ref Value.booleanOperation); break;
+                        case 0: OwnerStorage.Field(rw, ref Value.opacity, "opacity"); break;
+                        case 1: OwnerStorage.Enum(rw, ref Value.blendMode, "blendMode"); break;
+                        case 2: OwnerStorage.Enum(rw, ref Value.colorRange, "colorRange"); break;
+                        case 3: OwnerStorage.Enum(rw, ref Value.blendRange, "blendRange"); break;
+                        case 4: Value.channelMapping.TransferStorage(rw, "channelMapping"); break;
+                        case 5: TextureTransform.StorageRecord.TransferValue(rw, ref Value.transform, "transform"); break;
+                        case 6: OwnerStorage.Enum(rw, ref Value.booleanOperation, "booleanOperation"); break;
                         case 7: rw.Field(ref Value.sourceCanvasSize, "sourceCanvasSize"); break;
-                        case 8: OwnerStorage.Field(rw, ref Value.sourcePixelScale); break;
-                        case 9: OwnerStorage.Field(rw, ref Value.sourceCanvasScale); break;
-                        case 10: OwnerStorage.Enum(rw, ref Value.filterMode); break;
+                        case 8: OwnerStorage.Field(rw, ref Value.sourcePixelScale, "sourcePixelScale"); break;
+                        case 9: OwnerStorage.Field(rw, ref Value.sourceCanvasScale, "sourceCanvasScale"); break;
+                        case 10: OwnerStorage.Enum(rw, ref Value.filterMode, "filterMode"); break;
                         case 11: rw.Field(ref Value.behaviourId, "behaviourId"); break;
                         case 12: rw.Field(ref Value.group, "group"); break;
-                        case 13: OwnerStorage.Enum(rw, ref Value.compositing); break;
+                        case 13: OwnerStorage.Enum(rw, ref Value.compositing, "compositing"); break;
                         case 14: rw.Field(ref Value.groupFxInLayerSpace, "groupFxInLayerSpace"); break;
                         default: rw.EndWrite(); break;
                     }
             }
+            internal static readonly RecordSchema<StorageRecord> Schema =
+                TransferStorage.CreateSchema<StorageRecord>(_ => new StorageRecord(CreateV1()));
         }
     }
 }

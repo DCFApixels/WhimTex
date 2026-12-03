@@ -46,6 +46,10 @@ namespace DCFApixels.WhimTex.Storage
             catch { Volatile.Write(ref busy, 0); throw; }
         }
         void Exit() { try { rw.Reset(); binary.Detach(); } finally { if (!registrationProbe) Storage.Exit(); Volatile.Write(ref busy, 0); } }
+        public T ReadBinary<T>(Stream input) where T : ITransferable => ReadBinary(input, registry.Get<T>());
+        public void WriteBinary<T>(Stream output, ref T value) where T : ITransferable => WriteBinary(output, ref value, registry.Get<T>());
+        public T ReadJson<T>(TextReader input) where T : ITransferable => ReadJson(input, registry.Get<T>());
+        public void WriteJson<T>(TextWriter output, ref T value, bool indent = false) where T : ITransferable => WriteJson(output, ref value, registry.Get<T>(), indent);
         public T ReadBinary<T>(Stream input, RecordSchema<T> schema) where T : ITransferable
         {
             Enter(schema);

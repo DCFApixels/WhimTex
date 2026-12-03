@@ -24,28 +24,52 @@ namespace DCFApixels.WhimTex.Storage
             preparation.TypeId = typeId; preparation.VersionKey = versionKey;
         }
         public void DefineVersion(int version, bool canWrite = true)
+            => DefineVersionCore(version, version, true, canWrite);
+        /// <summary>Explicit forward-reader policy, matching the two-number RecordLayout contract.</summary>
+        public void DefineVersion(int version, int minimumReaderVersion, bool canWrite = true)
+            => DefineVersionCore(version, minimumReaderVersion, false, canWrite);
+        void DefineVersionCore(int version, int minimum, bool strict, bool canWrite)
         {
-            if (preparation != null) { PrepareVersion(version); return; }
+            if (preparation != null) { PrepareVersion(version, minimum, strict); return; }
             ref var frame = ref Current;
             if (!frame.RecordDeclared || frame.Id >= 0 || frame.DefinedVersions >= frame.Schema.layouts.Length ||
-                frame.Schema.layouts[frame.DefinedVersions].Version != version)
+                !MatchesVersion(frame.Schema.layouts[frame.DefinedVersions], version, minimum, strict))
                 Throw.Storage("Version declaration differs from the prepared contract.");
             if (frame.HeaderPending && canWrite && frame.ChosenLayout == null) frame.ChosenLayout = frame.Schema.layouts[frame.DefinedVersions];
             frame.DefinedVersions++;
         }
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        static bool MatchesVersion(RecordLayout layout, int version, int minimum, bool strict)
+            => layout.Version == version && layout.MinimumReaderVersion == minimum && layout.StrictVersion == strict;
         [MethodImpl(MethodImplOptions.NoInlining)]
-        void PrepareVersion(int version)
+        void PrepareVersion(int version, int minimum, bool strict)
         {
             var versions = preparation.Versions;
-            if (preparation.TypeId == null || preparation.Visited || version < 1 || versions.Count > 0 && version <= versions[versions.Count - 1])
+            if (preparation.TypeId == null || preparation.Visited || version < 1 || minimum < 1 || minimum > version || versions.Count > 0 && version <= versions[versions.Count - 1].Version)
                 Throw.Storage("Declare unique increasing versions after Record and before Next.");
-            versions.Add(version);
+            versions.Add(new TransferVersion(version, minimum, strict));
+        }
+        /// <summary>Register a former durable type ID. Alias declarations precede Next.</summary>
+        public void Alias(string typeId)
+        {
+            if (preparation != null)
+            {
+                if (preparation.TypeId == null || preparation.Visited || string.IsNullOrWhiteSpace(typeId) ||
+                    typeId == preparation.TypeId || preparation.Aliases.Contains(typeId))
+                    Throw.Storage("Invalid, duplicate or late type alias.");
+                preparation.Aliases.Add(typeId); return;
+            }
+            ref var frame = ref Current;
+            if (!frame.RecordDeclared || frame.Id >= 0 || frame.DefinedAliases >= frame.Schema.Aliases.Length ||
+                frame.Schema.Aliases[frame.DefinedAliases] != typeId)
+                Throw.Storage("Type alias differs from the prepared contract.");
+            frame.DefinedAliases++;
         }
         void BeginDeclaredWrite()
         {
             ref var frame = ref Current;
             var schema = frame.Schema;
-            if (!frame.RecordDeclared || frame.DefinedVersions != schema.DeclaredVersions)
+            if (!frame.RecordDeclared || frame.DefinedVersions != schema.DeclaredVersions || frame.DefinedAliases != schema.Aliases.Length)
                 Throw.Storage("Missing prepared record/version declarations.");
             var layout = schema.DeclaredVersions == 0 ? schema.layouts[0] : frame.ChosenLayout;
             if (layout == null) Throw.Storage("No lossless writer for " + schema.TypeId);
@@ -66,6 +90,28 @@ namespace DCFApixels.WhimTex.Storage
             if (preparation != null) { preparation.KnownField(name); return true; }
             ValidateFieldName(name); return false;
         }
+        // Owner-side conversions declare their key without running IO or allocating model data in Prepare.
+        internal bool PrepareCustomField(string name) => PrepareKnownName(name);
+        /// <summary>An explicit converter owns its wire representation and validation.</summary>
+        public void Field<T>(ref T value, string name, TransferItem<T> transfer)
+        {
+            if (transfer == null) Throw.ArgumentNull(nameof(transfer));
+            if (!PrepareKnownName(name)) transfer(this, ref value);
+        }
+        public void Items<T>(ref T[] values, string name, TransferItem<T> transfer)
+        {
+            if (transfer == null) Throw.ArgumentNull(nameof(transfer));
+            if (!PrepareKnownName(name)) Items(ref values, transfer);
+        }
+        public void Items<T>(ref System.Collections.Generic.List<T> values, string name, TransferItem<T> transfer)
+        {
+            if (transfer == null) Throw.ArgumentNull(nameof(transfer));
+            if (!PrepareKnownName(name)) Items(ref values, transfer);
+        }
+        public void Polymorphic<T>(ref T value, string name) where T : class
+        { if (!PrepareNamed<T>(name, StorageFieldEncoding.Polymorphic)) Polymorphic(ref value); }
+        public void JsonField<T>(ref T value, string name, bool indent = false)
+        { if (!PrepareNamed<T>(name, StorageFieldEncoding.Json)) JsonField(ref value, indent); }
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         bool PrepareNamed<T>(string name, StorageFieldEncoding encoding = StorageFieldEncoding.Default, bool explicitHandler = false)
         {

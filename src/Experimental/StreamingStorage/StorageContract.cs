@@ -124,6 +124,7 @@ namespace DCFApixels.WhimTex.Storage
         internal StorageAdapter Adapter;
         internal bool TransferDefined;
         internal int DeclaredVersions;
+        internal string[] Aliases = Array.Empty<string>();
         protected RecordSchema(Type type, string typeId, string versionKey, RecordLayout[] versions)
             : this(type, new Definition(typeId, versionKey, versions)) { }
         internal RecordSchema(Type type, Definition definition)
@@ -247,6 +248,16 @@ namespace DCFApixels.WhimTex.Storage
             if (schema == null || types.ContainsKey(schema.RuntimeType) || ids.ContainsKey(schema.TypeId))
                 Throw.Argument("Duplicate or null registration.");
             if (aliases == null) Throw.ArgumentNull(nameof(aliases));
+            if (schema.Aliases.Length != 0)
+            {
+                if (aliases.Length == 0) aliases = schema.Aliases;
+                else
+                {
+                    var combined = new string[schema.Aliases.Length + aliases.Length];
+                    Array.Copy(schema.Aliases, combined, schema.Aliases.Length);
+                    Array.Copy(aliases, 0, combined, schema.Aliases.Length, aliases.Length); aliases = combined;
+                }
+            }
             if (aliases.Length > 0) ValidateAliases(schema.TypeId, aliases);
             types.Add(schema.RuntimeType, schema); ids.Add(schema.TypeId, schema);
             Bind(schema.RuntimeType, schema);
@@ -292,7 +303,7 @@ namespace DCFApixels.WhimTex.Storage
             return Throw.Storage<IStorageValue<T>>("Unregistered type: " + typeof(T));
         }
         internal RecordSchema ValueSchema(Type type) => adapters.TryGetValue(type, out var adapter) ? adapter.RecordSchema : Get(type);
-        public RecordSchema<T> Get<T>() where T : ITransferable => (RecordSchema<T>)Get(typeof(T));
+        public RecordSchema<T> Get<T>() where T : ITransferable => (RecordSchema<T>)Value<T>();
     }
 
     internal readonly struct RecordDependency

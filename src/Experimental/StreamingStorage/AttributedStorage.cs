@@ -92,6 +92,8 @@ namespace DCFApixels.WhimTex.Storage
             internal readonly TransferItem<T> Transfer;
             readonly RecordSchema.Definition definition;
             readonly RecordDependency[] dependencies;
+            readonly CanWriteVersion<T> canWriteVersion;
+            readonly CompleteRead<T> completeRead;
             readonly Lazy<RecordFactory<T>> factory;
             readonly Lazy<RecordSchema<T>> schema;
             internal RecordSchema<T> DefaultSchema => schema.Value;
@@ -116,13 +118,14 @@ namespace DCFApixels.WhimTex.Storage
                         Throw.Argument("Field is absent from every declared layout: " + field.Field);
                 // Validate and retain the complete definition before compiling any delegates.
                 definition = new RecordSchema.Definition(Record.TypeId, Record.VersionKey, layouts);
+                Lifecycle<T>(out canWriteVersion, out completeRead);
                 Transfer = CompileTransfer<T>(fields);
                 dependencies = DescribeDependencies(fields);
                 factory = new Lazy<RecordFactory<T>>(CreateFactory<T>);
                 schema = new Lazy<RecordSchema<T>>(() => CreateSchema(null, null, null));
             }
             internal RecordSchema<T> CreateSchema(RecordFactory<T> create, CanWriteVersion<T> canWrite, CompleteRead<T> afterRead)
-                => new RecordSchema<T>(definition, create ?? factory.Value, canWrite, afterRead)
+                => new RecordSchema<T>(definition, create ?? factory.Value, canWrite ?? canWriteVersion, afterRead ?? completeRead)
                     { Dependencies = dependencies };
             internal override void TransferObject(ReadWriter rw, object value)
             { var typed = (T)value; Transfer(rw, ref typed); }

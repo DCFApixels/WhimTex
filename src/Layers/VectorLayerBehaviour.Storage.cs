@@ -17,26 +17,26 @@ namespace DCFApixels.WhimTex
                 edgeMode = VectorEdgeMode.Antialiased, feather = 0,
                 featherPosition = VectorFeatherPosition.Centered, brushDraft = null
             };
-            internal static readonly RecordSchema<StorageRecord> Schema = new RecordSchema<StorageRecord>(
-                "whimtex.vector", _ => new StorageRecord(CreateV1()), new[] { new RecordLayout(1, 1,
-                    new FieldKey(0, "shapes"), new FieldKey(1, "referenceSize"), new FieldKey(2, "edgeMode"),
-                    new FieldKey(3, "feather"), new FieldKey(4, "featherPosition"), new FieldKey(5, "brushDraft"),
-                    new FieldKey(6, "recoveryId")) }, versionKey: "behaviourVersion");
             public override void Transfer(ReadWriter rw)
             {
+                rw.Record("whimtex.vector", "behaviourVersion");
+                rw.DefineVersion(1, 1);
                 while (rw.Next()) switch (rw.FieldID)
                 {
-                    case 0: LayerDataStorage.List(rw, ref Data.shapes, LayerDataStorage.VectorShapeRecord.Item); break;
-                    case 1: OwnerStorage.Field(rw, ref Data.referenceSize); break;
-                    case 2: OwnerStorage.Enum(rw, ref Data.edgeMode); break;
-                    case 3: OwnerStorage.Field(rw, ref Data.feather); break;
-                    case 4: OwnerStorage.Enum(rw, ref Data.featherPosition); break;
-                    case 5: VectorBrushDraft.StorageRecord.TransferValue(rw, ref Data.brushDraft); break;
-                    case 6: Data.TransferRecoveryId(rw); break;
+                    case 0: LayerDataStorage.List(rw, ref Data.shapes, LayerDataStorage.VectorShapeRecord.Item, "shapes"); break;
+                    case 1: OwnerStorage.Field(rw, ref Data.referenceSize, "referenceSize"); break;
+                    case 2: OwnerStorage.Enum(rw, ref Data.edgeMode, "edgeMode"); break;
+                    case 3: OwnerStorage.Field(rw, ref Data.feather, "feather"); break;
+                    case 4: OwnerStorage.Enum(rw, ref Data.featherPosition, "featherPosition"); break;
+                    case 5: VectorBrushDraft.StorageRecord.TransferValue(rw, ref Data.brushDraft, "brushDraft"); break;
+                    case 6: Data.TransferRecoveryId(rw, "recoveryId"); break;
                     default: rw.EndWrite(); break;
                 }
+                if (rw.IsPreparing) return;
                 WhimTexDocumentJson.ValidateVectorStorage(Data);
             }
+            internal static readonly RecordSchema<StorageRecord> Schema =
+                TransferStorage.CreateSchema<StorageRecord>(_ => new StorageRecord(CreateV1()));
         }
     }
 }

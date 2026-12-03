@@ -8,13 +8,11 @@ namespace DCFApixels.WhimTex
     {
         WrapMode before, after;
         Key[] keys = Array.Empty<Key>();
-        static readonly RecordSchema<CurveStorageRecord> Schema = new RecordSchema<CurveStorageRecord>(
-            "whimtex.curve", _ => new CurveStorageRecord(), new[] { new RecordLayout(1, 1,
-                new FieldKey(0, "preWrap"), new FieldKey(1, "postWrap"), new FieldKey(2, "keys")) });
         static readonly TransferItem<Key> Item = (ReadWriter rw, ref Key key) => rw.Value(ref key, Key.Schema);
 
-        internal static void TransferValue(ReadWriter rw, ref AnimationCurve value)
+        internal static void TransferValue(ReadWriter rw, ref AnimationCurve value, string name = null)
         {
+            if (name != null && rw.PrepareCustomField(name)) return;
             CurveStorageRecord record = null;
             if (!rw.IsReading && value != null)
             {
@@ -34,14 +32,17 @@ namespace DCFApixels.WhimTex
         }
         public override void Transfer(ReadWriter rw)
         {
+            rw.Record("whimtex.curve", "recordVersion");
+            rw.DefineVersion(1, 1);
             while (rw.Next())
                 switch (rw.FieldID)
                 {
-                    case 0: OwnerStorage.Enum(rw, ref before); break;
-                    case 1: OwnerStorage.Enum(rw, ref after); break;
-                    case 2: rw.Items(ref keys, Item); break;
+                    case 0: OwnerStorage.Enum(rw, ref before, "preWrap"); break;
+                    case 1: OwnerStorage.Enum(rw, ref after, "postWrap"); break;
+                    case 2: rw.Items(ref keys, "keys", Item); break;
                     default: rw.EndWrite(); break;
                 }
+            if (rw.IsPreparing) return;
             if (keys == null || keys.Length > 65536) throw new WhimTexDocumentException("Invalid curve key array.");
         }
         struct Key : ITransferable
@@ -56,25 +57,27 @@ namespace DCFApixels.WhimTex
                 inWeight = frame.inWeight; outWeight = frame.outWeight; mode = frame.weightedMode;
             }
             internal Keyframe Restore() => new Keyframe(time, value, inTangent, outTangent, inWeight, outWeight) { weightedMode = mode };
-            internal static readonly RecordSchema<Key> Schema = new RecordSchema<Key>("whimtex.curve-key", _ => default,
-                new[] { new RecordLayout(1, 1, new FieldKey(0, "time"), new FieldKey(1, "value"),
-                    new FieldKey(2, "inTangent"), new FieldKey(3, "outTangent"), new FieldKey(4, "inWeight"),
-                    new FieldKey(5, "outWeight"), new FieldKey(6, "weightedMode")) });
             public void Transfer(ReadWriter rw)
             {
+                rw.Record("whimtex.curve-key", "recordVersion");
+                rw.DefineVersion(1, 1);
                 while (rw.Next())
                     switch (rw.FieldID)
                     {
-                        case 0: OwnerStorage.Field(rw, ref time); break;
-                        case 1: OwnerStorage.Field(rw, ref value); break;
-                        case 2: OwnerStorage.Tangent(rw, ref inTangent); break;
-                        case 3: OwnerStorage.Tangent(rw, ref outTangent); break;
-                        case 4: OwnerStorage.Field(rw, ref inWeight); break;
-                        case 5: OwnerStorage.Field(rw, ref outWeight); break;
-                        case 6: OwnerStorage.Enum(rw, ref mode); break;
+                        case 0: OwnerStorage.Field(rw, ref time, "time"); break;
+                        case 1: OwnerStorage.Field(rw, ref value, "value"); break;
+                        case 2: OwnerStorage.Tangent(rw, ref inTangent, "inTangent"); break;
+                        case 3: OwnerStorage.Tangent(rw, ref outTangent, "outTangent"); break;
+                        case 4: OwnerStorage.Field(rw, ref inWeight, "inWeight"); break;
+                        case 5: OwnerStorage.Field(rw, ref outWeight, "outWeight"); break;
+                        case 6: OwnerStorage.Enum(rw, ref mode, "weightedMode"); break;
                         default: rw.EndWrite(); break;
                     }
             }
+            internal static readonly RecordSchema<Key> Schema =
+                TransferStorage.CreateSchema<Key>(_ => default);
         }
+        static readonly RecordSchema<CurveStorageRecord> Schema =
+            TransferStorage.CreateSchema<CurveStorageRecord>(_ => new CurveStorageRecord());
     }
 }

@@ -1,5 +1,25 @@
 # Running WhimTex tests
 
+## Automatic schemas for adapters and WhimTex records
+
+On 2026-12-03 Unity 6000.7.0a6 passed the final `streaming-layouts` profile:
+**39 scenarios / 5,130 assertions**, including four new automatic-schema cases.
+Nine document cases passed **179 assertions**: native save/reopen, copy,
+Undo/Redo, unknown fields/resources, textures and nested/brush collections over
+65,536 elements. Receipts: `Temp/WhimTex/test-runs/automatic-schemas-final.json`
+and `automatic-schemas-final-integration.json`. The frozen before/after document
+comparison passed another 32 checks for exact record bytes, JSON and resources.
+
+The separate WhimSerialize copy passed **41 scenarios / 5,128 assertions**,
+including three examples, through public Unity AssemblyBuilder in Release.
+No Player build or package installation. Runner tests passed 3,455 assertions;
+catalog indexes are current. Production compilation passed.
+
+The one-time automatic discovery is more expensive than a handwritten table.
+Warm allocations are unchanged; an equal-factory comparison avoids confusing
+schema cost with generic object construction. See the
+[measurements and methodology](Cases/Documents/StreamingStorageMeasurements.md#automatic-schemas-for-adapters-and-document-records--2026-12-03).
+
 ## Transfer-defined contracts and stable enums
 
 On 2026-12-03 Unity 6000.7.0a6 passed all 35 `streaming-layouts` scenarios

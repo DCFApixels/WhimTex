@@ -13,17 +13,18 @@ namespace DCFApixels.WhimTex
             internal StorageRecord(GroupLayerBehaviour value) { Data = value; }
             internal override LayerBehaviour Value => Data;
             internal static GroupLayerBehaviour CreateV1() => new GroupLayerBehaviour();
-            internal static readonly RecordSchema<StorageRecord> Schema = new RecordSchema<StorageRecord>(
-                "whimtex.group", _ => new StorageRecord(CreateV1()), new[] { new RecordLayout(1,1,
-                    new FieldKey(0,"recoveryId")) }, versionKey: "behaviourVersion");
             public override void Transfer(ReadWriter rw)
             {
+                rw.Record("whimtex.group", "behaviourVersion");
+                rw.DefineVersion(1, 1);
                 while (rw.Next()) switch (rw.FieldID)
                 {
-                    case 0: Data.TransferRecoveryId(rw); break;
+                    case 0: Data.TransferRecoveryId(rw, "recoveryId"); break;
                     default: rw.EndWrite(); break;
                 }
             }
+            internal static readonly RecordSchema<StorageRecord> Schema =
+                TransferStorage.CreateSchema<StorageRecord>(_ => new StorageRecord(CreateV1()));
         }
     }
 }

@@ -4,8 +4,8 @@ The module now backs the TIFF document/layer envelope through
 [`WhimTexDocumentStorage`](../../WhimTexDocumentStorage.cs). Its assembly retains
 `autoReferenced: false`; the main assembly has an explicit reference. Document
 settings, comments, built-in layer owners and large collections use typed records.
-Legacy records retain their migration readers; new writes do not automatically
-fall back to JSON. Public authoring JSON, native Undo and presets retain their
+Current records retain version migration mechanisms; retired pre-release files
+are not supported and writes do not automatically fall back to JSON. Public authoring JSON, native Undo and presets retain their
 existing contracts. See the
 [migration report](../../../Context~/STORAGE_MIGRATION_REPORT.md) for scope and limits.
 The module depends on portable managed C#,
@@ -33,8 +33,9 @@ configuration or a guarantee of lower first-call latency; see the
 ### Transfer-defined records
 
 `TransferStorage.Schema<T>()` prepares and caches a manual contract. Supply a
-public parameterless constructor, or use `TransferStorage.CreateSchema(factory,
-afterRead)` for an explicit factory. Explicit `RecordSchema` contracts remain
+public parameterless constructor, or use `RegisterTransfer(factory)` for fixed
+constructor defaults. `TransferStorage.Schema(factory)` caches that contract;
+`CreateSchema(factory, afterRead)` creates an independent contract when needed. Explicit `RecordSchema` contracts remain
 supported; their Field calls now require the frozen name too.
 
 ```csharp
@@ -56,8 +57,11 @@ public sealed class BlurSettings : StorageObject
         if (rw.IsReading && rw.Version == 1) Quality = 4;
     }
 }
-var schema = TransferStorage.Schema<BlurSettings>();
-var serializer = new StorageSerializer(new StorageRegistry().Register(schema).Seal());
+var registry = new StorageRegistry().RegisterTransfer<BlurSettings>().Seal();
+var serializer = new StorageSerializer(registry);
+var value = new BlurSettings();
+serializer.WriteBinary(stream, ref value);
+// ReadBinary<BlurSettings>(stream), ReadJson<T>(reader), WriteJson(writer, ref value).
 ```
 
 Preparation executes Transfer on factory-owned instances: one declaration pass
@@ -68,7 +72,9 @@ declarations on instance values. Named fields accept `StorageFieldEncoding.Json`
 and `Polymorphic`; default encoding resolves collections and abstract types.
 JSON needs this preparation before it can map incoming names to FieldID.
 
-Declare Record once, then increasing versions before the first Next. With no
+Declare Record once, then `rw.Alias("former.id")` if needed, and increasing
+versions before the first Next. Aliases are registered automatically; conflicting
+IDs are rejected before IO. With no
 DefineVersion calls the contract has version 1. Every write evaluates canWrite on
 the actual instance and selects its first eligible version before writing the
 record header, without a second traversal of fields. Preserved extensions may
@@ -157,33 +163,23 @@ text and packed-array copies share one block-transfer path.
 ```csharp
 sealed class BlurData : StorageObject
 {
-    const int RadiusId = 0;
     public float Radius = 3;
-
     public override void Transfer(ReadWriter rw)
     {
-        while (rw.Next())
+        rw.Record("example.blur", "behaviourVersion");
+        rw.Alias("old.blur");
+        while (rw.Next()) switch (rw.FieldID)
         {
-            switch (rw.FieldID)
-            {
-                case RadiusId: rw.Field(ref Radius, "radius", 3); break;
-                default: rw.EndWrite(); break;
-            }
+            case 0: rw.Field(ref Radius, "radius", 3); break;
+            default: rw.EndWrite(); break;
         }
     }
-
-    internal static readonly RecordSchema<BlurData> Schema = new RecordSchema<BlurData>(
-        "example.blur", version => new BlurData(),
-        new[] { new RecordLayout(1, 1, new FieldKey(RadiusId, "radius")) },
-        versionKey: "behaviourVersion");
 }
-
-var registry = new StorageRegistry().Register(BlurData.Schema, "old.blur").Seal();
-var serializer = new StorageSerializer(registry);
+var serializer = new StorageSerializer(new StorageRegistry().RegisterTransfer<BlurData>().Seal());
 var value = new BlurData { Radius = 5 };
-serializer.WriteBinary(stream, ref value, BlurData.Schema);
-// Or serializer.WriteJson(textWriter, ref value, BlurData.Schema, indent: true).
-// ReadBinary/ReadJson return a new value, only after validating the complete input.
+serializer.WriteBinary(stream, ref value);
+// WriteJson(textWriter, ref value, indent: true) uses the same contract.
+// Reads return a new value only after validating the complete input.
 ```
 
 `ITransferable` has `Transfer(ReadWriter)` and a nullable `ExtensionData Storage`
@@ -213,7 +209,7 @@ optional-default overloads omit equal values only during writing. The owner must
 keep those defaults fixed for the corresponding layout version.
 
 Concrete nested classes/structs use `rw.Field(ref value, "value", schema)` or a registered
-schema with `rw.Field(ref value, "value")`. `rw.Polymorphic(ref abstractValue)` writes a
+schema with `rw.Field(ref value, "value")`. `rw.Polymorphic(ref abstractValue, "value")` writes a
 registered stable type ID; a reader uses the registered factory and verifies
 assignability before invoking the same transfer contract. Null is a separate tag.
 Aliases are read-only; known types are saved with their canonical ID. Registries
@@ -226,8 +222,10 @@ Missing registrations identify the owner, frozen field key and FieldID before an
 stream is written. A failed seal leaves the registry editable. Recursive type
 relationships are allowed; no factories or transfers execute during validation.
 Polymorphic slots need not have a registered implementation in an older reader.
-Handwritten transfers remain explicit: their dependencies cannot be inferred
-without running caller code and are checked when used.
+Transfer-defined fields collect the same concrete dependencies during preparation.
+An explicit converter owns its representation and its internal validation;
+`Field(ref value, name, converter)` does not execute converter IO during preparation.
+Named `Items(ref arrayOrList, name, item)` retains explicit element callbacks.
 
 Transfer failures carry the complete available record/field/index path in
 `exception.Data["StoragePath"]`; `StorageException.Message` also displays it.
@@ -334,12 +332,9 @@ Registration is explicit, either on a `StorageRegistry` or through the shared
 ```csharp
 sealed class BoundsAdapter : StorageAdapter<UnityEngine.Bounds>
 {
-    public BoundsAdapter() : base("example.bounds", new[] {
-        new RecordLayout(1, 1, new FieldKey(0, "center"), new FieldKey(1, "size"))
-    }) { }
-
     public override void Transfer(ReadWriter rw, ref UnityEngine.Bounds value)
     {
+        rw.Record("example.bounds");
         var center = value.center;
         var size = value.size;
         while (rw.Next()) switch (rw.FieldID)
@@ -356,10 +351,15 @@ var adapter = new BoundsAdapter();
 var registry = new StorageRegistry().RegisterAdapter(adapter).Seal();
 var serializer = new StorageSerializer(registry);
 var root = adapter.Wrap(bounds);
-serializer.WriteBinary(stream, ref root, adapter.Schema);
+serializer.WriteBinary(stream, ref root);
 ```
 
-For a root, `ReadBinary(stream, adapter.Schema)` returns `AdaptedValue<T>` with
+Registration prepares the adapter after its derived constructor has completed,
+never by calling virtual Transfer from the base constructor. The no-argument
+base constructor needs no field/version table. Use DefineVersion in Transfer for
+lossless version selection. The explicit-layout constructor remains available.
+
+For a root, `ReadBinary<AdaptedValue<T>>(stream)` returns a container with
 `Value` and `Storage`. Keep that container when editing and resaving. The wrapper
 adds no wire record or tag. A default-initialized wrapper cannot be written; use
 `adapter.Wrap(value)` or the returned read result.
@@ -374,8 +374,9 @@ adapter for an `ITransferable` type. Use one contract for each concrete CLR type
 An immutable class can start as null from `Create(version)` and be constructed
 at the end of `Transfer`. A non-null record must produce a non-null concrete value;
 null fields keep the existing Null encoding. `Create(version)` supplies defaults;
-`AfterRead(ref value, version)` performs structural migrations. `CanWrite(in value,
-version)` certifies lossless export; the default chooses the newest layout. Stable
+`AfterRead(ref value, version)` performs structural migrations. Transfer-defined
+adapters select versions through `rw.DefineVersion(version, canWrite)`. The legacy
+explicit-layout constructor uses `CanWrite(in value, version)`. Stable
 IDs, explicit aliases and minimum-reader versions work as for ordinary schemas.
 Polymorphic external base/interface fields resolve only registered concrete types.
 Unknown polymorphic collection elements still require a wrapper record, just as
@@ -481,18 +482,31 @@ sealed class Versioned : AttributedStorageObject
 {
     [StorageField(0, "value")] public float Value;
     [StorageField(2, "detail", SinceVersion = 2)] public float Detail = 1;
+    [StorageCanWriteVersion]
+    bool CanWrite(int version) => version >= 2 || Detail == 1;
+    [StorageAfterRead]
+    void Loaded(int version)
+    {
+        if (version == 1) Detail = 1;
+        if (!float.IsFinite(Detail)) throw new InvalidOperationException("Invalid detail");
+    }
 }
 
-var schema = AttributedStorage.CreateSchema<Versioned>(
-    canWrite: (in Versioned value, int version) => version >= 2 || value.Detail == 1);
+var registry = new StorageRegistry().RegisterAttributed<Versioned>().Seal();
 ```
+
+Lifecycle methods are discovered once with the field contract and bound to typed
+callbacks. They may be private and work on structs by reference. Each hook has
+one instance method with a single int version argument; wrong signatures and
+ambiguous inherited hooks fail during preparation. Explicit registration callbacks
+still override the corresponding attributed hook.
 
 `SinceVersion`/`UntilVersion` control layout membership and transfer together.
 Gaps/retired IDs do not terminate the writer. JSON keys and numeric IDs must be
 unique across the entire hierarchy, even for disjoint version intervals. Keep
 IDs and literal keys fixed when renaming/reordering CLR fields. Compact IDs are
 recommended because the ordinary cursor visits slots and retains `MaxFields`.
-Without `canWrite`, writing selects the newest declared layout. The owner still
+Without a CanWrite hook or registration callback, writing selects the newest declared layout. The owner still
 certifies downgrade safety and supplies migrations for structural/semantic changes;
 attributes cannot infer those decisions or detect a changed historical meaning.
 To change a field's wire type, keep its old reader field and allocate another ID,

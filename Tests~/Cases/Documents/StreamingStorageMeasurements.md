@@ -1,5 +1,78 @@
 # Streaming storage verification and measurements
 
+## Automatic schemas for adapters and document records — 2026-12-03
+
+All 84 handwritten WhimTex record field tables now come from Transfer. Factories
+retain their frozen defaults, numeric converters retain their wire kinds, and
+each record keeps its existing version and forward-reader policy. RecordSchema
+remains cached runtime metadata; the explicit API stays available. External
+adapters prepare after construction. Attribute records can declare version-choice
+and after-read hooks on their owner. Generic registration and root IO no longer
+require a separate schema argument. A cold document initialization cycle was
+resolved by isolating recursive layer item delegates from registry initialization.
+
+Preparation does not allocate IO frame arrays or cross-version maps for a single
+layout. Names, aliases, versions and dependencies still receive early validation.
+The preparation body runs on factory-owned instances and must be side-effect-free.
+
+Unity 6000.7.0a6, Mono, Release modules via public AssemblyBuilder. Before is the
+manual named schema at d091cef7; after is the automatic contract with an equivalent
+direct factory. Fixture: float, int and Vector4, identical binary/JSON values.
+Twelve fresh modules per revision give three cold samples for each direction,
+with timings and GC.Alloc captured separately. Cold means first use of a fresh
+module in an already running Editor; compilation/loading/reflection invocation
+are outside the timers. JIT and preparation are inside. Three samples and shared
+Editor/host activity limit precision; these are not cold-process guarantees.
+
+| Measurement | Before write | After write | Before read | After read |
+| --- | ---: | ---: | ---: | ---: |
+| First preparation | 2.089 ms | 8.432 ms | 2.000 ms | 6.968 ms |
+| Preparation + session + first IO | 11.579 ms | 15.991 ms | 10.773 ms | 13.477 ms |
+| Reused-session IO | 2.114 us | 2.166 us | 2.326 us | 2.430 us |
+| Managed bytes through first IO | 25,193 | 29,183 | 25,457 | 29,507 |
+| Managed bytes per warm operation | 0 | 0 | 48 | 48 |
+
+The warm comparison uses 360 alternating batches, 10,000 operations each, including
+a third control with the default generic factory; 60 samples per path/direction.
+With direct factories, the median differences are +2.5% write and +4.4% read.
+The initial +25% read result confounded automatic preparation with a different
+factory: generic new T() emits Activator.CreateInstance<T>() in this Editor.
+The final generic-factory control reads in 2.830 us (+21.6% over manual), while
+WhimTex records use direct factories. No repeated schema preparation occurs in IO.
+
+Automatic discovery costs more on the first call than constructing a handwritten
+table. Removing preparation frame arrays and one-layout maps reduced its managed
+allocations from 9,708 to 6,860 bytes (123 to 111 events); it did not eliminate the
+one-time discovery/JIT cost. GC.Alloc measures event counts. Byte totals use the
+GC Allocated In Frame counter, calibrated against a 1 MiB managed allocation;
+GC.Alloc sample.Value is a marker duration, not a byte count.
+
+Three frozen production documents compare owners/settings/comments, raster
+resources and Shader Graph. Warm full-model timings include restoration and
+resource work, not just serializer IO; they were taken in separate before/after
+series and should not be read as isolated causal speedups:
+
+| Fixture | Write before / after | Read before / after | Write bytes before / after | Read bytes before / after |
+| --- | ---: | ---: | ---: | ---: |
+| Owners | 2.66 / 2.49 ms | 7.60 / 5.72 ms | 293,976 / 293,976 | 836,081 / 836,081 |
+| Raster | 6.87 / 4.69 ms | 69.11 / 61.79 ms | 91,304 / 91,304 | 2,249,596 / 2,249,596 |
+| Graph | 7.97 / 10.68 ms | 29.67 / 32.94 ms | 706,348 / 706,348 | 4,475,010 / 4,474,458 |
+
+Evidence: Temp/WhimTex/AutomaticSchemas/final-auto-summary.json and
+final-auto-warm-balanced.json; documents-before-allocations.json and
+documents-after-allocations.json. Do not use the earlier documents-before.json
+field named bytes, which summed marker durations. Frozen records, JSON and raw
+resource blocks matched exactly (32 assertions); the original SHA256 manifest
+was preserved. The final preparation-only allocation change does not alter the
+warm document path.
+
+Final validation: production compilation; streaming-layouts 39 scenarios / 5,130
+assertions; nine document cases / 179 assertions including Undo/Redo, copy,
+save/reopen, resources and collections over 65,536; standalone 41 / 5,128 including
+three examples. Runner unit tests: 3,455 checks. The four new API cases cover
+factories, aliases, converters, immutable adapters, private/inherited/struct hooks,
+version selection, unknown fields and invalid declarations before IO.
+
 ## Required Field names and direct typed Transfer — 2026-12-03
 
 All public Field calls now require the persistent JSON name as their second

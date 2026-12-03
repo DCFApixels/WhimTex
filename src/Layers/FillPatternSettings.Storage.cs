@@ -10,30 +10,6 @@ namespace DCFApixels.WhimTex
         {
             internal FillPatternSettings Value;
             internal StorageRecord(FillPatternSettings value) { Value = value; }
-            internal static readonly RecordSchema<StorageRecord> Schema = new RecordSchema<StorageRecord>(
-                "whimtex.fill-pattern", _ => new StorageRecord(CreateV1()), new[] { new RecordLayout(1, 1,
-                    new FieldKey(0, "cellColor"),
-                    new FieldKey(1, "colorBlend"),
-                    new FieldKey(2, "seed"),
-                    new FieldKey(3, "variation"),
-                    new FieldKey(4, "palette"),
-                    new FieldKey(5, "shape"),
-                    new FieldKey(6, "circleLayout"),
-                    new FieldKey(7, "size"),
-                    new FieldKey(8, "sizeY"),
-                    new FieldKey(9, "linkSize"),
-                    new FieldKey(10, "rotation"),
-                    new FieldKey(11, "offset"),
-                    new FieldKey(12, "seamless"),
-                    new FieldKey(13, "gap"),
-                    new FieldKey(14, "roundness"),
-                    new FieldKey(15, "bulge"),
-                    new FieldKey(16, "distanceRange"),
-                    new FieldKey(17, "position"),
-                    new FieldKey(18, "inverted"),
-                    new FieldKey(19, "profile"),
-                    new FieldKey(20, "gradient")) },
-                versionKey: "recordVersion");
             // Frozen defaults for layout 1, independent of future UI defaults.
             internal static FillPatternSettings CreateV1() => new FillPatternSettings
             {
@@ -45,39 +21,44 @@ namespace DCFApixels.WhimTex
             };
             public override void Transfer(ReadWriter rw)
             {
+                rw.Record("whimtex.fill-pattern", "recordVersion");
+                rw.DefineVersion(1, 1);
                 while (rw.Next())
                     switch (rw.FieldID)
                     {
-                        case 0: OwnerStorage.Enum(rw, ref Value.cellColor); break;
-                        case 1: OwnerStorage.Enum(rw, ref Value.colorBlend); break;
+                        case 0: OwnerStorage.Enum(rw, ref Value.cellColor, "cellColor"); break;
+                        case 1: OwnerStorage.Enum(rw, ref Value.colorBlend, "colorBlend"); break;
                         case 2: rw.Field(ref Value.seed, "seed"); break;
-                        case 3: OwnerStorage.Field(rw, ref Value.variation); break;
-                        case 4: WhimTexGradient.StorageRecord.TransferValue(rw, ref Value.palette); break;
-                        case 5: OwnerStorage.Enum(rw, ref Value.shape); break;
-                        case 6: OwnerStorage.Enum(rw, ref Value.circleLayout); break;
-                        case 7: OwnerStorage.Field(rw, ref Value.size); break;
-                        case 8: OwnerStorage.Field(rw, ref Value.sizeY); break;
+                        case 3: OwnerStorage.Field(rw, ref Value.variation, "variation"); break;
+                        case 4: WhimTexGradient.StorageRecord.TransferValue(rw, ref Value.palette, "palette"); break;
+                        case 5: OwnerStorage.Enum(rw, ref Value.shape, "shape"); break;
+                        case 6: OwnerStorage.Enum(rw, ref Value.circleLayout, "circleLayout"); break;
+                        case 7: OwnerStorage.Field(rw, ref Value.size, "size"); break;
+                        case 8: OwnerStorage.Field(rw, ref Value.sizeY, "sizeY"); break;
                         case 9: rw.Field(ref Value.linkSize, "linkSize"); break;
-                        case 10: OwnerStorage.Field(rw, ref Value.rotation); break;
-                        case 11: OwnerStorage.Field(rw, ref Value.offset); break;
+                        case 10: OwnerStorage.Field(rw, ref Value.rotation, "rotation"); break;
+                        case 11: OwnerStorage.Field(rw, ref Value.offset, "offset"); break;
                         case 12: rw.Field(ref Value.seamless, "seamless"); break;
-                        case 13: OwnerStorage.Field(rw, ref Value.gap); break;
-                        case 14: OwnerStorage.Field(rw, ref Value.roundness); break;
-                        case 15: OwnerStorage.Field(rw, ref Value.bulge); break;
-                        case 16: OwnerStorage.Field(rw, ref Value.distanceRange); break;
-                        case 17: OwnerStorage.Enum(rw, ref Value.position); break;
+                        case 13: OwnerStorage.Field(rw, ref Value.gap, "gap"); break;
+                        case 14: OwnerStorage.Field(rw, ref Value.roundness, "roundness"); break;
+                        case 15: OwnerStorage.Field(rw, ref Value.bulge, "bulge"); break;
+                        case 16: OwnerStorage.Field(rw, ref Value.distanceRange, "distanceRange"); break;
+                        case 17: OwnerStorage.Enum(rw, ref Value.position, "position"); break;
                         case 18: rw.Field(ref Value.inverted, "inverted"); break;
-                        case 19: CurveStorageRecord.TransferValue(rw, ref Value.profile); break;
-                        case 20: WhimTexGradient.StorageRecord.TransferValue(rw, ref Value.gradient); break;
+                        case 19: CurveStorageRecord.TransferValue(rw, ref Value.profile, "profile"); break;
+                        case 20: WhimTexGradient.StorageRecord.TransferValue(rw, ref Value.gradient, "gradient"); break;
                         default: rw.EndWrite(); break;
                     }
             }
-            internal static void TransferValue(ReadWriter rw, ref FillPatternSettings value)
+            internal static void TransferValue(ReadWriter rw, ref FillPatternSettings value, string name = null)
             {
+                if (name != null && rw.PrepareCustomField(name)) return;
                 var record = rw.IsReading || value == null ? null : new StorageRecord(value);
                 rw.Value(ref record, Schema);
                 if (rw.IsReading) value = record?.Value;
             }
+            internal static readonly RecordSchema<StorageRecord> Schema =
+                TransferStorage.CreateSchema<StorageRecord>(_ => new StorageRecord(CreateV1()));
         }
     }
 }

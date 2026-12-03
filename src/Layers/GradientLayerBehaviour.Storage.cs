@@ -22,32 +22,27 @@ namespace DCFApixels.WhimTex
                 circularStartAngle = 0f,
                 circularWrapMode = WrapMode.Repeat
             };
-            internal static readonly RecordSchema<StorageRecord> Schema = new RecordSchema<StorageRecord>(
-                "whimtex.gradient", _ => new StorageRecord(CreateV1()), new[] { new RecordLayout(1,1,
-                    new FieldKey(0,"gradientType"),
-                    new FieldKey(1,"gradient"),
-                    new FieldKey(2,"freeform"),
-                    new FieldKey(3,"mesh"),
-                    new FieldKey(4,"circularRepetitions"),
-                    new FieldKey(5,"circularStartAngle"),
-                    new FieldKey(6,"circularWrapMode"),
-                    new FieldKey(7,"recoveryId")) }, versionKey: "behaviourVersion");
             public override void Transfer(ReadWriter rw)
             {
+                rw.Record("whimtex.gradient", "behaviourVersion");
+                rw.DefineVersion(1, 1);
                 while (rw.Next()) switch (rw.FieldID)
                 {
-                    case 0: OwnerStorage.Enum(rw, ref Data.gradientType); break;
-                    case 1: WhimTexGradient.StorageRecord.TransferValue(rw, ref Data.gradient); break;
-                    case 2: LayerDataStorage.FreeformGradientRecord.TransferValue(rw, ref Data.freeform); break;
-                    case 3: LayerDataStorage.MeshGradientRecord.TransferValue(rw, ref Data.mesh); break;
-                    case 4: OwnerStorage.Field(rw, ref Data.circularRepetitions); break;
-                    case 5: OwnerStorage.Field(rw, ref Data.circularStartAngle); break;
-                    case 6: OwnerStorage.Enum(rw, ref Data.circularWrapMode); break;
-                    case 7: Data.TransferRecoveryId(rw); break;
+                    case 0: OwnerStorage.Enum(rw, ref Data.gradientType, "gradientType"); break;
+                    case 1: WhimTexGradient.StorageRecord.TransferValue(rw, ref Data.gradient, "gradient"); break;
+                    case 2: LayerDataStorage.FreeformGradientRecord.TransferValue(rw, ref Data.freeform, "freeform"); break;
+                    case 3: LayerDataStorage.MeshGradientRecord.TransferValue(rw, ref Data.mesh, "mesh"); break;
+                    case 4: OwnerStorage.Field(rw, ref Data.circularRepetitions, "circularRepetitions"); break;
+                    case 5: OwnerStorage.Field(rw, ref Data.circularStartAngle, "circularStartAngle"); break;
+                    case 6: OwnerStorage.Enum(rw, ref Data.circularWrapMode, "circularWrapMode"); break;
+                    case 7: Data.TransferRecoveryId(rw, "recoveryId"); break;
                     default: rw.EndWrite(); break;
                 }
+                if (rw.IsPreparing) return;
                 WhimTexDocumentJson.ValidateMeshStorage(Data);
             }
+            internal static readonly RecordSchema<StorageRecord> Schema =
+                TransferStorage.CreateSchema<StorageRecord>(_ => new StorageRecord(CreateV1()));
         }
     }
 }

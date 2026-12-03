@@ -11,6 +11,10 @@ using WhimTex.Tests;
 
 public static partial class DocumentVersioningTests
 {
+    static RecordSchema PreservationSchema(Type type) => (RecordSchema)(
+        type.GetProperty("Schema", BindingFlags.Static | BindingFlags.NonPublic)?.GetValue(null)
+        ?? type.GetField("Schema", BindingFlags.Static | BindingFlags.NonPublic)?.GetValue(null)
+        ?? throw new MissingMemberException(type.FullName, "Schema"));
     sealed class ExtensionProbe : StorageObject
     {
         internal string Text;
@@ -66,20 +70,20 @@ public static partial class DocumentVersioningTests
     }
     static byte[] FutureWrite(object record,Type adapter,FutureVisitor visitor)
     {
-        var schema=(RecordSchema)record.GetType().GetField("Schema",BindingFlags.Static|BindingFlags.NonPublic).GetValue(null);
+        var schema=PreservationSchema(record.GetType());
         var registry=(StorageRegistry)adapter.GetField("Registry",BindingFlags.Static|BindingFlags.NonPublic).GetValue(null);
         var serializer=new StorageSerializer(registry);visitor.Attach(serializer);
         using var stream=new MemoryStream();
-        Invoke(typeof(StorageSerializer).GetMethod("WriteBinary").MakeGenericMethod(record.GetType()),serializer,stream,record,schema);
+        Invoke(Array.Find(typeof(StorageSerializer).GetMethods(),m=>m.Name=="WriteBinary"&&m.GetParameters().Length==3).MakeGenericMethod(record.GetType()),serializer,stream,record,schema);
         return stream.ToArray();
     }
     static object FutureRead(byte[] bytes,Type adapter,Type recordType,FutureVisitor visitor)
     {
-        var schema=(RecordSchema)recordType.GetField("Schema",BindingFlags.Static|BindingFlags.NonPublic).GetValue(null);
+        var schema=PreservationSchema(recordType);
         var registry=(StorageRegistry)adapter.GetField("Registry",BindingFlags.Static|BindingFlags.NonPublic).GetValue(null);
         var serializer=new StorageSerializer(registry);visitor.Attach(serializer);
         using var stream=new MemoryStream(bytes,false);
-        return Invoke(typeof(StorageSerializer).GetMethod("ReadBinary").MakeGenericMethod(recordType),serializer,stream,schema);
+        return Invoke(Array.Find(typeof(StorageSerializer).GetMethods(),m=>m.Name=="ReadBinary"&&m.GetParameters().Length==2).MakeGenericMethod(recordType),serializer,stream,schema);
     }
     static List<string> PreservedMarkers(byte[] bytes)
     {

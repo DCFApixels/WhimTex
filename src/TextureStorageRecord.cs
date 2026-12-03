@@ -16,18 +16,14 @@ namespace DCFApixels.WhimTex
         internal string Block, Format, Guid, LocalId, AssetPath, AssetType;
         internal int Width, Height, MipCount = 1;
         internal bool Linear;
-        internal static readonly RecordSchema<TextureStorageRecord> Schema = new RecordSchema<TextureStorageRecord>(
-            "whimtex.texture", _ => new TextureStorageRecord(), new[] { new RecordLayout(1, 1,
-                new FieldKey(0,"kind"), new FieldKey(1,"block"), new FieldKey(2,"width"), new FieldKey(3,"height"),
-                new FieldKey(4,"format"), new FieldKey(5,"mipCount"), new FieldKey(6,"linear"), new FieldKey(7,"guid"),
-                new FieldKey(8,"localId"), new FieldKey(9,"path"), new FieldKey(10,"assetType")) });
-        static readonly StorageRegistry Registry = new StorageRegistry().Register(Schema).Seal();
         static readonly StorageLimits Limits = new StorageLimits(maxBytes: 4096, maxStringBytes: 2048);
         public override void Transfer(ReadWriter rw)
         {
+            rw.Record("whimtex.texture", "recordVersion");
+            rw.DefineVersion(1, 1);
             while(rw.Next()) switch(rw.FieldID)
             {
-                case 0: OwnerStorage.Enum(rw,ref Kind); break;
+                case 0: OwnerStorage.Enum(rw, ref Kind, "kind"); break;
                 case 1: rw.Field(ref Block, "block"); break;
                 case 2: rw.Field(ref Width, "width"); break;
                 case 3: rw.Field(ref Height, "height"); break;
@@ -40,6 +36,7 @@ namespace DCFApixels.WhimTex
                 case 10: rw.Field(ref AssetType, "assetType"); break;
                 default: rw.EndWrite(); break;
             }
+            if (rw.IsPreparing) return;
             Validate();
         }
         internal void Validate()
@@ -221,5 +218,8 @@ namespace DCFApixels.WhimTex
             }
         }
 
+        internal static readonly RecordSchema<TextureStorageRecord> Schema =
+            TransferStorage.CreateSchema<TextureStorageRecord>(_ => new TextureStorageRecord());
+        static readonly StorageRegistry Registry = new StorageRegistry().Register(Schema).Seal();
     }
 }

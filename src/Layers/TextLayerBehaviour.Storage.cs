@@ -51,105 +51,70 @@ namespace DCFApixels.WhimTex
                 fallbackPaintWidth = 0,
                 fallbackPaintHeight = 0
             };
-            internal static readonly RecordSchema<StorageRecord> Schema = new RecordSchema<StorageRecord>(
-                "whimtex.text", _ => new StorageRecord(CreateV1()), new[] { new RecordLayout(1, 1,
-                    new FieldKey(0, "text"),
-                    new FieldKey(1, "fontFamily"),
-                    new FieldKey(2, "fontStyle"),
-                    new FieldKey(3, "casing"),
-                    new FieldKey(4, "edgeMode"),
-                    new FieldKey(5, "fontSize"),
-                    new FieldKey(6, "maxFontSize"),
-                    new FieldKey(7, "spacing"),
-                    new FieldKey(8, "characterHorizontalScale"),
-                    new FieldKey(9, "alignment"),
-                    new FieldKey(10, "layoutMode"),
-                    new FieldKey(11, "layoutOffset"),
-                    new FieldKey(12, "frameSize"),
-                    new FieldKey(13, "wrapping"),
-                    new FieldKey(14, "overflow"),
-                    new FieldKey(15, "justify"),
-                    new FieldKey(16, "autoSize"),
-                    new FieldKey(17, "color"),
-                    new FieldKey(18, "fillMode"),
-                    new FieldKey(19, "gradientScope"),
-                    new FieldKey(20, "gradient"),
-                    new FieldKey(21, "gradientStart"),
-                    new FieldKey(22, "gradientEnd"),
-                    new FieldKey(23, "gradientRepetitions"),
-                    new FieldKey(24, "fallbackPng"),
-                    new FieldKey(25, "fallbackKey"),
-                    new FieldKey(26, "fallbackFont"),
-                    new FieldKey(27, "fallbackWidth"),
-                    new FieldKey(28, "fallbackHeight"),
-                    new FieldKey(29, "fallbackRect"),
-                    new FieldKey(30, "fallbackPixelScale"),
-                    new FieldKey(31, "fallbackInkBounds"),
-                    new FieldKey(32, "fallbackPaint"),
-                    new FieldKey(33, "fallbackPaintKey"),
-                    new FieldKey(34, "fallbackPaintWidth"),
-                    new FieldKey(35, "fallbackPaintHeight"),
-                    new FieldKey(36, "recoveryId")) }, versionKey: "behaviourVersion");
             public override void Transfer(ReadWriter rw)
             {
+                rw.Record("whimtex.text", "behaviourVersion");
+                rw.DefineVersion(1, 1);
                 while (rw.Next()) switch (rw.FieldID)
                 {
                     case 0: rw.Field(ref Data.text, "text"); break;
                     case 1: rw.Field(ref Data.fontFamily, "fontFamily"); break;
-                    case 2: OwnerStorage.Enum(rw, ref Data.fontStyle); break;
-                    case 3: OwnerStorage.Enum(rw, ref Data.casing); break;
-                    case 4: OwnerStorage.Enum(rw, ref Data.edgeMode); break;
-                    case 5: OwnerStorage.Field(rw, ref Data.fontSize); break;
-                    case 6: OwnerStorage.Field(rw, ref Data.maxFontSize); break;
-                    case 7: SpacingRecord.TransferValue(rw, ref Data.spacing); break;
-                    case 8: OwnerStorage.Field(rw, ref Data.characterHorizontalScale); break;
-                    case 9: OwnerStorage.Enum(rw, ref Data.alignment); break;
-                    case 10: OwnerStorage.Enum(rw, ref Data.layoutMode); break;
-                    case 11: OwnerStorage.Field(rw, ref Data.layoutOffset); break;
-                    case 12: OwnerStorage.Field(rw, ref Data.frameSize); break;
-                    case 13: OwnerStorage.Enum(rw, ref Data.wrapping); break;
-                    case 14: OwnerStorage.Enum(rw, ref Data.overflow); break;
+                    case 2: OwnerStorage.Enum(rw, ref Data.fontStyle, "fontStyle"); break;
+                    case 3: OwnerStorage.Enum(rw, ref Data.casing, "casing"); break;
+                    case 4: OwnerStorage.Enum(rw, ref Data.edgeMode, "edgeMode"); break;
+                    case 5: OwnerStorage.Field(rw, ref Data.fontSize, "fontSize"); break;
+                    case 6: OwnerStorage.Field(rw, ref Data.maxFontSize, "maxFontSize"); break;
+                    case 7: SpacingRecord.TransferValue(rw, ref Data.spacing, "spacing"); break;
+                    case 8: OwnerStorage.Field(rw, ref Data.characterHorizontalScale, "characterHorizontalScale"); break;
+                    case 9: OwnerStorage.Enum(rw, ref Data.alignment, "alignment"); break;
+                    case 10: OwnerStorage.Enum(rw, ref Data.layoutMode, "layoutMode"); break;
+                    case 11: OwnerStorage.Field(rw, ref Data.layoutOffset, "layoutOffset"); break;
+                    case 12: OwnerStorage.Field(rw, ref Data.frameSize, "frameSize"); break;
+                    case 13: OwnerStorage.Enum(rw, ref Data.wrapping, "wrapping"); break;
+                    case 14: OwnerStorage.Enum(rw, ref Data.overflow, "overflow"); break;
                     case 15: rw.Field(ref Data.justify, "justify"); break;
                     case 16: rw.Field(ref Data.autoSize, "autoSize"); break;
-                    case 17: OwnerStorage.Field(rw, ref Data.color); break;
-                    case 18: OwnerStorage.Enum(rw, ref Data.fillMode); break;
-                    case 19: OwnerStorage.Enum(rw, ref Data.gradientScope); break;
-                    case 20: WhimTexGradient.StorageRecord.TransferValue(rw, ref Data.gradient); break;
-                    case 21: OwnerStorage.Field(rw, ref Data.gradientStart); break;
-                    case 22: OwnerStorage.Field(rw, ref Data.gradientEnd); break;
-                    case 23: OwnerStorage.Field(rw, ref Data.gradientRepetitions); break;
+                    case 17: OwnerStorage.Field(rw, ref Data.color, "color"); break;
+                    case 18: OwnerStorage.Enum(rw, ref Data.fillMode, "fillMode"); break;
+                    case 19: OwnerStorage.Enum(rw, ref Data.gradientScope, "gradientScope"); break;
+                    case 20: WhimTexGradient.StorageRecord.TransferValue(rw, ref Data.gradient, "gradient"); break;
+                    case 21: OwnerStorage.Field(rw, ref Data.gradientStart, "gradientStart"); break;
+                    case 22: OwnerStorage.Field(rw, ref Data.gradientEnd, "gradientEnd"); break;
+                    case 23: OwnerStorage.Field(rw, ref Data.gradientRepetitions, "gradientRepetitions"); break;
                     case 24: rw.Field(ref Data.fallbackPng, "fallbackPng"); break;
                     case 25: rw.Field(ref Data.fallbackKey, "fallbackKey"); break;
                     case 26: rw.Field(ref Data.fallbackFont, "fallbackFont"); break;
                     case 27: rw.Field(ref Data.fallbackWidth, "fallbackWidth"); break;
                     case 28: rw.Field(ref Data.fallbackHeight, "fallbackHeight"); break;
-                    case 29: TransferRect(rw, ref Data.fallbackRect); break;
-                    case 30: OwnerStorage.Field(rw, ref Data.fallbackPixelScale); break;
-                    case 31: TransferRect(rw, ref Data.fallbackInkBounds); break;
+                    case 29: TransferRect(rw, ref Data.fallbackRect, "fallbackRect"); break;
+                    case 30: OwnerStorage.Field(rw, ref Data.fallbackPixelScale, "fallbackPixelScale"); break;
+                    case 31: TransferRect(rw, ref Data.fallbackInkBounds, "fallbackInkBounds"); break;
                     case 32: rw.Field(ref Data.fallbackPaint, "fallbackPaint"); break;
                     case 33: rw.Field(ref Data.fallbackPaintKey, "fallbackPaintKey"); break;
                     case 34: rw.Field(ref Data.fallbackPaintWidth, "fallbackPaintWidth"); break;
                     case 35: rw.Field(ref Data.fallbackPaintHeight, "fallbackPaintHeight"); break;
-                    case 36: Data.TransferRecoveryId(rw); break;
+                    case 36: Data.TransferRecoveryId(rw, "recoveryId"); break;
                     default: rw.EndWrite(); break;
                 }
+                if (rw.IsPreparing) return;
                 Data.Validate();
             }
-            static void TransferRect(ReadWriter rw, ref Rect value)
+            static void TransferRect(ReadWriter rw, ref Rect value, string name = null)
             {
+                if (name != null && rw.PrepareCustomField(name)) return;
                 var components = new Vector4(value.x, value.y, value.width, value.height);
                 OwnerStorage.Field(rw, ref components);
                 if (rw.IsReading) value = new Rect(components.x, components.y, components.z, components.w);
             }
+            internal static readonly RecordSchema<StorageRecord> Schema =
+                TransferStorage.CreateSchema<StorageRecord>(_ => new StorageRecord(CreateV1()));
         }
         sealed class SpacingRecord : StorageObject
         {
             TextSpacing Value;
-            static readonly RecordSchema<SpacingRecord> Schema = new RecordSchema<SpacingRecord>(
-                "whimtex.text-spacing", _ => new SpacingRecord(), new[] { new RecordLayout(1, 1,
-                    new FieldKey(0,"character"), new FieldKey(1,"word"), new FieldKey(2,"line"), new FieldKey(3,"paragraph")) });
-            internal static void TransferValue(ReadWriter rw, ref TextSpacing value)
+            internal static void TransferValue(ReadWriter rw, ref TextSpacing value, string name = null)
             {
+                if (name != null && rw.PrepareCustomField(name)) return;
                 var record = rw.IsReading ? null : new SpacingRecord { Value = value };
                 rw.Value(ref record, Schema);
                 if (record == null) throw new WhimTexDocumentException("Text spacing cannot be null.");
@@ -157,16 +122,21 @@ namespace DCFApixels.WhimTex
             }
             public override void Transfer(ReadWriter rw)
             {
+                rw.Record("whimtex.text-spacing", "recordVersion");
+                rw.DefineVersion(1, 1);
                 while (rw.Next()) switch (rw.FieldID)
                 {
-                    case 0: OwnerStorage.Field(rw,ref Value.character); break;
-                    case 1: OwnerStorage.Field(rw,ref Value.word); break;
-                    case 2: OwnerStorage.Field(rw,ref Value.line); break;
-                    case 3: OwnerStorage.Field(rw,ref Value.paragraph); break;
+                    case 0: OwnerStorage.Field(rw, ref Value.character, "character"); break;
+                    case 1: OwnerStorage.Field(rw, ref Value.word, "word"); break;
+                    case 2: OwnerStorage.Field(rw, ref Value.line, "line"); break;
+                    case 3: OwnerStorage.Field(rw, ref Value.paragraph, "paragraph"); break;
                     default: rw.EndWrite(); break;
                 }
+                if (rw.IsPreparing) return;
                 if (!Value.IsValid) throw new WhimTexDocumentException("Text spacing must be -1..10 em per field.");
             }
+            static readonly RecordSchema<SpacingRecord> Schema =
+                TransferStorage.CreateSchema<SpacingRecord>(_ => new SpacingRecord());
         }
     }
 }

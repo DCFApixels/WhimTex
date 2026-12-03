@@ -13,12 +13,6 @@ namespace DCFApixels.WhimTex
             internal string DraftCodeBlock, WorkingCodeBlock, PresetId;
             internal int PresetVersion;
             internal ShaderParameter.StorageRecord[] DraftParameters, WorkingParameters;
-            internal static readonly RecordSchema<StorageRecord> Schema = new RecordSchema<StorageRecord>(
-                "whimtex.shader-program", _ => new StorageRecord(), new[] {
-                    new RecordLayout(2,2, new FieldKey(0,"mode"), new FieldKey(3,"draftCodeBlock"), new FieldKey(4,"workingCodeBlock"),
-                        new FieldKey(5,"draftCodeParameters"), new FieldKey(6,"workingCodeParameters"),
-                        new FieldKey(7,"presetId"), new FieldKey(8,"presetVersion"),
-                        new FieldKey(9,"draftGraph"), new FieldKey(10,"workingGraph")) });
             static readonly TransferItem<ShaderParameter.StorageRecord> Item =
                 (ReadWriter rw, ref ShaderParameter.StorageRecord value) => rw.Value(ref value, ShaderParameter.StorageRecord.Schema);
             internal static StorageRecord Capture(ShaderProgram value, Func<ShaderGraph,ShaderGraphStorage.GraphRecord> graph,
@@ -60,24 +54,29 @@ namespace DCFApixels.WhimTex
             }
             public override void Transfer(ReadWriter rw)
             {
+                rw.Record("whimtex.shader-program", "recordVersion");
+                rw.DefineVersion(2, 2);
                 while(rw.Next()) switch(rw.FieldID)
                 {
-                    case 0: OwnerStorage.Enum(rw,ref Mode); break;
+                    case 0: OwnerStorage.Enum(rw, ref Mode, "mode"); break;
                     case 1: break;
                     case 2: break;
                     case 3: rw.Field(ref DraftCodeBlock, "draftCodeBlock"); break;
                     case 4: rw.Field(ref WorkingCodeBlock, "workingCodeBlock"); break;
-                    case 5: rw.Items(ref DraftParameters,Item); break;
-                    case 6: rw.Items(ref WorkingParameters,Item); break;
+                    case 5: rw.Items(ref DraftParameters, "draftCodeParameters", Item); break;
+                    case 6: rw.Items(ref WorkingParameters, "workingCodeParameters", Item); break;
                     case 7: rw.Field(ref PresetId, "presetId"); break;
                     case 8: rw.Field(ref PresetVersion, "presetVersion"); break;
                     case 9: rw.Field(ref DraftGraphRecord, "draftGraph", ShaderGraphStorage.GraphRecord.Schema); break;
                     case 10: rw.Field(ref WorkingGraphRecord, "workingGraph", ShaderGraphStorage.GraphRecord.Schema); break;
                     default: rw.EndWrite(); break;
                 }
+                if (rw.IsPreparing) return;
                 if(DraftGraphRecord==null || DraftCodeBlock==null || DraftParameters==null || WorkingParameters==null)
                     throw new WhimTexDocumentException("Incomplete typed Shader program.");
             }
+            internal static readonly RecordSchema<StorageRecord> Schema =
+                TransferStorage.CreateSchema<StorageRecord>(_ => new StorageRecord());
         }
     }
 }

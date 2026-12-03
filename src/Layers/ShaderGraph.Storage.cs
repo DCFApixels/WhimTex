@@ -11,14 +11,16 @@ namespace DCFApixels.WhimTex
             (ReadWriter rw, ref ShaderParameter.StorageRecord value) => rw.Value(ref value, ShaderParameter.StorageRecord.Schema);
         static readonly TransferItem<Vector4> VectorItem = (ReadWriter rw, ref Vector4 value) => OwnerStorage.Field(rw, ref value);
 
-        static void StringList(ReadWriter rw, ref List<string> values)
+        static void StringList(ReadWriter rw, ref List<string> values, string name = null)
         {
+            if (name != null && rw.PrepareCustomField(name)) return;
             string[] items = rw.IsReading ? null : values?.ToArray();
             rw.Value(ref items);
             if (rw.IsReading) values = items == null ? null : new List<string>(items);
         }
-        static void ConditionField(ReadWriter rw, ref ShaderEnableCondition value)
+        static void ConditionField(ReadWriter rw, ref ShaderEnableCondition value, string name = null)
         {
+            if (name != null && rw.PrepareCustomField(name)) return;
             var record = rw.IsReading ? null : new ConditionRecord(value);
             rw.Value(ref record, ConditionRecord.Schema);
             if (record == null) throw new WhimTexDocumentException("A function-port condition cannot be null.");
