@@ -33,14 +33,17 @@ namespace DCFApixels.WhimTex.Storage
             internal int Index;
             internal StorageRecordVisit Visit;
             internal HashSet<AdapterExtension> AdapterWrites;
+            internal int DefinedVersions, ChosenVersion;
+            internal bool HeaderPending, IncludeType, RecordDeclared;
         }
         internal ReadWriter(StorageRegistry registry) { this.registry = registry; }
         internal void Attach(StorageWire backend, RecordSchema root) { wire = backend; rootSchema = root; diagnosedException = null; depth = 0; unknownBytes = 0; unknownFields = opaqueTypes = futureRecords = 0; }
         internal void Reset() { RollbackNativeReads(0); Array.Clear(frames, 0, frames.Length); depth = 0; wire = null; rootSchema = null; diagnosedException = null; }
-        public RWStage Stage { get { if (wire == null) Throw.InvalidOperation("No record scope."); return wire.Stage; } }
+        public RWStage Stage { get { if (wire != null) return wire.Stage; if (preparation != null) return RWStage.Prepare; Throw.InvalidOperation("No record scope."); return default; } }
         public bool IsReading => Stage == RWStage.Read;
-        public int FieldID => Current.Id;
-        public int Version => Current.Version;
+        public bool IsPreparing => preparation != null;
+        public int FieldID => preparation != null ? preparation.FieldId : Current.Id;
+        public int Version => preparation != null ? preparation.Version : Current.Version;
         /// <summary>May exceed Version when reading a forward-compatible optional extension.</summary>
         public int StoredVersion => Current.StoredVersion;
         public bool IsFullyUnderstood => Current.Extensions == null || Current.Extensions.IsFullyUnderstood;
@@ -74,7 +77,9 @@ namespace DCFApixels.WhimTex.Storage
 
         public bool Next()
         {
+            if (preparation != null) return preparation.Next();
             ref var frame = ref Current;
+            if (frame.HeaderPending) BeginDeclaredWrite();
             if (frame.Item) Throw.InvalidOperation("An item delegate transfers exactly one value.");
             if (frame.Finished) return false;
             if (IsReading) return NextRead(ref frame);
@@ -130,7 +135,7 @@ namespace DCFApixels.WhimTex.Storage
         }
 
         /// <summary>No-op while reading: unknown future fields do not terminate a record.</summary>
-        public void EndWrite() { if (!IsReading) Current.EndRequested = true; }
+        public void EndWrite() { if (preparation != null) { preparation.Ended = true; return; } if (!IsReading) Current.EndRequested = true; }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
         void PreservePending()
@@ -232,9 +237,14 @@ namespace DCFApixels.WhimTex.Storage
                     Observer(Current.Visit, true); value = (T)Current.Visit.Record;
                 }
                 var ext = SuppressExtensions ? null : value.Storage;
-                var layout = schema.ForWrite(in value);
-                BeginWriteRecord(schema, layout, ext, type);
+                if (schema.TransferDefined)
+                {
+                    Current.HeaderPending = true; Current.IncludeType = type;
+                    Current.Extensions = ext;
+                }
+                else BeginWriteRecord(schema, schema.ForWrite(in value), ext, type);
                 value.Transfer(this);
+                if (Current.HeaderPending) Throw.Storage("Transfer must call Next after declaring the record.");
                 FinishWriteRecord();
             }
             catch (Exception error) when (CaptureError(error)) { throw; }
@@ -306,6 +316,8 @@ namespace DCFApixels.WhimTex.Storage
         public void Field<T>(ref T value)
         {
             if (Storage.TryTransfer(this, ref value)) return;
+            var enumTransfer = EnumCache<T>.Transfer;
+            if (enumTransfer != null) { enumTransfer(this, ref value); return; }
             var builtin = GenericValueDefault<T>.Transfer;
             if (builtin != null) { builtin(this, ref value); return; }
             registry.Value<T>().Field(this, ref value, false, false);
@@ -340,7 +352,7 @@ namespace DCFApixels.WhimTex.Storage
             var header = wire.ReadHeader();
             if (string.IsNullOrEmpty(header.TypeId)) Throw.Storage("Polymorphic record requires a type ID.");
             var found = registry.Resolve(header.TypeId);
-            if (found == null || header.MinimumReader > found.CurrentVersion)
+            if (found == null || !found.AcceptsVersion(header.Version, header.MinimumReader))
             {
                 AddUnknown(wire.Capture(Current.Id, Current.Name, WireKind.Record, depth, header)); value = null; return;
             }

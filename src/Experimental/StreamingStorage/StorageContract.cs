@@ -18,7 +18,7 @@ namespace DCFApixels.WhimTex.Storage
         public abstract void Transfer(ReadWriter rw);
     }
 
-    public enum RWStage { Read, Write }
+    public enum RWStage { Read, Write, Prepare }
     public enum StorageFormat { Binary, Json }
     public readonly struct StorageReadReport
     {
@@ -82,6 +82,8 @@ namespace DCFApixels.WhimTex.Storage
         readonly Dictionary<int, string> names;
         readonly Dictionary<string, int> ids;
         readonly string[] denseNames;
+        internal bool StrictVersion;
+        public RecordLayout(int version, params FieldKey[] fields) : this(version, version, fields) { StrictVersion = true; }
         public RecordLayout(int version, int minimumReaderVersion, params FieldKey[] fields)
         {
             if (fields == null) Throw.ArgumentNull(nameof(fields));
@@ -120,6 +122,8 @@ namespace DCFApixels.WhimTex.Storage
         // Only generated contracts can declare dependencies without executing user Transfer code.
         internal RecordDependency[] Dependencies;
         internal StorageAdapter Adapter;
+        internal bool TransferDefined;
+        internal int DeclaredVersions;
         protected RecordSchema(Type type, string typeId, string versionKey, RecordLayout[] versions)
             : this(type, new Definition(typeId, versionKey, versions)) { }
         internal RecordSchema(Type type, Definition definition)
@@ -154,12 +158,14 @@ namespace DCFApixels.WhimTex.Storage
         }
         internal RecordLayout ForRead(int version, int minimum)
         {
-            if (version < 1 || minimum < 1 || minimum > version || minimum > CurrentVersion)
+            if (version < 1 || minimum < 1 || minimum > version || !AcceptsVersion(version, minimum))
                 Throw.Storage("Unsupported reader version for " + TypeId + ": " + version + "/" + minimum);
             foreach (var layout in layouts) if (layout.Version == version) return layout;
             if (version > CurrentVersion) return layouts[layouts.Length - 1];
             return Throw.Storage<RecordLayout>("No reader for " + TypeId + " version " + version);
         }
+        internal bool AcceptsVersion(int version, int minimum) => minimum <= CurrentVersion &&
+            (!layouts[layouts.Length - 1].StrictVersion || version <= CurrentVersion);
         internal abstract object ReadObject(ReadWriter rw, RecordHeader header);
         internal abstract void WriteObject(ReadWriter rw, object value);
     }

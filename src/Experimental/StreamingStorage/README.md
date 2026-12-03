@@ -30,6 +30,91 @@ configuration or a guarantee of lower first-call latency; see the
 
 ## One transfer contract, two encodings
 
+### Transfer-defined records
+
+`TransferStorage.Schema<T>()` prepares and caches a manual contract. Supply a
+public parameterless constructor, or use `TransferStorage.CreateSchema(factory,
+afterRead)` for an explicit factory. Existing `RecordSchema` callers remain valid.
+
+```csharp
+public sealed class BlurSettings : StorageObject
+{
+    public float Radius = 5;
+    public int Quality = 4;
+    public override void Transfer(ReadWriter rw)
+    {
+        rw.Record("example.blur", versionKey: "behaviourVersion");
+        rw.DefineVersion(1, canWrite: Quality == 4);
+        rw.DefineVersion(2);
+        while (rw.Next()) switch (rw.FieldID)
+        {
+            case 0: rw.Field(ref Radius, name: "radius"); break;
+            case 1: if (rw.Version >= 2) rw.Field(ref Quality, name: "quality"); break;
+            default: rw.EndWrite(); break;
+        }
+        if (rw.IsReading && rw.Version == 1) Quality = 4;
+    }
+}
+var schema = TransferStorage.Schema<BlurSettings>();
+var serializer = new StorageSerializer(new StorageRegistry().Register(schema).Seal());
+```
+
+Preparation executes Transfer on factory-owned instances: one declaration pass
+(`Version == 0`), then one pass per supported version. Field transfers collect
+metadata without changing values. `IsPreparing` is true, `IsReading` is false;
+do not perform external actions or mutate data in that stage. Do not branch field
+declarations on instance values. Named fields accept `StorageFieldEncoding.Json`
+and `Polymorphic`; default encoding resolves collections and abstract types.
+JSON needs this preparation before it can map incoming names to FieldID.
+
+Declare Record once, then increasing versions before the first Next. With no
+DefineVersion calls the contract has version 1. Every write evaluates canWrite on
+the actual instance and selects its first eligible version before writing the
+record header, without a second traversal of fields. Preserved extensions may
+retain their source version or reject an incompatible edit; canWrite cannot drop
+unknown data. Structural migration belongs in Transfer after a successful read,
+or in the existing afterRead callback. Factories initialize absent-field defaults.
+
+`RecordLayout(version, fields)` and `[StorageVersion(version)]` omit the separate
+reader threshold and reject unsupported newer versions. The existing header slot
+is retained and written equal to version; WTRW 2 and JSON envelope layouts do not
+change. Explicit two-number overloads retain their earlier compatibility policy.
+Compatible optional additions keep the version and a new permanent FieldID.
+Changes of meaning/type/required structure require a new version. Changing a CLR
+field name does not change its frozen JSON key or ID. No independent version is
+required for CLR refactoring that leaves the storage contract unchanged.
+
+### Stable enum mappings
+
+```csharp
+public enum Mode
+{
+    [StorageEnumValue(0, "fast")] Fast = 100,
+    [StorageEnumValue(1, "quality")] Quality = 200
+}
+// For an enum you cannot edit, or an explicit reflection-free enum mapping:
+Storage.RegisterEnum(
+    new EnumValue<ExternalMode>(ExternalMode.Fast, 0, "fast"),
+    new EnumValue<ExternalMode>(ExternalMode.Quality, 1, "quality"));
+```
+
+Mapped binary values use the existing UInt64 wire kind; default JSON uses stable
+keys. Use `[StorageEnum(Json = StorageEnumJson.Id)]` or
+`Storage.RegisterEnum(StorageEnumJson.Id, flags: false, replace: false, values)`
+to use numeric IDs in JSON. Mapping an existing numeric field can change its wire
+kind/JSON representation: introduce it through the owner's version/migration,
+not by reinterpreting an already published field. Unmapped enums retain the
+underlying-number path. CLR names and numbers may change while mapped IDs/keys stay.
+
+Every attributed member needs a mapping. Duplicate values, IDs and keys are
+rejected. Flags map zero and individual bits, not composite aliases; combined
+JSON keys are joined with `|`. Unknown IDs, keys and bits fail with a field path;
+they are not silently converted to a default. Registration checks reversibility
+of the finite mapping and is forbidden during active IO. Cached fields/collections
+observe replacement registrations. Explicit enum mapping uses no enum reflection
+or Expression compilation; attribute discovery runs once. Nullable and native/
+managed collection elements use the same handlers.
+
 Automatic collection dispatch binds prewritten generic methods once per closed
 type. It does not scan all ReadWriter methods or compile a collection expression;
 reflection resolves only the requested factory/value overload. Typed caches keep

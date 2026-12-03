@@ -8,9 +8,7 @@ namespace DCFApixels.WhimTex
     internal sealed class AssetStorageRecord : StorageObject
     {
         internal string Guid = "", Path = "", LocalId = "0", Type = "";
-        internal static readonly RecordSchema<AssetStorageRecord> Schema = new RecordSchema<AssetStorageRecord>(
-            "whimtex.asset", _ => new AssetStorageRecord(), new[] { new RecordLayout(1,1,
-                new FieldKey(0,"guid"), new FieldKey(1,"path"), new FieldKey(2,"localId"), new FieldKey(3,"type")) });
+        internal static readonly RecordSchema<AssetStorageRecord> Schema = TransferStorage.CreateSchema<AssetStorageRecord>(_ => new AssetStorageRecord());
         internal static AssetStorageRecord Capture(JToken token)
         {
             if (token == null || token.Type == JTokenType.Null) return null;
@@ -29,12 +27,13 @@ namespace DCFApixels.WhimTex
             ["guid"]=Guid, ["path"]=Path, ["localId"]=LocalId, ["type"]=Type } };
         public override void Transfer(ReadWriter rw)
         {
+            rw.Record("whimtex.asset");
             while(rw.Next()) switch(rw.FieldID)
             {
-                case 0: rw.Field(ref Guid); break;
-                case 1: rw.Field(ref Path); break;
-                case 2: rw.Field(ref LocalId); break;
-                case 3: rw.Field(ref Type); break;
+                case 0: rw.Field(ref Guid, "guid"); break;
+                case 1: rw.Field(ref Path, "path"); break;
+                case 2: rw.Field(ref LocalId, "localId"); break;
+                case 3: rw.Field(ref Type, "type"); break;
                 default: rw.EndWrite(); break;
             }
             if(Guid==null || Path==null || Type==null || !long.TryParse(LocalId,out _))

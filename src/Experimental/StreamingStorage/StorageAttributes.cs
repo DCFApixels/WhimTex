@@ -18,6 +18,8 @@ namespace DCFApixels.WhimTex.Storage
     {
         public int Version { get; }
         public int MinimumReaderVersion { get; }
+        internal bool StrictVersion;
+        public StorageVersionAttribute(int version) : this(version, version) { StrictVersion = true; }
         public StorageVersionAttribute(int version, int minimumReaderVersion)
         { Version = version; MinimumReaderVersion = minimumReaderVersion; }
     }

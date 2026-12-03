@@ -1,5 +1,10 @@
 # Карта тестов WhimTex
 
+`streaming-transfer` проверяет описание схем внутри Transfer, минимальные версии,
+структурные миграции и стабильные enum в Binary/JSON. Оба сценария включены в
+`streaming-layouts`; 164 новые проверки. Полный профиль и интеграционные проверки
+документов прошли; [замеры](Cases/Documents/StreamingStorageMeasurements.md#transfer-defined-contracts-and-stable-enums--2026-12-03).
+
 `streaming-storage-collections-overrides` checks cached handlers for all nine
 collection shapes, late adapter registration/replacement/removal, exactly-once
 transfer and explicit Items/JSON/polymorphic bypass rules. It adds 160 assertions

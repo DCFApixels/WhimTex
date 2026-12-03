@@ -6,7 +6,7 @@ using System.Threading;
 namespace DCFApixels.WhimTex.Storage
 {
     /// <summary>Process-wide, extensible value registrations. Mutation requires no active serialization.</summary>
-    public static class Storage
+    public static partial class Storage
     {
         static readonly object Gate = new object();
         // Allocated only after a user registration has passed both format probes, under Gate.
@@ -126,7 +126,7 @@ namespace DCFApixels.WhimTex.Storage
     {
         internal static readonly TransferItem<T> Transfer =
             typeof(ITransferable).IsAssignableFrom(typeof(T)) ? null :
-            StorageValueTransfer.IsBuiltIn(typeof(T)) || StorageValueTransfer.IsCollection(typeof(T)) ? StorageValueTransfer.Get<T>() : null;
+            StorageValueTransfer.IsBuiltIn(typeof(T)) || StorageValueTransfer.IsCollection(typeof(T)) || Nullable.GetUnderlyingType(typeof(T)) != null ? StorageValueTransfer.Get<T>() : null;
     }
     internal sealed class StorageValueHandler<T>
     {

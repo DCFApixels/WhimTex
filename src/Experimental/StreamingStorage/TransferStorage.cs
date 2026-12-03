@@ -1,0 +1,122 @@
+using System;
+using System.Collections.Generic;
+using System.Threading;
+
+namespace DCFApixels.WhimTex.Storage
+{
+    /// <summary>Build a cached contract from a side-effect-free Transfer on factory-owned instances.</summary>
+    public static class TransferStorage
+    {
+        static class Cache<T> where T : ITransferable, new()
+        {
+            internal static readonly object Gate = new object();
+            internal static RecordSchema<T> Value;
+            internal static bool Building;
+        }
+        public static RecordSchema<T> Schema<T>() where T : ITransferable, new()
+        {
+            var cached = Volatile.Read(ref Cache<T>.Value);
+            if (cached != null) return cached;
+            lock (Cache<T>.Gate)
+            {
+                if (Cache<T>.Value != null) return Cache<T>.Value;
+                if (Cache<T>.Building) Throw.InvalidOperation("Recursive Transfer contract preparation: " + typeof(T));
+                Cache<T>.Building = true;
+                try
+                {
+                    cached = CreateSchema<T>(_ => new T());
+                    Volatile.Write(ref Cache<T>.Value, cached);
+                    return cached;
+                }
+                finally { Cache<T>.Building = false; }
+            }
+        }
+        public static RecordSchema<T> CreateSchema<T>(RecordFactory<T> factory, CompleteRead<T> afterRead = null) where T : ITransferable
+        {
+            if (factory == null) Throw.ArgumentNull(nameof(factory));
+            var discovery = new TransferPreparation(0);
+            Prepare(factory, discovery);
+            if (discovery.TypeId == null) Throw.Storage("Transfer must declare Record: " + typeof(T));
+            var versions = discovery.Versions;
+            int declared = versions.Count;
+            if (declared == 0) versions.Add(1);
+            var layouts = new RecordLayout[versions.Count];
+            var dependencies = new List<RecordDependency>();
+            var names = new Dictionary<int, string>();
+            var ids = new Dictionary<string, int>(StringComparer.Ordinal);
+            for (int i = 0; i < versions.Count; i++)
+            {
+                var part = new TransferPreparation(versions[i]);
+                Prepare(factory, part);
+                if (part.TypeId != discovery.TypeId || part.VersionKey != discovery.VersionKey || part.Versions.Count != declared)
+                    Throw.Storage("Record declarations must not depend on record values or the selected version.");
+                for (int v = 0; v < declared; v++)
+                    if (part.Versions[v] != versions[v]) Throw.Storage("Version declarations changed during preparation.");
+                foreach (var key in part.Fields)
+                {
+                    if (names.TryGetValue(key.Id, out var name) && name != key.Name ||
+                        ids.TryGetValue(key.Name, out int id) && id != key.Id)
+                        Throw.Storage("Field IDs and JSON keys must retain their identity across versions: " + discovery.TypeId + "." + key.Name);
+                    names[key.Id] = key.Name; ids[key.Name] = key.Id;
+                }
+                layouts[i] = new RecordLayout(versions[i], part.Fields.ToArray());
+                dependencies.AddRange(part.Dependencies);
+            }
+            return new RecordSchema<T>(discovery.TypeId, factory, layouts, afterRead: afterRead, versionKey: discovery.VersionKey)
+            { TransferDefined = true, DeclaredVersions = declared, Dependencies = dependencies.ToArray() };
+        }
+        static void Prepare<T>(RecordFactory<T> factory, TransferPreparation part) where T : ITransferable
+        {
+            var rw = new ReadWriter(null) { preparation = part };
+            try
+            {
+                var value = factory(part.Version == 0 ? 1 : part.Version);
+                if (!typeof(T).IsValueType && value is null) Throw.Storage("Preparation factory returned null.");
+                value.Transfer(rw);
+                if (!part.Visited || part.Version > 0 && !part.Ended) Throw.Storage("Transfer must enumerate Next and finish with EndWrite.");
+            }
+            catch (Exception error)
+            {
+                string path = (part.TypeId ?? typeof(T).FullName) + " (prepare v" + part.Version + ")" +
+                    (part.FieldName == null ? "" : "." + part.FieldName + " [field " + part.FieldId + "]");
+                if (error is StorageException storage) storage.StoragePath = path;
+                error.Data["StoragePath"] = path;
+                throw;
+            }
+        }
+        public static StorageRegistry RegisterTransfer<T>(this StorageRegistry registry) where T : ITransferable, new()
+        { if (registry == null) Throw.ArgumentNull(nameof(registry)); return registry.Register(Schema<T>()); }
+    }
+
+    internal sealed class TransferPreparation
+    {
+        internal readonly int Version;
+        internal readonly List<int> Versions = new List<int>();
+        internal readonly List<FieldKey> Fields = new List<FieldKey>();
+        readonly HashSet<string> fieldNames = new HashSet<string>(StringComparer.Ordinal);
+        internal readonly List<RecordDependency> Dependencies = new List<RecordDependency>();
+        internal string TypeId, VersionKey, FieldName;
+        internal int FieldId = -1;
+        internal bool Ended, Visited, Consumed;
+        internal TransferPreparation(int version) { Version = version; }
+        internal bool Next()
+        {
+            Visited = true;
+            if (Version == 0 || Ended) return false;
+            if (++FieldId >= 65536) Throw.Storage("Missing EndWrite or excessively sparse preparation field IDs.");
+            FieldName = null; Consumed = false;
+            return true;
+        }
+        internal void Field<T>(string name, StorageFieldEncoding encoding)
+        {
+            FieldName = name;
+            if (!Visited || FieldId < 0 || Ended || Consumed) Throw.Storage("No preparation field, or field declared twice.");
+            var key = new FieldKey(FieldId, name);
+            if (!fieldNames.Add(name)) Throw.Storage("Duplicate preparation field key: " + name);
+            _ = StorageValueTransfer.Get<T>(encoding);
+            Fields.Add(key);
+            AttributedStorage.Collect(typeof(T), encoding, new StorageFieldAttribute(FieldId, name), Dependencies);
+            Consumed = true;
+        }
+    }
+}

@@ -6,6 +6,17 @@ All notable changes to WhimTex are documented in this file.
 
 ### Added
 
+- Streaming storage can prepare cached record contracts directly from named
+  Transfer fields and version declarations. Compatible additions retain their
+  version; owners choose the oldest lossless write and migrate structural changes.
+  New version declarations need only one version number; existing explicit schemas
+  and two-number declarations remain supported, and the binary layout is unchanged.
+- Stable enum IDs and JSON keys can be declared with attributes or registered
+  explicitly for external enums, including Flags, nullable values and collections.
+  Unknown values and ambiguous mappings fail with diagnostics; unconfigured enums
+  keep their numeric representation. The asset-reference record now uses a
+  Transfer-defined contract with the same stored fields.
+
 - Streaming storage adds permanent numeric `StorageLayout` IDs, shared registrations,
   cached value handlers and explicit Raw/component transfers. Compatible CLR types
   share one layout; registration verifies binary and JSON test streams before

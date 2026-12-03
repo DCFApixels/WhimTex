@@ -109,7 +109,7 @@ namespace DCFApixels.WhimTex.Storage
                     var keys = new List<FieldKey>();
                     foreach (var field in fields)
                         if (field.InVersion(versions[i].Version)) keys.Add(new FieldKey(field.Attribute.Id, field.Attribute.Name));
-                    layouts[i] = new RecordLayout(versions[i].Version, versions[i].MinimumReaderVersion, keys.ToArray());
+                    layouts[i] = new RecordLayout(versions[i].Version, versions[i].MinimumReaderVersion, keys.ToArray()) { StrictVersion = versions[i].StrictVersion };
                 }
                 foreach (var field in fields)
                     if (!versions.Exists(version => field.InVersion(version.Version)))

@@ -1782,7 +1782,9 @@
       "streaming-storage-collection-fast-path",
       "streaming-storage-attributes-cache",
       "streaming-storage-value-cache",
-      "streaming-storage-collections-overrides"
+      "streaming-storage-collections-overrides",
+      "streaming-transfer-definitions",
+      "streaming-enum-mapping"
     ],
     "regressions": [
       "streaming-storage-roundtrip",
@@ -2727,7 +2729,9 @@
       "streaming-storage-collection-fast-path",
       "streaming-storage-attributes-cache",
       "streaming-storage-value-cache",
-      "streaming-storage-collections-overrides"
+      "streaming-storage-collections-overrides",
+      "streaming-transfer-definitions",
+      "streaming-enum-mapping"
     ],
     "source-guards": [
       "agent-command-inventory-v2",
@@ -4440,7 +4444,9 @@
       "streaming-storage-collection-fast-path",
       "streaming-storage-attributes-cache",
       "streaming-storage-value-cache",
-      "streaming-storage-collections-overrides"
+      "streaming-storage-collections-overrides",
+      "streaming-transfer-definitions",
+      "streaming-enum-mapping"
     ],
     "color": [
       "freeform-figure-v1",
@@ -5490,7 +5496,9 @@
       "streaming-storage-dispatch",
       "streaming-storage-collection-fast-path",
       "streaming-storage-value-cache",
-      "streaming-storage-collections-overrides"
+      "streaming-storage-collections-overrides",
+      "streaming-transfer-definitions",
+      "streaming-enum-mapping"
     ],
     "streaming-hot-path": [
       "streaming-storage-hot-path"
@@ -5504,6 +5512,10 @@
     ],
     "streaming-dispatch": [
       "streaming-storage-dispatch"
+    ],
+    "streaming-transfer": [
+      "streaming-transfer-definitions",
+      "streaming-enum-mapping"
     ]
   },
   "scenarios": [
@@ -65992,6 +66004,114 @@
         "src/Experimental/StreamingStorage/ReadWriter.Rectangular.cs",
         "src/Experimental/StreamingStorage/DCFApixels.WhimTex.StreamingStorage.asmdef",
         "src/Experimental/StreamingStorage/AttributedStorage.ContractCache.cs"
+      ],
+      "effects": [],
+      "result": {
+        "kind": "structured"
+      },
+      "prerequisites": "Idle Test6.6 Editor with the isolated DCFApixels.WhimTex.StreamingStorage assembly compiled and loaded.",
+      "setup": "Cached attributed collection handlers with live replacement/removal and explicit Items/encoding bypass. Owned in-memory native allocations only; disposed in finally.",
+      "teardown": "Unregister all owned adapters and dispose all native probe/results in finally."
+    },
+    {
+      "id": "streaming-transfer-definitions",
+      "file": "Tests~/Cases/Documents/StorageTransferDefinitionTests.cs",
+      "runner": "run_script",
+      "entry": "StorageTransferDefinitionTests.Run",
+      "args": [],
+      "timeoutMs": 60000,
+      "category": "regression",
+      "groups": [
+        "documents",
+        "streaming-storage"
+      ],
+      "supportFiles": [
+        "Tests~/Framework/TestApi.cs"
+      ],
+      "reviewFiles": [
+        "src/Experimental/StreamingStorage/AttributedStorage.ContractCache.cs",
+        "src/Experimental/StreamingStorage/AttributedStorage.Values.cs",
+        "src/Experimental/StreamingStorage/AttributedStorage.cs",
+        "src/Experimental/StreamingStorage/BinaryStorageWire.cs",
+        "src/Experimental/StreamingStorage/JsonStorageWire.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Adapters.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Collections.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Definition.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Diagnostics.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Json.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Layouts.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Lists.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Native.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Rectangular.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Values.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.cs",
+        "src/Experimental/StreamingStorage/Storage.cs",
+        "src/Experimental/StreamingStorage/StorageAdapter.cs",
+        "src/Experimental/StreamingStorage/StorageAttributes.cs",
+        "src/Experimental/StreamingStorage/StorageContract.cs",
+        "src/Experimental/StreamingStorage/StorageEnums.cs",
+        "src/Experimental/StreamingStorage/StorageLayout.cs",
+        "src/Experimental/StreamingStorage/StorageLayoutProbe.cs",
+        "src/Experimental/StreamingStorage/StorageRecordVisit.cs",
+        "src/Experimental/StreamingStorage/StorageSerializer.cs",
+        "src/Experimental/StreamingStorage/StorageValueTransfer.cs",
+        "src/Experimental/StreamingStorage/StorageWire.cs",
+        "src/Experimental/StreamingStorage/Throw.cs",
+        "src/Experimental/StreamingStorage/TransferStorage.cs"
+      ],
+      "effects": [],
+      "result": {
+        "kind": "structured"
+      },
+      "prerequisites": "Idle Test6.6 Editor with the isolated DCFApixels.WhimTex.StreamingStorage assembly compiled and loaded.",
+      "setup": "Cached attributed collection handlers with live replacement/removal and explicit Items/encoding bypass. Owned in-memory native allocations only; disposed in finally.",
+      "teardown": "Unregister all owned adapters and dispose all native probe/results in finally."
+    },
+    {
+      "id": "streaming-enum-mapping",
+      "file": "Tests~/Cases/Documents/StorageEnumMappingTests.cs",
+      "runner": "run_script",
+      "entry": "StorageEnumMappingTests.Run",
+      "args": [],
+      "timeoutMs": 60000,
+      "category": "regression",
+      "groups": [
+        "documents",
+        "streaming-storage"
+      ],
+      "supportFiles": [
+        "Tests~/Framework/TestApi.cs"
+      ],
+      "reviewFiles": [
+        "src/Experimental/StreamingStorage/AttributedStorage.ContractCache.cs",
+        "src/Experimental/StreamingStorage/AttributedStorage.Values.cs",
+        "src/Experimental/StreamingStorage/AttributedStorage.cs",
+        "src/Experimental/StreamingStorage/BinaryStorageWire.cs",
+        "src/Experimental/StreamingStorage/JsonStorageWire.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Adapters.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Collections.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Definition.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Diagnostics.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Json.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Layouts.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Lists.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Native.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Rectangular.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Values.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.cs",
+        "src/Experimental/StreamingStorage/Storage.cs",
+        "src/Experimental/StreamingStorage/StorageAdapter.cs",
+        "src/Experimental/StreamingStorage/StorageAttributes.cs",
+        "src/Experimental/StreamingStorage/StorageContract.cs",
+        "src/Experimental/StreamingStorage/StorageEnums.cs",
+        "src/Experimental/StreamingStorage/StorageLayout.cs",
+        "src/Experimental/StreamingStorage/StorageLayoutProbe.cs",
+        "src/Experimental/StreamingStorage/StorageRecordVisit.cs",
+        "src/Experimental/StreamingStorage/StorageSerializer.cs",
+        "src/Experimental/StreamingStorage/StorageValueTransfer.cs",
+        "src/Experimental/StreamingStorage/StorageWire.cs",
+        "src/Experimental/StreamingStorage/Throw.cs",
+        "src/Experimental/StreamingStorage/TransferStorage.cs"
       ],
       "effects": [],
       "result": {

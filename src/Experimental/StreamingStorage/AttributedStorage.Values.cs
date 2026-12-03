@@ -12,8 +12,10 @@ namespace DCFApixels.WhimTex.Storage
             foreach (var field in fields) Collect(field.Field.FieldType, field.Attribute.Encoding, field.Attribute, result);
             return result.ToArray();
         }
-        static void Collect(Type type, StorageFieldEncoding encoding, StorageFieldAttribute field, List<RecordDependency> result)
+        internal static void Collect(Type type, StorageFieldEncoding encoding, StorageFieldAttribute field, List<RecordDependency> result)
         {
+            var nullable = Nullable.GetUnderlyingType(type);
+            if (nullable != null) { Collect(nullable, encoding, field, result); return; }
             if (StorageValueTransfer.IsCollection(type))
             {
                 var args = type.IsArray ? new[] { type.GetElementType() } : type.GetGenericArguments();

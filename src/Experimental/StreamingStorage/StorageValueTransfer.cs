@@ -85,6 +85,7 @@ namespace DCFApixels.WhimTex.Storage
         }
         internal static TransferItem<T> Get<T>(bool collection = false) => collection
             ? GetCached(ref TypedTransfer<T>.Collection, true) : GetCached(ref TypedTransfer<T>.Value, false);
+        internal static TransferItem<T> Get<T>(StorageFieldEncoding encoding) => encoding == StorageFieldEncoding.Default ? Get<T>() : (TransferItem<T>)Get(typeof(T), encoding);
         static TransferItem<T> GetCached<T>(ref TransferItem<T> slot, bool collection)
         {
             var cached = Volatile.Read(ref slot);
@@ -191,6 +192,9 @@ namespace DCFApixels.WhimTex.Storage
         }
         static Delegate Create(Type type, StorageFieldEncoding encoding, bool collection)
         {
+            var nullable = Nullable.GetUnderlyingType(type);
+            if (nullable != null && !collection && encoding == StorageFieldEncoding.Default)
+                return Bind(nameof(NullableTransfer), new[] { nullable }, encoding, false);
             if (collection && !IsCollection(type)) return Throw.Storage<Delegate>("Items requires a supported collection: " + type);
             if (IsCollection(type))
             {
@@ -205,12 +209,7 @@ namespace DCFApixels.WhimTex.Storage
             }
             if (type.IsEnum && encoding == StorageFieldEncoding.Default)
             {
-                var rw = Expression.Parameter(typeof(ReadWriter), "rw");
-                var value = Expression.Parameter(type.MakeByRefType(), "value");
-                var raw = Expression.Variable(Enum.GetUnderlyingType(type), "raw");
-                var body = WithValueOverride(rw, value, Expression.Block(new[] { raw }, Expression.Assign(raw, Expression.Convert(value, raw.Type)), Value(rw, raw, encoding),
-                    Expression.IfThen(Expression.Property(rw, nameof(ReadWriter.IsReading)), Expression.Assign(value, Expression.Convert(raw, type)))));
-                return Expression.Lambda(typeof(TransferItem<>).MakeGenericType(type), body, rw, value).Compile();
+                return Storage.RegisteredEnum(type) ?? Bind(nameof(EnumTransfer), new[] { type }, encoding, false);
             }
             if (type.IsPointer || type.IsByRef || type.ContainsGenericParameters || type == typeof(IntPtr) || type == typeof(UIntPtr))
                 return Throw.Storage<Delegate>("Unsupported storage value type: " + type);
@@ -222,6 +221,22 @@ namespace DCFApixels.WhimTex.Storage
         static Delegate Bind(string factory, Type[] arguments, StorageFieldEncoding encoding, bool collection) =>
             ((Func<StorageFieldEncoding, bool, Delegate>)typeof(StorageValueTransfer).GetMethod(factory, BindingFlags.NonPublic | BindingFlags.Static).MakeGenericMethod(arguments)
                 .CreateDelegate(typeof(Func<StorageFieldEncoding, bool, Delegate>)))(encoding, collection);
+        static Delegate NullableTransfer<T>(StorageFieldEncoding encoding, bool collection) where T : struct
+            => (TransferItem<T?>)((ReadWriter rw, ref T? value) => rw.NullableField(ref value));
+        static Delegate EnumTransfer<T>(StorageFieldEncoding encoding, bool collection) where T : struct, Enum
+        {
+            if (!EnumState<T>.PrepareAttributes())
+            {
+                var type = typeof(T);
+                var rw = Expression.Parameter(typeof(ReadWriter), "rw");
+                var value = Expression.Parameter(type.MakeByRefType(), "value");
+                var raw = Expression.Variable(Enum.GetUnderlyingType(type), "raw");
+                var body = Expression.Block(new[] { raw }, Expression.Assign(raw, Expression.Convert(value, raw.Type)), Value(rw, raw, encoding),
+                    Expression.IfThen(Expression.Property(rw, nameof(ReadWriter.IsReading)), Expression.Assign(value, Expression.Convert(raw, type))));
+                EnumState<T>.Fallback = Expression.Lambda<TransferItem<T>>(body, rw, value).Compile();
+            }
+            return EnumState<T>.Dispatch;
+        }
         static class Factories
         {
             internal static readonly Dictionary<Type, string> Collections = new Dictionary<Type, string> {

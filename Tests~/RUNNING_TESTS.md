@@ -1,5 +1,18 @@
 # Running WhimTex tests
 
+## Transfer-defined contracts and stable enums
+
+On 2026-12-03 Unity 6000.7.0a6 passed all 35 `streaming-layouts` scenarios
+(4,873 assertions), including the new two-case `streaming-transfer` profile.
+The six current-storage/preservation/texture-asset integration cases passed
+136 assertions: migrations, native document reopen, copy, Undo/Redo and unknown
+fields with resources. Receipts: `Temp/WhimTex/test-runs/transfer-layouts-final.json`
+and `transfer-documents.json`. Only owned temporary fixtures were used.
+
+The separate WhimSerialize copy passed 37 scenarios / 4,871 assertions using
+the public Unity AssemblyBuilder; no package installation or Player build.
+See [measurements and limits](Cases/Documents/StreamingStorageMeasurements.md#transfer-defined-contracts-and-stable-enums--2026-12-03).
+
 ## Collection delegate layer
 
 On 2026-12-01, Unity 6000.7.0a6 passed `streaming-layouts`: **33 scenarios /

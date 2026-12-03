@@ -1,5 +1,135 @@
 # Streaming storage verification and measurements
 
+## Transfer-defined contracts and stable enums — 2026-12-03
+
+Contracts can now be declared in Transfer (Record/DefineVersion/named Field),
+prepared once on factory-owned instances and cached. Existing explicit schemas
+remain supported. Version selection uses the live instance before its header is
+written; no second full data traversal is added. Strict one-number version
+declarations and stable enum mappings are opt-in. Mapped enums use existing
+UInt64 wire values and stable JSON keys/IDs; previously numeric enum contracts
+need an owner migration if this changes their stored representation.
+
+### Functional verification
+
+Unity 6000.7.0a6: all **35 streaming-layouts scenarios / 4,873 assertions** pass.
+The new transfer/enum cases contribute 164 assertions. Six integration scenarios
+pass 136 assertions: current records and TIFF reopen, copy, Undo/Redo, unknown
+fields/resources/graph nodes and texture assets. AssetStorageRecord uses the new
+manual declaration as the production trial; no bulk owner conversion was made.
+Separate WhimSerialize verification passes **37 scenarios / 4,871 assertions**,
+including three documentation examples. This does not test NUnit discovery or
+Player/IL2CPP. All document fixtures are temporary and owned by these tests.
+
+Reflection comparison retains all 298 previous public type/member signatures
+(39 additions). Exact Binary and JSON of the benchmark value match in all 60
+fresh modules. Existing wire oracles, corruption/limit checks, layout registration,
+adapters, concurrency, migrations and unknown-field regressions pass. WTRW 2 and
+its MinimumReader header slot are unchanged; the new strict API fills that slot
+from the chosen version. Legacy two-number overloads keep their prior behavior.
+
+Receipts: `Temp/WhimTex/test-runs/transfer-layouts-final.json`,
+`transfer-documents.json`, `Temp/WhimSerialize/transfer-verification-result.json`.
+Module review fingerprint: `b241cac826c3d0d8b8c0131c90ad0c1c804695bb1c47f9b5f370611d6f882b83`.
+
+### Method and limits
+
+Before: the source snapshot at b82b26f16863f9b620b1cc7a9d528a555738fe03.
+After: the uncommitted implementation described above. Public Unity AssemblyBuilder
+builds independent Release modules; JIT optimization metadata is checked.
+The editor process is already running: these are **cold modules, not cold Editor
+launches**. No serializer preparation or IO precedes the first measured operation.
+Read-first modules consume a fixed baseline byte specimen without a preliminary
+write. The fixture contains float, int and Vector4 in one class record.
+
+There are three fresh modules per revision/path/read-or-write/counter setting:
+60 in total. Pair order reverses in the middle repeat. Preparation, registry/session
+construction and first IO are measured separately; total is summed per sample
+before taking its median. Input creation, Pipeline, compilation, assembly load and
+disk IO are excluded. GC.Alloc is measured separately on the current thread and
+counts allocation **events**, not bytes. Each module then performs 10,000 repeated
+operations; a further 120 samples alternate warmed variants in both orders.
+
+This adds functionality; it is not a general speedup. Three cold samples have
+noticeable scheduling/JIT variation. Use the ranges and separate counter timings,
+not just the fastest sample. No whole-document throughput claim follows from this
+small fixture. The initial exploratory series used 1,000 warm operations and an
+earlier Next/Stage implementation; it is excluded from the final tables below.
+
+### Cold timings, GC.Alloc disabled
+
+Milliseconds; medians. Read and write each start from a separate fresh module.
+
+| Revision/path | First IO | Prepare | Construct | First operation | Total | Total samples |
+| --- | --- | ---: | ---: | ---: | ---: | --- |
+| before / manual | write | 2.060 | 2.512 | 4.108 | 8.184 | 8.184, 9.857, 7.763 |
+| after / manual | write | 1.804 | 2.775 | 4.242 | 8.821 | 12.359, 7.969, 8.821 |
+| before / attributes | write | 11.133 | 2.039 | 4.612 | 17.493 | 21.568, 14.668, 17.493 |
+| after / attributes | write | 9.881 | 1.784 | 3.731 | 15.396 | 24.087, 15.396, 14.492 |
+| after / defined | write | 11.107 | 1.635 | 3.658 | 18.059 | 19.107, 14.325, 18.059 |
+| before / manual | read | 2.058 | 2.844 | 4.572 | 9.745 | 11.189, 9.745, 8.776 |
+| after / manual | read | 2.427 | 3.040 | 6.134 | 11.845 | 12.410, 11.845, 9.084 |
+| before / attributes | read | 11.863 | 3.275 | 4.943 | 21.749 | 21.909, 19.603, 21.749 |
+| after / attributes | read | 12.213 | 2.606 | 4.373 | 19.192 | 23.627, 15.663, 19.192 |
+| after / defined | read | 9.186 | 1.789 | 4.571 | 16.151 | 16.151, 14.456, 19.244 |
+
+`manual` is the original explicit RecordSchema path; `attributes` is the original
+attribute path; `defined` is the new prepared Transfer path. Preparing a defined
+contract is materially more expensive than constructing an explicit schema.
+Its allocation count is substantially lower than attribute preparation; cold
+latency is not consistently faster in this series.
+
+### GC.Alloc enabled
+
+| Revision/path | First IO | Prepare events | Total events | Total ms | Warm events / 10,000 operations |
+| --- | --- | ---: | ---: | ---: | ---: |
+| before / manual | write | 39 | 123 | 10.149 | 0 |
+| after / manual | write | 39 | 124 | 11.173 | 0 |
+| before / attributes | write | 1199 | 1283 | 21.321 | 0 |
+| after / attributes | write | 1226 | 1311 | 19.700 | 0 |
+| after / defined | write | 620 | 701 | 12.918 | 0 |
+| before / manual | read | 39 | 134 | 8.105 | 10000 |
+| after / manual | read | 39 | 134 | 9.381 | 10000 |
+| before / attributes | read | 1199 | 1294 | 18.399 | 10000 |
+| after / attributes | read | 1226 | 1321 | 18.085 | 10000 |
+| after / defined | read | 620 | 705 | 16.250 | 10000 |
+
+Repeated binary writes allocate no managed objects in this fixture. Each read
+allocates its new result class; none of the paths adds another warm allocation.
+These counts do not assert allocation-free composite Flags JSON output, which
+constructs a combined key string. Mapped enum numeric hot paths are covered by
+functional collection checks; they are not a separate throughput benchmark here.
+
+### Warm control
+
+The first 60-module series suggested slower explicit writes. A balanced control
+reuses the final modules, alternates forward/reverse order, and measures twelve
+10,000-operation samples per variant without GC.Alloc. That repeat does not
+confirm the initial explicit-write slowdown. Some other medians differ modestly
+within overlapping ranges; this does not establish equivalence for every workload.
+The new named-field path pays runtime contract/name and handler dispatch checks.
+
+Microseconds per operation:
+
+| Revision/path | Operation | Median | Min–max |
+| --- | --- | ---: | ---: |
+| before / manual | write | 1.685 | 1.510–2.504 |
+| after / manual | write | 1.669 | 1.561–2.770 |
+| before / attributes | write | 1.621 | 1.520–2.385 |
+| after / attributes | write | 1.774 | 1.517–2.538 |
+| after / defined | write | 1.994 | 1.811–2.967 |
+| before / manual | read | 1.739 | 1.638–2.689 |
+| after / manual | read | 1.823 | 1.704–2.082 |
+| before / attributes | read | 1.791 | 1.698–3.077 |
+| after / attributes | read | 1.776 | 1.720–3.527 |
+| after / defined | read | 2.401 | 2.244–3.942 |
+
+Raw evidence and diagnostic source are under `Temp/WhimTex/TransferContracts`:
+`final-bench.json`, `warm-control.json`, `BenchFixture.cs.txt`, `SingleBench.cs`,
+`WarmBench.cs` and `api-removed.txt` (empty). Baseline sources are in `before`.
+The generated namespace copies are disposable measurement fixtures, not a
+production code-generation dependency. No user assets or editor settings changed.
+
 ## Collection delegate layer — 2026-12-01
 
 `StorageValueTransfer.CollectionValue` previously wrapped a collection-transfer
