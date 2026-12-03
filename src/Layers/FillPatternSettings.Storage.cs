@@ -50,23 +50,23 @@ namespace DCFApixels.WhimTex
                     {
                         case 0: OwnerStorage.Enum(rw, ref Value.cellColor); break;
                         case 1: OwnerStorage.Enum(rw, ref Value.colorBlend); break;
-                        case 2: rw.Field(ref Value.seed); break;
+                        case 2: rw.Field(ref Value.seed, "seed"); break;
                         case 3: OwnerStorage.Field(rw, ref Value.variation); break;
                         case 4: WhimTexGradient.StorageRecord.TransferValue(rw, ref Value.palette); break;
                         case 5: OwnerStorage.Enum(rw, ref Value.shape); break;
                         case 6: OwnerStorage.Enum(rw, ref Value.circleLayout); break;
                         case 7: OwnerStorage.Field(rw, ref Value.size); break;
                         case 8: OwnerStorage.Field(rw, ref Value.sizeY); break;
-                        case 9: rw.Field(ref Value.linkSize); break;
+                        case 9: rw.Field(ref Value.linkSize, "linkSize"); break;
                         case 10: OwnerStorage.Field(rw, ref Value.rotation); break;
                         case 11: OwnerStorage.Field(rw, ref Value.offset); break;
-                        case 12: rw.Field(ref Value.seamless); break;
+                        case 12: rw.Field(ref Value.seamless, "seamless"); break;
                         case 13: OwnerStorage.Field(rw, ref Value.gap); break;
                         case 14: OwnerStorage.Field(rw, ref Value.roundness); break;
                         case 15: OwnerStorage.Field(rw, ref Value.bulge); break;
                         case 16: OwnerStorage.Field(rw, ref Value.distanceRange); break;
                         case 17: OwnerStorage.Enum(rw, ref Value.position); break;
-                        case 18: rw.Field(ref Value.inverted); break;
+                        case 18: rw.Field(ref Value.inverted, "inverted"); break;
                         case 19: CurveStorageRecord.TransferValue(rw, ref Value.profile); break;
                         case 20: WhimTexGradient.StorageRecord.TransferValue(rw, ref Value.gradient); break;
                         default: rw.EndWrite(); break;
@@ -75,7 +75,7 @@ namespace DCFApixels.WhimTex
             internal static void TransferValue(ReadWriter rw, ref FillPatternSettings value)
             {
                 var record = rw.IsReading || value == null ? null : new StorageRecord(value);
-                rw.Field(ref record, Schema);
+                rw.Value(ref record, Schema);
                 if (rw.IsReading) value = record?.Value;
             }
         }

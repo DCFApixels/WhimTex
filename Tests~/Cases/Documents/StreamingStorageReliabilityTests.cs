@@ -20,10 +20,10 @@ public static class StreamingStorageReliabilityTests
             OnTransfer?.Invoke(rw);
             while(rw.Next()) switch(rw.FieldID)
             {
-                case 0: if(Known) rw.Field(ref Number); break;
-                case 1: if(Known) rw.Field(ref Blob); break;
-                case 2: if(Known) rw.Field(ref Floats); break;
-                case 3: if(Known) rw.Field(ref Ints); break;
+                case 0: if(Known) rw.Field(ref Number, "number"); break;
+                case 1: if(Known) rw.Field(ref Blob, "blob"); break;
+                case 2: if(Known) rw.Field(ref Floats, "floats"); break;
+                case 3: if(Known) rw.Field(ref Ints, "ints"); break;
                 default: rw.EndWrite(); break;
             }
         }
@@ -62,8 +62,8 @@ public static class StreamingStorageReliabilityTests
         {
             while(rw.Next()) switch(rw.FieldID)
             {
-                case 0: rw.Field(ref Data,UnknownSchema); break;
-                case 1: rw.Field(ref Next,EnvelopeSchema); break;
+                case 0: rw.Field(ref Data, "data",UnknownSchema); break;
+                case 1: rw.Field(ref Next, "next",EnvelopeSchema); break;
                 default: rw.EndWrite(); break;
             }
         }
@@ -187,7 +187,7 @@ public static class StreamingStorageReliabilityTests
             var session=Session();var schema=Schema(true);var value=new Data{Known=true,Blob=new byte[64]};
             Reject(c,()=>WriteJson(Session(new StorageLimits(maxStringBytes:24)),value,schema),"base64 length obeys JSON string cap");
             var error=new InvalidOperationException("transfer failed");
-            value.OnTransfer=rw=>{rw.Next();rw.Field(ref value.Number);throw error;};
+            value.OnTransfer=rw=>{rw.Next();rw.Field(ref value.Number, "number");throw error;};
             using(var w=new StringWriter())
             {
                 c.True(ReferenceEquals(error,Failure(()=>session.WriteJson(w,ref value,schema))),"original callback exception preserved");

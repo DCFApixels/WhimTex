@@ -17,7 +17,7 @@ namespace DCFApixels.WhimTex
             {
                 while (rw.Next()) switch (rw.FieldID)
                 {
-                    case 0: rw.Field(ref Data.jobId); break;
+                    case 0: rw.Field(ref Data.jobId, "jobId"); break;
                     case 1: Data.TransferRecoveryId(rw); break;
                     default: rw.EndWrite(); break;
                 }

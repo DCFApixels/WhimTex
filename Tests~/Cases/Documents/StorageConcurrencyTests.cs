@@ -14,7 +14,7 @@ public static class StorageConcurrencyTests
         public Four A;
         public ExtensionData Storage { get; set; }
         public void Transfer(ReadWriter rw)
-        { while(rw.Next())switch(rw.FieldID){case 0:rw.Field(ref A);break;default:rw.EndWrite();break;} }
+        { while(rw.Next())switch(rw.FieldID){case 0:rw.Field(ref A, "value");break;default:rw.EndWrite();break;} }
     }
     static void Transfer(ReadWriter rw,ref Four v)=>rw.Components(ref v.X,ref v.Y,ref v.Z,ref v.W);
     static readonly RecordSchema<Value> Schema = new RecordSchema<Value>("test.storage-gate",v=>default,

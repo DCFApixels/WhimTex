@@ -10,7 +10,7 @@ namespace DCFApixels.WhimTex
     {
         // Zero is the identity mapping, so default values leave RGBA unchanged.
         [SerializeField] private int packed;
-        internal void TransferStorage(Storage.ReadWriter rw) => rw.Field(ref packed);
+        internal void TransferStorage(Storage.ReadWriter rw) => rw.Value(ref packed);
         internal static readonly string[] Labels = { "R", "G", "B", "A", "1-R", "1-G", "1-B", "1-A", "0", "1", "R * A", "G * A", "B * A", "Luminance", "Luminance * A", "1 - Luminance" };
 
         public ChannelMappingSource this[int output]

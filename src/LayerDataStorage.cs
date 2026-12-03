@@ -15,7 +15,7 @@ namespace DCFApixels.WhimTex
         }
         internal static void Target(ReadWriter rw, TargetedLayerBehaviour value)
         {
-            string id=value.TargetLayerId; rw.Field(ref id);
+            string id=value.TargetLayerId; rw.Value(ref id);
             if (rw.IsReading) value.TargetLayerId=id;
         }
         internal static WhimTexGradient GradientDefaultV1() => WhimTexGradient.StorageRecord.CreateWhiteToBlackV1();
@@ -44,7 +44,7 @@ namespace DCFApixels.WhimTex
             internal static void TransferValue(ReadWriter rw, ref FreeformGradientPoint value)
             {
                 var record = rw.IsReading ? null : new FreeformGradientPointRecord(value);
-                rw.Field(ref record, Schema);
+                rw.Value(ref record, Schema);
                 if (record == null) throw new WhimTexDocumentException("A stored value cannot be null.");
                 if (rw.IsReading) value = record.Data;
             }
@@ -77,7 +77,7 @@ namespace DCFApixels.WhimTex
             internal static void TransferValue(ReadWriter rw, ref FreeformGradient value)
             {
                 var record = rw.IsReading ? null : value == null ? null : new FreeformGradientRecord(value);
-                rw.Field(ref record, Schema);
+                rw.Value(ref record, Schema);
                 if (rw.IsReading) value = record?.Data;
             }
             public override void Transfer(ReadWriter rw)
@@ -123,15 +123,15 @@ namespace DCFApixels.WhimTex
             internal static void TransferValue(ReadWriter rw, ref MeshGradient value)
             {
                 var record = rw.IsReading ? null : value == null ? null : new MeshGradientRecord(value);
-                rw.Field(ref record, Schema);
+                rw.Value(ref record, Schema);
                 if (rw.IsReading) value = record?.Data;
             }
             public override void Transfer(ReadWriter rw)
             {
                 while (rw.Next()) switch (rw.FieldID)
                 {
-                    case 0: rw.Field(ref Data.columns); break;
-                    case 1: rw.Field(ref Data.rows); break;
+                    case 0: rw.Field(ref Data.columns, "columns"); break;
+                    case 1: rw.Field(ref Data.rows, "rows"); break;
                     case 2: OwnerStorage.Enum(rw, ref Data.colorMode); break;
                     case 3: rw.Items(ref Data.positions, LayerDataStorage.Vector2Item); break;
                     case 4: rw.Items(ref Data.colors, LayerDataStorage.ColorItem); break;
@@ -161,7 +161,7 @@ namespace DCFApixels.WhimTex
             internal static void TransferValue(ReadWriter rw, ref ShapeLayerBehaviour.Corner value)
             {
                 var record = rw.IsReading ? null : new ShapeCornerRecord(value);
-                rw.Field(ref record, Schema);
+                rw.Value(ref record, Schema);
                 if (record == null) throw new WhimTexDocumentException("A stored value cannot be null.");
                 if (rw.IsReading) value = record.Data;
             }
@@ -248,16 +248,16 @@ namespace DCFApixels.WhimTex
             internal static void TransferValue(ReadWriter rw, ref VectorShape value)
             {
                 var record = rw.IsReading ? null : value == null ? null : new VectorShapeRecord(value);
-                rw.Field(ref record, Schema);
+                rw.Value(ref record, Schema);
                 if (rw.IsReading) value = record?.Data;
             }
             public override void Transfer(ReadWriter rw)
             {
                 while (rw.Next()) switch (rw.FieldID)
                 {
-                    case 0: rw.Field(ref Data.id); break;
-                    case 1: rw.Field(ref Data.name); break;
-                    case 2: rw.Field(ref Data.visible); break;
+                    case 0: rw.Field(ref Data.id, "id"); break;
+                    case 1: rw.Field(ref Data.name, "name"); break;
+                    case 2: rw.Field(ref Data.visible, "visible"); break;
                     case 3: LayerDataStorage.List(rw, ref Data.contours, LayerDataStorage.VectorContourRecord.Item); break;
                     case 4: OwnerStorage.Enum(rw, ref Data.fillMode); break;
                     case 5: OwnerStorage.Field(rw, ref Data.fillColor); break;
@@ -267,7 +267,7 @@ namespace DCFApixels.WhimTex
                     case 9: OwnerStorage.Field(rw, ref Data.gradientEnd); break;
                     case 10: OwnerStorage.Field(rw, ref Data.gradientRepetitions); break;
                     case 11: OwnerStorage.Enum(rw, ref Data.fillRule); break;
-                    case 12: rw.Field(ref Data.stroke); break;
+                    case 12: rw.Field(ref Data.stroke, "stroke"); break;
                     case 13: OwnerStorage.Field(rw, ref Data.strokeColor); break;
                     case 14: OwnerStorage.Enum(rw, ref Data.strokeMode); break;
                     case 15: WhimTexGradient.StorageRecord.TransferValue(rw, ref Data.strokeGradient); break;
@@ -281,7 +281,7 @@ namespace DCFApixels.WhimTex
                     case 23: OwnerStorage.Enum(rw, ref Data.cap); break;
                     case 24: OwnerStorage.Field(rw, ref Data.miterLimit); break;
                     case 25: LayerDataStorage.List(rw, ref Data.dashPattern, LayerDataStorage.floatItem); break;
-                    case 26: rw.Field(ref Data.dashPatternRelative); break;
+                    case 26: rw.Field(ref Data.dashPatternRelative, "dashPatternRelative"); break;
                     case 27: OwnerStorage.Field(rw, ref Data.dashOffset); break;
                     default: rw.EndWrite(); break;
                 }
@@ -307,15 +307,15 @@ namespace DCFApixels.WhimTex
             internal static void TransferValue(ReadWriter rw, ref VectorContour value)
             {
                 var record = rw.IsReading ? null : value == null ? null : new VectorContourRecord(value);
-                rw.Field(ref record, Schema);
+                rw.Value(ref record, Schema);
                 if (rw.IsReading) value = record?.Data;
             }
             public override void Transfer(ReadWriter rw)
             {
                 while (rw.Next()) switch (rw.FieldID)
                 {
-                    case 0: rw.Field(ref Data.id); break;
-                    case 1: rw.Field(ref Data.closed); break;
+                    case 0: rw.Field(ref Data.id, "id"); break;
+                    case 1: rw.Field(ref Data.closed, "closed"); break;
                     case 2: LayerDataStorage.List(rw, ref Data.points, LayerDataStorage.VectorPointRecord.Item); break;
                     default: rw.EndWrite(); break;
                 }
@@ -345,14 +345,14 @@ namespace DCFApixels.WhimTex
             internal static void TransferValue(ReadWriter rw, ref VectorPoint value)
             {
                 var record = rw.IsReading ? null : value == null ? null : new VectorPointRecord(value);
-                rw.Field(ref record, Schema);
+                rw.Value(ref record, Schema);
                 if (rw.IsReading) value = record?.Data;
             }
             public override void Transfer(ReadWriter rw)
             {
                 while (rw.Next()) switch (rw.FieldID)
                 {
-                    case 0: rw.Field(ref Data.id); break;
+                    case 0: rw.Field(ref Data.id, "id"); break;
                     case 1: OwnerStorage.Field(rw, ref Data.position); break;
                     case 2: OwnerStorage.Field(rw, ref Data.inTangent); break;
                     case 3: OwnerStorage.Field(rw, ref Data.outTangent); break;
@@ -390,15 +390,15 @@ namespace DCFApixels.WhimTex
             internal static void TransferValue(ReadWriter rw, ref MorphTransition value)
             {
                 var record = rw.IsReading ? null : value == null ? null : new MorphTransitionRecord(value);
-                rw.Field(ref record, Schema);
+                rw.Value(ref record, Schema);
                 if (rw.IsReading) value = record?.Data;
             }
             public override void Transfer(ReadWriter rw)
             {
                 while (rw.Next()) switch (rw.FieldID)
                 {
-                    case 0: rw.Field(ref Data.fromId); break;
-                    case 1: rw.Field(ref Data.toId); break;
+                    case 0: rw.Field(ref Data.fromId, "fromId"); break;
+                    case 1: rw.Field(ref Data.toId, "toId"); break;
                     case 2: OwnerStorage.Field(rw, ref Data.duration); break;
                     case 3: break;
                     case 4: break;
@@ -458,7 +458,7 @@ namespace DCFApixels.WhimTex
             internal static void TransferValue(ReadWriter rw, ref MorphSegment value)
             {
                 var record = rw.IsReading ? null : value == null ? null : new MorphSegmentRecord(value);
-                rw.Field(ref record, Schema);
+                rw.Value(ref record, Schema);
                 if (rw.IsReading) value = record?.Data;
             }
             public override void Transfer(ReadWriter rw)
@@ -471,11 +471,11 @@ namespace DCFApixels.WhimTex
                     case 3: OwnerStorage.Field(rw, ref Data.toEnd); break;
                     case 4: OwnerStorage.Field(rw, ref Data.radius); break;
                     case 5: LayerDataStorage.MorphGuideCorrectionRecord.TransferValue(rw, ref Data.correction); break;
-                    case 6: rw.Field(ref Data.boundary); break;
-                    case 7: rw.Field(ref Data.foreground); break;
-                    case 8: rw.Field(ref Data.startNode); break;
-                    case 9: rw.Field(ref Data.endNode); break;
-                    case 10: rw.Field(ref Data.bezier); break;
+                    case 6: rw.Field(ref Data.boundary, "boundary"); break;
+                    case 7: rw.Field(ref Data.foreground, "foreground"); break;
+                    case 8: rw.Field(ref Data.startNode, "startNode"); break;
+                    case 9: rw.Field(ref Data.endNode, "endNode"); break;
+                    case 10: rw.Field(ref Data.bezier, "bezier"); break;
                     case 11: OwnerStorage.Field(rw, ref Data.fromOut); break;
                     case 12: OwnerStorage.Field(rw, ref Data.fromIn); break;
                     case 13: OwnerStorage.Field(rw, ref Data.toOut); break;
@@ -508,7 +508,7 @@ namespace DCFApixels.WhimTex
             internal static void TransferValue(ReadWriter rw, ref MorphAnchor value)
             {
                 var record = rw.IsReading ? null : value == null ? null : new MorphAnchorRecord(value);
-                rw.Field(ref record, Schema);
+                rw.Value(ref record, Schema);
                 if (rw.IsReading) value = record?.Data;
             }
             public override void Transfer(ReadWriter rw)
@@ -545,7 +545,7 @@ namespace DCFApixels.WhimTex
             internal static void TransferValue(ReadWriter rw, ref MorphGuideCorrection value)
             {
                 var record = rw.IsReading ? null : new MorphGuideCorrectionRecord(value);
-                rw.Field(ref record, Schema);
+                rw.Value(ref record, Schema);
                 if (record == null) throw new WhimTexDocumentException("A stored value cannot be null.");
                 if (rw.IsReading) value = record.Data;
             }
@@ -581,7 +581,7 @@ namespace DCFApixels.WhimTex
             internal static void TransferValue(ReadWriter rw, ref MorphGuideNode value)
             {
                 var record = rw.IsReading ? null : value == null ? null : new MorphGuideNodeRecord(value);
-                rw.Field(ref record, Schema);
+                rw.Value(ref record, Schema);
                 if (rw.IsReading) value = record?.Data;
             }
             public override void Transfer(ReadWriter rw)
@@ -590,7 +590,7 @@ namespace DCFApixels.WhimTex
                 {
                     case 0: OwnerStorage.Field(rw, ref Data.from); break;
                     case 1: OwnerStorage.Field(rw, ref Data.to); break;
-                    case 2: rw.Field(ref Data.smooth); break;
+                    case 2: rw.Field(ref Data.smooth, "smooth"); break;
                     default: rw.EndWrite(); break;
                 }
             }
@@ -624,7 +624,7 @@ namespace DCFApixels.WhimTex
             internal static void TransferValue(ReadWriter rw, ref MorphGuidePath value)
             {
                 var record = rw.IsReading ? null : value == null ? null : new MorphGuidePathRecord(value);
-                rw.Field(ref record, Schema);
+                rw.Value(ref record, Schema);
                 if (rw.IsReading) value = record?.Data;
             }
             public override void Transfer(ReadWriter rw)
@@ -633,9 +633,9 @@ namespace DCFApixels.WhimTex
                 {
                     case 0: break;
                     case 1: break;
-                    case 2: rw.Field(ref Data.closed); break;
-                    case 3: rw.Field(ref Data.boundary); break;
-                    case 4: rw.Field(ref Data.foreground); break;
+                    case 2: rw.Field(ref Data.closed, "closed"); break;
+                    case 3: rw.Field(ref Data.boundary, "boundary"); break;
+                    case 4: rw.Field(ref Data.foreground, "foreground"); break;
                     case 5: OwnerStorage.Field(rw, ref Data.radius); break;
                     case 6: LayerDataStorage.MorphGuideCorrectionRecord.TransferValue(rw, ref Data.correction); break;
                     case 7: break;
@@ -668,7 +668,7 @@ namespace DCFApixels.WhimTex
             internal static void TransferValue(ReadWriter rw, ref MorphPathKnot value)
             {
                 var record = rw.IsReading ? null : value == null ? null : new MorphPathKnotRecord(value);
-                rw.Field(ref record, Schema);
+                rw.Value(ref record, Schema);
                 if (rw.IsReading) value = record?.Data;
             }
             public override void Transfer(ReadWriter rw)
@@ -678,7 +678,7 @@ namespace DCFApixels.WhimTex
                     case 0: OwnerStorage.Field(rw, ref Data.position); break;
                     case 1: OwnerStorage.Field(rw, ref Data.inTangent); break;
                     case 2: OwnerStorage.Field(rw, ref Data.outTangent); break;
-                    case 3: rw.Field(ref Data.smooth); break;
+                    case 3: rw.Field(ref Data.smooth, "smooth"); break;
                     default: rw.EndWrite(); break;
                 }
             }

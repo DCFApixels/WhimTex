@@ -64,16 +64,16 @@ namespace DCFApixels.WhimTex
                 while(rw.Next()) switch(rw.FieldID) {
                     case 0: OwnerStorage.Enum(rw,ref OutputFilter); break;
                     case 1: OwnerStorage.Enum(rw,ref OutputPrecision); break;
-                    case 2: rw.Field(ref OutputSrgb); break;
-                    case 3: rw.Field(ref UvMesh,AssetStorageRecord.Schema); break;
-                    case 4: rw.Field(ref UvChannel); break;
-                    case 5: rw.Field(ref UvSubmesh); break;
+                    case 2: rw.Field(ref OutputSrgb, "outputSrgb"); break;
+                    case 3: rw.Field(ref UvMesh, "uvReferenceMesh",AssetStorageRecord.Schema); break;
+                    case 4: rw.Field(ref UvChannel, "uvReferenceChannel"); break;
+                    case 5: rw.Field(ref UvSubmesh, "uvReferenceSubmesh"); break;
                     case 6: break;
                     case 7: rw.Items(ref Lights,LightRecord.Item); break;
                     case 8: OwnerStorage.Field(rw,ref AmbientColor); break;
                     case 9: break;
-                    case 10: rw.Field(ref NextCopyNumber); break;
-                    case 11: rw.Field(ref CommentNumberSequence); break;
+                    case 10: rw.Field(ref NextCopyNumber, "nextCopyNumber"); break;
+                    case 11: rw.Field(ref CommentNumberSequence, "commentNumberSequence"); break;
                     case 12: LayerDataStorage.List(rw,ref Receipts,ReceiptRecord.Item); break;
                     case 13: StorageSequences.List(rw, ref ColorHistory, LayerDataStorage.ColorItem); break;
                     case 14: StorageSequences.List(rw, ref Names, NameRecord.Item); break;
@@ -90,13 +90,13 @@ namespace DCFApixels.WhimTex
                 static void TransferValue(ReadWriter rw,ref LayerNameCounter value)
                 {
                     var record=rw.IsReading || value==null ? null : new NameRecord {Data=value};
-                    rw.Field(ref record,Schema);if(rw.IsReading)value=record?.Data;
+                    rw.Value(ref record,Schema);if(rw.IsReading)value=record?.Data;
                 }
                 public override void Transfer(ReadWriter rw)
                 {
                     while(rw.Next()) switch(rw.FieldID) {
-                        case 0: rw.Field(ref Data.prefix); break;
-                        case 1: rw.Field(ref Data.next); break;
+                        case 0: rw.Field(ref Data.prefix, "prefix"); break;
+                        case 1: rw.Field(ref Data.next, "next"); break;
                         default: rw.EndWrite(); break;
                     }
                 }
@@ -114,16 +114,16 @@ namespace DCFApixels.WhimTex
                 static void TransferValue(ReadWriter rw,ref WhimTexAgentReceipt value)
                 {
                     var record=rw.IsReading || value==null ? null : new ReceiptRecord {Data=value};
-                    rw.Field(ref record,Schema);if(rw.IsReading)value=record?.Data;
+                    rw.Value(ref record,Schema);if(rw.IsReading)value=record?.Data;
                 }
                 public override void Transfer(ReadWriter rw)
                 {
                     while(rw.Next()) switch(rw.FieldID) {
-                        case 0: rw.Field(ref Data.workId); break;
-                        case 1: rw.Field(ref Data.requestId); break;
-                        case 2: rw.Field(ref Data.requestHash); break;
-                        case 3: rw.Field(ref Data.resultJson); break;
-                        case 4: rw.Field(ref Data.createdUtcTicks); break;
+                        case 0: rw.Field(ref Data.workId, "workId"); break;
+                        case 1: rw.Field(ref Data.requestId, "requestId"); break;
+                        case 2: rw.Field(ref Data.requestHash, "requestHash"); break;
+                        case 3: rw.Field(ref Data.resultJson, "resultJson"); break;
+                        case 4: rw.Field(ref Data.createdUtcTicks, "createdUtcTicks"); break;
                         default: rw.EndWrite(); break;
                     }
                 }
@@ -152,14 +152,14 @@ namespace DCFApixels.WhimTex
                     new FieldKey(12,"areaShape"),
                     new FieldKey(13,"size"),
                     new FieldKey(14,"rotation"),new FieldKey(15,"cookie")) });
-                internal static readonly TransferItem<LightRecord> Item=(ReadWriter rw,ref LightRecord value)=>rw.Field(ref value,Schema);
+                internal static readonly TransferItem<LightRecord> Item=(ReadWriter rw,ref LightRecord value)=>rw.Value(ref value,Schema);
                 public override void Transfer(ReadWriter rw)
                 {
                     bool directionRead=false;
                     while(rw.Next()) switch(rw.FieldID) {
-                        case 0: rw.Field(ref Data.id); break;
-                        case 1: rw.Field(ref Data.name); break;
-                        case 2: rw.Field(ref Data.enabled); break;
+                        case 0: rw.Field(ref Data.id, "id"); break;
+                        case 1: rw.Field(ref Data.name, "name"); break;
+                        case 2: rw.Field(ref Data.enabled, "enabled"); break;
                         case 3: OwnerStorage.Enum(rw,ref Data.type); break;
                         case 4: OwnerStorage.Field(rw,ref Data.color); break;
                         case 5: OwnerStorage.Field(rw,ref Data.intensity); break;
@@ -172,7 +172,7 @@ namespace DCFApixels.WhimTex
                         case 12: OwnerStorage.Enum(rw,ref Data.areaShape); break;
                         case 13: OwnerStorage.Field(rw,ref Data.size); break;
                         case 14: OwnerStorage.Field(rw,ref Data.rotation); break;
-                        case 15: rw.Field(ref Cookie,TextureStorageRecord.Schema); break;
+                        case 15: rw.Field(ref Cookie, "cookie",TextureStorageRecord.Schema); break;
                         default: rw.EndWrite(); break;
                     }
                     if(rw.IsReading && !directionRead && Data.EmitsAlongDirection)Data.direction=Vector3.back;

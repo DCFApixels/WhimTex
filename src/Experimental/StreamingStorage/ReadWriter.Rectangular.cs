@@ -39,7 +39,7 @@ namespace DCFApixels.WhimTex.Storage
             }
             catch { RollbackNativeReads(checkpoint); throw; }
         }
-        static readonly TransferItem<int[]> DimensionItem = (ReadWriter rw, ref int[] value) => rw.Field(ref value);
+        static readonly TransferItem<int[]> DimensionItem = (ReadWriter rw, ref int[] value) => rw.Value(ref value);
 
         struct RectangularPayload<TArray, T> where TArray : class
         {

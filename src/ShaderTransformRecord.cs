@@ -28,7 +28,7 @@ namespace DCFApixels.WhimTex
         internal static void TransferValue(ReadWriter rw, ref ShaderTransform value)
         {
             var record = rw.IsReading ? null : new ShaderTransformRecord { Value = value };
-            rw.Field(ref record,Schema);
+            rw.Value(ref record,Schema);
             if(record==null) throw new WhimTexDocumentException("Shader transform cannot be null.");
             if(rw.IsReading) value=record.Value;
         }

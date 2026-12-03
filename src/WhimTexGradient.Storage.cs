@@ -49,7 +49,7 @@ namespace DCFApixels.WhimTex
             internal static void TransferValue(ReadWriter rw, ref WhimTexGradient value)
             {
                 var record = rw.IsReading || value == null ? null : new StorageRecord(value);
-                rw.Field(ref record, Schema);
+                rw.Value(ref record, Schema);
                 if (rw.IsReading) value = record?.Value;
             }
             public override void Transfer(ReadWriter rw)
@@ -67,7 +67,7 @@ namespace DCFApixels.WhimTex
                         case 7: OwnerStorage.Enum(rw, ref Value.colorSpace); break;
                         case 8: OwnerStorage.Field(rw, ref Value.smoothness); break;
                         case 9: KeyRecord.TransferArray(rw, ref Value.customKeys); break;
-                        case 10: rw.Field(ref Value.customCurveFormat); break;
+                        case 10: rw.Field(ref Value.customCurveFormat, "customCurveFormat"); break;
                         case 11: OwnerStorage.Enum(rw, ref Value.customColorMode); break;
                         case 12: OwnerStorage.Field(rw, ref Value.customApproximationError); break;
                         default: rw.EndWrite(); break;
@@ -87,7 +87,7 @@ namespace DCFApixels.WhimTex
                 new FieldKey(0, "color"),
                 new FieldKey(1, "time"),
                 new FieldKey(2, "midpoint")) });
-            static readonly TransferItem<ColorRecord> Item = (ReadWriter rw, ref ColorRecord value) => rw.Field(ref value, Schema);
+            static readonly TransferItem<ColorRecord> Item = (ReadWriter rw, ref ColorRecord value) => rw.Value(ref value, Schema);
             internal static void TransferArray(ReadWriter rw, ref ColorStop[] values)
             {
                 ColorRecord[] records = null;
@@ -126,7 +126,7 @@ namespace DCFApixels.WhimTex
                 new FieldKey(0, "alpha"),
                 new FieldKey(1, "time"),
                 new FieldKey(2, "midpoint")) });
-            static readonly TransferItem<AlphaRecord> Item = (ReadWriter rw, ref AlphaRecord value) => rw.Field(ref value, Schema);
+            static readonly TransferItem<AlphaRecord> Item = (ReadWriter rw, ref AlphaRecord value) => rw.Value(ref value, Schema);
             internal static void TransferArray(ReadWriter rw, ref AlphaStop[] values)
             {
                 AlphaRecord[] records = null;
@@ -174,7 +174,7 @@ namespace DCFApixels.WhimTex
                 new FieldKey(9, "outMode"),
                 new FieldKey(10, "broken"),
                 new FieldKey(11, "weightedMode")) });
-            static readonly TransferItem<KeyRecord> Item = (ReadWriter rw, ref KeyRecord value) => rw.Field(ref value, Schema);
+            static readonly TransferItem<KeyRecord> Item = (ReadWriter rw, ref KeyRecord value) => rw.Value(ref value, Schema);
             internal static void TransferArray(ReadWriter rw, ref WhimTexGradientCurveKey[] values)
             {
                 KeyRecord[] records = null;
@@ -197,8 +197,8 @@ namespace DCFApixels.WhimTex
                 while (rw.Next())
                     switch (rw.FieldID)
                     {
-                        case 0: rw.Field(ref Value.id); break;
-                        case 1: rw.Field(ref Value.channel); break;
+                        case 0: rw.Field(ref Value.id, "id"); break;
+                        case 1: rw.Field(ref Value.channel, "channel"); break;
                         case 2: OwnerStorage.Field(rw, ref Value.time); break;
                         case 3: OwnerStorage.Field(rw, ref Value.value); break;
                         case 4: OwnerStorage.Field(rw, ref Value.inTangent); break;
@@ -207,7 +207,7 @@ namespace DCFApixels.WhimTex
                         case 7: OwnerStorage.Field(rw, ref Value.outWeight); break;
                         case 8: OwnerStorage.Enum(rw, ref Value.inMode); break;
                         case 9: OwnerStorage.Enum(rw, ref Value.outMode); break;
-                        case 10: rw.Field(ref Value.broken); break;
+                        case 10: rw.Field(ref Value.broken, "broken"); break;
                         case 11: OwnerStorage.Enum(rw, ref Value.weightedMode); break;
                         default: rw.EndWrite(); break;
                     }

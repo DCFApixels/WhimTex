@@ -19,7 +19,7 @@ public static class StorageCollectionTests
             while (rw.Next()) switch (rw.FieldID)
             {
                 case 0: if (Handler == null) rw.Items(ref Value); else Handler(rw, ref Value); break;
-                case 1: rw.Field(ref Tail); break;
+                case 1: rw.Field(ref Tail, "tail"); break;
                 default: rw.EndWrite(); break;
             }
         }
@@ -128,8 +128,8 @@ public static class StorageCollectionTests
     });
 
     // Reference construction uses only pre-existing array Items/Field APIs.
-    static readonly TransferItem<int> Int = (ReadWriter rw,ref int x)=>rw.Field(ref x);
-    static readonly TransferItem<string[]> Pair = (ReadWriter rw,ref string[] p)=>rw.Items(ref p,(ReadWriter r,ref string x)=>r.Field(ref x));
+    static readonly TransferItem<int> Int = (ReadWriter rw,ref int x)=>rw.Item(ref x);
+    static readonly TransferItem<string[]> Pair = (ReadWriter rw,ref string[] p)=>rw.Items(ref p,(ReadWriter r,ref string x)=>r.Item(ref x));
     public static string Wire() => TestContext.Run("New collections retain existing binary and JSON value shapes",t=>
     {
         var map=new Fixture<Dictionary<string,string>>(); var pairs=new Fixture<string[][]>();
@@ -171,8 +171,8 @@ public static class StorageCollectionTests
             {
                 case 0:
                     var entries=new[]{Shape,Flat}; int index=0;
-                    rw.Items(ref entries,(ReadWriter r,ref int[] a)=>{if(index++==0)r.Field(ref a);else r.Items(ref a,Int);}); break;
-                case 1: int tail=7; rw.Field(ref tail); break;
+                    rw.Items(ref entries,(ReadWriter r,ref int[] a)=>{if(index++==0)r.Item(ref a);else r.Items(ref a,Int);}); break;
+                case 1: int tail=7; rw.Field(ref tail, "tail"); break;
                 default: rw.EndWrite(); break;
             }
         }
@@ -253,7 +253,7 @@ public static class StorageCollectionTests
             NativeArray<int> captured=default;
             var duplicate=new Fixture<Dictionary<string,NativeArray<int>>>(handler:
                 (ReadWriter rw,ref Dictionary<string,NativeArray<int>> d)=>rw.Items(ref d,
-                    (ReadWriter r,ref string key)=>r.Field(ref key),
+                    (ReadWriter r,ref string key)=>r.Item(ref key),
                     (ReadWriter r,ref NativeArray<int> a)=>{r.Items(ref a);if(r.IsReading)captured=a;},StringComparer.OrdinalIgnoreCase));
             Fails(t,()=>duplicate.Read(duplicate.Binary(new Dictionary<string,NativeArray<int>>{{"A",source},{"a",source}})),"native map duplicate rollback");
             Disposed(t,captured,"native allocation rolled back on duplicate insertion");

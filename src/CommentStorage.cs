@@ -64,21 +64,21 @@ namespace DCFApixels.WhimTex
             internal static void TransferValue(ReadWriter rw, ref WhimTexComment value)
             {
                 var record = rw.IsReading || value==null ? null : new ThreadRecord(value);
-                rw.Field(ref record,Schema);
+                rw.Value(ref record,Schema);
                 if(rw.IsReading) value=record?.Data;
             }
             public override void Transfer(ReadWriter rw)
             {
                 while(rw.Next()) switch(rw.FieldID)
                 {
-                    case 0: rw.Field(ref Data.id); break;
-                    case 1: rw.Field(ref Data.number); break;
+                    case 0: rw.Field(ref Data.id, "id"); break;
+                    case 1: rw.Field(ref Data.number, "number"); break;
                     case 2: OwnerStorage.Field(rw,ref Data.anchor); break;
                     case 3: OwnerStorage.Field(rw,ref Data.color); break;
-                    case 4: rw.Field(ref Data.useAuthorColor); break;
-                    case 5: rw.Field(ref Data.colorAuthorId); break;
-                    case 6: rw.Field(ref Data.resolved); break;
-                    case 7: rw.Field(ref Data.awaitingReview); break;
+                    case 4: rw.Field(ref Data.useAuthorColor, "useAuthorColor"); break;
+                    case 5: rw.Field(ref Data.colorAuthorId, "colorAuthorId"); break;
+                    case 6: rw.Field(ref Data.resolved, "resolved"); break;
+                    case 7: rw.Field(ref Data.awaitingReview, "awaitingReview"); break;
                     case 8: LayerDataStorage.List(rw,ref Data.messages,MessageRecord.Item); break;
                     default: rw.EndWrite(); break;
                 }
@@ -104,23 +104,23 @@ namespace DCFApixels.WhimTex
             internal static void TransferValue(ReadWriter rw, ref WhimTexCommentMessage value)
             {
                 var record = rw.IsReading || value==null ? null : new MessageRecord(value);
-                rw.Field(ref record,Schema);
+                rw.Value(ref record,Schema);
                 if(rw.IsReading) value=record?.Data;
             }
             public override void Transfer(ReadWriter rw)
             {
                 while(rw.Next()) switch(rw.FieldID)
                 {
-                    case 0: rw.Field(ref Data.id); break;
-                    case 1: rw.Field(ref Data.author); break;
-                    case 2: rw.Field(ref Data.authorId); break;
+                    case 0: rw.Field(ref Data.id, "id"); break;
+                    case 1: rw.Field(ref Data.author, "author"); break;
+                    case 2: rw.Field(ref Data.authorId, "authorId"); break;
                     case 3: OwnerStorage.Field(rw,ref Data.authorColor); break;
-                    case 4: rw.Field(ref Data.text); break;
-                    case 5: rw.Field(ref Data.createdUtcTicks); break;
-                    case 6: rw.Field(ref Data.editedUtcTicks); break;
+                    case 4: rw.Field(ref Data.text, "text"); break;
+                    case 5: rw.Field(ref Data.createdUtcTicks, "createdUtcTicks"); break;
+                    case 6: rw.Field(ref Data.editedUtcTicks, "editedUtcTicks"); break;
                     case 7: LayerDataStorage.List(rw,ref Data.attachments,AttachmentRecord.Item); break;
-                    case 8: rw.Field(ref Data.agentWorkId); break;
-                    case 9: rw.Field(ref Data.agentContentHash); break;
+                    case 8: rw.Field(ref Data.agentWorkId, "agentWorkId"); break;
+                    case 9: rw.Field(ref Data.agentContentHash, "agentContentHash"); break;
                     default: rw.EndWrite(); break;
                 }
             }
@@ -140,17 +140,17 @@ namespace DCFApixels.WhimTex
             internal static void TransferValue(ReadWriter rw, ref WhimTexCommentAttachment value)
             {
                 var record = rw.IsReading || value==null ? null : new AttachmentRecord(value);
-                rw.Field(ref record,Schema);
+                rw.Value(ref record,Schema);
                 if(rw.IsReading) value=record?.Data;
             }
             public override void Transfer(ReadWriter rw)
             {
                 while(rw.Next()) switch(rw.FieldID)
                 {
-                    case 0: rw.Field(ref Data.layerId); break;
-                    case 1: rw.Field(ref Data.assetGuid); break;
-                    case 2: rw.Field(ref Data.localId); break;
-                    case 3: rw.Field(ref Data.name); break;
+                    case 0: rw.Field(ref Data.layerId, "layerId"); break;
+                    case 1: rw.Field(ref Data.assetGuid, "assetGuid"); break;
+                    case 2: rw.Field(ref Data.localId, "localId"); break;
+                    case 3: rw.Field(ref Data.name, "name"); break;
                     case 4: MaskRecord.TransferValue(rw,ref Data.mask); break;
                     default: rw.EndWrite(); break;
                 }
@@ -173,19 +173,19 @@ namespace DCFApixels.WhimTex
             internal static void TransferValue(ReadWriter rw, ref WhimTexCommentMask value)
             {
                 var record = rw.IsReading || value==null ? null : new MaskRecord(value);
-                rw.Field(ref record,Schema);
+                rw.Value(ref record,Schema);
                 if(rw.IsReading) value=record?.Data;
             }
             public override void Transfer(ReadWriter rw)
             {
                 while(rw.Next()) switch(rw.FieldID)
                 {
-                    case 0: rw.Field(ref Data.version); break;
-                    case 1: rw.Field(ref Data.id); break;
-                    case 2: rw.Field(ref Data.width); break;
-                    case 3: rw.Field(ref Data.height); break;
-                    case 4: rw.Field(ref Data.coverageDeflate); break;
-                    case 5: rw.Field(ref Data.sha256); break;
+                    case 0: rw.Field(ref Data.version, "version"); break;
+                    case 1: rw.Field(ref Data.id, "id"); break;
+                    case 2: rw.Field(ref Data.width, "width"); break;
+                    case 3: rw.Field(ref Data.height, "height"); break;
+                    case 4: rw.Field(ref Data.coverageDeflate, "coverageDeflate"); break;
+                    case 5: rw.Field(ref Data.sha256, "sha256"); break;
                     case 6: ProjectiveStorageRecord.TransferValue(rw,ref Data.localToCanvas); break;
                     default: rw.EndWrite(); break;
                 }

@@ -52,13 +52,13 @@ public static class AttributedStorageTests
         public Effect Effect=new Blur();public Point Point=new Point{Position=new Vector3(3,-2,1)},Json=new Point{Position=new Vector3(8,9,10)};
         public Point[] Points={new Point{Position=Vector3.up}};public int[] NullList;
         public override void Transfer(ReadWriter rw) { while(rw.Next())switch(rw.FieldID){
-            case 0:rw.Field(ref Secret);break;case 1:rw.Field(ref Number);break;case 2:rw.Field(ref Text);break;
-            case 3:rw.Field(ref Flags);break;case 4:rw.Field(ref Color);break;case 5:rw.Field(ref Packed);break;
-            case 6:rw.Items(ref List,(ReadWriter r,ref Vector2 x)=>r.Field(ref x));break;
-            case 7:rw.Items(ref Nested,(ReadWriter r,ref long[] x)=>r.Items(ref x,(ReadWriter s,ref long n)=>s.Field(ref n)));break;
-            case 8:rw.Polymorphic(ref Effect);break;case 9:rw.Field(ref Point);break;case 10:rw.JsonField(ref Json);break;
-            case 11:break;case 12:rw.Items(ref Points,(ReadWriter r,ref Point x)=>r.Field(ref x));break;
-            case 13:rw.Items(ref NullList,(ReadWriter r,ref int x)=>r.Field(ref x));break;default:rw.EndWrite();break;}}
+            case 0:rw.Field(ref Secret, "private");break;case 1:rw.Field(ref Number, "number");break;case 2:rw.Field(ref Text, "text");break;
+            case 3:rw.Field(ref Flags, "flags");break;case 4:rw.Field(ref Color, "color");break;case 5:rw.Field(ref Packed, "packed");break;
+            case 6:rw.Items(ref List,(ReadWriter r,ref Vector2 x)=>r.Item(ref x));break;
+            case 7:rw.Items(ref Nested,(ReadWriter r,ref long[] x)=>r.Items(ref x,(ReadWriter s,ref long n)=>s.Item(ref n)));break;
+            case 8:rw.Polymorphic(ref Effect);break;case 9:rw.Field(ref Point, "point");break;case 10:rw.JsonField(ref Json);break;
+            case 11:break;case 12:rw.Items(ref Points,(ReadWriter r,ref Point x)=>r.Item(ref x));break;
+            case 13:rw.Items(ref NullList,(ReadWriter r,ref int x)=>r.Item(ref x));break;default:rw.EndWrite();break;}}
     }
     static readonly string[] Keys={"private","number","text","flags","color","packed","list","nested","effect","point","json",null,"points","nullList"};
     static RecordSchema<Manual> ManualSchema()=>new RecordSchema<Manual>("auto.payload",_=>new Manual(),new[]{new RecordLayout(1,1,

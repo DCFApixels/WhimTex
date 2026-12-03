@@ -90,7 +90,7 @@ namespace DCFApixels.WhimTex
                     new FieldKey(32,"tiledSourceWidth"),
                     new FieldKey(33,"tiledSourceHeight"),
                     new FieldKey(34,"recoveryId"))},versionKey:"behaviourVersion");
-            static readonly TransferItem<TileRecord> Item=(ReadWriter rw,ref TileRecord tile)=>rw.Field(ref tile,TileRecord.Schema);
+            static readonly TransferItem<TileRecord> Item=(ReadWriter rw,ref TileRecord tile)=>rw.Value(ref tile,TileRecord.Schema);
             internal static StorageRecord Capture(DrawingLayerBehaviour value,Func<object,string,Texture2D,TextureStorageRecord> texture,Func<ShaderParameter,ShaderParameter.StorageRecord> parameter)
             {
                 value.ValidateTiledPixels();
@@ -121,40 +121,40 @@ namespace DCFApixels.WhimTex
             {
                 while(rw.Next())switch(rw.FieldID)
                 {
-                    case 0: rw.Field(ref Pixels,TextureStorageRecord.Schema);break;
-                    case 1: rw.Field(ref Data.hasBakedPixelFrame);break;
+                    case 0: rw.Field(ref Pixels, "pixels",TextureStorageRecord.Schema);break;
+                    case 1: rw.Field(ref Data.hasBakedPixelFrame, "hasBakedPixelFrame");break;
                     case 2: ProjectiveStorageRecord.TransferValue(rw,ref Data.bakedCanvasToLayer);break;
-                    case 3: rw.Field(ref Data.hasBakedFxFrame);break;
+                    case 3: rw.Field(ref Data.hasBakedFxFrame, "hasBakedFxFrame");break;
                     case 4: ProjectiveStorageRecord.TransferValue(rw,ref Data.bakedLayerToFx);break;
-                    case 5: rw.Field(ref Data.processorSnapshot);break;
-                    case 6: rw.Field(ref Data.processorNormalBlend);break;
+                    case 5: rw.Field(ref Data.processorSnapshot, "processorSnapshot");break;
+                    case 6: rw.Field(ref Data.processorNormalBlend, "processorNormalBlend");break;
                     case 7: OwnerStorage.Enum(rw,ref Data.tool);break;
                     case 8: OwnerStorage.Field(rw,ref Data.brushColor);break;
                     case 9: OwnerStorage.Field(rw,ref Data.secondaryBrushColor);break;
                     case 10: OwnerStorage.Field(rw,ref Data.brushSize);break;
                     case 11: OwnerStorage.Field(rw,ref Data.brushHardness);break;
                     case 12: OwnerStorage.Field(rw,ref Data.brushSpacing);break;
-                    case 13: rw.Field(ref Dynamics,BrushDynamics.StorageRecord.Schema);break;
+                    case 13: rw.Field(ref Dynamics, "brushDynamics",BrushDynamics.StorageRecord.Schema);break;
                     case 14: OwnerStorage.Enum(rw,ref Data.fillSampleMode);break;
-                    case 15: rw.Field(ref Data.fillContiguous);break;
-                    case 16: rw.Field(ref Data.fillTolerance);break;
-                    case 17: rw.Field(ref Data.fillAntialias);break;
-                    case 18: rw.Field(ref Data.fillExpand);break;
-                    case 19: rw.Field(ref Data.mirrorAcrossVerticalAxis);break;
-                    case 20: rw.Field(ref Data.mirrorAcrossHorizontalAxis);break;
+                    case 15: rw.Field(ref Data.fillContiguous, "fillContiguous");break;
+                    case 16: rw.Field(ref Data.fillTolerance, "fillTolerance");break;
+                    case 17: rw.Field(ref Data.fillAntialias, "fillAntialias");break;
+                    case 18: rw.Field(ref Data.fillExpand, "fillExpand");break;
+                    case 19: rw.Field(ref Data.mirrorAcrossVerticalAxis, "mirrorAcrossVerticalAxis");break;
+                    case 20: rw.Field(ref Data.mirrorAcrossHorizontalAxis, "mirrorAcrossHorizontalAxis");break;
                     case 21: OwnerStorage.Field(rw,ref Data.mirrorAngle);break;
                     case 22: OwnerStorage.Field(rw,ref Data.patternCenter);break;
                     case 23: OwnerStorage.Enum(rw,ref Data.repeatMode);break;
                     case 24: OwnerStorage.Enum(rw,ref Data.repeatElementMode);break;
                     case 25: OwnerStorage.Enum(rw,ref Data.repeatBoundaryMode);break;
-                    case 26: rw.Field(ref Data.repeatCount);break;
-                    case 27: rw.Field(ref Data.repeatSecondaryCount);break;
+                    case 26: rw.Field(ref Data.repeatCount, "repeatCount");break;
+                    case 27: rw.Field(ref Data.repeatSecondaryCount, "repeatSecondaryCount");break;
                     case 28: OwnerStorage.Field(rw,ref Data.radialStartAngle);break;
                     case 29: rw.Items(ref Tiles,Item);break;
-                    case 30: rw.Field(ref Data.tiledSourceEnabled);break;
-                    case 31: rw.Field(ref Data.tiledBaseEmpty);break;
-                    case 32: rw.Field(ref Data.tiledSourceWidth);break;
-                    case 33: rw.Field(ref Data.tiledSourceHeight);break;
+                    case 30: rw.Field(ref Data.tiledSourceEnabled, "tiledSourceEnabled");break;
+                    case 31: rw.Field(ref Data.tiledBaseEmpty, "tiledBaseEmpty");break;
+                    case 32: rw.Field(ref Data.tiledSourceWidth, "tiledSourceWidth");break;
+                    case 33: rw.Field(ref Data.tiledSourceHeight, "tiledSourceHeight");break;
                     case 34: Data.TransferRecoveryId(rw);break;
                     default: rw.EndWrite();break;
                 }
@@ -170,8 +170,8 @@ namespace DCFApixels.WhimTex
             {
                 while(rw.Next())switch(rw.FieldID)
                 {
-                    case 0: rw.Field(ref Key);break;
-                    case 1: rw.Field(ref Texture,TextureStorageRecord.Schema);break;
+                    case 0: rw.Field(ref Key, "key");break;
+                    case 1: rw.Field(ref Texture, "texture",TextureStorageRecord.Schema);break;
                     default: rw.EndWrite();break;
                 }
             }
@@ -185,7 +185,7 @@ namespace DCFApixels.WhimTex
 new FieldKey(0,"m00"),new FieldKey(1,"m01"),new FieldKey(2,"m02"),new FieldKey(3,"m10"),new FieldKey(4,"m11"),new FieldKey(5,"m12"),new FieldKey(6,"m20"),new FieldKey(7,"m21"),new FieldKey(8,"m22"))});
         internal static void TransferValue(ReadWriter rw,ref ProjectiveMatrix value)
         {
-            var record=rw.IsReading ? null : new ProjectiveStorageRecord {Data=value};rw.Field(ref record,Schema);
+            var record=rw.IsReading ? null : new ProjectiveStorageRecord {Data=value};rw.Value(ref record,Schema);
             if(record==null)throw new WhimTexDocumentException("A stored projective matrix cannot be null.");
             if(rw.IsReading)value=record.Data;
         }

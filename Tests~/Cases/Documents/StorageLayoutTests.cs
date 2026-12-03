@@ -46,19 +46,19 @@ public static class StorageLayoutTests
     {
         public float Number;public Four Extra; public bool Include=true;
         public override void Transfer(ReadWriter rw)
-        {while(rw.Next())switch(rw.FieldID){case 0:rw.Field(ref Number);break;case 1:if(Include)rw.Field(ref Extra);break;default:rw.EndWrite();break;} }
+        {while(rw.Next())switch(rw.FieldID){case 0:rw.Field(ref Number, "number");break;case 1:if(Include)rw.Field(ref Extra, "extra");break;default:rw.EndWrite();break;} }
     }
     public sealed class SharedChild : StorageObject
     {
         public int Number;
         public override void Transfer(ReadWriter rw)
-        {while(rw.Next())switch(rw.FieldID){case 0:rw.Field(ref Number);break;default:rw.EndWrite();break;}}
+        {while(rw.Next())switch(rw.FieldID){case 0:rw.Field(ref Number, "number");break;default:rw.EndWrite();break;}}
     }
     public sealed class SharedParent : StorageObject
     {
         public SharedChild Child;
         public override void Transfer(ReadWriter rw)
-        {while(rw.Next())switch(rw.FieldID){case 0:rw.Field(ref Child);break;default:rw.EndWrite();break;}}
+        {while(rw.Next())switch(rw.FieldID){case 0:rw.Field(ref Child, "child");break;default:rw.EndWrite();break;}}
     }
     public sealed class SpanOwner : StorageObject
     {

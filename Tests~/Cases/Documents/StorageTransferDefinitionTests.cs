@@ -34,7 +34,7 @@ public static class StorageTransferDefinitionTests
     {
         public float Radius;
         public override void Transfer(ReadWriter rw)
-        { while (rw.Next()) switch (rw.FieldID) { case 0: rw.Field(ref Radius); break; default: rw.EndWrite(); break; } }
+        { while (rw.Next()) switch (rw.FieldID) { case 0: rw.Field(ref Radius, "radius"); break; default: rw.EndWrite(); break; } }
     }
     public sealed class Future : StorageObject
     {
@@ -121,8 +121,66 @@ public static class StorageTransferDefinitionTests
         t.True(caught.ToString().Contains(fragment)||Convert.ToString(caught.Data["StoragePath"]).Contains(fragment),"Diagnostic: "+fragment+" / "+caught.Message);
     }
 
+    public sealed class NamedProbe : StorageObject
+    {
+        public string Key = "value";
+        public int Value = 7;
+        public bool ItemInstead, DefaultInstead;
+        public override void Transfer(ReadWriter rw)
+        {
+            while (rw.Next()) switch (rw.FieldID)
+            {
+                case 0:
+                    if (ItemInstead) rw.Item(ref Value);
+                    else if (DefaultInstead) rw.Field(ref Value, Key, 7);
+                    else rw.Field(ref Value, Key);
+                    break;
+                default: rw.EndWrite(); break;
+            }
+        }
+    }
+    public sealed class ExplicitOwner : StorageObject
+    {
+        public Blur Child = new Blur();
+        public override void Transfer(ReadWriter rw)
+        {
+            rw.Record("test.named-explicit");
+            while (rw.Next()) switch (rw.FieldID)
+            {
+                case 0: rw.Field(ref Child, "child", TransferStorage.Schema<Blur>()); break;
+                default: rw.EndWrite(); break;
+            }
+        }
+    }
+    static void NamedApi(TestContext t)
+    {
+        foreach (var method in typeof(ReadWriter).GetMethods(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance))
+        {
+            if (method.Name != "Field") continue;
+            var args=method.GetParameters();
+            t.True(args.Length>=2 && args[1].ParameterType==typeof(string) && args[1].Name=="name" && !args[1].IsOptional,"every public Field requires a name: "+method);
+        }
+        var schema=new RecordSchema<NamedProbe>("test.named-probe",_=>new NamedProbe(),new[]{new RecordLayout(1,new FieldKey(0,"value"))});
+        var s=new StorageSerializer(new StorageRegistry().Seal());
+        foreach(bool json in new[]{false,true})
+        {
+            var source=new NamedProbe();var bytes=Write(s,source,schema,json);
+            t.Equal(7,Read(s,bytes,schema,json).Value,"named field roundtrip");
+            source.Key="wrong";Fails(t,()=>Write(s,source,schema,json),"Field key");
+            source.DefaultInstead=true;Fails(t,()=>Write(s,source,schema,json),"Field key");
+            source.Key=null;Fails(t,()=>Write(s,source,schema,json),"Field key");
+            source.ItemInstead=true;Fails(t,()=>Write(s,source,schema,json),"collection element");
+            var wrongRead=new RecordSchema<NamedProbe>(schema.TypeId,_=>new NamedProbe{Key="wrong"},new[]{new RecordLayout(1,new FieldKey(0,"value"))});
+            Fails(t,()=>Read(s,bytes,wrongRead,json),"Field key");
+            t.Equal(7,Read(s,bytes,schema,json).Value,"session recovers after field validation failures");
+            var explicitSchema=TransferStorage.Schema<ExplicitOwner>();
+            var explicitSerializer=new StorageSerializer(new StorageRegistry().Register(explicitSchema).Seal());
+            t.Equal(5f,Read(explicitSerializer,Write(explicitSerializer,new ExplicitOwner(),explicitSchema,json),explicitSchema,json).Child.Radius,"explicit child schema needs no registration");
+        }
+    }
     public static string Run() => TestContext.Run("Transfer-defined contracts, versions and preservation", t =>
     {
+        NamedApi(t);
         var schema = TransferStorage.Schema<Blur>();
         t.True(ReferenceEquals(schema,TransferStorage.Schema<Blur>()),"cached schema");
         var attributes = AttributedStorage.CreateSchema<AttributeBlur>(canWrite:(in AttributeBlur v,int version)=>version==2||v.Quality==4);

@@ -6,7 +6,7 @@ namespace DCFApixels.WhimTex.Storage
     public sealed partial class ReadWriter
     {
         /// <summary>Explicit adapter selection; registration enables the ordinary Field and Items APIs.</summary>
-        public void Field<T>(ref T value, StorageAdapter<T> adapter)
+        internal void Value<T>(ref T value, StorageAdapter<T> adapter)
         {
             if (adapter == null) Throw.ArgumentNull(nameof(adapter));
             AdaptedField(ref value, adapter, false, false);

@@ -94,8 +94,8 @@ namespace DCFApixels.WhimTex
             {
                 while (rw.Next()) switch (rw.FieldID)
                 {
-                    case 0: rw.Field(ref Data.text); break;
-                    case 1: rw.Field(ref Data.fontFamily); break;
+                    case 0: rw.Field(ref Data.text, "text"); break;
+                    case 1: rw.Field(ref Data.fontFamily, "fontFamily"); break;
                     case 2: OwnerStorage.Enum(rw, ref Data.fontStyle); break;
                     case 3: OwnerStorage.Enum(rw, ref Data.casing); break;
                     case 4: OwnerStorage.Enum(rw, ref Data.edgeMode); break;
@@ -109,8 +109,8 @@ namespace DCFApixels.WhimTex
                     case 12: OwnerStorage.Field(rw, ref Data.frameSize); break;
                     case 13: OwnerStorage.Enum(rw, ref Data.wrapping); break;
                     case 14: OwnerStorage.Enum(rw, ref Data.overflow); break;
-                    case 15: rw.Field(ref Data.justify); break;
-                    case 16: rw.Field(ref Data.autoSize); break;
+                    case 15: rw.Field(ref Data.justify, "justify"); break;
+                    case 16: rw.Field(ref Data.autoSize, "autoSize"); break;
                     case 17: OwnerStorage.Field(rw, ref Data.color); break;
                     case 18: OwnerStorage.Enum(rw, ref Data.fillMode); break;
                     case 19: OwnerStorage.Enum(rw, ref Data.gradientScope); break;
@@ -118,18 +118,18 @@ namespace DCFApixels.WhimTex
                     case 21: OwnerStorage.Field(rw, ref Data.gradientStart); break;
                     case 22: OwnerStorage.Field(rw, ref Data.gradientEnd); break;
                     case 23: OwnerStorage.Field(rw, ref Data.gradientRepetitions); break;
-                    case 24: rw.Field(ref Data.fallbackPng); break;
-                    case 25: rw.Field(ref Data.fallbackKey); break;
-                    case 26: rw.Field(ref Data.fallbackFont); break;
-                    case 27: rw.Field(ref Data.fallbackWidth); break;
-                    case 28: rw.Field(ref Data.fallbackHeight); break;
+                    case 24: rw.Field(ref Data.fallbackPng, "fallbackPng"); break;
+                    case 25: rw.Field(ref Data.fallbackKey, "fallbackKey"); break;
+                    case 26: rw.Field(ref Data.fallbackFont, "fallbackFont"); break;
+                    case 27: rw.Field(ref Data.fallbackWidth, "fallbackWidth"); break;
+                    case 28: rw.Field(ref Data.fallbackHeight, "fallbackHeight"); break;
                     case 29: TransferRect(rw, ref Data.fallbackRect); break;
                     case 30: OwnerStorage.Field(rw, ref Data.fallbackPixelScale); break;
                     case 31: TransferRect(rw, ref Data.fallbackInkBounds); break;
-                    case 32: rw.Field(ref Data.fallbackPaint); break;
-                    case 33: rw.Field(ref Data.fallbackPaintKey); break;
-                    case 34: rw.Field(ref Data.fallbackPaintWidth); break;
-                    case 35: rw.Field(ref Data.fallbackPaintHeight); break;
+                    case 32: rw.Field(ref Data.fallbackPaint, "fallbackPaint"); break;
+                    case 33: rw.Field(ref Data.fallbackPaintKey, "fallbackPaintKey"); break;
+                    case 34: rw.Field(ref Data.fallbackPaintWidth, "fallbackPaintWidth"); break;
+                    case 35: rw.Field(ref Data.fallbackPaintHeight, "fallbackPaintHeight"); break;
                     case 36: Data.TransferRecoveryId(rw); break;
                     default: rw.EndWrite(); break;
                 }
@@ -151,7 +151,7 @@ namespace DCFApixels.WhimTex
             internal static void TransferValue(ReadWriter rw, ref TextSpacing value)
             {
                 var record = rw.IsReading ? null : new SpacingRecord { Value = value };
-                rw.Field(ref record, Schema);
+                rw.Value(ref record, Schema);
                 if (record == null) throw new WhimTexDocumentException("Text spacing cannot be null.");
                 if (rw.IsReading) value = record.Value;
             }

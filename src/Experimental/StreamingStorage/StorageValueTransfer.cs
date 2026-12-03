@@ -25,7 +25,7 @@ namespace DCFApixels.WhimTex.Storage
             MethodInfo method;
             Delegate transfer;
             internal BuiltIn(Type type) { this.type = type; }
-            internal MethodInfo Method => method ?? (method = typeof(ReadWriter).GetMethod(nameof(ReadWriter.Field), new[] { type.MakeByRefType() }));
+            internal MethodInfo Method => method ?? (method = typeof(ReadWriter).GetMethod(nameof(ReadWriter.Value), BindingFlags.Instance | BindingFlags.NonPublic, null, new[] { type.MakeByRefType() }, null));
             internal Delegate Transfer
             {
                 get
@@ -85,7 +85,31 @@ namespace DCFApixels.WhimTex.Storage
         }
         internal static TransferItem<T> Get<T>(bool collection = false) => collection
             ? GetCached(ref TypedTransfer<T>.Collection, true) : GetCached(ref TypedTransfer<T>.Value, false);
-        internal static TransferItem<T> Get<T>(StorageFieldEncoding encoding) => encoding == StorageFieldEncoding.Default ? Get<T>() : (TransferItem<T>)Get(typeof(T), encoding);
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal static TransferItem<T> Get<T>(StorageFieldEncoding encoding)
+        {
+            switch (encoding)
+            {
+                case StorageFieldEncoding.Default: return Get<T>();
+                case StorageFieldEncoding.Json: return GetEncoded(ref TypedTransfer<T>.Json, encoding);
+                case StorageFieldEncoding.Polymorphic: return GetEncoded(ref TypedTransfer<T>.Polymorphic, encoding);
+                default: return Throw.Storage<TransferItem<T>>("Invalid storage field encoding.");
+            }
+        }
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        static TransferItem<T> GetEncoded<T>(ref TransferItem<T> slot, StorageFieldEncoding encoding)
+        {
+            var cached = Volatile.Read(ref slot);
+            return cached ?? PrepareEncoded(ref slot, encoding);
+        }
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        static TransferItem<T> PrepareEncoded<T>(ref TransferItem<T> slot, StorageFieldEncoding encoding)
+        {
+            var cached = (TransferItem<T>)Get(typeof(T), encoding);
+            Volatile.Write(ref slot, cached);
+            return cached;
+        }
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         static TransferItem<T> GetCached<T>(ref TransferItem<T> slot, bool collection)
         {
             var cached = Volatile.Read(ref slot);
@@ -94,7 +118,7 @@ namespace DCFApixels.WhimTex.Storage
             Volatile.Write(ref slot, cached);
             return cached;
         }
-        static class TypedTransfer<T> { internal static TransferItem<T> Value, Collection; }
+        static class TypedTransfer<T> { internal static TransferItem<T> Value, Collection, Json, Polymorphic; }
         static Delegate Get(Type type, StorageFieldEncoding encoding, bool collection = false)
         {
             if (!collection && encoding == StorageFieldEncoding.Default)
@@ -316,7 +340,7 @@ namespace DCFApixels.WhimTex.Storage
         {
             if (encoding == StorageFieldEncoding.Json)
                 return (TransferItem<T>)((ReadWriter rw, ref T value) => { RequireConcreteType(rw, value); rw.JsonField(ref value); });
-            return (TransferItem<T>)((ReadWriter rw, ref T value) => { RequireConcreteType(rw, value); rw.Field(ref value); });
+            return (TransferItem<T>)((ReadWriter rw, ref T value) => { RequireConcreteType(rw, value); rw.Value(ref value); });
         }
         static Delegate PolymorphicTransfer<T>(StorageFieldEncoding encoding, bool collection) where T : class =>
             (TransferItem<T>)((ReadWriter rw, ref T value) => rw.Polymorphic(ref value));

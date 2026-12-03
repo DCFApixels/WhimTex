@@ -8,19 +8,19 @@ namespace DCFApixels.WhimTex
     internal static partial class ShaderGraphStorage
     {
         static readonly TransferItem<ShaderParameter.StorageRecord> ParameterItem =
-            (ReadWriter rw, ref ShaderParameter.StorageRecord value) => rw.Field(ref value, ShaderParameter.StorageRecord.Schema);
+            (ReadWriter rw, ref ShaderParameter.StorageRecord value) => rw.Value(ref value, ShaderParameter.StorageRecord.Schema);
         static readonly TransferItem<Vector4> VectorItem = (ReadWriter rw, ref Vector4 value) => OwnerStorage.Field(rw, ref value);
 
         static void StringList(ReadWriter rw, ref List<string> values)
         {
             string[] items = rw.IsReading ? null : values?.ToArray();
-            rw.Field(ref items);
+            rw.Value(ref items);
             if (rw.IsReading) values = items == null ? null : new List<string>(items);
         }
         static void ConditionField(ReadWriter rw, ref ShaderEnableCondition value)
         {
             var record = rw.IsReading ? null : new ConditionRecord(value);
-            rw.Field(ref record, ConditionRecord.Schema);
+            rw.Value(ref record, ConditionRecord.Schema);
             if (record == null) throw new WhimTexDocumentException("A function-port condition cannot be null.");
             if (rw.IsReading) value = record.Value;
         }

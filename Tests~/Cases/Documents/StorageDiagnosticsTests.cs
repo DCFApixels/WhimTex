@@ -86,11 +86,11 @@ public static class StorageDiagnosticsTests
             while (rw.Next()) switch (rw.FieldID)
             {
                 case 0:
-                    if (Mode == 1 && !rw.IsReading) { float wrong = Number; rw.Field(ref wrong); }
+                    if (Mode == 1 && !rw.IsReading) { float wrong = Number; rw.Field(ref wrong, "number"); }
                     else if (Mode == 2) throw CallerError;
-                    else if (Mode == 3 && rw.IsReading) { byte small = 0; rw.Field(ref small); }
-                    else if (Mode == 3) { uint big = 300; rw.Field(ref big); }
-                    else rw.Field(ref Number);
+                    else if (Mode == 3 && rw.IsReading) { byte small = 0; rw.Field(ref small, "number"); }
+                    else if (Mode == 3) { uint big = 300; rw.Field(ref big, "number"); }
+                    else rw.Field(ref Number, "number");
                     break;
                 default: rw.EndWrite(); break;
             }

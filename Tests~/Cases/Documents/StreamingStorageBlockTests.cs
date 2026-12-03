@@ -20,12 +20,12 @@ public static class StreamingStorageBlockTests
         {
             while (rw.Next()) switch (rw.FieldID)
             {
-                case 0: rw.Field(ref Prefix); break;
-                case 1: rw.Field(ref Floats); break;
-                case 2: rw.Field(ref Ints); break;
-                case 3: rw.Field(ref Text); break;
-                case 4: rw.Field(ref Vector); break;
-                case 5: rw.Field(ref Matrix); break;
+                case 0: rw.Field(ref Prefix, "prefix"); break;
+                case 1: rw.Field(ref Floats, "floats"); break;
+                case 2: rw.Field(ref Ints, "ints"); break;
+                case 3: rw.Field(ref Text, "text"); break;
+                case 4: rw.Field(ref Vector, "vector"); break;
+                case 5: rw.Field(ref Matrix, "matrix"); break;
                 default: rw.EndWrite(); break;
             }
         }
@@ -46,11 +46,11 @@ public static class StreamingStorageBlockTests
         {
             while (rw.Next()) switch (rw.FieldID)
             {
-                case 0: rw.Field(ref A); break; case 1: rw.Field(ref B); break;
-                case 2: rw.Field(ref C); break; case 3: rw.Field(ref D); break;
-                case 4: rw.Field(ref E); break; case 5: rw.Field(ref F); break;
-                case 6: rw.Field(ref G); break; case 7: rw.Field(ref H); break;
-                case 8: rw.Field(ref I); break; case 9: rw.Field(ref J); break;
+                case 0: rw.Field(ref A, "v0"); break; case 1: rw.Field(ref B, "v1"); break;
+                case 2: rw.Field(ref C, "v2"); break; case 3: rw.Field(ref D, "v3"); break;
+                case 4: rw.Field(ref E, "v4"); break; case 5: rw.Field(ref F, "v5"); break;
+                case 6: rw.Field(ref G, "v6"); break; case 7: rw.Field(ref H, "v7"); break;
+                case 8: rw.Field(ref I, "v8"); break; case 9: rw.Field(ref J, "v9"); break;
                 default: rw.EndWrite(); break;
             }
         }

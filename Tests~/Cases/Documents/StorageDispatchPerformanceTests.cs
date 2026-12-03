@@ -17,14 +17,14 @@ public static class StorageDispatchPerformanceTests
         public float A;
         public ExtensionData Storage { get; set; }
         public void Transfer(ReadWriter rw)
-        { while (rw.Next()) switch (rw.FieldID) { case 0: rw.Field(ref A); break; default: rw.EndWrite(); break; } }
+        { while (rw.Next()) switch (rw.FieldID) { case 0: rw.Field(ref A, "value"); break; default: rw.EndWrite(); break; } }
     }
     public struct Parent : ITransferable
     {
         public Child Child;
         public ExtensionData Storage { get; set; }
         public void Transfer(ReadWriter rw)
-        { while (rw.Next()) switch (rw.FieldID) { case 0: rw.Field(ref Child); break; default: rw.EndWrite(); break; } }
+        { while (rw.Next()) switch (rw.FieldID) { case 0: rw.Field(ref Child, "value"); break; default: rw.EndWrite(); break; } }
     }
     public struct Collection : ITransferable
     {

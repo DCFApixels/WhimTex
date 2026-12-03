@@ -55,7 +55,7 @@ namespace DCFApixels.WhimTex
                     case 5: OwnerStorage.Field(rw, ref Data.outlineWidth); break;
                     case 6: OwnerStorage.Field(rw, ref Data.outlineSoftness); break;
                     case 7: OwnerStorage.Field(rw, ref Data.outlineOffset); break;
-                    case 8: rw.Field(ref Data.fillCenter); break;
+                    case 8: rw.Field(ref Data.fillCenter, "fillCenter"); break;
                     case 9: OwnerStorage.Field(rw, ref Data.fillColor); break;
                     case 10: OwnerStorage.Enum(rw, ref Data.outlinePosition); break;
                     case 11: OwnerStorage.Enum(rw, ref Data.inputMode); break;

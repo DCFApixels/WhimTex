@@ -17,7 +17,7 @@ public static class StorageDispatchTests
         {
             while (rw.Next()) switch (rw.FieldID)
             {
-                case 0: if (Direct == null) rw.Field(ref Value); else Direct(rw, ref Value); break;
+                case 0: if (Direct == null) rw.Field(ref Value, "value"); else Direct(rw, ref Value); break;
                 default: rw.EndWrite(); break;
             }
         }
@@ -32,40 +32,40 @@ public static class StorageDispatchTests
     }
     public static string Run() => TestContext.Run("Cached dispatch keeps wire bytes and replaceable handlers", t =>
     {
-        Check(t, true, (ReadWriter rw, ref bool v) => rw.Field(ref v));
-        Check(t, int.MinValue, (ReadWriter rw, ref int v) => rw.Field(ref v));
-        Check(t, uint.MaxValue, (ReadWriter rw, ref uint v) => rw.Field(ref v));
-        Check(t, long.MinValue, (ReadWriter rw, ref long v) => rw.Field(ref v));
-        Check(t, ulong.MaxValue, (ReadWriter rw, ref ulong v) => rw.Field(ref v));
-        Check(t, -17.25f, (ReadWriter rw, ref float v) => rw.Field(ref v));
-        Check(t, -.125, (ReadWriter rw, ref double v) => rw.Field(ref v));
-        Check(t, byte.MaxValue, (ReadWriter rw, ref byte v) => rw.Field(ref v));
-        Check(t, sbyte.MinValue, (ReadWriter rw, ref sbyte v) => rw.Field(ref v));
-        Check(t, short.MinValue, (ReadWriter rw, ref short v) => rw.Field(ref v));
-        Check(t, ushort.MaxValue, (ReadWriter rw, ref ushort v) => rw.Field(ref v));
-        Check(t, '\u4e2d', (ReadWriter rw, ref char v) => rw.Field(ref v));
-        Check(t, "тест / test", (ReadWriter rw, ref string v) => rw.Field(ref v));
-        Check(t, new byte[] { 0, 255, 16 }, (ReadWriter rw, ref byte[] v) => rw.Field(ref v));
-        Check(t, new float[] { -1, 2, .125f }, (ReadWriter rw, ref float[] v) => rw.Field(ref v));
-        Check(t, new int[] { int.MinValue, 2 }, (ReadWriter rw, ref int[] v) => rw.Field(ref v));
-        Check(t, new string[] { null, "", "текст" }, (ReadWriter rw, ref string[] v) => rw.Field(ref v));
-        Check(t, new Vector2(1, -2), (ReadWriter rw, ref Vector2 v) => rw.Field(ref v));
-        Check(t, new Vector3(1, -2, .125f), (ReadWriter rw, ref Vector3 v) => rw.Field(ref v));
-        Check(t, new Vector4(1, -2, .125f, 4), (ReadWriter rw, ref Vector4 v) => rw.Field(ref v));
-        Check(t, new Color(1, -2, .125f, 4), (ReadWriter rw, ref Color v) => rw.Field(ref v));
-        Check(t, new Quaternion(1, -2, .125f, 4), (ReadWriter rw, ref Quaternion v) => rw.Field(ref v));
-        Check(t, new Color32(1, 2, 3, 255), (ReadWriter rw, ref Color32 v) => rw.Field(ref v));
-        Check(t, new Vector2Int(1, -2), (ReadWriter rw, ref Vector2Int v) => rw.Field(ref v));
-        Check(t, new Vector3Int(1, -2, 3), (ReadWriter rw, ref Vector3Int v) => rw.Field(ref v));
-        Check(t, new System.Numerics.Vector2(1, -2), (ReadWriter rw, ref System.Numerics.Vector2 v) => rw.Field(ref v));
-        Check(t, new System.Numerics.Vector3(1, -2, 3), (ReadWriter rw, ref System.Numerics.Vector3 v) => rw.Field(ref v));
-        Check(t, new System.Numerics.Vector4(1, -2, 3, 4), (ReadWriter rw, ref System.Numerics.Vector4 v) => rw.Field(ref v));
-        Check(t, new System.Numerics.Quaternion(1, -2, 3, 4), (ReadWriter rw, ref System.Numerics.Quaternion v) => rw.Field(ref v));
-        Check(t, Matrix4x4.Scale(new Vector3(1, 2, 3)), (ReadWriter rw, ref Matrix4x4 v) => rw.Field(ref v));
-        Check(t, -123.456m, (ReadWriter rw, ref decimal v) => rw.Field(ref v));
-        Check(t, new Guid("11223344-5566-7788-99aa-bbccddeeff00"), (ReadWriter rw, ref Guid v) => rw.Field(ref v));
-        Check<string>(t, null, (ReadWriter rw, ref string v) => rw.Field(ref v));
-        Check<byte[]>(t, null, (ReadWriter rw, ref byte[] v) => rw.Field(ref v));
+        Check(t, true, (ReadWriter rw, ref bool v) => rw.Field(ref v, "value"));
+        Check(t, int.MinValue, (ReadWriter rw, ref int v) => rw.Field(ref v, "value"));
+        Check(t, uint.MaxValue, (ReadWriter rw, ref uint v) => rw.Field(ref v, "value"));
+        Check(t, long.MinValue, (ReadWriter rw, ref long v) => rw.Field(ref v, "value"));
+        Check(t, ulong.MaxValue, (ReadWriter rw, ref ulong v) => rw.Field(ref v, "value"));
+        Check(t, -17.25f, (ReadWriter rw, ref float v) => rw.Field(ref v, "value"));
+        Check(t, -.125, (ReadWriter rw, ref double v) => rw.Field(ref v, "value"));
+        Check(t, byte.MaxValue, (ReadWriter rw, ref byte v) => rw.Field(ref v, "value"));
+        Check(t, sbyte.MinValue, (ReadWriter rw, ref sbyte v) => rw.Field(ref v, "value"));
+        Check(t, short.MinValue, (ReadWriter rw, ref short v) => rw.Field(ref v, "value"));
+        Check(t, ushort.MaxValue, (ReadWriter rw, ref ushort v) => rw.Field(ref v, "value"));
+        Check(t, '\u4e2d', (ReadWriter rw, ref char v) => rw.Field(ref v, "value"));
+        Check(t, "тест / test", (ReadWriter rw, ref string v) => rw.Field(ref v, "value"));
+        Check(t, new byte[] { 0, 255, 16 }, (ReadWriter rw, ref byte[] v) => rw.Field(ref v, "value"));
+        Check(t, new float[] { -1, 2, .125f }, (ReadWriter rw, ref float[] v) => rw.Field(ref v, "value"));
+        Check(t, new int[] { int.MinValue, 2 }, (ReadWriter rw, ref int[] v) => rw.Field(ref v, "value"));
+        Check(t, new string[] { null, "", "текст" }, (ReadWriter rw, ref string[] v) => rw.Field(ref v, "value"));
+        Check(t, new Vector2(1, -2), (ReadWriter rw, ref Vector2 v) => rw.Field(ref v, "value"));
+        Check(t, new Vector3(1, -2, .125f), (ReadWriter rw, ref Vector3 v) => rw.Field(ref v, "value"));
+        Check(t, new Vector4(1, -2, .125f, 4), (ReadWriter rw, ref Vector4 v) => rw.Field(ref v, "value"));
+        Check(t, new Color(1, -2, .125f, 4), (ReadWriter rw, ref Color v) => rw.Field(ref v, "value"));
+        Check(t, new Quaternion(1, -2, .125f, 4), (ReadWriter rw, ref Quaternion v) => rw.Field(ref v, "value"));
+        Check(t, new Color32(1, 2, 3, 255), (ReadWriter rw, ref Color32 v) => rw.Field(ref v, "value"));
+        Check(t, new Vector2Int(1, -2), (ReadWriter rw, ref Vector2Int v) => rw.Field(ref v, "value"));
+        Check(t, new Vector3Int(1, -2, 3), (ReadWriter rw, ref Vector3Int v) => rw.Field(ref v, "value"));
+        Check(t, new System.Numerics.Vector2(1, -2), (ReadWriter rw, ref System.Numerics.Vector2 v) => rw.Field(ref v, "value"));
+        Check(t, new System.Numerics.Vector3(1, -2, 3), (ReadWriter rw, ref System.Numerics.Vector3 v) => rw.Field(ref v, "value"));
+        Check(t, new System.Numerics.Vector4(1, -2, 3, 4), (ReadWriter rw, ref System.Numerics.Vector4 v) => rw.Field(ref v, "value"));
+        Check(t, new System.Numerics.Quaternion(1, -2, 3, 4), (ReadWriter rw, ref System.Numerics.Quaternion v) => rw.Field(ref v, "value"));
+        Check(t, Matrix4x4.Scale(new Vector3(1, 2, 3)), (ReadWriter rw, ref Matrix4x4 v) => rw.Field(ref v, "value"));
+        Check(t, -123.456m, (ReadWriter rw, ref decimal v) => rw.Field(ref v, "value"));
+        Check(t, new Guid("11223344-5566-7788-99aa-bbccddeeff00"), (ReadWriter rw, ref Guid v) => rw.Field(ref v, "value"));
+        Check<string>(t, null, (ReadWriter rw, ref string v) => rw.Field(ref v, "value"));
+        Check<byte[]>(t, null, (ReadWriter rw, ref byte[] v) => rw.Field(ref v, "value"));
         Check<List<float>>(t, new List<float> { 1, 2 }, (ReadWriter rw, ref List<float> v) => rw.Items(ref v));
         Overrides(t);
     });
@@ -102,7 +102,7 @@ public static class StorageDispatchTests
         {
             Registration.RegisterValueAdapter<float>(StorageLayouts.Float32, (ReadWriter rw, ref float v) => { first++; Float(rw, ref v); }, true);
             first = 0; Same(t, before, Binary(s, value, schema), "warm override wire");
-            Check(t, 4f, (ReadWriter rw, ref float v) => rw.Field(ref v));
+            Check(t, 4f, (ReadWriter rw, ref float v) => rw.Field(ref v, "value"));
             Check(t, new List<float> { 1, 2 }, (ReadWriter rw, ref List<float> v) => rw.Items(ref v));
             t.True(first > 0, "warm generic, Items and attribute paths see registration");
             Registration.RegisterValueAdapter<float>(StorageLayouts.Float32, (ReadWriter rw, ref float v) => { second++; Float(rw, ref v); }, true);

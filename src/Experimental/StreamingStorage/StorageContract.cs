@@ -198,7 +198,7 @@ namespace DCFApixels.WhimTex.Storage
         internal override object ReadObject(ReadWriter rw, RecordHeader header) => rw.ReadRecord(this, header);
         internal override void WriteObject(ReadWriter rw, object value) { var typed = (T)value; rw.WriteRecord(ref typed, this, true); }
         void IStorageValue<T>.Field(ReadWriter rw, ref T value, bool json, bool indent)
-        { if (json) rw.JsonField(ref value, this, indent); else rw.Field(ref value, this); }
+        { if (json) rw.JsonField(ref value, this, indent); else rw.Value(ref value, this); }
     }
 
     /// <summary>Explicit factories only. Seal once, then share across independent serializer sessions.</summary>

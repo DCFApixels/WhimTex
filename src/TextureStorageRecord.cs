@@ -28,16 +28,16 @@ namespace DCFApixels.WhimTex
             while(rw.Next()) switch(rw.FieldID)
             {
                 case 0: OwnerStorage.Enum(rw,ref Kind); break;
-                case 1: rw.Field(ref Block); break;
-                case 2: rw.Field(ref Width); break;
-                case 3: rw.Field(ref Height); break;
-                case 4: rw.Field(ref Format); break;
-                case 5: rw.Field(ref MipCount); break;
-                case 6: rw.Field(ref Linear); break;
-                case 7: rw.Field(ref Guid); break;
-                case 8: rw.Field(ref LocalId); break;
-                case 9: rw.Field(ref AssetPath); break;
-                case 10: rw.Field(ref AssetType); break;
+                case 1: rw.Field(ref Block, "block"); break;
+                case 2: rw.Field(ref Width, "width"); break;
+                case 3: rw.Field(ref Height, "height"); break;
+                case 4: rw.Field(ref Format, "format"); break;
+                case 5: rw.Field(ref MipCount, "mipCount"); break;
+                case 6: rw.Field(ref Linear, "linear"); break;
+                case 7: rw.Field(ref Guid, "guid"); break;
+                case 8: rw.Field(ref LocalId, "localId"); break;
+                case 9: rw.Field(ref AssetPath, "path"); break;
+                case 10: rw.Field(ref AssetType, "assetType"); break;
                 default: rw.EndWrite(); break;
             }
             Validate();

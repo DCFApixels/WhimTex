@@ -35,12 +35,12 @@ public static class StorageCollectionFastPathTests
         {
             while (rw.Next()) switch (rw.FieldID)
             {
-                case 0: rw.Field(ref Padding); break;
-                case 1: rw.Field(ref Vector); break;
-                case 2: rw.Field(ref Integer); break;
-                case 3: rw.Field(ref Matrix); break;
-                case 4: rw.Field(ref Signed); break;
-                case 5: rw.Field(ref Double); break;
+                case 0: rw.Field(ref Padding, "f0"); break;
+                case 1: rw.Field(ref Vector, "f1"); break;
+                case 2: rw.Field(ref Integer, "f2"); break;
+                case 3: rw.Field(ref Matrix, "f3"); break;
+                case 4: rw.Field(ref Signed, "f4"); break;
+                case 5: rw.Field(ref Double, "f5"); break;
                 default: rw.EndWrite(); break;
             }
         }
@@ -60,13 +60,13 @@ public static class StorageCollectionFastPathTests
         t.Equal(Convert.ToBase64String(expected), Convert.ToBase64String(actual), label);
     public static string Run() => TestContext.Run("Numeric sequences and contiguous component blocks keep validation and wire bytes", t =>
     {
-        Numeric(t, new[] { true, false }, (ReadWriter rw, ref bool v) => rw.Field(ref v));
-        Numeric(t, new[] { int.MinValue, 0, int.MaxValue }, (ReadWriter rw, ref int v) => rw.Field(ref v));
-        Numeric(t, new[] { 0u, uint.MaxValue }, (ReadWriter rw, ref uint v) => rw.Field(ref v));
-        Numeric(t, new[] { long.MinValue, long.MaxValue }, (ReadWriter rw, ref long v) => rw.Field(ref v));
-        Numeric(t, new[] { 0ul, ulong.MaxValue }, (ReadWriter rw, ref ulong v) => rw.Field(ref v));
-        Numeric(t, new[] { new Bits { U = 0x7fc12345 }.F, new Bits { U = 0x80000000 }.F, float.PositiveInfinity }, (ReadWriter rw, ref float v) => rw.Field(ref v));
-        Numeric(t, new[] { double.NegativeInfinity, -0.0, double.Epsilon }, (ReadWriter rw, ref double v) => rw.Field(ref v));
+        Numeric(t, new[] { true, false }, (ReadWriter rw, ref bool v) => rw.Item(ref v));
+        Numeric(t, new[] { int.MinValue, 0, int.MaxValue }, (ReadWriter rw, ref int v) => rw.Item(ref v));
+        Numeric(t, new[] { 0u, uint.MaxValue }, (ReadWriter rw, ref uint v) => rw.Item(ref v));
+        Numeric(t, new[] { long.MinValue, long.MaxValue }, (ReadWriter rw, ref long v) => rw.Item(ref v));
+        Numeric(t, new[] { 0ul, ulong.MaxValue }, (ReadWriter rw, ref ulong v) => rw.Item(ref v));
+        Numeric(t, new[] { new Bits { U = 0x7fc12345 }.F, new Bits { U = 0x80000000 }.F, float.PositiveInfinity }, (ReadWriter rw, ref float v) => rw.Item(ref v));
+        Numeric(t, new[] { double.NegativeInfinity, -0.0, double.Epsilon }, (ReadWriter rw, ref double v) => rw.Item(ref v));
         InvalidItems(t);
         OverrideItems(t);
         ComponentBlocks(t);
@@ -113,7 +113,7 @@ public static class StorageCollectionFastPathTests
         Reject(t, () => Write(new StorageSerializer(registry, new StorageLimits(maxBytes: good.Length - 1)), value, schema), "numeric byte budget");
         value.Explicit = (ReadWriter rw, ref bool v) => { };
         Reject(t, () => Write(s, value, schema), "empty custom delegate");
-        value.Explicit = (ReadWriter rw, ref bool v) => { rw.Field(ref v); rw.Field(ref v); };
+        value.Explicit = (ReadWriter rw, ref bool v) => { rw.Item(ref v); rw.Item(ref v); };
         Reject(t, () => Write(s, value, schema), "double custom delegate");
         value.Explicit = null;
         Same(t, good, Write(s, Read(s, good, schema), schema), "reuse after errors");

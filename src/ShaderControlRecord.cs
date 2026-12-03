@@ -45,7 +45,7 @@ namespace DCFApixels.WhimTex
             enableIf = Array.Empty<ShaderEnableCondition>()
         };
         static readonly TransferItem<double> DoubleItem = (ReadWriter rw, ref double value) => OwnerStorage.Field(rw, ref value);
-        static readonly TransferItem<ShaderControlRecord> Item = (ReadWriter rw, ref ShaderControlRecord value) => rw.Field(ref value, Schema);
+        static readonly TransferItem<ShaderControlRecord> Item = (ReadWriter rw, ref ShaderControlRecord value) => rw.Value(ref value, Schema);
         static readonly RecordSchema<ShaderControlRecord> Schema = new RecordSchema<ShaderControlRecord>(
             "whimtex.shader-control", _ => new ShaderControlRecord(CreateV1()), new[] { new RecordLayout(1, 1,
                 new FieldKey(0, "tooltip"),
@@ -99,36 +99,36 @@ namespace DCFApixels.WhimTex
         {
             while(rw.Next()) switch(rw.FieldID)
             {
-                case 0: rw.Field(ref Value.tooltip); break;
-                case 1: rw.Field(ref Value.label); break;
-                case 2: rw.Field(ref Value.previewFunction); break;
-                case 3: rw.Field(ref Value.previewParameters); break;
-                case 4: rw.Field(ref Value.headers); break;
-                case 5: rw.Field(ref Value.helpBoxes); break;
-                case 6: rw.Field(ref Value.hidden); break;
-                case 7: rw.Field(ref Value.seed); break;
-                case 8: rw.Field(ref Value.inGroup); break;
-                case 9: rw.Field(ref Value.groupId); break;
-                case 10: rw.Field(ref Value.groupTitle); break;
-                case 11: rw.Field(ref Value.groupHeaderParameter); break;
+                case 0: rw.Field(ref Value.tooltip, "tooltip"); break;
+                case 1: rw.Field(ref Value.label, "label"); break;
+                case 2: rw.Field(ref Value.previewFunction, "previewFunction"); break;
+                case 3: rw.Field(ref Value.previewParameters, "previewParameters"); break;
+                case 4: rw.Field(ref Value.headers, "headers"); break;
+                case 5: rw.Field(ref Value.helpBoxes, "helpBoxes"); break;
+                case 6: rw.Field(ref Value.hidden, "hidden"); break;
+                case 7: rw.Field(ref Value.seed, "seed"); break;
+                case 8: rw.Field(ref Value.inGroup, "inGroup"); break;
+                case 9: rw.Field(ref Value.groupId, "groupId"); break;
+                case 10: rw.Field(ref Value.groupTitle, "groupTitle"); break;
+                case 11: rw.Field(ref Value.groupHeaderParameter, "groupHeaderParameter"); break;
                 case 12: ContainerRecord.TransferValues(rw, ref Value.containers); break;
                 case 13: OwnerStorage.Enum(rw, ref Value.type); break;
-                case 14: rw.Field(ref Value.order); break;
-                case 15: rw.Field(ref Value.hasMinimum); break;
-                case 16: rw.Field(ref Value.hasMaximum); break;
-                case 17: rw.Field(ref Value.softMinimum); break;
-                case 18: rw.Field(ref Value.softMaximum); break;
-                case 19: rw.Field(ref Value.cyclicRange); break;
+                case 14: rw.Field(ref Value.order, "order"); break;
+                case 15: rw.Field(ref Value.hasMinimum, "hasMinimum"); break;
+                case 16: rw.Field(ref Value.hasMaximum, "hasMaximum"); break;
+                case 17: rw.Field(ref Value.softMinimum, "softMinimum"); break;
+                case 18: rw.Field(ref Value.softMaximum, "softMaximum"); break;
+                case 19: rw.Field(ref Value.cyclicRange, "cyclicRange"); break;
                 case 20: OwnerStorage.Field(rw, ref Value.minimum); break;
                 case 21: OwnerStorage.Field(rw, ref Value.maximum); break;
-                case 22: rw.Field(ref Value.optionNames); break;
+                case 22: rw.Field(ref Value.optionNames, "optionNames"); break;
                 case 23: rw.Items(ref Value.optionValues, DoubleItem); break;
-                case 24: rw.Field(ref Value.valueType); break;
-                case 25: rw.Field(ref Value.rgba); break;
+                case 24: rw.Field(ref Value.valueType, "valueType"); break;
+                case 25: rw.Field(ref Value.rgba, "rgba"); break;
                 case 26: OwnerStorage.Field(rw, ref Value.valueMinimum); break;
                 case 27: OwnerStorage.Field(rw, ref Value.valueMaximum); break;
-                case 28: rw.Field(ref Value.visibleIfParameter); break;
-                case 29: rw.Field(ref Value.visibleIfNotEqual); break;
+                case 28: rw.Field(ref Value.visibleIfParameter, "visibleIfParameter"); break;
+                case 29: rw.Field(ref Value.visibleIfNotEqual, "visibleIfNotEqual"); break;
                 case 30: OwnerStorage.Field(rw, ref Value.visibleIfValue); break;
                 case 31: ConditionRecord.TransferValues(rw, ref Value.enableIf); break;
                 default: rw.EndWrite(); break;
@@ -140,7 +140,7 @@ namespace DCFApixels.WhimTex
             public ExtensionData Storage { get; set; }
             static readonly RecordSchema<ContainerRecord> Schema = new RecordSchema<ContainerRecord>("whimtex.shader-layout-container", _ => default,
                 new[] { new RecordLayout(1,1, new FieldKey(0, "kind"), new FieldKey(1, "id"), new FieldKey(2, "title"), new FieldKey(3, "headerParameter")) });
-            static readonly TransferItem<ContainerRecord> Item = (ReadWriter rw, ref ContainerRecord record) => rw.Field(ref record, Schema);
+            static readonly TransferItem<ContainerRecord> Item = (ReadWriter rw, ref ContainerRecord record) => rw.Value(ref record, Schema);
             internal static void TransferValues(ReadWriter rw, ref ShaderLayoutContainer[] values)
             {
                 ContainerRecord[] records = null;
@@ -161,9 +161,9 @@ namespace DCFApixels.WhimTex
                 while(rw.Next()) switch(rw.FieldID)
                 {
                     case 0: OwnerStorage.Enum(rw, ref Value.kind); break;
-                    case 1: rw.Field(ref Value.id); break;
-                    case 2: rw.Field(ref Value.title); break;
-                    case 3: rw.Field(ref Value.headerParameter); break;
+                    case 1: rw.Field(ref Value.id, "id"); break;
+                    case 2: rw.Field(ref Value.title, "title"); break;
+                    case 3: rw.Field(ref Value.headerParameter, "headerParameter"); break;
                     default: rw.EndWrite(); break;
                 }
             }
@@ -174,7 +174,7 @@ namespace DCFApixels.WhimTex
             public ExtensionData Storage { get; set; }
             static readonly RecordSchema<ConditionRecord> Schema = new RecordSchema<ConditionRecord>("whimtex.shader-enable-condition", _ => default,
                 new[] { new RecordLayout(1,1, new FieldKey(0, "parameter"), new FieldKey(1, "notEqual"), new FieldKey(2, "value")) });
-            static readonly TransferItem<ConditionRecord> Item = (ReadWriter rw, ref ConditionRecord record) => rw.Field(ref record, Schema);
+            static readonly TransferItem<ConditionRecord> Item = (ReadWriter rw, ref ConditionRecord record) => rw.Value(ref record, Schema);
             internal static void TransferValues(ReadWriter rw, ref ShaderEnableCondition[] values)
             {
                 ConditionRecord[] records = null;
@@ -194,8 +194,8 @@ namespace DCFApixels.WhimTex
             {
                 while(rw.Next()) switch(rw.FieldID)
                 {
-                    case 0: rw.Field(ref Value.parameter); break;
-                    case 1: rw.Field(ref Value.notEqual); break;
+                    case 0: rw.Field(ref Value.parameter, "parameter"); break;
+                    case 1: rw.Field(ref Value.notEqual, "notEqual"); break;
                     case 2: OwnerStorage.Field(rw, ref Value.value); break;
                     default: rw.EndWrite(); break;
                 }

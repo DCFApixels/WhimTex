@@ -23,7 +23,7 @@ namespace DCFApixels.WhimTex
                 hasMinimum = false, hasMaximum = false, softMinimum = false, softMaximum = false,
                 cyclicRange = false, pixelUnits = false, minimum = 0, maximum = 0, controls = new List<ShaderParameterControl>()
             };
-            static readonly TransferItem<long> LongItem = (ReadWriter rw, ref long value) => rw.Field(ref value);
+            static readonly TransferItem<long> LongItem = (ReadWriter rw, ref long value) => rw.Value(ref value);
             static readonly FieldKey[] Fields =
             {
                 new FieldKey(0, "id"),
@@ -57,34 +57,34 @@ namespace DCFApixels.WhimTex
             {
                 while (rw.Next()) switch (rw.FieldID)
                 {
-                    case 0: rw.Field(ref Value.id); break;
-                    case 1: rw.Field(ref Value.name); break;
+                    case 0: rw.Field(ref Value.id, "id"); break;
+                    case 1: rw.Field(ref Value.name, "name"); break;
                     case 2: OwnerStorage.Enum(rw, ref Value.type); break;
-                    case 3: rw.Field(ref Value.valueType); break;
+                    case 3: rw.Field(ref Value.valueType, "valueType"); break;
                     case 4: rw.Items(ref Value.integerValues, LongItem); break;
                     case 5: OwnerStorage.Field(rw, ref Value.floatValue); break;
                     case 6: OwnerStorage.Field(rw, ref Value.colorValue); break;
                     case 7: OwnerStorage.Field(rw, ref Value.vectorValue); break;
                     case 8: break;
                     case 9: OwnerStorage.Enum(rw, ref Value.textureSource); break;
-                    case 10: rw.Field(ref Value.textureLayerId); break;
+                    case 10: rw.Field(ref Value.textureLayerId, "textureLayerId"); break;
                     case 11: WhimTexGradient.StorageRecord.TransferValue(rw, ref Value.gradientValue); break;
                     case 12: CurveStorageRecord.TransferValue(rw, ref Value.curveValue); break;
                     case 13: ShaderTransformRecord.TransferValue(rw, ref Value.transformValue); break;
-                    case 14: rw.Field(ref Value.hasMinimum); break;
-                    case 15: rw.Field(ref Value.hasMaximum); break;
-                    case 16: rw.Field(ref Value.softMinimum); break;
-                    case 17: rw.Field(ref Value.softMaximum); break;
-                    case 18: rw.Field(ref Value.cyclicRange); break;
-                    case 19: rw.Field(ref Value.pixelUnits); break;
+                    case 14: rw.Field(ref Value.hasMinimum, "hasMinimum"); break;
+                    case 15: rw.Field(ref Value.hasMaximum, "hasMaximum"); break;
+                    case 16: rw.Field(ref Value.softMinimum, "softMinimum"); break;
+                    case 17: rw.Field(ref Value.softMaximum, "softMaximum"); break;
+                    case 18: rw.Field(ref Value.cyclicRange, "cyclicRange"); break;
+                    case 19: rw.Field(ref Value.pixelUnits, "pixelUnits"); break;
                     case 20: OwnerStorage.Field(rw, ref Value.minimum); break;
                     case 21: OwnerStorage.Field(rw, ref Value.maximum); break;
                     case 22: ShaderControlRecord.TransferList(rw, ref Value.controls); break;
                     case 23: break;
                     case 24: break;
-                    case 25: rw.Field(ref Texture, TextureStorageRecord.Schema); break;
-                    case 26: rw.Field(ref TextureArray, AssetStorageRecord.Schema); break;
-                    case 27: rw.Field(ref Texture3D, AssetStorageRecord.Schema); break;
+                    case 25: rw.Field(ref Texture, "textureReference", TextureStorageRecord.Schema); break;
+                    case 26: rw.Field(ref TextureArray, "textureArrayReference", AssetStorageRecord.Schema); break;
+                    case 27: rw.Field(ref Texture3D, "texture3DReference", AssetStorageRecord.Schema); break;
                     default: rw.EndWrite(); break;
                 }
             }

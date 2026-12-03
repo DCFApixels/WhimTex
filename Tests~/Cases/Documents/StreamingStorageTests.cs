@@ -32,12 +32,12 @@ public static class StreamingStorageTests
         {
             while (rw.Next()) switch (rw.FieldID)
             {
-                case 0: rw.Field(ref Number); break;
-                case 1: rw.Field(ref Signed); break;
-                case 2: rw.Field(ref Wide); break;
-                case 3: rw.Field(ref Color); break;
-                case 4: rw.Field(ref Integer); break;
-                case 5: rw.Field(ref Matrix); break;
+                case 0: rw.Field(ref Number, "number"); break;
+                case 1: rw.Field(ref Signed, "signed"); break;
+                case 2: rw.Field(ref Wide, "wide"); break;
+                case 3: rw.Field(ref Color, "color"); break;
+                case 4: rw.Field(ref Integer, "integer"); break;
+                case 5: rw.Field(ref Matrix, "matrix"); break;
                 default: rw.EndWrite(); break;
             }
         }
@@ -47,13 +47,13 @@ public static class StreamingStorageTests
     {
         public float Radius = 3;
         public override void Transfer(ReadWriter rw)
-        { while (rw.Next()) switch (rw.FieldID) { case 0: rw.Field(ref Radius); break; default: rw.EndWrite(); break; } }
+        { while (rw.Next()) switch (rw.FieldID) { case 0: rw.Field(ref Radius, "radius"); break; default: rw.EndWrite(); break; } }
     }
     public sealed class FutureEffect : Effect
     {
         public string Data = "future / строка / 顏色";
         public override void Transfer(ReadWriter rw)
-        { while (rw.Next()) switch (rw.FieldID) { case 0: rw.Field(ref Data); break; default: rw.EndWrite(); break; } }
+        { while (rw.Next()) switch (rw.FieldID) { case 0: rw.Field(ref Data, "data"); break; default: rw.EndWrite(); break; } }
     }
     static readonly RecordSchema<Blur> BlurSchema = new RecordSchema<Blur>("test.blur", v => new Blur(), new[] { L(1,1,K(0,"radius")) }, versionKey:"behaviourVersion");
     static readonly RecordSchema<FutureEffect> FutureSchema = new RecordSchema<FutureEffect>("test.future", v => new FutureEffect(), new[] { L(1,1,K(0,"data")) }, versionKey:"behaviourVersion");
@@ -73,16 +73,16 @@ public static class StreamingStorageTests
         {
             while (rw.Next()) switch (rw.FieldID)
             {
-                case 0: rw.Field(ref Title); break;
-                case 1: rw.Field(ref Nested); break;
+                case 0: rw.Field(ref Title, "title"); break;
+                case 1: rw.Field(ref Nested, "nested"); break;
                 case 2: rw.Polymorphic(ref Effect); break;
-                case 3: rw.Field(ref Samples); break;
-                case 4: rw.Field(ref Blob); break;
-                case 5: rw.Field(ref Names); break;
-                case 6: rw.Field(ref Enabled, false); break;
-                case 7: rw.Field(ref Money); break;
-                case 8: rw.Field(ref Id); break;
-                case 9: rw.Field(ref Double); break;
+                case 3: rw.Field(ref Samples, "samples"); break;
+                case 4: rw.Field(ref Blob, "blob"); break;
+                case 5: rw.Field(ref Names, "names"); break;
+                case 6: rw.Field(ref Enabled, "enabled", false); break;
+                case 7: rw.Field(ref Money, "money"); break;
+                case 8: rw.Field(ref Id, "id"); break;
+                case 9: rw.Field(ref Double, "double"); break;
                 default: rw.EndWrite(); break;
             }
         }
@@ -151,14 +151,14 @@ public static class StreamingStorageTests
         public override void Transfer(ReadWriter rw)
         {
             if(rw.Version!=1) throw new IOException("Old reader received an unknown interpretation version.");
-            while(rw.Next()) switch(rw.FieldID) { case 0: rw.Field(ref Before); break; case 1: break; case 2: rw.Field(ref After); break; default: rw.EndWrite(); break; }
+            while(rw.Next()) switch(rw.FieldID) { case 0: rw.Field(ref Before, "before"); break; case 1: break; case 2: rw.Field(ref After, "after"); break; default: rw.EndWrite(); break; }
         }
     }
     public sealed class New : StorageObject
     {
         public int Before=11, After=22; public Document Extra=Sample();
         public override void Transfer(ReadWriter rw)
-        { while(rw.Next()) switch(rw.FieldID) { case 0: rw.Field(ref Before); break; case 1: rw.Field(ref Extra); break; case 2: rw.Field(ref After); break; default: rw.EndWrite(); break; } }
+        { while(rw.Next()) switch(rw.FieldID) { case 0: rw.Field(ref Before, "before"); break; case 1: rw.Field(ref Extra, "extra"); break; case 2: rw.Field(ref After, "after"); break; default: rw.EndWrite(); break; } }
     }
     static readonly RecordSchema<Old> OldSchema = new RecordSchema<Old>("test.compatible",v=>new Old(),new[]{L(1,1,K(0,"before"),K(2,"after"))});
     static readonly RecordSchema<New> NewSchema = new RecordSchema<New>("test.compatible",v=>new New(),new[]{L(2,1,K(0,"before"),K(1,"extra"),K(2,"after"))});
@@ -207,8 +207,8 @@ public static class StreamingStorageTests
             float radius=X;
             while(rw.Next()) switch(rw.FieldID)
             {
-                case 0: if(rw.Version==1) rw.Field(ref radius); else rw.Field(ref X); break;
-                case 1: if(rw.Version>1) rw.Field(ref Y); else rw.EndWrite(); break;
+                case 0: if(rw.Version==1) rw.Field(ref radius, "radius"); else rw.Field(ref X, "radiusX"); break;
+                case 1: if(rw.Version>1) rw.Field(ref Y, "radiusY"); else rw.EndWrite(); break;
                 default: rw.EndWrite(); break;
             }
             if(rw.IsReading && rw.Version==1) X=Y=radius;
@@ -220,15 +220,15 @@ public static class StreamingStorageTests
     public sealed class TreeNode : StorageObject
     {
         public int Id; public TreeNode[] Children;
-        static readonly TransferItem<TreeNode> Item=(ReadWriter rw,ref TreeNode node)=>rw.Field(ref node);
+        static readonly TransferItem<TreeNode> Item=(ReadWriter rw,ref TreeNode node)=>rw.Item(ref node);
         public override void Transfer(ReadWriter rw)
-        { while(rw.Next()) switch(rw.FieldID) {case 0:rw.Field(ref Id);break;case 1:rw.Items(ref Children,Item);break;default:rw.EndWrite();break;} }
+        { while(rw.Next()) switch(rw.FieldID) {case 0:rw.Field(ref Id, "id");break;case 1:rw.Items(ref Children,Item);break;default:rw.EndWrite();break;} }
     }
     static readonly RecordSchema<TreeNode> TreeSchema=new RecordSchema<TreeNode>("test.tree-node",v=>new TreeNode(),new[]{L(1,1,K(0,"id"),K(1,"children"))});
     public sealed class Hierarchy : StorageObject
     {
         public int[] Ids, Parents;
-        static readonly TransferItem<TreeNode> TreeItem=(ReadWriter rw,ref TreeNode node)=>rw.Field(ref node);
+        static readonly TransferItem<TreeNode> TreeItem=(ReadWriter rw,ref TreeNode node)=>rw.Item(ref node);
         public override void Transfer(ReadWriter rw)
         {
             TreeNode[] legacy=null;
@@ -239,8 +239,8 @@ public static class StreamingStorageTests
             }
             while(rw.Next()) switch(rw.FieldID)
             {
-                case 0:if(rw.Version==1)rw.Items(ref legacy,TreeItem);else rw.Field(ref Ids);break;
-                case 1:if(rw.Version==1)rw.EndWrite();else rw.Field(ref Parents);break;
+                case 0:if(rw.Version==1)rw.Items(ref legacy,TreeItem);else rw.Field(ref Ids, "ids");break;
+                case 1:if(rw.Version==1)rw.EndWrite();else rw.Field(ref Parents, "parents");break;
                 default:rw.EndWrite();break;
             }
             if(rw.IsReading && rw.Version==1)
@@ -336,12 +336,12 @@ public static class StreamingStorageTests
     public struct ColorRecord : ITransferable
     {
         public ExtensionData Storage{get;set;} public Color Value;
-        public void Transfer(ReadWriter rw){while(rw.Next())switch(rw.FieldID){case 0:rw.Field(ref Value);break;default:rw.EndWrite();break;}}
+        public void Transfer(ReadWriter rw){while(rw.Next())switch(rw.FieldID){case 0:rw.Field(ref Value, "value");break;default:rw.EndWrite();break;}}
     }
     public struct VectorRecord : ITransferable
     {
         public ExtensionData Storage{get;set;} public System.Numerics.Vector4 Value;
-        public void Transfer(ReadWriter rw){while(rw.Next())switch(rw.FieldID){case 0:rw.Field(ref Value);break;default:rw.EndWrite();break;}}
+        public void Transfer(ReadWriter rw){while(rw.Next())switch(rw.FieldID){case 0:rw.Field(ref Value, "value");break;default:rw.EndWrite();break;}}
     }
     public struct LayoutProbe : ITransferable
     {
@@ -354,11 +354,11 @@ public static class StreamingStorageTests
                 if(rw.FieldID > Last) { rw.EndWrite(); continue; }
                 switch(rw.FieldID)
                 {
-                    case 0: rw.Field(ref A); break;
-                    case 63: rw.Field(ref B); break;
-                    case 64: rw.Field(ref C); break;
-                    case 4095: rw.Field(ref D); break;
-                    case 4096: rw.Field(ref E); break;
+                    case 0: rw.Field(ref A, "a"); break;
+                    case 63: rw.Field(ref B, "b"); break;
+                    case 64: rw.Field(ref C, "c"); break;
+                    case 4095: rw.Field(ref D, "d"); break;
+                    case 4096: rw.Field(ref E, "e"); break;
                 }
             }
         }
@@ -464,24 +464,24 @@ public static class StreamingStorageTests
     public struct PackedSamples : ITransferable
     {
         public ExtensionData Storage{get;set;} public float[] Values;
-        public void Transfer(ReadWriter rw){while(rw.Next())switch(rw.FieldID){case 0:rw.Field(ref Values);break;default:rw.EndWrite();break;}}
+        public void Transfer(ReadWriter rw){while(rw.Next())switch(rw.FieldID){case 0:rw.Field(ref Values, "values");break;default:rw.EndWrite();break;}}
     }
     public struct GenericSamples : ITransferable
     {
         public ExtensionData Storage{get;set;} public float[] Values;
-        static readonly TransferItem<float> Item=(ReadWriter rw,ref float value)=>rw.Field(ref value);
+        static readonly TransferItem<float> Item=(ReadWriter rw,ref float value)=>rw.Item(ref value);
         public void Transfer(ReadWriter rw){while(rw.Next())switch(rw.FieldID){case 0:rw.Items(ref Values,Item);break;default:rw.EndWrite();break;}}
     }
 
     public struct IntSamples : ITransferable
     {
         public ExtensionData Storage{get;set;} public int[] Values;
-        public void Transfer(ReadWriter rw){while(rw.Next())switch(rw.FieldID){case 0:rw.Field(ref Values);break;default:rw.EndWrite();break;}}
+        public void Transfer(ReadWriter rw){while(rw.Next())switch(rw.FieldID){case 0:rw.Field(ref Values, "values");break;default:rw.EndWrite();break;}}
     }
     public struct TextSample : ITransferable
     {
         public ExtensionData Storage{get;set;} public string Value;
-        public void Transfer(ReadWriter rw){while(rw.Next())switch(rw.FieldID){case 0:rw.Field(ref Value);break;default:rw.EndWrite();break;}}
+        public void Transfer(ReadWriter rw){while(rw.Next())switch(rw.FieldID){case 0:rw.Field(ref Value, "value");break;default:rw.EndWrite();break;}}
     }
 
     public struct UnknownSample : ITransferable

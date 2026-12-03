@@ -11,7 +11,7 @@ namespace DCFApixels.WhimTex
         static readonly RecordSchema<CurveStorageRecord> Schema = new RecordSchema<CurveStorageRecord>(
             "whimtex.curve", _ => new CurveStorageRecord(), new[] { new RecordLayout(1, 1,
                 new FieldKey(0, "preWrap"), new FieldKey(1, "postWrap"), new FieldKey(2, "keys")) });
-        static readonly TransferItem<Key> Item = (ReadWriter rw, ref Key key) => rw.Field(ref key, Key.Schema);
+        static readonly TransferItem<Key> Item = (ReadWriter rw, ref Key key) => rw.Value(ref key, Key.Schema);
 
         internal static void TransferValue(ReadWriter rw, ref AnimationCurve value)
         {
@@ -23,7 +23,7 @@ namespace DCFApixels.WhimTex
                 record = new CurveStorageRecord { before = value.preWrapMode, after = value.postWrapMode, keys = new Key[frames.Length] };
                 for (int i = 0; i < frames.Length; i++) record.keys[i] = new Key(frames[i]);
             }
-            rw.Field(ref record, Schema);
+            rw.Value(ref record, Schema);
             if (rw.IsReading)
             {
                 if (record == null) { value = null; return; }

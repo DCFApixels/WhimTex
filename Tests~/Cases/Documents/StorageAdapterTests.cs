@@ -29,8 +29,8 @@ public static class StorageAdapterTests
         {
             int x = value.X, y = value.Y;
             while (rw.Next()) switch (rw.FieldID) {
-                case 0: rw.Field(ref x); break;
-                case 1: if (full) rw.Field(ref y); break;
+                case 0: rw.Field(ref x, "x"); break;
+                case 1: if (full) rw.Field(ref y, "y"); break;
                 default: rw.EndWrite(); break;
             }
             if (rw.IsReading) value = new Point(x, y);
@@ -43,7 +43,7 @@ public static class StorageAdapterTests
         {
             var center=value.center; var size=value.size;
             while(rw.Next()) switch(rw.FieldID) {
-                case 0: rw.Field(ref center); break; case 1: rw.Field(ref size); break; default: rw.EndWrite(); break;
+                case 0: rw.Field(ref center, "center"); break; case 1: rw.Field(ref size, "size"); break; default: rw.EndWrite(); break;
             }
             if(rw.IsReading)value=new Bounds(center,size);
         }
@@ -60,7 +60,7 @@ public static class StorageAdapterTests
         public override void Transfer(ReadWriter rw,ref ForeignText value)
         {
             string text=value?.Text;
-            while(rw.Next()) switch(rw.FieldID) {case 0: rw.Field(ref text); break;default:rw.EndWrite();break;}
+            while(rw.Next()) switch(rw.FieldID) {case 0: rw.Field(ref text, "text"); break;default:rw.EndWrite();break;}
             if(rw.IsReading)value=new ForeignText(text);
         }
     }
@@ -135,13 +135,13 @@ public static class StorageAdapterTests
     {
         public Point Point;public Point[] Items;
         public static readonly RecordSchema<ManualOwner> Schema=new RecordSchema<ManualOwner>("adapter.manual",_=>new ManualOwner(),new[]{Layout(1,1,K(0,"point"),K(1,"items"))});
-        public override void Transfer(ReadWriter rw){while(rw.Next())switch(rw.FieldID){case 0:rw.Field(ref Point);break;case 1:rw.Items(ref Items);break;default:rw.EndWrite();break;}}
+        public override void Transfer(ReadWriter rw){while(rw.Next())switch(rw.FieldID){case 0:rw.Field(ref Point, "point");break;case 1:rw.Items(ref Items);break;default:rw.EndWrite();break;}}
     }
     public sealed class ReferencePoint:StorageObject
     {
         public int X,Y;
         public static readonly RecordSchema<ReferencePoint> Schema=new RecordSchema<ReferencePoint>("adapter.point",_=>new ReferencePoint(),new[]{Layout(2,1,K(0,"x"),K(1,"y"))});
-        public override void Transfer(ReadWriter rw){while(rw.Next())switch(rw.FieldID){case 0:rw.Field(ref X);break;case 1:rw.Field(ref Y);break;default:rw.EndWrite();break;}}
+        public override void Transfer(ReadWriter rw){while(rw.Next())switch(rw.FieldID){case 0:rw.Field(ref X, "x");break;case 1:rw.Field(ref Y, "y");break;default:rw.EndWrite();break;}}
     }
     [StorageRecord("adapter.wrappers")]
     public sealed class Wrappers:AttributedStorageObject
@@ -190,7 +190,7 @@ public static class StorageAdapterTests
     {
         public MigratingAdapter():base("adapter.migration",new[]{Layout(1,1,K(0,"half")),Layout(2,2,K(0,"exact"))}){}
         public override bool CanWrite(in Point value,int version)=>version==2||value.X%2==0;
-        public override void Transfer(ReadWriter rw,ref Point value){int x=rw.IsReading?0:rw.Version==1?value.X/2:value.X;while(rw.Next())switch(rw.FieldID){case 0:rw.Field(ref x);break;default:rw.EndWrite();break;}if(rw.IsReading)value=new Point(x);}
+        public override void Transfer(ReadWriter rw,ref Point value){int x=rw.IsReading?0:rw.Version==1?value.X/2:value.X;while(rw.Next())switch(rw.FieldID){case 0:rw.Field(ref x, rw.Version == 1 ? "half" : "exact");break;default:rw.EndWrite();break;}if(rw.IsReading)value=new Point(x);}
         public override void AfterRead(ref Point value,int version){if(version==1)value=new Point(value.X*2);}
     }
     [StorageRecord("adapter.poly")]

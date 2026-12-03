@@ -107,16 +107,23 @@ namespace DCFApixels.WhimTex.Storage
             FieldName = null; Consumed = false;
             return true;
         }
-        internal void Field<T>(string name, StorageFieldEncoding encoding)
+        internal void KnownField(string name)
         {
             FieldName = name;
             if (!Visited || FieldId < 0 || Ended || Consumed) Throw.Storage("No preparation field, or field declared twice.");
             var key = new FieldKey(FieldId, name);
             if (!fieldNames.Add(name)) Throw.Storage("Duplicate preparation field key: " + name);
-            _ = StorageValueTransfer.Get<T>(encoding);
             Fields.Add(key);
-            AttributedStorage.Collect(typeof(T), encoding, new StorageFieldAttribute(FieldId, name), Dependencies);
             Consumed = true;
+        }
+        internal void Field<T>(string name, StorageFieldEncoding encoding, bool explicitHandler = false)
+        {
+            KnownField(name);
+            if (!explicitHandler)
+            {
+                _ = StorageValueTransfer.Get<T>(encoding);
+                AttributedStorage.Collect(typeof(T), encoding, new StorageFieldAttribute(FieldId, name), Dependencies);
+            }
         }
     }
 }

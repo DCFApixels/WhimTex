@@ -18,7 +18,7 @@ public static partial class DocumentVersioningTests
         public override void Transfer(ReadWriter rw)
         {
             while(rw.Next()) {
-                if(rw.FieldID==400 && Future) rw.Field(ref Text);
+                if(rw.FieldID==400 && Future) rw.Field(ref Text, "future");
                 else if(rw.FieldID>400 || !Future) rw.EndWrite();
             }
         }

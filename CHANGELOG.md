@@ -1215,6 +1215,16 @@ All notable changes to WhimTex are documented in this file.
 
 ### Changed
 
+- Streaming storage requires a stable name in every public `Field` overload;
+  unnamed overloads are removed. WhimTex records, tests and examples use named
+  calls. Manual collection callbacks use scoped `Item` instead. WTRW 2 and JSON
+  keys, migrations, limits and unknown-data retention remain unchanged.
+- Prepared Transfer calls built-in typed handlers directly and records their
+  known field keys without repeating handler discovery. Cached names/layouts
+  and per-type JSON/polymorphic handlers reduce repeated dispatch; custom
+  handlers retain early contract checks. The standalone WhimSerialize copy is
+  synchronized with its Russian guides.
+
 - Streaming storage collection handlers perform override checks and item transfer
   in one cached delegate, removing the intermediate closure. Explicit Items and
   non-default element encodings retain their override rules; APIs, binary/JSON

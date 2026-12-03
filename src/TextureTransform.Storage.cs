@@ -35,7 +35,7 @@ namespace DCFApixels.WhimTex
             internal static void TransferValue(ReadWriter rw, ref TextureTransform value)
             {
                 var record = rw.IsReading ? null : new StorageRecord { Value = value };
-                rw.Field(ref record, Schema);
+                rw.Value(ref record, Schema);
                 if (record == null) throw new WhimTexDocumentException("Layer transform cannot be null.");
                 if (rw.IsReading) value = record.Value;
             }

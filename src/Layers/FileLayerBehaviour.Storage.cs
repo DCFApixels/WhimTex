@@ -25,11 +25,11 @@ namespace DCFApixels.WhimTex
             {
                 while(rw.Next())switch(rw.FieldID)
                 {
-                    case 0: rw.Field(ref Texture,TextureStorageRecord.Schema);break;
-                    case 1: rw.Field(ref Data.externalSourcePath);break;
-                    case 2: rw.Field(ref Data.sourceAssigned);break;
-                    case 3: rw.Field(ref Data.portableAssetGuid);break;
-                    case 4: rw.Field(ref Data.portableAssetLocalId);break;
+                    case 0: rw.Field(ref Texture, "sourceTexture",TextureStorageRecord.Schema);break;
+                    case 1: rw.Field(ref Data.externalSourcePath, "externalSourcePath");break;
+                    case 2: rw.Field(ref Data.sourceAssigned, "sourceAssigned");break;
+                    case 3: rw.Field(ref Data.portableAssetGuid, "portableAssetGuid");break;
+                    case 4: rw.Field(ref Data.portableAssetLocalId, "portableAssetLocalId");break;
                     case 5: Data.TransferRecoveryId(rw);break;
                     default: rw.EndWrite();break;
                 }

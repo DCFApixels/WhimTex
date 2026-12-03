@@ -106,8 +106,8 @@ namespace DCFApixels.WhimTex
                     case 5: OwnerStorage.Field(rw, ref Data.gradientStart); break;
                     case 6: OwnerStorage.Field(rw, ref Data.gradientEnd); break;
                     case 7: OwnerStorage.Field(rw, ref Data.gradientRepetitions); break;
-                    case 8: rw.Field(ref Data.fill); break;
-                    case 9: rw.Field(ref Data.stroke); break;
+                    case 8: rw.Field(ref Data.fill, "fill"); break;
+                    case 9: rw.Field(ref Data.stroke, "stroke"); break;
                     case 10: OwnerStorage.Field(rw, ref Data.strokeColor); break;
                     case 11: OwnerStorage.Enum(rw, ref Data.strokeMode); break;
                     case 12: WhimTexGradient.StorageRecord.TransferValue(rw, ref Data.strokeGradient); break;
@@ -131,8 +131,8 @@ namespace DCFApixels.WhimTex
                     case 30: polygonPresent = true; rw.Items(ref Data.polygonCorners, LayerDataStorage.ShapeCornerRecord.Item); break;
                     case 31: LayerDataStorage.ShapeCornerRecord.TransferValue(rw, ref Data.outerCorner); break;
                     case 32: LayerDataStorage.ShapeCornerRecord.TransferValue(rw, ref Data.innerCorner); break;
-                    case 33: rw.Field(ref Data.linkCorners); break;
-                    case 34: rw.Field(ref Data.sides); break;
+                    case 33: rw.Field(ref Data.linkCorners, "linkCorners"); break;
+                    case 34: rw.Field(ref Data.sides, "sides"); break;
                     case 35: OwnerStorage.Field(rw, ref Data.innerRadius); break;
                     case 36: OwnerStorage.Field(rw, ref Data.startAngle); break;
                     case 37: OwnerStorage.Field(rw, ref Data.sweepAngle); break;

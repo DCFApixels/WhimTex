@@ -19,7 +19,7 @@ public static class AttributedStoragePerformanceTests
     public sealed class Manual : StorageObject
     {
         public float A=1.25f;public int B=42;public ulong C=1234567;
-        public override void Transfer(ReadWriter rw){while(rw.Next())switch(rw.FieldID){case 0:rw.Field(ref A);break;case 1:rw.Field(ref B);break;case 2:rw.Field(ref C);break;default:rw.EndWrite();break;}}
+        public override void Transfer(ReadWriter rw){while(rw.Next())switch(rw.FieldID){case 0:rw.Field(ref A, "a");break;case 1:rw.Field(ref B, "b");break;case 2:rw.Field(ref C, "c");break;default:rw.EndWrite();break;}}
     }
     static (double ms,long bytes,int allocations) Measure(Meter meter,Action action,int count)
     {

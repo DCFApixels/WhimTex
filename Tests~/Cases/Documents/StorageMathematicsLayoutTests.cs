@@ -13,7 +13,7 @@ public static class StorageMathematicsLayoutTests
     {
         public T Data;
         public ExtensionData Storage{get;set;}
-        public void Transfer(ReadWriter rw){while(rw.Next())switch(rw.FieldID){case 0:rw.Field(ref Data);break;default:rw.EndWrite();break;}}
+        public void Transfer(ReadWriter rw){while(rw.Next())switch(rw.FieldID){case 0:rw.Field(ref Data, "value");break;default:rw.EndWrite();break;}}
     }
     static RecordSchema<Value<T>> Schema<T>()=>new RecordSchema<Value<T>>("test.float4-interchange",v=>default,new[]{new RecordLayout(1,1,new FieldKey(0,"value"))});
     static byte[] Write<T>(StorageSerializer s,T value)

@@ -1,5 +1,74 @@
 # Streaming storage verification and measurements
 
+## Required Field names and direct typed Transfer — 2026-12-03
+
+All public Field calls now require the persistent JSON name as their second
+argument. The unnamed overloads are intentionally removed; this is a source API
+change requested by the user. Explicit schemas, record versions, WTRW 2 bytes and
+JSON keys remain unchanged. Manual collection callbacks use scoped Item.
+
+Built-in fields call their existing typed handler directly. Their preparation
+records keys without automatic handler discovery or dependency collection;
+built-in values have no record dependencies. Generic fields retain early type
+validation. Current field names/layouts are reused, and explicit JSON/polymorphic
+handlers have per-T caches. No runtime code generation or generic specialization
+matrix was introduced. Registered overrides still apply.
+
+Unity 6000.7.0a6, Mono. Before = WhimTex 25ec6549; after = this change.
+Fixture: float, int, Vector4, identical frozen binary payload and JSON output.
+48 fresh optimized assemblies via public AssemblyBuilder: three samples per
+revision/API/direction, separately with GC.Alloc disabled and enabled. Cold means
+first module use in an already running Editor, not an Editor/process cold start.
+No preparation or IO of each fresh module precedes its measured phases.
+Cold times include JIT and have only three samples; background Editor activity
+and other host activity are not isolated, so treat small differences cautiously.
+
+Warm control: 24 independently loaded modules, 20 shuffled rounds each, 10,000
+operations per batch (480 samples), GC.Alloc disabled. Values below are medians.
+This compares the same prepared, named Transfer path before and after.
+
+| Measurement | Before write | After write | Before read | After read |
+| --- | ---: | ---: | ---: | ---: |
+| First contract preparation | 8.934 ms | 6.571 ms | 9.051 ms | 7.125 ms |
+| Preparation + session + first IO | 14.386 ms | 12.101 ms | 15.172 ms | 14.416 ms |
+| Reused-session IO | 1.963 µs | 1.946 µs | 2.400 µs | 2.301 µs |
+| GC.Alloc events through first IO | 701 | 188 | 705 | 198 |
+| GC.Alloc events / 10,000 warm IO | 0 | 0 | 10000 | 10000 |
+
+The warm write difference is noise-sized; the read improvement is about 4%.
+The earlier 19–32% gap is not eliminated. In this run the old explicit-schema,
+unnamed baseline takes 1.641/1.837 µs (write/read), and the new explicit-schema,
+named path takes 1.729/1.997 µs. Comparing the two current named APIs, prepared
+Transfer still costs about 13%/15% more than the explicit schema. Record/version
+declarations and per-field name checks are retained. Do not compare percentages
+from different APIs as though they were the same benchmark.
+
+GC numbers are current-thread allocation event counts, not bytes. Warm writing
+allocates zero objects; reading creates one result class per operation. Cold
+events drop from 701/705 to 188/198 because built-in preparation no longer creates
+the automatic handler/reflection machinery. These savings depend on field types;
+arbitrary generic records or collections still need their handlers prepared.
+
+An intermediate candidate and a private branch-order probe were measured under
+Temp/WhimTex/NamedFields. The probe was slower and was not adopted. The final
+numbers above come only from Temp/WhimTex/NamedFieldsFinal; they do not mix
+intermediate implementations. Each binary result matched the pre-change oracle.
+
+Validation: module streaming-layouts 35 scenarios / 4937 assertions; seven
+document scenarios / 164 assertions (current typed owners, TIFF save/reopen,
+copy, Undo/Redo, unknown fields/resources and shader texture assets); separate
+WhimSerialize 37 scenarios / 4935 assertions, including three examples.
+Runner contracts: 3439 assertions; catalog indexes are current. One document
+run was stopped by the runner when README changed and was repeated successfully
+on a fixed snapshot. No user documents or project assets were retained by tests.
+
+Evidence outside source control: Temp/WhimTex/test-runs/named-fields-layouts-final.json,
+named-fields-documents-complete.json; Temp/WhimSerialize/verification-result.json;
+Temp/WhimTex/NamedFieldsFinal/{bench-jobs.json,named-*.json,warm-all.json,summary.json}.
+The standalone copy is synchronized; its source-snapshot manifest records the
+source revision and the exported file hashes.
+
+
 ## Transfer-defined contracts and stable enums — 2026-12-03
 
 Contracts can now be declared in Transfer (Record/DefineVersion/named Field),

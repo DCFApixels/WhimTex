@@ -34,7 +34,7 @@ namespace DCFApixels.WhimTex
             .Register(FileLayerBehaviour.StorageRecord.Schema)
             .Register(TextLayerBehaviour.StorageRecord.Schema).Seal();
         static readonly TransferItem<LayerRecord> LayerItem =
-            (ReadWriter rw, ref LayerRecord value) => rw.Field(ref value, LayerRecord.Schema);
+            (ReadWriter rw, ref LayerRecord value) => rw.Value(ref value, LayerRecord.Schema);
 
         internal sealed class DocumentRecord : StorageObject
         {
@@ -56,13 +56,13 @@ namespace DCFApixels.WhimTex
                 while (rw.Next())
                     switch (rw.FieldID)
                     {
-                        case 0: rw.Field(ref Width); break;
-                        case 1: rw.Field(ref Height); break;
-                        case 2: rw.Field(ref PixelScale); break;
+                        case 0: rw.Field(ref Width, "width"); break;
+                        case 1: rw.Field(ref Height, "height"); break;
+                        case 2: rw.Field(ref PixelScale, "pixelScale"); break;
                         case 3: break;
                         case 4: rw.Items(ref Layers, LayerItem); break;
-                        case 5: rw.Field(ref WriteMode); break;
-                        case 6: rw.Field(ref TypedSettings,WhimTexDocument.SettingsRecord.Schema); break;
+                        case 5: rw.Field(ref WriteMode, "writeMode"); break;
+                        case 6: rw.Field(ref TypedSettings, "settings",WhimTexDocument.SettingsRecord.Schema); break;
                         default: rw.EndWrite(); break;
                     }
                 if(TypedSettings==null) throw new WhimTexDocumentException("Document settings are required.");
@@ -78,7 +78,7 @@ namespace DCFApixels.WhimTex
             internal LayerBehaviourRecord Generator;
             internal ShaderFX.StorageRecord[] TypedEffects;
             static readonly TransferItem<ShaderFX.StorageRecord> EffectItem =
-                (ReadWriter rw, ref ShaderFX.StorageRecord value) => rw.Field(ref value, ShaderFX.StorageRecord.Schema);
+                (ReadWriter rw, ref ShaderFX.StorageRecord value) => rw.Value(ref value, ShaderFX.StorageRecord.Schema);
 
             internal static readonly RecordSchema<LayerRecord> Schema = new RecordSchema<LayerRecord>(
                 "whimtex.layer", _ => new LayerRecord(), new[] {
@@ -91,13 +91,13 @@ namespace DCFApixels.WhimTex
                 while (rw.Next())
                     switch (rw.FieldID)
                     {
-                        case 0: rw.Field(ref Id); break;
-                        case 1: rw.Field(ref Name); break;
-                        case 2: rw.Field(ref Enabled); break;
-                        case 3: rw.Field(ref ClippingMask); break;
+                        case 0: rw.Field(ref Id, "id"); break;
+                        case 1: rw.Field(ref Name, "name"); break;
+                        case 2: rw.Field(ref Enabled, "enabled"); break;
+                        case 3: rw.Field(ref ClippingMask, "clippingMask"); break;
                         case 4: rw.Items(ref Children, LayerItem); break;
                         case 5: case 6: case 9: break;
-                        case 7: rw.Field(ref Common, Layer.StorageRecord.Schema); break;
+                        case 7: rw.Field(ref Common, "settings", Layer.StorageRecord.Schema); break;
                         case 8: rw.Polymorphic(ref Generator); break;
                         case 10: rw.Items(ref TypedEffects, EffectItem); break;
                         default: rw.EndWrite(); break;

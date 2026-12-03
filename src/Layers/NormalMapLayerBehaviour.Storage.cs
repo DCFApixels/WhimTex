@@ -91,10 +91,10 @@ namespace DCFApixels.WhimTex
                     case 16: OwnerStorage.Field(rw, ref Data.mediumDetail); break;
                     case 17: OwnerStorage.Field(rw, ref Data.largeDetail); break;
                     case 18: OwnerStorage.Field(rw, ref Data.lightRemoval); break;
-                    case 19: rw.Field(ref Data.inverted); break;
-                    case 20: rw.Field(ref Data.flipX); break;
-                    case 21: rw.Field(ref Data.flipY); break;
-                    case 22: rw.Field(ref Data.ignoreTransparent); break;
+                    case 19: rw.Field(ref Data.inverted, "inverted"); break;
+                    case 20: rw.Field(ref Data.flipX, "flipX"); break;
+                    case 21: rw.Field(ref Data.flipY, "flipY"); break;
+                    case 22: rw.Field(ref Data.ignoreTransparent, "ignoreTransparent"); break;
                     case 23: OwnerStorage.Enum(rw, ref Data.inputMode); break;
                     case 24: LayerDataStorage.Target(rw, Data); break;
                     case 25: Data.TransferRecoveryId(rw); break;

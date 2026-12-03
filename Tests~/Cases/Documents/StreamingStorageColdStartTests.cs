@@ -29,7 +29,7 @@ public static class StreamingStorageColdStartTests
         public ExtensionData Storage { get; set; }
         public float Number;
         public void Transfer(ReadWriter rw)
-        { while (rw.Next()) switch (rw.FieldID) { case 0: rw.Field(ref Number); break; default: rw.EndWrite(); break; } }
+        { while (rw.Next()) switch (rw.FieldID) { case 0: rw.Field(ref Number, "field0"); break; default: rw.EndWrite(); break; } }
     }
     public struct Numbers : ITransferable
     {
@@ -41,12 +41,12 @@ public static class StreamingStorageColdStartTests
             Mark(0);
             while (rw.Next()) switch (rw.FieldID)
             {
-                case 0: Mark(1); rw.Field(ref Number); Mark(2); break;
-                case 1: rw.Field(ref Signed); Mark(3); break;
-                case 2: rw.Field(ref Wide); Mark(4); break;
-                case 3: rw.Field(ref Color); Mark(5); break;
-                case 4: rw.Field(ref Integer); Mark(6); break;
-                case 5: rw.Field(ref Matrix); Mark(7); break;
+                case 0: Mark(1); rw.Field(ref Number, "field0"); Mark(2); break;
+                case 1: rw.Field(ref Signed, "field1"); Mark(3); break;
+                case 2: rw.Field(ref Wide, "field2"); Mark(4); break;
+                case 3: rw.Field(ref Color, "field3"); Mark(5); break;
+                case 4: rw.Field(ref Integer, "field4"); Mark(6); break;
+                case 5: rw.Field(ref Matrix, "field5"); Mark(7); break;
                 default: rw.EndWrite(); break;
             }
             Mark(8);

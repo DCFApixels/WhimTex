@@ -58,14 +58,14 @@ namespace DCFApixels.WhimTex
                         case 4: Value.channelMapping.TransferStorage(rw); break;
                         case 5: TextureTransform.StorageRecord.TransferValue(rw, ref Value.transform); break;
                         case 6: OwnerStorage.Enum(rw, ref Value.booleanOperation); break;
-                        case 7: rw.Field(ref Value.sourceCanvasSize); break;
+                        case 7: rw.Field(ref Value.sourceCanvasSize, "sourceCanvasSize"); break;
                         case 8: OwnerStorage.Field(rw, ref Value.sourcePixelScale); break;
                         case 9: OwnerStorage.Field(rw, ref Value.sourceCanvasScale); break;
                         case 10: OwnerStorage.Enum(rw, ref Value.filterMode); break;
-                        case 11: rw.Field(ref Value.behaviourId); break;
-                        case 12: rw.Field(ref Value.group); break;
+                        case 11: rw.Field(ref Value.behaviourId, "behaviourId"); break;
+                        case 12: rw.Field(ref Value.group, "group"); break;
                         case 13: OwnerStorage.Enum(rw, ref Value.compositing); break;
-                        case 14: rw.Field(ref Value.groupFxInLayerSpace); break;
+                        case 14: rw.Field(ref Value.groupFxInLayerSpace, "groupFxInLayerSpace"); break;
                         default: rw.EndWrite(); break;
                     }
             }

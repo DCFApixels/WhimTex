@@ -64,9 +64,9 @@ namespace DCFApixels.WhimTex
                     case 2: OwnerStorage.Field(rw, ref Data.miterLimit); break;
                     case 3: OwnerStorage.Field(rw, ref Data.contourMergeDistance); break;
                     case 4: OwnerStorage.Enum(rw, ref Data.sourceChannel); break;
-                    case 5: rw.Field(ref Data.threshold); break;
+                    case 5: rw.Field(ref Data.threshold, "threshold"); break;
                     case 6: OwnerStorage.Enum(rw, ref Data.distancePosition); break;
-                    case 7: rw.Field(ref Data.inverted); break;
+                    case 7: rw.Field(ref Data.inverted, "inverted"); break;
                     case 8: OwnerStorage.Field(rw, ref Data.maxDistanceNormalization); break;
                     case 9: OwnerStorage.Field(rw, ref Data.sourceOffset); break;
                     case 10: OwnerStorage.Enum(rw, ref Data.sourceEdges); break;

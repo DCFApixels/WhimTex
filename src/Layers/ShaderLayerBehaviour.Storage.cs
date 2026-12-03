@@ -19,12 +19,12 @@ namespace DCFApixels.WhimTex
             {
                 while(rw.Next()) switch(rw.FieldID)
                 {
-                    case 0: rw.Field(ref Program,ShaderProgram.StorageRecord.Schema); break;
+                    case 0: rw.Field(ref Program, "program",ShaderProgram.StorageRecord.Schema); break;
                     case 1: OwnerStorage.Enum(rw,ref Data.inputMode); break;
                     case 2: break;
-                    case 3: rw.Field(ref Data.inputLayerId); break;
+                    case 3: rw.Field(ref Data.inputLayerId, "inputLayerId"); break;
                     case 4: Data.TransferRecoveryId(rw); break;
-                    case 5: rw.Field(ref Texture,TextureStorageRecord.Schema); break;
+                    case 5: rw.Field(ref Texture, "inputTextureReference",TextureStorageRecord.Schema); break;
                     default: rw.EndWrite(); break;
                 }
                 if(Program==null) throw new WhimTexDocumentException("Shader layer requires a typed program.");

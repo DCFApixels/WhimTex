@@ -16,13 +16,13 @@ namespace DCFApixels.WhimTex
             internal static void TransferValue(ReadWriter rw,ref BrushPressureBinding data)
             {
                 var record=rw.IsReading||data==null ? null : new StorageRecord {Data=data};
-                rw.Field(ref record,Schema);if(rw.IsReading)data=record?.Data;
+                rw.Value(ref record,Schema);if(rw.IsReading)data=record?.Data;
             }
             public override void Transfer(ReadWriter rw)
             {
                 while(rw.Next())switch(rw.FieldID)
                 {
-                    case 0: rw.Field(ref Data.enabled);break;
+                    case 0: rw.Field(ref Data.enabled, "enabled");break;
                     case 1: CurveStorageRecord.TransferValue(rw,ref Data.curve);break;
                     default: rw.EndWrite();break;
                 }
@@ -107,7 +107,7 @@ namespace DCFApixels.WhimTex
                     new FieldKey(27,"blendApplication"),
                     new FieldKey(28,"seed"),
                     new FieldKey(29,"parameterChunks")) });
-            static readonly TransferItem<ShaderParameter.StorageRecord> Item=(ReadWriter rw,ref ShaderParameter.StorageRecord item)=>rw.Field(ref item,ShaderParameter.StorageRecord.Schema);
+            static readonly TransferItem<ShaderParameter.StorageRecord> Item=(ReadWriter rw,ref ShaderParameter.StorageRecord item)=>rw.Value(ref item,ShaderParameter.StorageRecord.Schema);
             internal static StorageRecord Capture(BrushDynamics value,Func<object,string,Texture2D,TextureStorageRecord> texture,Func<ShaderParameter,ShaderParameter.StorageRecord> parameter)
             {
                 if(value==null)return null;
@@ -136,11 +136,11 @@ namespace DCFApixels.WhimTex
                 {
                     case 0: OwnerStorage.Field(rw,ref Data.opacity);break;
                     case 1: OwnerStorage.Field(rw,ref Data.flow);break;
-                    case 2: rw.Field(ref Data.pressure);break;
+                    case 2: rw.Field(ref Data.pressure, "pressure");break;
                     case 3: BrushPressureBinding.StorageRecord.TransferValue(rw,ref Data.pressureSize);break;
                     case 4: BrushPressureBinding.StorageRecord.TransferValue(rw,ref Data.pressureOpacity);break;
                     case 5: BrushPressureBinding.StorageRecord.TransferValue(rw,ref Data.pressureFlow);break;
-                    case 6: rw.Field(ref Data.writeChannels);break;
+                    case 6: rw.Field(ref Data.writeChannels, "writeChannels");break;
                     case 7: OwnerStorage.Field(rw,ref Data.scatter);break;
                     case 8: OwnerStorage.Field(rw,ref Data.scatterBias);break;
                     case 9: OwnerStorage.Field(rw,ref Data.sizeJitter);break;
@@ -151,18 +151,18 @@ namespace DCFApixels.WhimTex
                     case 14: OwnerStorage.Enum(rw,ref Data.rotationMode);break;
                     case 15: OwnerStorage.Enum(rw,ref Data.randomAlgorithm);break;
                     case 16: WhimTexGradient.StorageRecord.TransferValue(rw,ref Data.tintGradient);break;
-                    case 17: rw.Field(ref Tip,TextureStorageRecord.Schema);break;
+                    case 17: rw.Field(ref Tip, "tip",TextureStorageRecord.Schema);break;
                     case 18: OwnerStorage.Enum(rw,ref Data.source);break;
-                    case 19: rw.Field(ref Data.hlslCode);break;
-                    case 20: rw.Field(ref Data.hlslResolution);break;
+                    case 19: rw.Field(ref Data.hlslCode, "hlslCode");break;
+                    case 20: rw.Field(ref Data.hlslResolution, "hlslResolution");break;
                     case 21: break;
                     case 22: OwnerStorage.Enum(rw,ref Data.tipChannel);break;
-                    case 23: rw.Field(ref Data.tipSdf);break;
+                    case 23: rw.Field(ref Data.tipSdf, "tipSdf");break;
                     case 24: OwnerStorage.Enum(rw,ref Data.proceduralMode);break;
                     case 25: WhimTexGradient.StorageRecord.TransferValue(rw,ref Data.tipGradient);break;
                     case 26: OwnerStorage.Enum(rw,ref Data.blend);break;
                     case 27: OwnerStorage.Enum(rw,ref Data.blendApplication);break;
-                    case 28: rw.Field(ref Data.seed);break;
+                    case 28: rw.Field(ref Data.seed, "seed");break;
                     case 29: StorageSequences.Items(rw, ref Parameters, Item); break;
                     default: rw.EndWrite(); break;
                 }

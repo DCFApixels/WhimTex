@@ -24,16 +24,16 @@ namespace DCFApixels.WhimTex
             internal static void TransferValue(ReadWriter rw, ref VectorBrushDraft value)
             {
                 var record = rw.IsReading || value == null ? null : new StorageRecord(value);
-                rw.Field(ref record, Schema);
+                rw.Value(ref record, Schema);
                 if (rw.IsReading) value = record?.Data;
             }
             public override void Transfer(ReadWriter rw)
             {
                 while (rw.Next()) switch (rw.FieldID)
                 {
-                    case 0: rw.Field(ref Data.width); break;
-                    case 1: rw.Field(ref Data.height); break;
-                    case 2: rw.Field(ref Data.coverage); break;
+                    case 0: rw.Field(ref Data.width, "width"); break;
+                    case 1: rw.Field(ref Data.height, "height"); break;
+                    case 2: rw.Field(ref Data.coverage, "coverage"); break;
                     case 3: OwnerStorage.Field(rw, ref Data.tolerance); break;
                     case 4: OwnerStorage.Field(rw, ref Data.expansion); break;
                     case 5:
@@ -41,7 +41,7 @@ namespace DCFApixels.WhimTex
                         OwnerStorage.Field(rw, ref frame);
                         if (rw.IsReading) Data.frame = new Rect(frame.x, frame.y, frame.z, frame.w);
                         break;
-                    case 6: rw.Field(ref Data.shapeId); break;
+                    case 6: rw.Field(ref Data.shapeId, "shapeId"); break;
                     default: rw.EndWrite(); break;
                 }
                 WhimTexDocumentJson.ValidateVectorStorage(Data);

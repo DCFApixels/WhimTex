@@ -23,11 +23,11 @@ namespace DCFApixels.WhimTex
             {
                 while(rw.Next()) switch(rw.FieldID)
                 {
-                    case 0: rw.Field(ref Id); break;
-                    case 1: rw.Field(ref Name); break;
-                    case 2: rw.Field(ref Active); break;
-                    case 3: rw.Field(ref Program,ShaderProgram.StorageRecord.Schema); break;
-                    case 4: rw.Field(ref FormerIds); break;
+                    case 0: rw.Field(ref Id, "id"); break;
+                    case 1: rw.Field(ref Name, "name"); break;
+                    case 2: rw.Field(ref Active, "active"); break;
+                    case 3: rw.Field(ref Program, "program",ShaderProgram.StorageRecord.Schema); break;
+                    case 4: rw.Field(ref FormerIds, "formerIds"); break;
                     default: rw.EndWrite(); break;
                 }
                 if(Program==null) throw new WhimTexDocumentException("FX requires a typed Shader program.");

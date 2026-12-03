@@ -18,12 +18,12 @@ public static class StorageHotPathTests
         {
             while (rw.Next()) switch (rw.FieldID)
             {
-                case 0: rw.Field(ref A); break;
-                case 1: rw.Field(ref B); break;
-                case 2: rw.Field(ref C); break;
-                case 3: rw.Field(ref D); break;
-                case 4: rw.Field(ref E); break;
-                case 5: rw.Field(ref F); break;
+                case 0: rw.Field(ref A, "field0"); break;
+                case 1: rw.Field(ref B, "field1"); break;
+                case 2: rw.Field(ref C, "field2"); break;
+                case 3: rw.Field(ref D, "field3"); break;
+                case 4: rw.Field(ref E, "field4"); break;
+                case 5: rw.Field(ref F, "field5"); break;
                 default: rw.EndWrite(); break;
             }
         }
@@ -33,7 +33,7 @@ public static class StorageHotPathTests
         public float[] Values;
         public ExtensionData Storage { get; set; }
         public void Transfer(ReadWriter rw)
-        { while (rw.Next()) switch (rw.FieldID) { case 0: rw.Field(ref Values); break; default: rw.EndWrite(); break; } }
+        { while (rw.Next()) switch (rw.FieldID) { case 0: rw.Field(ref Values, "field0"); break; default: rw.EndWrite(); break; } }
     }
     static RecordSchema<T> Schema<T>(int count) where T : ITransferable
     {

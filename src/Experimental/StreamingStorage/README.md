@@ -34,7 +34,8 @@ configuration or a guarantee of lower first-call latency; see the
 
 `TransferStorage.Schema<T>()` prepares and caches a manual contract. Supply a
 public parameterless constructor, or use `TransferStorage.CreateSchema(factory,
-afterRead)` for an explicit factory. Existing `RecordSchema` callers remain valid.
+afterRead)` for an explicit factory. Explicit `RecordSchema` contracts remain
+supported; their Field calls now require the frozen name too.
 
 ```csharp
 public sealed class BlurSettings : StorageObject
@@ -83,6 +84,24 @@ Compatible optional additions keep the version and a new permanent FieldID.
 Changes of meaning/type/required structure require a new version. Changing a CLR
 field name does not change its frozen JSON key or ID. No independent version is
 required for CLR refactoring that leaves the storage contract unchanged.
+
+### Required field names
+
+Every public `Field` overload requires the frozen JSON key as its second argument:
+`rw.Field(ref Radius, "radius")`. This also applies to explicit schemas, adapters
+and optional defaults. The former unnamed overloads are removed; callers must be
+updated, but stored WTRW 2 bytes and JSON field keys do not change. ID comes from
+the current `Next` slot, not from the string. A mismatched/null name fails before
+transferring a value, including an omitted default.
+
+Built-in typed overloads call the existing value paths directly, without the
+generic handler delegate. Preparation records their keys without rediscovering
+known value handlers; custom types retain handler/dependency validation.
+Preparation/error handling stays outside the hot path.
+Record declarations and name checks remain active; names are not silently ignored.
+Automatic collections still use `Field(ref values, "values")`. Only a manual
+`Items` element callback uses `rw.Item(ref element)`; this API rejects record
+scopes. Value/layout adapters continue to use `Components` or `Raw`.
 
 ### Stable enum mappings
 
@@ -147,7 +166,7 @@ sealed class BlurData : StorageObject
         {
             switch (rw.FieldID)
             {
-                case RadiusId: rw.Field(ref Radius, 3); break;
+                case RadiusId: rw.Field(ref Radius, "radius", 3); break;
                 default: rw.EndWrite(); break;
             }
         }
@@ -193,8 +212,8 @@ explicit null remains distinct from absence and from empty strings/arrays. The
 optional-default overloads omit equal values only during writing. The owner must
 keep those defaults fixed for the corresponding layout version.
 
-Concrete nested classes/structs use `rw.Field(ref value, schema)` or a registered
-schema with `rw.Field(ref value)`. `rw.Polymorphic(ref abstractValue)` writes a
+Concrete nested classes/structs use `rw.Field(ref value, "value", schema)` or a registered
+schema with `rw.Field(ref value, "value")`. `rw.Polymorphic(ref abstractValue)` writes a
 registered stable type ID; a reader uses the registered factory and verifies
 assignability before invoking the same transfer contract. Null is a separate tag.
 Aliases are read-only; known types are saved with their canonical ID. Registries
@@ -273,7 +292,7 @@ there is no new binary header or version. JSON uses the existing
 `{"$count":N,"$items":[...]}` sequence representation, including dictionary pairs.
 Dictionary keys therefore need not be strings. No collection stores its CLR type,
 comparer or allocator. `Items` explicitly selects a Sequence; existing packed
-`Field(ref int[])`, `Field(ref float[])`, `Field(ref byte[])` and corresponding
+`Field(ref int[], name)`, `Field(ref float[], name)`, `Field(ref byte[], name)` and corresponding
 attribute encodings keep their original bytes. Null and empty remain distinct.
 Rectangular shape/rank/product/flat-count mismatches and nonzero lower bounds fail;
 shape and element counts are checked before creating the result array.
@@ -325,8 +344,8 @@ sealed class BoundsAdapter : StorageAdapter<UnityEngine.Bounds>
         var size = value.size;
         while (rw.Next()) switch (rw.FieldID)
         {
-            case 0: rw.Field(ref center); break;
-            case 1: rw.Field(ref size); break;
+            case 0: rw.Field(ref center, "center"); break;
+            case 1: rw.Field(ref size, "size"); break;
             default: rw.EndWrite(); break;
         }
         if (rw.IsReading) value = new UnityEngine.Bounds(center, size);
@@ -345,9 +364,9 @@ For a root, `ReadBinary(stream, adapter.Schema)` returns `AdaptedValue<T>` with
 adds no wire record or tag. A default-initialized wrapper cannot be written; use
 `adapter.Wrap(value)` or the returned read result.
 
-Inside a record, ordinary `rw.Field(ref value)`, `rw.JsonField(ref value)`, automatic
+Inside a record, ordinary `rw.Field(ref value, "value")`, `rw.JsonField(ref value)`, automatic
 `rw.Items(ref collection)` and `[StorageField]` resolve the registered adapter.
-The explicit `rw.Field(ref value, adapter)` overload also exists. Supported nested,
+The explicit `rw.Field(ref value, "value", adapter)` overload also exists. Supported nested,
 rectangular, dictionary, set, queue, stack and native collections share this path.
 Do not override primitive or collection encodings with adapters, or register an
 adapter for an `ITransferable` type. Use one contract for each concrete CLR type.
@@ -529,9 +548,9 @@ while (rw.Next())
 {
     switch (rw.FieldID)
     {
-        case 0: rw.Field(ref count); break;
+        case 0: rw.Field(ref count, "count"); break;
         case 1: rw.JsonField(ref settings, Settings.Schema); break;
-        case 2: rw.Field(ref enabled); break;
+        case 2: rw.Field(ref enabled, "enabled"); break;
         default: rw.EndWrite(); break;
     }
 }

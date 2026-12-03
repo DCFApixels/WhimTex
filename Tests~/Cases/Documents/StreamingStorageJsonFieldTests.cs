@@ -15,13 +15,13 @@ public static class StreamingStorageJsonFieldTests
     public abstract class Effect:StorageObject { }
     public sealed class Blur:Effect {
         public int Radius=7;
-        public override void Transfer(ReadWriter rw) { while(rw.Next())switch(rw.FieldID){case 0:rw.Field(ref Radius);break;default:rw.EndWrite();break;} }
+        public override void Transfer(ReadWriter rw) { while(rw.Next())switch(rw.FieldID){case 0:rw.Field(ref Radius, "radius");break;default:rw.EndWrite();break;} }
     }
     static readonly RecordSchema<Blur> BlurSchema=Schema("mixed.blur",_=>new Blur(),K(0,"radius"));
     public struct Point:ITransferable {
         public ExtensionData Storage {get;set;}
         public long Number;
-        public void Transfer(ReadWriter rw) { while(rw.Next())switch(rw.FieldID){case 0:rw.Field(ref Number);break;default:rw.EndWrite();break;} }
+        public void Transfer(ReadWriter rw) { while(rw.Next())switch(rw.FieldID){case 0:rw.Field(ref Number, "number");break;default:rw.EndWrite();break;} }
     }
     static readonly RecordSchema<Point> PointSchema=Schema<Point>("mixed.point",_=>default,K(0,"number"));
     public sealed class Payload:StorageObject {
@@ -31,33 +31,33 @@ public static class StreamingStorageJsonFieldTests
         public Effect Effect=new Blur();
         public Point Point=new Point {Number=long.MaxValue};
         public override void Transfer(ReadWriter rw) { while(rw.Next())switch(rw.FieldID){
-            case 0:rw.Field(ref Text);break;case 1:rw.Field(ref Number);break;case 2:rw.Field(ref Color);break;
-            case 3:rw.Polymorphic(ref Effect);break;case 4:rw.Field(ref Point);break;default:rw.EndWrite();break;} }
+            case 0:rw.Field(ref Text, "text");break;case 1:rw.Field(ref Number, "number");break;case 2:rw.Field(ref Color, "color");break;
+            case 3:rw.Polymorphic(ref Effect);break;case 4:rw.Field(ref Point, "point");break;default:rw.EndWrite();break;} }
     }
     static readonly RecordSchema<Payload> PayloadSchema=Schema("mixed.payload",_=>new Payload(),K(0,"text"),K(1,"number"),K(2,"color"),K(3,"effect"),K(4,"point"));
     public sealed class Envelope:StorageObject {
         public int Before=17,After=42;public Payload Body=new Payload();public bool Indent;
         public override void Transfer(ReadWriter rw) { while(rw.Next())switch(rw.FieldID){
-            case 0:rw.Field(ref Before);break;case 1:rw.JsonField(ref Body,PayloadSchema,Indent);break;
-            case 2:rw.Field(ref After);break;default:rw.EndWrite();break;} }
+            case 0:rw.Field(ref Before, "before");break;case 1:rw.JsonField(ref Body,PayloadSchema,Indent);break;
+            case 2:rw.Field(ref After, "after");break;default:rw.EndWrite();break;} }
     }
     static readonly RecordSchema<Envelope> EnvelopeSchema=Schema("mixed.envelope",_=>new Envelope(),K(0,"before"),K(1,"body"),K(2,"after"));
     public sealed class Raw:StorageObject {
         public int Before=17,After=42;public string Body;
         public override void Transfer(ReadWriter rw) { while(rw.Next())switch(rw.FieldID){
-            case 0:rw.Field(ref Before);break;case 1:rw.Field(ref Body);break;case 2:rw.Field(ref After);break;default:rw.EndWrite();break;} }
+            case 0:rw.Field(ref Before, "before");break;case 1:rw.Field(ref Body, "body");break;case 2:rw.Field(ref After, "after");break;default:rw.EndWrite();break;} }
     }
     static readonly RecordSchema<Raw> RawSchema=Schema("mixed.envelope",_=>new Raw(),K(0,"before"),K(1,"body"),K(2,"after"));
     public sealed class OldEnvelope:StorageObject {
         public int Before,After;
         public override void Transfer(ReadWriter rw) { while(rw.Next())switch(rw.FieldID){
-            case 0:rw.Field(ref Before);break;case 1:break;case 2:rw.Field(ref After);break;default:rw.EndWrite();break;} }
+            case 0:rw.Field(ref Before, "before");break;case 1:break;case 2:rw.Field(ref After, "after");break;default:rw.EndWrite();break;} }
     }
     static readonly RecordSchema<OldEnvelope> OldEnvelopeSchema=Schema("mixed.envelope",_=>new OldEnvelope(),K(0,"before"),K(2,"after"));
     public sealed class Many:StorageObject {
         public Payload[] Bodies;public Point Point=new Point{Number=123};public int Tail=91;
         public override void Transfer(ReadWriter rw){while(rw.Next())switch(rw.FieldID){
-            case 0:rw.Items(ref Bodies,Item);break;case 1:rw.JsonField(ref Point);break;case 2:rw.Field(ref Tail);break;default:rw.EndWrite();break;}}
+            case 0:rw.Items(ref Bodies,Item);break;case 1:rw.JsonField(ref Point);break;case 2:rw.Field(ref Tail, "tail");break;default:rw.EndWrite();break;}}
         static void Item(ReadWriter rw,ref Payload value)=>rw.JsonField(ref value);
     }
     static readonly RecordSchema<Many> ManySchema=Schema("mixed.many",_=>new Many(),K(0,"bodies"),K(1,"point"),K(2,"tail"));
@@ -114,7 +114,7 @@ public static class StreamingStorageJsonFieldTests
     });
     public sealed class Versioned:StorageObject {
         public int Value;public string Extra;public int ReadVersion;
-        public override void Transfer(ReadWriter rw){ReadVersion=rw.Version;while(rw.Next())switch(rw.FieldID){case 0:rw.Field(ref Value);break;case 1:if(rw.Version>=2)rw.Field(ref Extra);else rw.EndWrite();break;default:rw.EndWrite();break;}}
+        public override void Transfer(ReadWriter rw){ReadVersion=rw.Version;while(rw.Next())switch(rw.FieldID){case 0:rw.Field(ref Value, "value");break;case 1:if(rw.Version>=2)rw.Field(ref Extra, "extra");else rw.EndWrite();break;default:rw.EndWrite();break;}}
     }
     static readonly RecordSchema<Versioned> OldVersion=Schema("mixed.versioned",_=>new Versioned(),K(0,"value"));
     static readonly RecordSchema<Versioned> NewVersion=new RecordSchema<Versioned>("mixed.versioned",_=>new Versioned(),
@@ -122,7 +122,7 @@ public static class StreamingStorageJsonFieldTests
         canWrite:(in Versioned v,int version)=>version>=2||v.Extra==null,afterRead:(ref Versioned v,int version)=>{if(version==1)v.Extra="migrated";});
     public sealed class VersionEnvelope:StorageObject {
         public Versioned Body;public RecordSchema<Versioned> NestedSchema;public int Tail=67;
-        public override void Transfer(ReadWriter rw){while(rw.Next())switch(rw.FieldID){case 0:rw.JsonField(ref Body,NestedSchema);break;case 1:rw.Field(ref Tail);break;default:rw.EndWrite();break;}}
+        public override void Transfer(ReadWriter rw){while(rw.Next())switch(rw.FieldID){case 0:rw.JsonField(ref Body,NestedSchema);break;case 1:rw.Field(ref Tail, "tail");break;default:rw.EndWrite();break;}}
     }
     static RecordSchema<VersionEnvelope> VersionRoot(RecordSchema<Versioned> nested)=>Schema("mixed.version-root",_=>new VersionEnvelope{NestedSchema=nested},K(0,"body"),K(1,"tail"));
     public static string Compatibility()=>TestContext.Run("Embedded JSON migrations and forward preservation",t=>{

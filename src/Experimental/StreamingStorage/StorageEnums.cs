@@ -121,13 +121,13 @@ namespace DCFApixels.WhimTex.Storage
             if (rw.Format == StorageFormat.Json && json == StorageEnumJson.Key)
             {
                 string key = rw.IsReading ? null : Key(Encode(value));
-                rw.Field(ref key);
+                rw.Value(ref key);
                 if (rw.IsReading) value = Decode(ParseKey(key));
             }
             else
             {
                 ulong id = rw.IsReading ? 0 : Encode(value);
-                rw.Field(ref id);
+                rw.Value(ref id);
                 if (rw.IsReading) value = Decode(id);
             }
         }
