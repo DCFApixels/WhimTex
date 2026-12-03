@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq.Expressions;
 
 namespace DCFApixels.WhimTex.Storage
 {
@@ -26,7 +25,5 @@ namespace DCFApixels.WhimTex.Storage
                 encoding == StorageFieldEncoding.Default && (type.IsAbstract || type.IsInterface)) return;
             result.Add(new RecordDependency(type, field.Id, field.Name));
         }
-        static Expression TransferValue(ParameterExpression rw, Expression value, StorageFieldEncoding encoding)
-            => StorageValueTransfer.Value(rw, value, encoding);
     }
 }

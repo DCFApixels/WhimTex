@@ -1,5 +1,16 @@
 # Running WhimTex tests
 
+## Collection preparation simplification
+
+On 2026-12-03 Unity 6000.7.0a6 passed all **48 `streaming-layouts` scenarios /
+70,499 assertions** after consolidating collection recognition and factory
+selection and removing unused preparation helpers. The existing cache
+concurrency/failure tests remain unchanged. Report:
+`Temp/WhimTex/test-runs/storage-simplification-final-2.json`.
+[Measurements](Cases/Documents/StorageSimplificationMeasurements.md) record
+seven fewer C# lines and five fewer preparation allocations; timing is noisy
+and does not establish a speed improvement. API and WTRW 2 are unchanged.
+
 ## Native ownership and boxing
 
 On 2026-12-03 Unity 6000.7.0a6 passed **48 `streaming-layouts` scenarios /

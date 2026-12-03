@@ -219,8 +219,9 @@ namespace DCFApixels.WhimTex.Storage
             var nullable = Nullable.GetUnderlyingType(type);
             if (nullable != null && !collection && encoding == StorageFieldEncoding.Default)
                 return Bind(nameof(NullableTransfer), new[] { nullable }, encoding, false);
-            if (collection && !IsCollection(type)) return Throw.Storage<Delegate>("Items requires a supported collection: " + type);
-            if (IsCollection(type))
+            string factory = CollectionFactory(type);
+            if (collection && factory == null) return Throw.Storage<Delegate>("Items requires a supported collection: " + type);
+            if (factory != null)
             {
                 if (type.IsArray)
                 {
@@ -229,7 +230,7 @@ namespace DCFApixels.WhimTex.Storage
                     if (type != element.MakeArrayType()) return Throw.Storage<Delegate>("Non-zero-based vector arrays are unsupported: " + type);
                     return Bind(nameof(ArrayTransfer), new[] { element }, encoding, collection);
                 }
-                return Bind(Factories.Collections[type.GetGenericTypeDefinition()], type.GetGenericArguments(), encoding, collection);
+                return Bind(factory, type.GetGenericArguments(), encoding, collection);
             }
             if (type.IsEnum && encoding == StorageFieldEncoding.Default)
             {
@@ -260,15 +261,6 @@ namespace DCFApixels.WhimTex.Storage
                 EnumState<T>.Fallback = Expression.Lambda<TransferItem<T>>(body, rw, value).Compile();
             }
             return EnumState<T>.Dispatch;
-        }
-        static class Factories
-        {
-            internal static readonly Dictionary<Type, string> Collections = new Dictionary<Type, string> {
-                { typeof(List<>), nameof(ListTransfer) }, { typeof(Dictionary<,>), nameof(DictionaryTransfer) },
-                { typeof(HashSet<>), nameof(SetTransfer) }, { typeof(Queue<>), nameof(QueueTransfer) },
-                { typeof(Stack<>), nameof(StackTransfer) }, { typeof(NativeArray<>), nameof(NativeArrayTransfer) },
-                { typeof(NativeList<>), nameof(NativeListTransfer) }
-            };
         }
         static TransferItem<T> Element<T>(StorageFieldEncoding encoding) => (TransferItem<T>)Get(typeof(T), encoding);
         // Keep the live override check in the same closure as the collection transfer.
@@ -346,13 +338,20 @@ namespace DCFApixels.WhimTex.Storage
             (TransferItem<T>)((ReadWriter rw, ref T value) => rw.Polymorphic(ref value));
         static void RequireConcreteType<T>(ReadWriter rw, T value)
         { if (!typeof(T).IsValueType && !rw.IsReading && value != null && value.GetType() != typeof(T)) Throw.Storage("Derived value requires Polymorphic encoding: " + typeof(T)); }
-        internal static bool IsCollection(Type type)
+        internal static bool IsCollection(Type type) => CollectionFactory(type) != null;
+        static string CollectionFactory(Type type)
         {
-            if (type.IsArray) return true;
-            if (!type.IsGenericType) return false;
+            if (type.IsArray) return nameof(ArrayTransfer);
+            if (!type.IsGenericType) return null;
             var shape = type.GetGenericTypeDefinition();
-            return shape == typeof(List<>) || shape == typeof(Dictionary<,>) || shape == typeof(HashSet<>) ||
-                shape == typeof(Queue<>) || shape == typeof(Stack<>) || shape == typeof(NativeArray<>) || shape == typeof(NativeList<>);
+            if (shape == typeof(List<>)) return nameof(ListTransfer);
+            if (shape == typeof(Dictionary<,>)) return nameof(DictionaryTransfer);
+            if (shape == typeof(HashSet<>)) return nameof(SetTransfer);
+            if (shape == typeof(Queue<>)) return nameof(QueueTransfer);
+            if (shape == typeof(Stack<>)) return nameof(StackTransfer);
+            if (shape == typeof(NativeArray<>)) return nameof(NativeArrayTransfer);
+            if (shape == typeof(NativeList<>)) return nameof(NativeListTransfer);
+            return null;
         }
         internal static bool IsBuiltIn(Type type) => BuiltInIndex(type) >= 0 || type.IsEnum;
         internal static Expression Value(ParameterExpression rw, Expression value, StorageFieldEncoding encoding)
@@ -364,8 +363,5 @@ namespace DCFApixels.WhimTex.Storage
             }
             return Expression.Invoke(Expression.Constant(Get(value.Type, encoding)), rw, value);
         }
-        static Expression WithValueOverride(ParameterExpression rw, Expression value, Expression fallback) =>
-            Expression.IfThenElse(Expression.Call(typeof(Storage).GetMethod(nameof(Storage.TryTransfer), BindingFlags.Static | BindingFlags.NonPublic)
-                .MakeGenericMethod(value.Type), rw, value), Expression.Empty(), fallback);
     }
 }

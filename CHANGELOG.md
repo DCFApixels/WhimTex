@@ -1227,6 +1227,10 @@ All notable changes to WhimTex are documented in this file.
 
 ### Changed
 
+- Streaming storage uses one collection-handler selection instead of duplicate
+  recognition and a separate factory dictionary. Unused preparation helpers were
+  removed; API, binary encoding, validation and exception handling are unchanged.
+
 - Streaming storage removes nullable-validation boxing with a direct check, without
   reflection-based method binding or a delegate cache.
   Native numeric handlers are selected once per nonempty container; existing

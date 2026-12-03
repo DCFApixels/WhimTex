@@ -185,7 +185,7 @@ namespace DCFApixels.WhimTex.Storage
             foreach (var field in fields)
             {
                 var attribute = field.Attribute;
-                Expression body = TransferValue(rw, Expression.Field(value, field.Field), attribute.Encoding);
+                Expression body = StorageValueTransfer.Value(rw, Expression.Field(value, field.Field), attribute.Encoding);
                 if (attribute.SinceVersion != 1 || attribute.UntilVersion != int.MaxValue)
                     body = Expression.IfThen(Expression.AndAlso(
                         Expression.GreaterThanOrEqual(Expression.Property(rw, nameof(ReadWriter.Version)), Expression.Constant(attribute.SinceVersion)),
