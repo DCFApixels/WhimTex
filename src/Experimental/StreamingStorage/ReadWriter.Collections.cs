@@ -70,7 +70,7 @@ namespace DCFApixels.WhimTex.Storage
                 if (IsReading) Current.Kind = wire.BeginItem(0);
                 transfer(this, ref value);
                 if (!Current.Consumed) Throw.Storage("Item delegate must transfer exactly one value.");
-                if (Current.Extensions != null) Throw.Storage("Opaque collection items require a concrete wrapper record.");
+                if (Current.Extensions != null && !CanDiscardUnknown()) Throw.Storage("Opaque collection items require a concrete wrapper record.");
             }
             catch (Exception error) when (CaptureError(error)) { throw; }
             finally { Pop(); }

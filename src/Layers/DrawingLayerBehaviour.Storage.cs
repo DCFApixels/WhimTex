@@ -127,11 +127,12 @@ namespace DCFApixels.WhimTex
             internal static readonly RecordSchema<StorageRecord> Schema =
                 TransferStorage.CreateSchema<StorageRecord>(_ => new StorageRecord {Data=CreateV1()});
         }
-        internal sealed class TileRecord : StorageObject
+        internal sealed class TileRecord : ITransferable, IStorageExtensible
         {
+            public ExtensionData Storage { get; set; }
             internal Vector2Int Key;
             internal TextureStorageRecord Texture;
-            public override void Transfer(ReadWriter rw)
+            public void Transfer(ReadWriter rw)
             {
                 rw.Record("whimtex.drawing-tile", "recordVersion");
                 rw.DefineVersion(1, 1);
@@ -146,8 +147,9 @@ namespace DCFApixels.WhimTex
                 TransferStorage.CreateSchema<TileRecord>(_=>new TileRecord());
         }
     }
-    internal sealed class ProjectiveStorageRecord : StorageObject
+    internal sealed class ProjectiveStorageRecord : ITransferable, IStorageExtensible
     {
+        public ExtensionData Storage { get; set; }
         internal ProjectiveMatrix Data;
         internal static void TransferValue(ReadWriter rw,ref ProjectiveMatrix value, string name = null)
         {
@@ -156,7 +158,7 @@ namespace DCFApixels.WhimTex
             if(record==null)throw new WhimTexDocumentException("A stored projective matrix cannot be null.");
             if(rw.IsReading)value=record.Data;
         }
-        public override void Transfer(ReadWriter rw)
+        public void Transfer(ReadWriter rw)
         {
             rw.Record("whimtex.projective-matrix", "recordVersion");
             rw.DefineVersion(1, 1);

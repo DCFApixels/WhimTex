@@ -8,7 +8,7 @@ using WhimTex.Tests;
 
 public static class StorageNativeReuseTests
 {
-    public struct Owned : ITransferable, IDisposable
+    public struct Owned : ITransferable, IStorageExtensible, IDisposable
     {
         public NativeArray<int> A, C;
         public NativeList<float> B;
@@ -21,12 +21,13 @@ public static class StorageNativeReuseTests
         }
         public void Dispose() { if (A.IsCreated) A.Dispose(); if (B.IsCreated) B.Dispose(); if (C.IsCreated) C.Dispose(); }
     }
-    public sealed class Many : StorageObject, IDisposable
+    public sealed class Many : ITransferable, IStorageExtensible, IDisposable
     {
+        public ExtensionData Storage { get; set; }
         public static Many Last;
         public NativeArray<int>[] Values;
         public Many() { Last = this; }
-        public override void Transfer(ReadWriter rw)
+        public void Transfer(ReadWriter rw)
         {
             rw.Record("native.many");
             while (rw.Next()) switch (rw.FieldID)
@@ -34,7 +35,7 @@ public static class StorageNativeReuseTests
         }
         public void Dispose() { if (Values != null) foreach (var value in Values) if (value.IsCreated) value.Dispose(); }
     }
-    public struct Custom : ITransferable
+    public struct Custom : ITransferable, IStorageExtensible
     {
         public NativeArray<int> Array;
         public ExtensionData Storage { get; set; }
@@ -53,7 +54,7 @@ public static class StorageNativeReuseTests
             { case 0: rw.Field(ref Array, "array", Collection); break; default: rw.EndWrite(); break; }
         }
     }
-    static byte[] Bytes<T>(StorageSerializer s, T value) where T : ITransferable
+    static byte[] Bytes<T>(StorageSerializer s, T value)
     { using var output = new MemoryStream(); s.WriteBinary(output, ref value); return output.ToArray(); }
     static Exception Error(Action action)
     { try { action(); return null; } catch (Exception error) { return error; } }

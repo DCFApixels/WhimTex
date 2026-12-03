@@ -13,7 +13,7 @@ using WhimTex.Tests;
 // Run first after a domain reload, with identical inputs before/after the production edit.
 public static class StorageNativePerformanceTests
 {
-    public struct Box<T> : ITransferable
+    public struct Box<T> : ITransferable, IStorageExtensible
     {
         public T Value;
         public ExtensionData Storage { get; set; }
@@ -24,7 +24,7 @@ public static class StorageNativePerformanceTests
             { case 0: rw.Field(ref Value, "value"); break; default: rw.EndWrite(); break; }
         }
     }
-    public struct Both : ITransferable, IDisposable
+    public struct Both : ITransferable, IStorageExtensible, IDisposable
     {
         public NativeArray<int> Array;
         public NativeList<float> List;
@@ -113,7 +113,7 @@ public static class StorageNativePerformanceTests
         File.WriteAllText("Temp/WhimTex/NativeStorage/current.txt", report.ToString());
     });
     static void Benchmark<T>(TestContext t, Meter meter, StringBuilder report, string label, T value,
-        StorageRegistry registry, Action<T> dispose) where T : ITransferable
+        StorageRegistry registry, Action<T> dispose)
     {
         var serializer = new StorageSerializer(registry);
         using var output = new MemoryStream(65536); serializer.WriteBinary(output, ref value);

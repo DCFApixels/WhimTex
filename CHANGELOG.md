@@ -6,6 +6,12 @@ All notable changes to WhimTex are documented in this file.
 
 ### Removed
 
+- Streaming storage no longer requires StorageObject or AttributedStorageObject.
+  Attribute contracts work on ordinary classes and structs; ITransferable only
+  declares Transfer. Optional IStorageExtensible owns unknown data, and reads
+  reject unknown data without an owner by default. WhimTex records retain that state explicitly;
+  wire encoding, migrations and validation are unchanged.
+
 - Streaming storage no longer exposes handwritten FieldKey/RecordLayout tables,
   RecordSchema constructors, the legacy adapter constructor/CanWrite hook or the
   ActiveStreams counter. Declare contracts and version selection in Transfer or
@@ -13,6 +19,13 @@ All notable changes to WhimTex are documented in this file.
   validation are preserved; independent test oracles use a test-only helper.
 
 ### Added
+
+- Streaming storage supports Error/Ignore defaults and per-record Inherit/Ignore/Error
+  policies through StorageUnknownData or Transfer. Policies flow through nested records,
+  collections and embedded JSON, with local overrides and early conflict checks.
+  IStorageExtensible retains each owner's unknown data without stopping policy inheritance.
+  Wire validation, limits and mandatory reader-version checks remain enforced;
+  discarded data is included in LastReadReport.
 
 - Streaming storage errors include a logical binary byte offset or JSON line/column,
   including embedded JSON envelopes and trailing data, alongside the full field path.

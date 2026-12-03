@@ -16,11 +16,13 @@ public static class StorageEnumMappingTests
     [Flags] public enum Bits : byte { [StorageEnumValue(0,"none")] None=0, [StorageEnumValue(1,"read")] Read=16, [StorageEnumValue(2,"write")] Write=64 }
     public enum Invalid { [StorageEnumValue(0,"same")] One, [StorageEnumValue(1,"same")] Two }
     [StorageRecord("test.enum")]
-    public sealed class Owner<T> : AttributedStorageObject { [StorageField(0,"value")] public T Value; }
-    public sealed class Manual<T> : StorageObject
+    public sealed class Owner<T> : IStorageExtensible {
+        public ExtensionData Storage { get; set; } [StorageField(0,"value")] public T Value; }
+    public sealed class Manual<T> : ITransferable, IStorageExtensible
     {
+        public ExtensionData Storage { get; set; }
         public T Value;
-        public override void Transfer(ReadWriter rw) { rw.Record("test.enum");while(rw.Next())switch(rw.FieldID){case 0:rw.Field(ref Value,"value");break;default:rw.EndWrite();break;} }
+        public void Transfer(ReadWriter rw) { rw.Record("test.enum");while(rw.Next())switch(rw.FieldID){case 0:rw.Field(ref Value,"value");break;default:rw.EndWrite();break;} }
     }
     static void Fails(TestContext t,Action action,string fragment)
     {

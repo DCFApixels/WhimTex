@@ -8,8 +8,9 @@ namespace DCFApixels.WhimTex
     // Explicit current layouts. Never infer FieldIDs or defaults from runtime reflection.
     internal static partial class ShaderGraphStorage
     {
-        internal sealed class GraphRecord : StorageObject
+        internal sealed class GraphRecord : ITransferable, IStorageExtensible
         {
+            public ExtensionData Storage { get; set; }
             internal ShaderGraph Value;
             internal GraphRecord(ShaderGraph value) { Value = value; }
             static ShaderGraph CreateV1() => new ShaderGraph
@@ -36,7 +37,7 @@ namespace DCFApixels.WhimTex
             internal SubGraphRecord[] subGraphsRecords = Array.Empty<SubGraphRecord>();
             internal static readonly TransferItem<GraphRecord> Item =
                 (ReadWriter rw, ref GraphRecord value) => rw.Value(ref value, Schema);
-            public override void Transfer(ReadWriter rw)
+            public void Transfer(ReadWriter rw)
             {
                 rw.Record("whimtex.graph", "recordVersion");
                 rw.DefineVersion(1, 1);
@@ -62,8 +63,9 @@ namespace DCFApixels.WhimTex
                 TransferStorage.CreateSchema<GraphRecord>(_ => new GraphRecord(CreateV1()));
         }
 
-        internal sealed class NodeRecord : StorageObject
+        internal sealed class NodeRecord : ITransferable, IStorageExtensible
         {
+            public ExtensionData Storage { get; set; }
             internal ShaderGraphNode Value;
             internal NodeRecord(ShaderGraphNode value) { Value = value; }
             static ShaderGraphNode CreateV1() => new ShaderGraphNode
@@ -130,7 +132,7 @@ namespace DCFApixels.WhimTex
 
             internal static readonly TransferItem<NodeRecord> Item =
                 (ReadWriter rw, ref NodeRecord value) => rw.Value(ref value, Schema);
-            public override void Transfer(ReadWriter rw)
+            public void Transfer(ReadWriter rw)
             {
                 rw.Record("whimtex.graph-node", "recordVersion");
                 rw.DefineVersion(3, 3);
@@ -208,12 +210,13 @@ namespace DCFApixels.WhimTex
                 TransferStorage.CreateSchema<NodeRecord>(_ => new NodeRecord(CreateV1()));
         }
 
-        internal sealed class DropdownOptionRecord : StorageObject
+        internal sealed class DropdownOptionRecord : ITransferable, IStorageExtensible
         {
+            public ExtensionData Storage { get; set; }
             internal readonly ShaderGraphDropdownOption Value;
             internal DropdownOptionRecord(ShaderGraphDropdownOption value) { Value = value; }
             internal static readonly TransferItem<DropdownOptionRecord> Item = (ReadWriter rw, ref DropdownOptionRecord value) => rw.Value(ref value, Schema);
-            public override void Transfer(ReadWriter rw)
+            public void Transfer(ReadWriter rw)
             {
                 rw.Record("whimtex.graph-dropdown-option", "recordVersion");
                 rw.DefineVersion(1, 1);
@@ -228,12 +231,13 @@ namespace DCFApixels.WhimTex
                 TransferStorage.CreateSchema<DropdownOptionRecord>(_ => new DropdownOptionRecord(new() { id = null, name = null }));
         }
 
-        internal sealed class DropdownSelectionRecord : StorageObject
+        internal sealed class DropdownSelectionRecord : ITransferable, IStorageExtensible
         {
+            public ExtensionData Storage { get; set; }
             internal readonly ShaderGraphDropdownSelection Value;
             internal DropdownSelectionRecord(ShaderGraphDropdownSelection value) { Value = value; }
             internal static readonly TransferItem<DropdownSelectionRecord> Item = (ReadWriter rw, ref DropdownSelectionRecord value) => rw.Value(ref value, Schema);
-            public override void Transfer(ReadWriter rw)
+            public void Transfer(ReadWriter rw)
             {
                 rw.Record("whimtex.graph-dropdown-selection", "recordVersion");
                 rw.DefineVersion(1, 1);
@@ -248,8 +252,9 @@ namespace DCFApixels.WhimTex
                 TransferStorage.CreateSchema<DropdownSelectionRecord>(_ => new DropdownSelectionRecord(new()));
         }
 
-        internal sealed class InputRecord : StorageObject
+        internal sealed class InputRecord : ITransferable, IStorageExtensible
         {
+            public ExtensionData Storage { get; set; }
             internal ShaderGraphInput Value;
             internal InputRecord(ShaderGraphInput value) { Value = value; }
             static ShaderGraphInput CreateV1() => new ShaderGraphInput
@@ -263,7 +268,7 @@ namespace DCFApixels.WhimTex
             internal ShaderParameter.StorageRecord resourceRecords;
             internal static readonly TransferItem<InputRecord> Item =
                 (ReadWriter rw, ref InputRecord value) => rw.Value(ref value, Schema);
-            public override void Transfer(ReadWriter rw)
+            public void Transfer(ReadWriter rw)
             {
                 rw.Record("whimtex.graph-input", "recordVersion");
                 rw.DefineVersion(1, 1);
@@ -284,8 +289,9 @@ namespace DCFApixels.WhimTex
                 TransferStorage.CreateSchema<InputRecord>(_ => new InputRecord(CreateV1()));
         }
 
-        internal sealed class EdgeRecord : StorageObject
+        internal sealed class EdgeRecord : ITransferable, IStorageExtensible
         {
+            public ExtensionData Storage { get; set; }
             internal ShaderGraphEdge Value;
             internal EdgeRecord(ShaderGraphEdge value) { Value = value; }
             static ShaderGraphEdge CreateV1() => new ShaderGraphEdge
@@ -297,7 +303,7 @@ namespace DCFApixels.WhimTex
             };
             internal static readonly TransferItem<EdgeRecord> Item =
                 (ReadWriter rw, ref EdgeRecord value) => rw.Value(ref value, Schema);
-            public override void Transfer(ReadWriter rw)
+            public void Transfer(ReadWriter rw)
             {
                 rw.Record("whimtex.graph-edge", "recordVersion");
                 rw.DefineVersion(1, 1);
@@ -317,8 +323,9 @@ namespace DCFApixels.WhimTex
                 TransferStorage.CreateSchema<EdgeRecord>(_ => new EdgeRecord(CreateV1()));
         }
 
-        internal sealed class NoteRecord : StorageObject
+        internal sealed class NoteRecord : ITransferable, IStorageExtensible
         {
+            public ExtensionData Storage { get; set; }
             internal ShaderGraphNote Value;
             internal NoteRecord(ShaderGraphNote value) { Value = value; }
             static ShaderGraphNote CreateV1() => new ShaderGraphNote
@@ -334,7 +341,7 @@ namespace DCFApixels.WhimTex
             };
             internal static readonly TransferItem<NoteRecord> Item =
                 (ReadWriter rw, ref NoteRecord value) => rw.Value(ref value, Schema);
-            public override void Transfer(ReadWriter rw)
+            public void Transfer(ReadWriter rw)
             {
                 rw.Record("whimtex.graph-note", "recordVersion");
                 rw.DefineVersion(1, 1);
@@ -358,8 +365,9 @@ namespace DCFApixels.WhimTex
                 TransferStorage.CreateSchema<NoteRecord>(_ => new NoteRecord(CreateV1()));
         }
 
-        internal sealed class GroupRecord : StorageObject
+        internal sealed class GroupRecord : ITransferable, IStorageExtensible
         {
+            public ExtensionData Storage { get; set; }
             internal ShaderGraphGroup Value;
             internal GroupRecord(ShaderGraphGroup value) { Value = value; }
             static ShaderGraphGroup CreateV1() => new ShaderGraphGroup
@@ -371,7 +379,7 @@ namespace DCFApixels.WhimTex
             };
             internal static readonly TransferItem<GroupRecord> Item =
                 (ReadWriter rw, ref GroupRecord value) => rw.Value(ref value, Schema);
-            public override void Transfer(ReadWriter rw)
+            public void Transfer(ReadWriter rw)
             {
                 rw.Record("whimtex.graph-group", "recordVersion");
                 rw.DefineVersion(1, 1);
@@ -391,8 +399,9 @@ namespace DCFApixels.WhimTex
                 TransferStorage.CreateSchema<GroupRecord>(_ => new GroupRecord(CreateV1()));
         }
 
-        internal sealed class LayoutRecord : StorageObject
+        internal sealed class LayoutRecord : ITransferable, IStorageExtensible
         {
+            public ExtensionData Storage { get; set; }
             internal ShaderGraphParameterItem Value;
             internal LayoutRecord(ShaderGraphParameterItem value) { Value = value; }
             static ShaderGraphParameterItem CreateV1() => new ShaderGraphParameterItem
@@ -409,7 +418,7 @@ namespace DCFApixels.WhimTex
             internal LayoutRecord[] childrenRecords = Array.Empty<LayoutRecord>();
             internal static readonly TransferItem<LayoutRecord> Item =
                 (ReadWriter rw, ref LayoutRecord value) => rw.Value(ref value, Schema);
-            public override void Transfer(ReadWriter rw)
+            public void Transfer(ReadWriter rw)
             {
                 rw.Record("whimtex.graph-parameter-layout", "recordVersion");
                 rw.DefineVersion(1, 1);
@@ -433,8 +442,9 @@ namespace DCFApixels.WhimTex
                 TransferStorage.CreateSchema<LayoutRecord>(_ => new LayoutRecord(CreateV1()));
         }
 
-        internal sealed class SwitchCaseRecord : StorageObject
+        internal sealed class SwitchCaseRecord : ITransferable, IStorageExtensible
         {
+            public ExtensionData Storage { get; set; }
             internal ShaderGraphSwitchCase Value;
             internal SwitchCaseRecord(ShaderGraphSwitchCase value) { Value = value; }
             static ShaderGraphSwitchCase CreateV1() => new ShaderGraphSwitchCase
@@ -445,7 +455,7 @@ namespace DCFApixels.WhimTex
             };
             internal static readonly TransferItem<SwitchCaseRecord> Item =
                 (ReadWriter rw, ref SwitchCaseRecord value) => rw.Value(ref value, Schema);
-            public override void Transfer(ReadWriter rw)
+            public void Transfer(ReadWriter rw)
             {
                 rw.Record("whimtex.graph-switch-case", "recordVersion");
                 rw.DefineVersion(1, 1);
@@ -464,8 +474,9 @@ namespace DCFApixels.WhimTex
                 TransferStorage.CreateSchema<SwitchCaseRecord>(_ => new SwitchCaseRecord(CreateV1()));
         }
 
-        internal sealed class InterfaceRecord : StorageObject
+        internal sealed class InterfaceRecord : ITransferable, IStorageExtensible
         {
+            public ExtensionData Storage { get; set; }
             internal ShaderGraphInterfacePort Value;
             internal InterfaceRecord(ShaderGraphInterfacePort value) { Value = value; }
             static ShaderGraphInterfacePort CreateV1() => new ShaderGraphInterfacePort
@@ -478,7 +489,7 @@ namespace DCFApixels.WhimTex
             };
             internal static readonly TransferItem<InterfaceRecord> Item =
                 (ReadWriter rw, ref InterfaceRecord value) => rw.Value(ref value, Schema);
-            public override void Transfer(ReadWriter rw)
+            public void Transfer(ReadWriter rw)
             {
                 rw.Record("whimtex.graph-interface", "recordVersion");
                 rw.DefineVersion(1, 1);
@@ -499,8 +510,9 @@ namespace DCFApixels.WhimTex
                 TransferStorage.CreateSchema<InterfaceRecord>(_ => new InterfaceRecord(CreateV1()));
         }
 
-        internal sealed class FunctionPortRecord : StorageObject
+        internal sealed class FunctionPortRecord : ITransferable, IStorageExtensible
         {
+            public ExtensionData Storage { get; set; }
             internal ShaderGraphFunctionPort Value;
             internal FunctionPortRecord(ShaderGraphFunctionPort value) { Value = value; }
             static ShaderGraphFunctionPort CreateV1() => new ShaderGraphFunctionPort
@@ -519,7 +531,7 @@ namespace DCFApixels.WhimTex
             };
             internal static readonly TransferItem<FunctionPortRecord> Item =
                 (ReadWriter rw, ref FunctionPortRecord value) => rw.Value(ref value, Schema);
-            public override void Transfer(ReadWriter rw)
+            public void Transfer(ReadWriter rw)
             {
                 rw.Record("whimtex.graph-function-port", "recordVersion");
                 rw.DefineVersion(1, 1);
@@ -546,8 +558,9 @@ namespace DCFApixels.WhimTex
                 TransferStorage.CreateSchema<FunctionPortRecord>(_ => new FunctionPortRecord(CreateV1()));
         }
 
-        internal sealed class ConditionRecord : StorageObject
+        internal sealed class ConditionRecord : ITransferable, IStorageExtensible
         {
+            public ExtensionData Storage { get; set; }
             internal ShaderEnableCondition Value;
             internal ConditionRecord(ShaderEnableCondition value) { Value = value; }
             static ShaderEnableCondition CreateV1() => new ShaderEnableCondition
@@ -558,7 +571,7 @@ namespace DCFApixels.WhimTex
             };
             internal static readonly TransferItem<ConditionRecord> Item =
                 (ReadWriter rw, ref ConditionRecord value) => rw.Value(ref value, Schema);
-            public override void Transfer(ReadWriter rw)
+            public void Transfer(ReadWriter rw)
             {
                 rw.Record("whimtex.graph-enable-condition", "recordVersion");
                 rw.DefineVersion(1, 1);
@@ -577,8 +590,9 @@ namespace DCFApixels.WhimTex
                 TransferStorage.CreateSchema<ConditionRecord>(_ => new ConditionRecord(CreateV1()));
         }
 
-        internal sealed class FunctionRecord : StorageObject
+        internal sealed class FunctionRecord : ITransferable, IStorageExtensible
         {
+            public ExtensionData Storage { get; set; }
             internal ShaderGraphFunction Value;
             internal FunctionRecord(ShaderGraphFunction value) { Value = value; }
             static ShaderGraphFunction CreateV1() => new ShaderGraphFunction
@@ -610,7 +624,7 @@ namespace DCFApixels.WhimTex
             internal string draftBlock;
             internal static readonly TransferItem<FunctionRecord> Item =
                 (ReadWriter rw, ref FunctionRecord value) => rw.Value(ref value, Schema);
-            public override void Transfer(ReadWriter rw)
+            public void Transfer(ReadWriter rw)
             {
                 rw.Record("whimtex.graph-function", "recordVersion");
                 rw.DefineVersion(1, 1);
@@ -646,8 +660,9 @@ namespace DCFApixels.WhimTex
                 TransferStorage.CreateSchema<FunctionRecord>(_ => new FunctionRecord(CreateV1()));
         }
 
-        internal sealed class SourceRecord : StorageObject
+        internal sealed class SourceRecord : ITransferable, IStorageExtensible
         {
+            public ExtensionData Storage { get; set; }
             internal ShaderGraphSource Value;
             internal SourceRecord(ShaderGraphSource value) { Value = value; }
             static ShaderGraphSource CreateV1() => new ShaderGraphSource
@@ -660,7 +675,7 @@ namespace DCFApixels.WhimTex
             internal IncludeRecord[] includesRecords = Array.Empty<IncludeRecord>();
             internal static readonly TransferItem<SourceRecord> Item =
                 (ReadWriter rw, ref SourceRecord value) => rw.Value(ref value, Schema);
-            public override void Transfer(ReadWriter rw)
+            public void Transfer(ReadWriter rw)
             {
                 rw.Record("whimtex.graph-source", "recordVersion");
                 rw.DefineVersion(1, 1);
@@ -679,8 +694,9 @@ namespace DCFApixels.WhimTex
                 TransferStorage.CreateSchema<SourceRecord>(_ => new SourceRecord(CreateV1()));
         }
 
-        internal sealed class IncludeRecord : StorageObject
+        internal sealed class IncludeRecord : ITransferable, IStorageExtensible
         {
+            public ExtensionData Storage { get; set; }
             internal ShaderGraphInclude Value;
             internal IncludeRecord(ShaderGraphInclude value) { Value = value; }
             static ShaderGraphInclude CreateV1() => new ShaderGraphInclude
@@ -690,7 +706,7 @@ namespace DCFApixels.WhimTex
             };
             internal static readonly TransferItem<IncludeRecord> Item =
                 (ReadWriter rw, ref IncludeRecord value) => rw.Value(ref value, Schema);
-            public override void Transfer(ReadWriter rw)
+            public void Transfer(ReadWriter rw)
             {
                 rw.Record("whimtex.graph-include", "recordVersion");
                 rw.DefineVersion(1, 1);
@@ -708,8 +724,9 @@ namespace DCFApixels.WhimTex
                 TransferStorage.CreateSchema<IncludeRecord>(_ => new IncludeRecord(CreateV1()));
         }
 
-        internal sealed class SubGraphRecord : StorageObject
+        internal sealed class SubGraphRecord : ITransferable, IStorageExtensible
         {
+            public ExtensionData Storage { get; set; }
             internal ShaderGraphSubGraph Value;
             internal SubGraphRecord(ShaderGraphSubGraph value) { Value = value; }
             static ShaderGraphSubGraph CreateV1() => new ShaderGraphSubGraph
@@ -731,7 +748,7 @@ namespace DCFApixels.WhimTex
             internal GroupRecord[] groupsRecords = Array.Empty<GroupRecord>();
             internal static readonly TransferItem<SubGraphRecord> Item =
                 (ReadWriter rw, ref SubGraphRecord value) => rw.Value(ref value, Schema);
-            public override void Transfer(ReadWriter rw)
+            public void Transfer(ReadWriter rw)
             {
                 rw.Record("whimtex.graph-subgraph", "recordVersion");
                 rw.DefineVersion(1, 1);

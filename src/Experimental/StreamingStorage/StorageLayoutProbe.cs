@@ -7,14 +7,14 @@ namespace DCFApixels.WhimTex.Storage
     internal static class StorageLayoutProbe
     {
         static readonly RecordSchema.Definition Definition = new RecordSchema.Definition("storage.layout-probe", "recordVersion", new[] { new RecordLayout(1, 1, new FieldKey(0, "value")) });
-        static readonly RecordSchema<Pattern> PatternSchema = new RecordSchema<Pattern>(Definition, v => null, null, null);
+        static readonly RecordSchema<Pattern> PatternSchema = new RecordSchema<Pattern>(Definition, v => null, null, null, TransferStorage.TransferValue<Pattern>);
         static readonly int[] FloatBits = { 0, unchecked((int)0x80000000), 1, unchecked((int)0x80000001),
             0x3f800000, unchecked((int)0xbf800000), 0x7f7fffff, unchecked((int)0xff7fffff),
             0x7f800000, unchecked((int)0xff800000), 0x7fc01234, unchecked((int)0xffc05678), 0x3eaaaaab, unchecked((int)0xc1234567) };
 
         internal static void Verify<T>(StorageValueHandler<T> handler)
         {
-            var schema = new RecordSchema<Destination<T>>(Definition, v => new Destination<T>(handler), null, null);
+            var schema = new RecordSchema<Destination<T>>(Definition, v => new Destination<T>(handler), null, null, TransferStorage.TransferValue<Destination<T>>);
             var serializer = new StorageSerializer(new StorageRegistry().Seal(), null, registrationProbe: true);
             for (int sample = 0; sample < FloatBits.Length; sample++)
             {
@@ -46,7 +46,6 @@ namespace DCFApixels.WhimTex.Storage
         {
             readonly StorageValueHandler<T> handler;
             T value;
-            public ExtensionData Storage { get; set; }
             internal Destination(StorageValueHandler<T> handler) { this.handler = handler; }
             public void Transfer(ReadWriter rw)
             { while (rw.Next()) switch (rw.FieldID) { case 0: rw.TransferValue(ref value, handler); break; default: rw.EndWrite(); break; } }
@@ -56,7 +55,6 @@ namespace DCFApixels.WhimTex.Storage
             readonly StorageLayout layout;
             readonly int sample;
             readonly StorageValueHandler<Pattern> handler;
-            public ExtensionData Storage { get; set; }
             internal Pattern(StorageLayout layout, int sample)
             { this.layout = layout; this.sample = sample; handler = new StorageValueHandler<Pattern>(layout, TransferPattern); }
             public void Transfer(ReadWriter rw)

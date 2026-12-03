@@ -7,8 +7,9 @@ namespace DCFApixels.WhimTex
 {
     public sealed partial class Layer
     {
-        internal sealed class StorageRecord : StorageObject
+        internal sealed class StorageRecord : ITransferable, IStorageExtensible
         {
+            public ExtensionData Storage { get; set; }
             internal Layer Value;
             internal StorageRecord(Layer value) { Value = value; }
             internal Layer Restore(string stableId, string name, bool active, bool clipping, LayerBehaviour generator,
@@ -29,7 +30,7 @@ namespace DCFApixels.WhimTex
                 sourceCanvasSize = Vector2Int.zero, sourcePixelScale = 0, sourceCanvasScale = Vector2.one,
                 filterMode = LayerFilterMode.Source, behaviourId = null, group = false, compositing = default, groupFxInLayerSpace = false
             };
-            public override void Transfer(ReadWriter rw)
+            public void Transfer(ReadWriter rw)
             {
                 rw.Record("whimtex.layer-settings", "recordVersion");
                 rw.DefineVersion(1, 1);

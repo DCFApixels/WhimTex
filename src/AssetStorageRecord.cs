@@ -5,8 +5,9 @@ using Newtonsoft.Json.Linq;
 namespace DCFApixels.WhimTex
 {
     // Durable asset identity; resolution and missing-reference ownership stay in the document reader.
-    internal sealed class AssetStorageRecord : StorageObject
+    internal sealed class AssetStorageRecord : ITransferable, IStorageExtensible
     {
+        public ExtensionData Storage { get; set; }
         internal string Guid = "", Path = "", LocalId = "0", Type = "";
         internal static readonly RecordSchema<AssetStorageRecord> Schema = TransferStorage.CreateSchema<AssetStorageRecord>(_ => new AssetStorageRecord());
         internal static AssetStorageRecord Capture(JToken token)
@@ -25,7 +26,7 @@ namespace DCFApixels.WhimTex
         }
         internal JObject Json() => new JObject { ["$asset"] = new JObject {
             ["guid"]=Guid, ["path"]=Path, ["localId"]=LocalId, ["type"]=Type } };
-        public override void Transfer(ReadWriter rw)
+        public void Transfer(ReadWriter rw)
         {
             rw.Record("whimtex.asset");
             while(rw.Next()) switch(rw.FieldID)

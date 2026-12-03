@@ -9,26 +9,35 @@ using static WhimTex.Tests.StorageContractTestAccess;
 public static class StorageDiagnosticsTests
 {
     [StorageRecord("path.leaf")]
-    public sealed class Leaf : AttributedStorageObject { [StorageField(0, "number")] public int Number = 42; }
+    public sealed class Leaf : IStorageExtensible {
+        public ExtensionData Storage { get; set; } [StorageField(0, "number")] public int Number = 42; }
     [StorageRecord("path.direct")]
-    public sealed class Direct : AttributedStorageObject { [StorageField(2, "child")] public Leaf Child; }
+    public sealed class Direct : IStorageExtensible {
+        public ExtensionData Storage { get; set; } [StorageField(2, "child")] public Leaf Child; }
     [StorageRecord("path.list")]
-    public sealed class Lists : AttributedStorageObject { [StorageField(3, "children")] public List<Leaf[]> Children; }
+    public sealed class Lists : IStorageExtensible {
+        public ExtensionData Storage { get; set; } [StorageField(3, "children")] public List<Leaf[]> Children; }
     [StorageRecord("path.json")]
-    public sealed class Json : AttributedStorageObject { [StorageField(4, "inline", Encoding = StorageFieldEncoding.Json)] public Leaf Inline; }
+    public sealed class Json : IStorageExtensible {
+        public ExtensionData Storage { get; set; } [StorageField(4, "inline", Encoding = StorageFieldEncoding.Json)] public Leaf Inline; }
     [StorageRecord("path.versions")][StorageVersion(1, 1)][StorageVersion(2, 2)]
-    public sealed class Versions : AttributedStorageObject { [StorageField(0, "old", UntilVersion = 1)] public Leaf Old; }
-    public abstract class Abstract : AttributedStorageObject { }
+    public sealed class Versions : IStorageExtensible {
+        public ExtensionData Storage { get; set; } [StorageField(0, "old", UntilVersion = 1)] public Leaf Old; }
+    public abstract class Abstract : IStorageExtensible {
+        public ExtensionData Storage { get; set; } }
     [StorageRecord("path.poly")]
-    public sealed class Poly : AttributedStorageObject
+    public sealed class Poly : IStorageExtensible
     {
+        public ExtensionData Storage { get; set; }
         [StorageField(0, "abstract")] public Abstract Abstract;
         [StorageField(1, "concrete", Encoding = StorageFieldEncoding.Polymorphic)] public Leaf Concrete;
     }
     [StorageRecord("path.cycle-a")]
-    public sealed class CycleA : AttributedStorageObject { [StorageField(0, "next")] public CycleB Next; }
+    public sealed class CycleA : IStorageExtensible {
+        public ExtensionData Storage { get; set; } [StorageField(0, "next")] public CycleB Next; }
     [StorageRecord("path.cycle-b")]
-    public sealed class CycleB : AttributedStorageObject { [StorageField(0, "next")] public CycleA Next; }
+    public sealed class CycleB : IStorageExtensible {
+        public ExtensionData Storage { get; set; } [StorageField(0, "next")] public CycleA Next; }
 
     static Exception Failure(TestContext t, Action body, params string[] parts)
     {
@@ -38,7 +47,7 @@ public static class StorageDiagnosticsTests
         foreach (var part in parts) t.True(failure.Message.Contains(part), "error contains " + part + ": " + failure);
         return failure;
     }
-    static void Missing<T>(TestContext t, string key, int id) where T : ITransferable
+    static void Missing<T>(TestContext t, string key, int id)
     {
         var schema = AttributedStorage.Schema<T>();
         var registry = new StorageRegistry().Register(schema);
@@ -65,24 +74,27 @@ public static class StorageDiagnosticsTests
     });
 
     [StorageRecord("path.root")]
-    public sealed class Root : AttributedStorageObject
+    public sealed class Root : IStorageExtensible
     {
+        public ExtensionData Storage { get; set; }
         [StorageField(0, "layers")] public List<Branch> Layers;
         [StorageField(1, "inline", Encoding = StorageFieldEncoding.Json)] public Branch Inline;
-        [StorageField(2, "polymorphic")] public StorageObject Polymorphic;
+        [StorageField(2, "polymorphic")] public object Polymorphic;
         [StorageField(3, "numbers")] public List<int> Numbers;
     }
     [StorageRecord("path.branch")]
-    public sealed class Branch : AttributedStorageObject
+    public sealed class Branch : IStorageExtensible
     {
+        public ExtensionData Storage { get; set; }
         [StorageField(0, "children")] public Manual[][] Children;
     }
-    public sealed class Manual : StorageObject
+    public sealed class Manual : ITransferable, IStorageExtensible
     {
+        public ExtensionData Storage { get; set; }
         public int Number = 42;
         public static int Mode;
         public static readonly InvalidOperationException CallerError = new InvalidOperationException("caller failure");
-        public override void Transfer(ReadWriter rw)
+        public void Transfer(ReadWriter rw)
         {
             while (rw.Next()) switch (rw.FieldID)
             {

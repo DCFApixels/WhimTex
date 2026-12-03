@@ -13,21 +13,21 @@ using static WhimTex.Tests.StorageContractTestAccess;
 // Run first after a domain reload. Later fixtures share initialization paid by earlier fixtures.
 public static class StorageDispatchPerformanceTests
 {
-    public struct Child : ITransferable
+    public struct Child : ITransferable, IStorageExtensible
     {
         public float A;
         public ExtensionData Storage { get; set; }
         public void Transfer(ReadWriter rw)
         { while (rw.Next()) switch (rw.FieldID) { case 0: rw.Field(ref A, "value"); break; default: rw.EndWrite(); break; } }
     }
-    public struct Parent : ITransferable
+    public struct Parent : ITransferable, IStorageExtensible
     {
         public Child Child;
         public ExtensionData Storage { get; set; }
         public void Transfer(ReadWriter rw)
         { while (rw.Next()) switch (rw.FieldID) { case 0: rw.Field(ref Child, "value"); break; default: rw.EndWrite(); break; } }
     }
-    public struct Collection : ITransferable
+    public struct Collection : ITransferable, IStorageExtensible
     {
         public List<float> Values;
         public ExtensionData Storage { get; set; }
@@ -35,14 +35,14 @@ public static class StorageDispatchPerformanceTests
         { while (rw.Next()) switch (rw.FieldID) { case 0: rw.Items(ref Values); break; default: rw.EndWrite(); break; } }
     }
     [StorageRecord("test.dispatch.attributed")]
-    public struct Attributed : ITransferable
+    public struct Attributed : ITransferable, IStorageExtensible
     {
         [StorageField(0, "number")] public float A;
         [StorageField(1, "integer")] public int B;
         public ExtensionData Storage { get; set; }
         public void Transfer(ReadWriter rw) => AttributedStorage.Transfer(rw, ref this);
     }
-    static RecordSchema<T> Schema<T>(string id) where T : ITransferable =>
+    static RecordSchema<T> Schema<T>(string id) =>
         StorageContractTestAccess.Schema<T>(id, _ => default, new[] { Layout(1, 1, Key(0, "value")) });
     public static string Run() => TestContext.Run("Dispatch startup and repeated binary operations", t =>
     {
@@ -65,7 +65,7 @@ public static class StorageDispatchPerformanceTests
         File.WriteAllText("Temp/WhimTex/StreamingStorage/dispatch-wire-current.txt", oracle.ToString());
     });
     static void Measure<T>(TestContext t, Meter meter, StringBuilder report, StringBuilder oracle, string name, T value,
-        Func<RecordSchema<T>> makeSchema, Action<StorageRegistry> register, int iterations, int readEvents) where T : ITransferable
+        Func<RecordSchema<T>> makeSchema, Action<StorageRegistry> register, int iterations, int readEvents)
     {
         using var output = new MemoryStream(32768);
         meter.Begin(); var schema = makeSchema(); var registry = new StorageRegistry().Register(schema);

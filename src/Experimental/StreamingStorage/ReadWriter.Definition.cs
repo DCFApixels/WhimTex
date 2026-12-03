@@ -65,11 +65,27 @@ namespace DCFApixels.WhimTex.Storage
                 Throw.Storage("Type alias differs from the prepared contract.");
             frame.DefinedAliases++;
         }
+        /// <summary>Declare once after Record and before Next. Descendants inherit unless they override it.</summary>
+        public void UnknownData(UnknownDataHandling handling)
+        {
+            if ((uint)handling > (uint)UnknownDataHandling.Inherit) Throw.ArgumentOutOfRange(nameof(handling));
+            if (preparation != null)
+            {
+                if (preparation.TypeId == null || preparation.Visited || preparation.UnknownDataDeclared)
+                    Throw.Storage("Declare UnknownData once after Record and before Next.");
+                preparation.UnknownData = handling; preparation.UnknownDataDeclared = true; return;
+            }
+            ref var frame = ref Current;
+            if (!frame.RecordDeclared || frame.Active || frame.Finished || frame.UnknownDataDeclared ||
+                !frame.Schema.UnknownDataDeclared || frame.Schema.UnknownDataPolicy != handling)
+                Throw.Storage("UnknownData differs from the prepared contract.");
+            frame.UnknownDataDeclared = true;
+        }
         void BeginDeclaredWrite()
         {
             ref var frame = ref Current;
             var schema = frame.Schema;
-            if (!frame.RecordDeclared || frame.DefinedVersions != schema.DeclaredVersions || frame.DefinedAliases != schema.Aliases.Length)
+            if (!frame.RecordDeclared || frame.DefinedVersions != schema.DeclaredVersions || frame.DefinedAliases != schema.Aliases.Length || frame.UnknownDataDeclared != schema.UnknownDataDeclared)
                 Throw.Storage("Missing prepared record/version declarations.");
             var layout = schema.DeclaredVersions == 0 ? schema.layouts[0] : frame.ChosenLayout;
             if (layout == null) Throw.Storage("No lossless writer for " + schema.TypeId);

@@ -26,8 +26,9 @@ public static class StorageLayoutTests
     static void RawTransfer(ReadWriter rw,ref Bits v) => rw.Raw(ref v);
     static Four Example => new Four {X=1,Y=-2,Z=.125f,W=BitConverter.Int32BitsToSingle(unchecked((int)0x80000000))};
     [StorageRecord("test.layout-owner")]
-    public sealed class Owner : AttributedStorageObject
+    public sealed class Owner : IStorageExtensible
     {
+        public ExtensionData Storage { get; set; }
         [StorageField(0,"value")] public Four Value;
         [StorageField(1,"array")] public Four[] Array;
         [StorageField(2,"map")] public Dictionary<string,Four> Map;
@@ -37,34 +38,39 @@ public static class StorageLayoutTests
         [StorageField(6,"choice")] public Choice Choice;
         [StorageField(7,"choices")] public Choice[] Choices;
     }
-    public sealed class RawOwner : StorageObject
+    public sealed class RawOwner : ITransferable, IStorageExtensible
     {
+        public ExtensionData Storage { get; set; }
         public Bits Value;
-        public override void Transfer(ReadWriter rw)
+        public void Transfer(ReadWriter rw)
         { while(rw.Next())switch(rw.FieldID){case 0:rw.Raw(ref Value);break;default:rw.EndWrite();break;} }
     }
-    public sealed class Future : StorageObject
+    public sealed class Future : ITransferable, IStorageExtensible
     {
+        public ExtensionData Storage { get; set; }
         public float Number;public Four Extra; public bool Include=true;
-        public override void Transfer(ReadWriter rw)
+        public void Transfer(ReadWriter rw)
         {while(rw.Next())switch(rw.FieldID){case 0:rw.Field(ref Number, "number");break;case 1:if(Include)rw.Field(ref Extra, "extra");break;default:rw.EndWrite();break;} }
     }
-    public sealed class SharedChild : StorageObject
+    public sealed class SharedChild : ITransferable, IStorageExtensible
     {
+        public ExtensionData Storage { get; set; }
         public int Number;
-        public override void Transfer(ReadWriter rw)
+        public void Transfer(ReadWriter rw)
         {while(rw.Next())switch(rw.FieldID){case 0:rw.Field(ref Number, "number");break;default:rw.EndWrite();break;}}
     }
-    public sealed class SharedParent : StorageObject
+    public sealed class SharedParent : ITransferable, IStorageExtensible
     {
+        public ExtensionData Storage { get; set; }
         public SharedChild Child;
-        public override void Transfer(ReadWriter rw)
+        public void Transfer(ReadWriter rw)
         {while(rw.Next())switch(rw.FieldID){case 0:rw.Field(ref Child, "child");break;default:rw.EndWrite();break;}}
     }
-    public sealed class SpanOwner : StorageObject
+    public sealed class SpanOwner : ITransferable, IStorageExtensible
     {
+        public ExtensionData Storage { get; set; }
         public static byte[] Destination;
-        public override void Transfer(ReadWriter rw)
+        public void Transfer(ReadWriter rw)
         {while(rw.Next())switch(rw.FieldID){case 0:rw.Raw(Destination.AsSpan());break;default:rw.EndWrite();break;}}
     }
     static RecordSchema<Future> FutureSchema(bool full) => StorageContractTestAccess.Schema<Future>("test.layout-future",v=>new Future{Include=full},

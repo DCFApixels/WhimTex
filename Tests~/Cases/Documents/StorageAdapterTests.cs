@@ -64,8 +64,9 @@ public static class StorageAdapterTests
         }
     }
     [StorageRecord("adapter.owner")]
-    public sealed class Owner : AttributedStorageObject
+    public sealed class Owner : IStorageExtensible
     {
+        public ExtensionData Storage { get; set; }
         [StorageField(0,"point")] public Point Point;
         [StorageField(1,"list")] public List<Point> List;
         [StorageField(2,"map")] public Dictionary<Point,Point> Map;
@@ -122,21 +123,24 @@ public static class StorageAdapterTests
             t.Equal(b,manualRead.Items[1],"manual auto Items");t.Equal(a,manualRead.Point,"manual auto Field");
         } finally {Dispose(value);Dispose(binary);Dispose(json);}
     });
-    public sealed class ManualOwner:StorageObject
+    public sealed class ManualOwner:ITransferable, IStorageExtensible
     {
+        public ExtensionData Storage { get; set; }
         public Point Point;public Point[] Items;
         public static readonly RecordSchema<ManualOwner> Schema=StorageContractTestAccess.Schema<ManualOwner>("adapter.manual",_=>new ManualOwner(),new[]{Layout(1,1,Key(0,"point"),Key(1,"items"))});
-        public override void Transfer(ReadWriter rw){while(rw.Next())switch(rw.FieldID){case 0:rw.Field(ref Point, "point");break;case 1:rw.Items(ref Items);break;default:rw.EndWrite();break;}}
+        public void Transfer(ReadWriter rw){while(rw.Next())switch(rw.FieldID){case 0:rw.Field(ref Point, "point");break;case 1:rw.Items(ref Items);break;default:rw.EndWrite();break;}}
     }
-    public sealed class ReferencePoint:StorageObject
+    public sealed class ReferencePoint:ITransferable, IStorageExtensible
     {
+        public ExtensionData Storage { get; set; }
         public int X,Y;
         public static readonly RecordSchema<ReferencePoint> Schema=StorageContractTestAccess.Schema<ReferencePoint>("adapter.point",_=>new ReferencePoint(),new[]{Layout(2,1,Key(0,"x"),Key(1,"y"))});
-        public override void Transfer(ReadWriter rw){while(rw.Next())switch(rw.FieldID){case 0:rw.Field(ref X, "x");break;case 1:rw.Field(ref Y, "y");break;default:rw.EndWrite();break;}}
+        public void Transfer(ReadWriter rw){while(rw.Next())switch(rw.FieldID){case 0:rw.Field(ref X, "x");break;case 1:rw.Field(ref Y, "y");break;default:rw.EndWrite();break;}}
     }
     [StorageRecord("adapter.wrappers")]
-    public sealed class Wrappers:AttributedStorageObject
-    { [StorageField(0,"items")] public List<AdaptedValue<Point>> Items; }
+    public sealed class Wrappers:IStorageExtensible
+    {
+        public ExtensionData Storage { get; set; } [StorageField(0,"items")] public List<AdaptedValue<Point>> Items; }
     public static string Preservation()=>TestContext.Run("Adapter wire parity and new-old-new unknown fields",t=>{
         var full=Registry();var old=Registry(false);var n=new StorageSerializer(full);var o=new StorageSerializer(old);var schema=full.Get<Owner>();
         foreach(bool json in new[]{false,true}){
@@ -189,7 +193,8 @@ public static class StorageAdapterTests
         public override void AfterRead(ref Point value,int version){if(version==1)value=new Point(value.X*2);}
     }
     [StorageRecord("adapter.poly")]
-    public sealed class PolyOwner:AttributedStorageObject{[StorageField(0,"value")]public ForeignBase Value;}
+    public sealed class PolyOwner:IStorageExtensible{
+        public ExtensionData Storage { get; set; }[StorageField(0,"value")]public ForeignBase Value;}
     public static string Contracts()=>TestContext.Run("Adapter registration, migration, opaque types and diagnostics",t=>{
         var pending=new StorageRegistry().RegisterAttributed<Owner>();
         Fails(t,()=>pending.Seal(),"adapter.owner.point");pending.RegisterAdapter(new PointAdapter()).RegisterAdapter(new BoundsAdapter()).RegisterAdapter(new TextAdapter()).Seal();

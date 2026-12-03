@@ -8,7 +8,7 @@ using static WhimTex.Tests.StorageContractTestAccess;
 
 public static class StreamingStorageBlockTests
 {
-    public struct Payload : ITransferable
+    public struct Payload : ITransferable, IStorageExtensible
     {
         public ExtensionData Storage { get; set; }
         public byte[] Prefix;
@@ -31,12 +31,12 @@ public static class StreamingStorageBlockTests
             }
         }
     }
-    public struct Unknown : ITransferable
+    public struct Unknown : ITransferable, IStorageExtensible
     {
         public ExtensionData Storage { get; set; }
         public void Transfer(ReadWriter rw) { while (rw.Next()) rw.EndWrite(); }
     }
-    public struct Vectors : ITransferable
+    public struct Vectors : ITransferable, IStorageExtensible
     {
         public ExtensionData Storage { get; set; }
         public Vector2 A; public Vector3 B; public Color C; public Quaternion D;

@@ -11,7 +11,7 @@ using static WhimTex.Tests.StorageContractTestAccess;
 // Warm throughput only. Cold initialization is deliberately a separate deferred task.
 public static class StorageHotPathTests
 {
-    public struct Numbers : ITransferable
+    public struct Numbers : ITransferable, IStorageExtensible
     {
         public float A; public int B; public ulong C; public Color D; public Vector3Int E; public Matrix4x4 F;
         public ExtensionData Storage { get; set; }
@@ -29,14 +29,14 @@ public static class StorageHotPathTests
             }
         }
     }
-    public struct Packed : ITransferable
+    public struct Packed : ITransferable, IStorageExtensible
     {
         public float[] Values;
         public ExtensionData Storage { get; set; }
         public void Transfer(ReadWriter rw)
         { while (rw.Next()) switch (rw.FieldID) { case 0: rw.Field(ref Values, "field0"); break; default: rw.EndWrite(); break; } }
     }
-    static RecordSchema<T> Schema<T>(int count) where T : ITransferable
+    static RecordSchema<T> Schema<T>(int count)
     {
         var keys = new object[count]; for (int i=0;i<count;i++) keys[i]=Key(i,"field"+i);
         return StorageContractTestAccess.Schema<T>("test.hot-path", version=>default, new[]{Layout(1,1,keys)});
@@ -59,7 +59,7 @@ public static class StorageHotPathTests
         File.WriteAllText("Temp/WhimTex/StreamingStorage/hot-path-current.txt",report.ToString());
     });
     static void Measure<T>(TestContext t,StringBuilder report,ProfilerRecorder allocations,string label,T value,
-        RecordSchema<T> schema,int iterations,bool readAllocates) where T:ITransferable
+        RecordSchema<T> schema,int iterations,bool readAllocates)
     {
         var serializer=new StorageSerializer(new StorageRegistry().Register(schema).Seal());
         using var output=new MemoryStream(32768); serializer.WriteBinary(output,ref value,schema);

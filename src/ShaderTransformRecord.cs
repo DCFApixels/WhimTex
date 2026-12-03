@@ -5,8 +5,9 @@ using UnityEngine;
 
 namespace DCFApixels.WhimTex
 {
-    internal sealed class ShaderTransformRecord : StorageObject
+    internal sealed class ShaderTransformRecord : ITransferable, IStorageExtensible
     {
+        public ExtensionData Storage { get; set; }
         ShaderTransform Value;
         internal static void TransferValue(ReadWriter rw, ref ShaderTransform value, string name = null)
         {
@@ -16,7 +17,7 @@ namespace DCFApixels.WhimTex
             if(record==null) throw new WhimTexDocumentException("Shader transform cannot be null.");
             if(rw.IsReading) value=record.Value;
         }
-        public override void Transfer(ReadWriter rw)
+        public void Transfer(ReadWriter rw)
         {
             rw.Record("whimtex.shader-transform", "recordVersion");
             rw.DefineVersion(1, 1);

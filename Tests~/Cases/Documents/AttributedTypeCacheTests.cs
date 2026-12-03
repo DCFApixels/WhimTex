@@ -57,8 +57,9 @@ public static class AttributedTypeCacheTests
         public override bool Equals(Type other) => ReferenceEquals(this, other);
     }
     [StorageRecord("test.type-cache.payload")]
-    public sealed class PayloadRecord : AttributedStorageObject
-    { [StorageField(0, "value")] public int Value = 421; }
+    public sealed class PayloadRecord : IStorageExtensible
+    {
+        public ExtensionData Storage { get; set; } [StorageField(0, "value")] public int Value = 421; }
     static string KeyText(Type key) => key is CollisionType collision ? collision.Token : key.FullName;
     static object Create(Type key)
     {
@@ -160,11 +161,13 @@ public static class AttributedTypeCacheTests
     }
 
     [StorageRecord("test.type-cache.valid")]
-    public sealed class Valid : AttributedStorageObject
-    { [StorageField(0, "value")] public int Value = 42; }
+    public sealed class Valid : IStorageExtensible
+    {
+        public ExtensionData Storage { get; set; } [StorageField(0, "value")] public int Value = 42; }
     [StorageRecord("test.type-cache.bad")]
-    public sealed class Invalid : AttributedStorageObject
-    { [StorageField(0, "a")] public int A; [StorageField(0, "b")] public int B; }
+    public sealed class Invalid : IStorageExtensible
+    {
+        public ExtensionData Storage { get; set; } [StorageField(0, "a")] public int A; [StorageField(0, "b")] public int B; }
 
     static void AttributeContracts(TestContext t)
     {

@@ -18,7 +18,7 @@ namespace DCFApixels.WhimTex.Storage
         /// Explicit JSON storage for this field; does not change ordinary Field encoding.
         /// Uses the same registry, record scopes, migrations and aggregate unknown-data limits.
         /// </summary>
-        public void JsonField<T>(ref T value, RecordSchema<T> schema, bool indent = false) where T : ITransferable
+        public void JsonField<T>(ref T value, RecordSchema<T> schema, bool indent = false)
         {
             if (schema == null) Throw.ArgumentNull(nameof(schema));
             if (IsReading && typeof(T).IsValueType && Current.Kind == WireKind.Null)
@@ -45,7 +45,7 @@ namespace DCFApixels.WhimTex.Storage
             }
         }
 
-        void TransferJson<T>(ref T value, RecordSchema<T> schema, JsonStorageWire json) where T : ITransferable
+        void TransferJson<T>(ref T value, RecordSchema<T> schema, JsonStorageWire json)
         {
             int checkpoint = nativeReads?.Count ?? 0;
             try

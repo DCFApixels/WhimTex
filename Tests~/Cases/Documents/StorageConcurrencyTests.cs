@@ -10,7 +10,7 @@ using static WhimTex.Tests.StorageContractTestAccess;
 public static class StorageConcurrencyTests
 {
     public struct Four { public float X,Y,Z,W; }
-    public struct Value : ITransferable
+    public struct Value : ITransferable, IStorageExtensible
     {
         public Four A;
         public ExtensionData Storage { get; set; }

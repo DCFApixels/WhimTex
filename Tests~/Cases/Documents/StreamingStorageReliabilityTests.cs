@@ -8,15 +8,16 @@ using static WhimTex.Tests.StorageContractTestAccess;
 
 public static class StreamingStorageReliabilityTests
 {
-    public sealed class Data : StorageObject
+    public sealed class Data : ITransferable, IStorageExtensible
     {
+        public ExtensionData Storage { get; set; }
         public bool Known;
         public int Number;
         public byte[] Blob;
         public float[] Floats;
         public int[] Ints;
         public Action<ReadWriter> OnTransfer;
-        public override void Transfer(ReadWriter rw)
+        public void Transfer(ReadWriter rw)
         {
             OnTransfer?.Invoke(rw);
             while(rw.Next()) switch(rw.FieldID)
@@ -55,11 +56,12 @@ public static class StreamingStorageReliabilityTests
         internal Chunks(byte[] bytes,int chunk):base(bytes,false){this.chunk=chunk;}
         public override int Read(byte[] buffer,int offset,int count)=>base.Read(buffer,offset,Math.Min(chunk,count));
     }
-    public sealed class Envelope : StorageObject
+    public sealed class Envelope : ITransferable, IStorageExtensible
     {
+        public ExtensionData Storage { get; set; }
         public Data Data;
         public Envelope Next;
-        public override void Transfer(ReadWriter rw)
+        public void Transfer(ReadWriter rw)
         {
             while(rw.Next()) switch(rw.FieldID)
             {

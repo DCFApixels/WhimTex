@@ -238,7 +238,7 @@ namespace DCFApixels.WhimTex.Storage
             }
             if (type.IsPointer || type.IsByRef || type.ContainsGenericParameters || type == typeof(IntPtr) || type == typeof(UIntPtr))
                 return Throw.Storage<Delegate>("Unsupported storage value type: " + type);
-            bool polymorphic = encoding == StorageFieldEncoding.Polymorphic || encoding == StorageFieldEncoding.Default && (type.IsAbstract || type.IsInterface);
+            bool polymorphic = encoding == StorageFieldEncoding.Polymorphic || encoding == StorageFieldEncoding.Default && (type == typeof(object) || type.IsAbstract || type.IsInterface);
             if (polymorphic && type.IsValueType || encoding == StorageFieldEncoding.Json && (type.IsAbstract || type.IsInterface))
                 return Throw.Storage<Delegate>("Invalid record encoding for " + type);
             return Bind(polymorphic ? nameof(PolymorphicTransfer) : nameof(RecordTransfer), new[] { type }, encoding, false);

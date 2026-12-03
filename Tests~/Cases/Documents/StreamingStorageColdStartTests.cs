@@ -20,19 +20,19 @@ public static class StreamingStorageColdStartTests
     static void Mark(int index)
     { if (active != null) { marks[index] = Stopwatch.GetTimestamp(); jitMarks[index] = active.JitCount; } }
 
-    public struct Empty : ITransferable
+    public struct Empty : ITransferable, IStorageExtensible
     {
         public ExtensionData Storage { get; set; }
         public void Transfer(ReadWriter rw) { while (rw.Next()) rw.EndWrite(); }
     }
-    public struct Scalar : ITransferable
+    public struct Scalar : ITransferable, IStorageExtensible
     {
         public ExtensionData Storage { get; set; }
         public float Number;
         public void Transfer(ReadWriter rw)
         { while (rw.Next()) switch (rw.FieldID) { case 0: rw.Field(ref Number, "field0"); break; default: rw.EndWrite(); break; } }
     }
-    public struct Numbers : ITransferable
+    public struct Numbers : ITransferable, IStorageExtensible
     {
         public ExtensionData Storage { get; set; }
         public float Number; public int Signed; public ulong Wide;
@@ -62,13 +62,13 @@ public static class StreamingStorageColdStartTests
     }, 6);
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    static RecordSchema<T> Schema<T>(int fields) where T : ITransferable
+    static RecordSchema<T> Schema<T>(int fields)
     {
         var keys = new object[fields];
         for (int i = 0; i < fields; i++) keys[i] = Key(i, "field" + i);
         return StorageContractTestAccess.Schema<T>("test.numbers", version => default, new[] { Layout(1, 1, keys) });
     }
-    static string Run<T>(string name, T value, int fields) where T : ITransferable
+    static string Run<T>(string name, T value, int fields)
         => TestContext.Run("Cold storage phases and allocator ownership", c =>
     {
         using var meter = new Meter();

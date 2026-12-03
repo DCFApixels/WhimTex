@@ -16,11 +16,12 @@ public static partial class DocumentVersioningTests
         type.GetProperty("Schema", BindingFlags.Static | BindingFlags.NonPublic)?.GetValue(null)
         ?? type.GetField("Schema", BindingFlags.Static | BindingFlags.NonPublic)?.GetValue(null)
         ?? throw new MissingMemberException(type.FullName, "Schema"));
-    sealed class ExtensionProbe : StorageObject
+    sealed class ExtensionProbe : ITransferable, IStorageExtensible
     {
+        public ExtensionData Storage { get; set; }
         internal string Text;
         internal bool Future;
-        public override void Transfer(ReadWriter rw)
+        public void Transfer(ReadWriter rw)
         {
             while(rw.Next()) {
                 if(rw.FieldID==400 && Future) rw.Field(ref Text, "future");
@@ -40,7 +41,7 @@ public static partial class DocumentVersioningTests
         var result=new StorageSerializer(new StorageRegistry().Register(ExtensionProbe.Old).Seal()).ReadBinary(stream,ExtensionProbe.Old).Storage;
         RasterSet(result,"SourceVersion",0);RasterSet(result,"MinimumReader",0);return result;
     }
-    static string FutureValue(ITransferable record)
+    static string FutureValue(IStorageExtensible record)
     {
         if(record.Storage==null)return null;
         var value=new ExtensionProbe {Storage=record.Storage.Clone()};
@@ -58,7 +59,7 @@ public static partial class DocumentVersioningTests
         internal int index;
         internal void Visit(object visit,bool writing)
         {
-            var record=(ITransferable)RasterGet(visit,"Record");
+            var record=(IStorageExtensible)RasterGet(visit,"Record");
             var schema=(RecordSchema)RasterGet(visit,"Schema");
             if(writing && Types.Contains(schema.TypeId))record.Storage=FutureField(schema.TypeId+":"+index++);
             if(!writing && record.Storage!=null)Found.Add(FutureValue(record));
@@ -102,7 +103,7 @@ public static partial class DocumentVersioningTests
         var visitor=new FutureVisitor();var record=FutureRead(bytes,StorageAdapter,StorageAdapter.GetNestedType("DocumentRecord",BindingFlags.NonPublic),visitor);
         var entries=new List<string>();
         foreach(var layer in (IEnumerable)RasterGet(record,"Layers"))
-            entries.Add(RasterGet(layer,"Id")+":"+FutureValue((ITransferable)layer)+":"+FutureValue((ITransferable)RasterGet(layer,"Generator")));
+            entries.Add(RasterGet(layer,"Id")+":"+FutureValue((IStorageExtensible)layer)+":"+FutureValue((IStorageExtensible)RasterGet(layer,"Generator")));
         entries.Sort(StringComparer.Ordinal);return string.Join("|",entries);
     }
     public static string RunStoragePreservation()=>TestContext.Run("Forward storage fields, resources, copy and Undo",t=>
@@ -148,11 +149,11 @@ public static partial class DocumentVersioningTests
         t.True(WhimTexDocumentJson.Write(old,new WhimTexJsonWriteOptions {AllowDataLoss=true}).Json.Length>0,"Explicit authoring export");
         // A compatible future header survives even without new fields at that level.
         using var futureResources=new WhimTexDocumentContainer();
-        var future=(ITransferable)Storage("ReadRecords",RasterWrite(source,futureResources));
+        var future=(IStorageExtensible)Storage("ReadRecords",RasterWrite(source,futureResources));
         future.Storage=FutureField("future-version");RasterSet(future.Storage,"SourceVersion",4);RasterSet(future.Storage,"MinimumReader",3);
         using(var c=new WhimTexDocumentContainer()) {
             var f=owned.Track(RasterRead((byte[])Storage("EncodeRecords",future),c));
-            var probe=new FutureVisitor();var round=(ITransferable)FutureRead(RasterWrite(f,c),StorageAdapter,future.GetType(),probe);
+            var probe=new FutureVisitor();var round=(IStorageExtensible)FutureRead(RasterWrite(f,c),StorageAdapter,future.GetType(),probe);
             t.Equal(4,(int)RasterGet(round.Storage,"SourceVersion"),"Preserved future version");
         }
         string folder="Assets/WhimTexPreservationTest_"+Guid.NewGuid().ToString("N");

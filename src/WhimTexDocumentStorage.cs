@@ -40,8 +40,9 @@ namespace DCFApixels.WhimTex
             .Register(FileLayerBehaviour.StorageRecord.Schema)
             .Register(TextLayerBehaviour.StorageRecord.Schema).Seal();
 
-        internal sealed class DocumentRecord : StorageObject
+        internal sealed class DocumentRecord : ITransferable, IStorageExtensible
         {
+            public ExtensionData Storage { get; set; }
             internal int Width = 512, Height = 512;
             internal float PixelScale = 1;
             internal string WriteMode = "FullOptimized";
@@ -50,7 +51,7 @@ namespace DCFApixels.WhimTex
 
             internal const int CurrentVersion = 3;
 
-            public override void Transfer(ReadWriter rw)
+            public void Transfer(ReadWriter rw)
             {
                 rw.Record("whimtex.document", "documentVersion");
                 rw.DefineVersion(CurrentVersion, CurrentVersion);
@@ -73,8 +74,9 @@ namespace DCFApixels.WhimTex
                 TransferStorage.CreateSchema<DocumentRecord>(_ => new DocumentRecord());
         }
 
-        internal sealed class LayerRecord : StorageObject
+        internal sealed class LayerRecord : ITransferable, IStorageExtensible
         {
+            public ExtensionData Storage { get; set; }
             internal string Id, Name = "New Layer";
             internal bool Enabled = true, ClippingMask;
             internal LayerRecord[] Children;
@@ -85,7 +87,7 @@ namespace DCFApixels.WhimTex
                 (ReadWriter rw, ref ShaderFX.StorageRecord value) => rw.Value(ref value, ShaderFX.StorageRecord.Schema);
 
 
-            public override void Transfer(ReadWriter rw)
+            public void Transfer(ReadWriter rw)
             {
                 rw.Record("whimtex.layer", "layerVersion");
                 rw.DefineVersion(4, 4);

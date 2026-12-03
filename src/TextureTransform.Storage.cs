@@ -7,8 +7,9 @@ namespace DCFApixels.WhimTex
 {
     public partial struct TextureTransform
     {
-        internal sealed class StorageRecord : StorageObject
+        internal sealed class StorageRecord : ITransferable, IStorageExtensible
         {
+            public ExtensionData Storage { get; set; }
             internal TextureTransform Value;
             internal static void TransferValue(ReadWriter rw, ref TextureTransform value, string name = null)
             {
@@ -18,7 +19,7 @@ namespace DCFApixels.WhimTex
                 if (record == null) throw new WhimTexDocumentException("Layer transform cannot be null.");
                 if (rw.IsReading) value = record.Value;
             }
-            public override void Transfer(ReadWriter rw)
+            public void Transfer(ReadWriter rw)
             {
                 rw.Record("whimtex.transform2d", "recordVersion");
                 rw.DefineVersion(1, 1);

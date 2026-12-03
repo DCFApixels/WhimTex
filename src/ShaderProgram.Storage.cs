@@ -6,8 +6,9 @@ namespace DCFApixels.WhimTex
 {
     public sealed partial class ShaderProgram
     {
-        internal sealed class StorageRecord : StorageObject
+        internal sealed class StorageRecord : ITransferable, IStorageExtensible
         {
+            public ExtensionData Storage { get; set; }
             internal ShaderProgramMode Mode;
             internal ShaderGraphStorage.GraphRecord DraftGraphRecord, WorkingGraphRecord;
             internal string DraftCodeBlock, WorkingCodeBlock, PresetId;
@@ -52,7 +53,7 @@ namespace DCFApixels.WhimTex
                 WhimTexDocumentJson.ValidateShaderProgramStorage(value);
                 return value;
             }
-            public override void Transfer(ReadWriter rw)
+            public void Transfer(ReadWriter rw)
             {
                 rw.Record("whimtex.shader-program", "recordVersion");
                 rw.DefineVersion(2, 2);

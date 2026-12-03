@@ -9,7 +9,7 @@ using static WhimTex.Tests.StorageContractTestAccess;
 
 public static class StorageCollectionFastPathTests
 {
-    public struct Items<T> : ITransferable
+    public struct Items<T> : ITransferable, IStorageExtensible
     {
         public T[] Values;
         public TransferItem<T> Explicit;
@@ -23,7 +23,7 @@ public static class StorageCollectionFastPathTests
             }
         }
     }
-    public struct Blocks : ITransferable
+    public struct Blocks : ITransferable, IStorageExtensible
     {
         public byte[] Padding;
         public Vector4 Vector;
@@ -48,7 +48,7 @@ public static class StorageCollectionFastPathTests
     }
     [StructLayout(LayoutKind.Explicit)] struct Bits
     { [FieldOffset(0)] public uint U; [FieldOffset(0)] public float F; }
-    static RecordSchema<T> Schema<T>(int fields = 1) where T : ITransferable
+    static RecordSchema<T> Schema<T>(int fields = 1)
     {
         var keys = new object[fields]; for (int i = 0; i < fields; i++) keys[i] = Key(i, "f" + i);
         return StorageContractTestAccess.Schema<T>("test.fast", _ => default, new[] { Layout(1, 1, keys) });

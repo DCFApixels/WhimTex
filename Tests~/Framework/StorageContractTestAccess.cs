@@ -27,16 +27,21 @@ namespace WhimTex.Tests
         public static object Layout(int version, params object[] fields) => Create(ContractType("RecordLayout"), version, Typed("FieldKey", fields));
         public static object Layout(int version, int minimum, params object[] fields) => Create(ContractType("RecordLayout"), version, minimum, Typed("FieldKey", fields));
         public static RecordSchema<T> Schema<T>(string typeId, RecordFactory<T> factory, object[] versions,
-            CanWriteVersion<T> canWrite = null, CompleteRead<T> afterRead = null, string versionKey = "recordVersion") where T : ITransferable
-            => (RecordSchema<T>)Create(typeof(RecordSchema<T>),
-                Create(ContractType("RecordSchema+Definition"), typeId, versionKey, Typed("RecordLayout", versions)), factory, canWrite, afterRead);
-        public static byte[] Binary<T>(StorageSerializer s, T value, RecordSchema<T> schema) where T : ITransferable
+            CanWriteVersion<T> canWrite = null, CompleteRead<T> afterRead = null, string versionKey = "recordVersion")
+        {
+            var transfer = typeof(ITransferable).IsAssignableFrom(typeof(T))
+                ? (TransferItem<T>)typeof(TransferStorage).GetMethod("TransferValue", BindingFlags.Static | BindingFlags.NonPublic).MakeGenericMethod(typeof(T)).CreateDelegate(typeof(TransferItem<T>))
+                : AttributedStorage.Transfer<T>;
+            return (RecordSchema<T>)Create(typeof(RecordSchema<T>),
+                Create(ContractType("RecordSchema+Definition"), typeId, versionKey, Typed("RecordLayout", versions)), factory, canWrite, afterRead, transfer);
+        }
+        public static byte[] Binary<T>(StorageSerializer s, T value, RecordSchema<T> schema)
         { using var stream = new MemoryStream(); s.WriteBinary(stream, ref value, schema); return stream.ToArray(); }
-        public static T Read<T>(StorageSerializer s, byte[] bytes, RecordSchema<T> schema) where T : ITransferable
+        public static T Read<T>(StorageSerializer s, byte[] bytes, RecordSchema<T> schema)
         { using var stream = new MemoryStream(bytes); return s.ReadBinary(stream, schema); }
-        public static string Json<T>(StorageSerializer s, T value, RecordSchema<T> schema, bool indent = false) where T : ITransferable
+        public static string Json<T>(StorageSerializer s, T value, RecordSchema<T> schema, bool indent = false)
         { using var writer = new StringWriter(System.Globalization.CultureInfo.InvariantCulture); s.WriteJson(writer, ref value, schema, indent); return writer.ToString(); }
-        public static T ReadJson<T>(StorageSerializer s, string text, RecordSchema<T> schema) where T : ITransferable
+        public static T ReadJson<T>(StorageSerializer s, string text, RecordSchema<T> schema)
         { using var reader = new StringReader(text); return s.ReadJson(reader, schema); }
     }
 }

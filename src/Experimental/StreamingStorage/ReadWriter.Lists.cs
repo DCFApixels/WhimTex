@@ -36,7 +36,7 @@ namespace DCFApixels.WhimTex.Storage
                         T value = IsReading ? default : values[i];
                         transfer(this, ref value);
                         if (!Current.Consumed) Throw.Storage("Item delegate must transfer exactly one value.");
-                        if (Current.Extensions != null) Throw.Storage("Opaque polymorphic list items require a concrete wrapper record.");
+                        if (Current.Extensions != null && !CanDiscardUnknown()) Throw.Storage("Opaque polymorphic list items require a concrete wrapper record.");
                         if (IsReading) result.Add(value);
                     }
                     catch (Exception error) when (CaptureError(error)) { throw; }

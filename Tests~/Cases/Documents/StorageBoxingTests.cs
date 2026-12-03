@@ -34,7 +34,7 @@ public static class StorageBoxingTests
             if (rw.IsReading && !LeaveNull) value = point;
         }
     }
-    public struct Map : ITransferable
+    public struct Map : ITransferable, IStorageExtensible
     {
         public Dictionary<int?, int> Values;
         public ExtensionData Storage { get; set; }
@@ -51,7 +51,7 @@ public static class StorageBoxingTests
             { case 0: rw.Field(ref Values, "values", Collection); break; default: rw.EndWrite(); break; }
         }
     }
-    public struct PlainMap : ITransferable
+    public struct PlainMap : ITransferable, IStorageExtensible
     {
         public Dictionary<int, int> Values;
         public ExtensionData Storage { get; set; }

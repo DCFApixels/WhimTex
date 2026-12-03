@@ -8,6 +8,7 @@ namespace DCFApixels.WhimTex.Storage
     public sealed partial class ReadWriter
     {
         readonly StorageRegistry registry;
+        readonly bool defaultIgnoreUnknownData;
         StorageWire wire;
         RecordSchema rootSchema;
         Exception diagnosedException;
@@ -35,11 +36,12 @@ namespace DCFApixels.WhimTex.Storage
             internal HashSet<AdapterExtension> AdapterWrites;
             internal int DefinedVersions, DefinedAliases;
             internal RecordLayout ChosenLayout;
-            internal bool HeaderPending, IncludeType, RecordDeclared;
+            internal bool HeaderPending, IncludeType, RecordDeclared, UnknownDataDeclared, IgnoreUnknownData;
         }
-        internal ReadWriter(StorageRegistry registry, TransferPreparation preparation = null)
+        internal ReadWriter(StorageRegistry registry, TransferPreparation preparation = null, bool ignoreUnknownData = false)
         {
             this.registry = registry;
+            defaultIgnoreUnknownData = ignoreUnknownData;
             this.preparation = preparation;
             // Preparation walks declarations only; it never opens IO record scopes.
             frames = preparation == null ? new Frame[8] : Array.Empty<Frame>();
@@ -62,8 +64,11 @@ namespace DCFApixels.WhimTex.Storage
         {
             if (depth >= wire.Limits.MaxDepth) Throw.Storage("Storage nesting limit exceeded.");
             if (depth == frames.Length) Array.Resize(ref frames, Math.Min(frames.Length * 2, wire.Limits.MaxDepth));
+            bool ignore = depth == 0 ? defaultIgnoreUnknownData : Current.IgnoreUnknownData;
+            if (schema != null && schema.UnknownDataPolicy != UnknownDataHandling.Inherit)
+                ignore = schema.UnknownDataPolicy == UnknownDataHandling.Ignore;
             frames[depth++] = new Frame { Layout = layout, Schema = schema, Version = layout != null ? layout.Version : version, StoredVersion = version,
-                Minimum = minimum, Extensions = extensions, Id = -1, Item = item };
+                Minimum = minimum, Extensions = extensions, Id = -1, Item = item, IgnoreUnknownData = ignore };
         }
         void Pop() { frames[--depth] = default; }
         static bool Seen(ref Frame frame, int id)
@@ -187,7 +192,7 @@ namespace DCFApixels.WhimTex.Storage
             { Begin(WireKind.Null); if (IsReading) wire.ReadNull(); return true; }
             return false;
         }
-        internal T ReadRecord<T>(RecordSchema<T> schema, RecordHeader header) where T : ITransferable
+        internal T ReadRecord<T>(RecordSchema<T> schema, RecordHeader header)
         {
             int checkpoint = nativeReads?.Count ?? 0;
             try
@@ -202,17 +207,17 @@ namespace DCFApixels.WhimTex.Storage
                     if (!typeof(T).IsValueType && value is null) Throw.Storage("Record factory returned null.");
                     Current.Extensions = header.Version > schema.CurrentVersion ? FutureRecord(header) : null;
                     if (Observer != null) Current.Visit = Visit(value, schema);
-                    value.Transfer(this);
+                    schema.Transfer(this, ref value);
                     if (schema.TransferDefined && (!Current.RecordDeclared || Current.DefinedVersions != schema.DeclaredVersions ||
-                        Current.DefinedAliases != schema.Aliases.Length))
+                        Current.DefinedAliases != schema.Aliases.Length || Current.UnknownDataDeclared != schema.UnknownDataDeclared))
                         Throw.Storage("Missing prepared record/version/alias declarations.");
                     // A consumer may exit early; still consume/preserve the rest of this scope.
                     while (Next()) { }
-                    value.Storage = Current.Extensions;
+                    schema.SetExtensions(ref value, Current.Extensions, Current.IgnoreUnknownData);
                     schema.Completed?.Invoke(ref value, layout.Version);
                     if (!typeof(T).IsValueType && value is null) Throw.Storage("Migration returned null.");
                     // A migration may replace the working object, but cannot accidentally drop its opaque fields.
-                    value.Storage = Current.Extensions;
+                    schema.SetExtensions(ref value, Current.Extensions, Current.IgnoreUnknownData);
                     if (Observer != null) { Current.Visit.Record = value; Observer(Current.Visit, false); }
 
                     return value;
@@ -235,7 +240,7 @@ namespace DCFApixels.WhimTex.Storage
             if (header.VersionKey != null && header.VersionKey != schema.VersionKey)
                 Throw.Storage("Wrong version key: " + header.VersionKey);
         }
-        internal void WriteRecord<T>(ref T value, RecordSchema<T> schema, bool type) where T : ITransferable
+        internal void WriteRecord<T>(ref T value, RecordSchema<T> schema, bool type)
         {
             Push(null, 0, 0, null, schema: schema);
             try
@@ -246,21 +251,21 @@ namespace DCFApixels.WhimTex.Storage
                     Current.Visit = Visit(value, schema);
                     Observer(Current.Visit, true); value = (T)Current.Visit.Record;
                 }
-                var ext = SuppressExtensions ? null : value.Storage;
+                var ext = SuppressExtensions ? null : schema.GetExtensions(ref value);
                 if (schema.TransferDefined)
                 {
                     Current.HeaderPending = true; Current.IncludeType = type;
                     Current.Extensions = ext;
                 }
                 else BeginWriteRecord(schema, schema.ForWrite(in value), ext, type);
-                value.Transfer(this);
+                schema.Transfer(this, ref value);
                 if (Current.HeaderPending) Throw.Storage("Transfer must call Next after declaring the record.");
                 FinishWriteRecord();
             }
             catch (Exception error) when (CaptureError(error)) { throw; }
             finally { Pop(); }
         }
-        StorageRecordVisit Visit(ITransferable record, RecordSchema schema)
+        StorageRecordVisit Visit(object record, RecordSchema schema)
         {
             var result = new StorageRecordVisit { Record = record, Schema = schema, Slot = "" };
             int parent = depth - 2;
@@ -332,7 +337,7 @@ namespace DCFApixels.WhimTex.Storage
             if (builtin != null) { builtin(this, ref value); return; }
             registry.Value<T>().Field(this, ref value, false, false);
         }
-        internal void Value<T>(ref T value, RecordSchema<T> schema) where T : ITransferable
+        internal void Value<T>(ref T value, RecordSchema<T> schema)
         {
             if (schema == null) Throw.ArgumentNull(nameof(schema));
             if (IsReading && typeof(T).IsValueType && Current.Kind == WireKind.Null)
@@ -364,6 +369,7 @@ namespace DCFApixels.WhimTex.Storage
             var found = registry.Resolve(header.TypeId);
             if (found == null || !found.AcceptsVersion(header.Version, header.MinimumReader))
             {
+                if (found != null && CanDiscardUnknown()) found.ForRead(header.Version, header.MinimumReader);
                 AddUnknown(wire.Capture(Current.Id, Current.Name, WireKind.Record, depth, header)); value = null; return;
             }
             if (!typeof(T).IsAssignableFrom(found.Adapter?.ValueType ?? found.RuntimeType)) Throw.Storage("Registered type is not assignable to " + typeof(T));
@@ -393,7 +399,7 @@ namespace DCFApixels.WhimTex.Storage
                         if (IsReading) Current.Kind = wire.BeginItem(0);
                         transfer(this, ref result[i]);
                         if (!Current.Consumed) Throw.Storage("Item delegate must transfer exactly one value.");
-                        if (Current.Extensions != null) Throw.Storage("Opaque polymorphic array items require a concrete wrapper record.");
+                        if (Current.Extensions != null && !CanDiscardUnknown()) Throw.Storage("Opaque polymorphic array items require a concrete wrapper record.");
                     }
                     catch (Exception error) when (CaptureError(error)) { throw; }
                     finally { Pop(); }

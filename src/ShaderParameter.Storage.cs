@@ -7,8 +7,9 @@ namespace DCFApixels.WhimTex
 {
     public sealed partial class ShaderParameter
     {
-        internal sealed class StorageRecord : StorageObject
+        internal sealed class StorageRecord : ITransferable, IStorageExtensible
         {
+            public ExtensionData Storage { get; set; }
             internal ShaderParameter Value;
             internal TextureStorageRecord Texture;
             internal AssetStorageRecord TextureArray, Texture3D;
@@ -25,7 +26,7 @@ namespace DCFApixels.WhimTex
             };
             static readonly TransferItem<long> LongItem = (ReadWriter rw, ref long value) => rw.Value(ref value);
 
-            public override void Transfer(ReadWriter rw)
+            public void Transfer(ReadWriter rw)
             {
                 rw.Record("whimtex.shader-parameter", "recordVersion");
                 rw.DefineVersion(4, 4);

@@ -39,11 +39,11 @@ constructor defaults. `TransferStorage.Schema(factory)` caches that contract;
 Field calls require the frozen JSON name as well as the FieldID.
 
 ```csharp
-public sealed class BlurSettings : StorageObject
+public sealed class BlurSettings : ITransferable
 {
     public float Radius = 5;
     public int Quality = 4;
-    public override void Transfer(ReadWriter rw)
+    public void Transfer(ReadWriter rw)
     {
         rw.Record("example.blur", versionKey: "behaviourVersion");
         rw.DefineVersion(1, canWrite: Quality == 4);
@@ -164,10 +164,10 @@ only implement `Transfer`. Binary buffers are refilled in one place and byte,
 text and packed-array copies share one block-transfer path.
 
 ```csharp
-sealed class BlurData : StorageObject
+sealed class BlurData : ITransferable
 {
     public float Radius = 3;
-    public override void Transfer(ReadWriter rw)
+    public void Transfer(ReadWriter rw)
     {
         rw.Record("example.blur", "behaviourVersion");
         rw.Alias("old.blur");
@@ -185,12 +185,37 @@ serializer.WriteBinary(stream, ref value);
 // Reads return a new value only after validating the complete input.
 ```
 
-`ITransferable` has `Transfer(ReadWriter)` and a nullable `ExtensionData Storage`
-property. `StorageObject` supplies that property for classes. A struct implements
-it directly. No extension object is created when the record is fully understood.
-The property is essential for retaining data belonging to newer readers after
-editing, copying and saving a record. Clone it with `Storage?.Clone()` when making
-independently editable copies; its immutable encoded payloads may share storage.
+`ITransferable` contains only `Transfer(ReadWriter)`. No serializer base class is
+required. To retain unknown data, implement `IStorageExtensible` separately with
+`public ExtensionData Storage { get; set; }`, on either a class or a struct.
+Without it, fully understood records work; unknown fields, opaque values or future
+record metadata cause an explicit read error by default.
+No extension object is created for fully understood input. Clone retained state
+with `Storage?.Clone()` when making independently editable copies; immutable
+encoded payloads may share storage.
+
+For explicit lossy reads, construct `new StorageSerializer(registry,
+unknownData: UnknownDataHandling.Ignore)` or `Storage.CreateSerializer(UnknownDataHandling.Ignore)`.
+`Error` is the default; existing constructor/factory overloads retain it.
+`[StorageUnknownData(UnknownDataHandling.Ignore)]` sets a concrete class/struct's
+policy (manual or attributed), or Transfer calls `rw.UnknownData(handling)` once
+after Record and before Next. Records default to Inherit: use the parent's effective
+policy, or the serializer setting at the root. Error and Ignore explicitly replace
+that policy for the current subtree, until another record overrides it.
+The Transfer declaration is prepared and checked like record/version declarations.
+It may not depend on the selected version or values; conflicting attribute/Transfer
+declarations fail preparation. Policy inheritance follows data nesting, not CLR bases:
+the attribute is not inherited by derived types. Inherit is not a serializer setting.
+
+IStorageExtensible always retains the current record's unknown data, without changing
+the effective policy inherited by its descendants. Otherwise effective Ignore allows
+discarding data. Nested records, collection elements and embedded JSON inherit the
+same policy unless their own contracts override it. Unregistered polymorphic values become null, retaining
+collection positions; null-key and other collection validity checks still apply.
+Opaque items that must be preserved still require a concrete wrapper record.
+LastReadReport includes discarded data. The validated capture path and all limits
+remain active, including temporary unknown-data buffers; Ignore is not a fast unchecked
+parser. Wrong types, corruption and mandatory incompatible versions are not suppressed.
 
 `FieldID` is permanent **inside its record**, not a global field identifier.
 Names, declaration order and transfer case order in C# can change. Keep IDs,
@@ -402,7 +427,7 @@ Inside a record, ordinary `rw.Field(ref value, "value")`, `rw.JsonField(ref valu
 The explicit `rw.Field(ref value, "value", adapter)` overload also exists. Supported nested,
 rectangular, dictionary, set, queue, stack and native collections share this path.
 Do not override primitive or collection encodings with adapters, or register an
-adapter for an `ITransferable` type. Use one contract for each concrete CLR type.
+adapter for an `ITransferable` or attributed record type. Use one contract for each concrete CLR type.
 
 An immutable class can start as null from `Create(version)` and be constructed
 at the end of `Transfer`. A non-null record must produce a non-null concrete value;
@@ -435,13 +460,13 @@ checked when that code transfers them.
 
 ## Attribute contracts
 
-Attribute-driven classes inherit `AttributedStorageObject`; they do not implement
-their own `Transfer`. Only explicitly marked **fields** are stored, including
+Attribute-driven classes and structs need no base class, interface or handwritten
+`Transfer`. Only explicitly marked **fields** are stored, including
 private inherited fields. Properties and unmarked fields are excluded.
 
 ```csharp
 [StorageRecord("example.settings", VersionKey = "behaviourVersion")]
-sealed class Settings : AttributedStorageObject
+sealed class Settings
 {
     [StorageField(0, "strength")] public float Strength = 1;
     [StorageField(1, "tint")] private Color tint = Color.white;
@@ -469,8 +494,8 @@ typed static cache; schema/factory laziness is unchanged.
 Each contract prepares its validated schema definition once, before compiling
 transfers: strict UTF-8 type ID bytes and a private sorted layout array are reused
 by default and custom schemas. Factories, minimum-version selection and read hooks
-remain separate for each schema. Public schema constructors still validate and
-copy caller-owned layout arrays.
+remain separate for each schema. Internal schema construction still validates
+and copies layout arrays; public schema constructors are not exposed.
 See the package's `ThirdPartyNotices.md` for the pinned revision and MIT license.
 
 Built-in value handlers allocate metadata only for requested types; checking whether
@@ -496,12 +521,12 @@ scan assemblies, implicitly register dependencies or instantiate types named by
 input. Register nested types and permitted polymorphic implementations explicitly.
 `StorageRecord.Aliases` accepts the same read-only stable aliases as manual schemas.
 
-For a struct, or a class that needs another base, implement `ITransferable` and
-forward `Transfer` to `AttributedStorage.Transfer(rw, ref value)`. In a struct this
-is `public void Transfer(ReadWriter rw) => AttributedStorage.Transfer(rw, ref this);`;
-retain the ordinary `ExtensionData Storage { get; set; }` property. For a class
-use a local `var self = this` and pass `ref self`. Use the concrete runtime contract;
-do not inherit a forwarding method that fixes a different CLR type.
+The registry invokes the prepared typed attribute handler directly, including for
+structs and classes with an application-defined base. `IStorageExtensible` is
+optional and follows the same unknown-data rules as manual records. The explicit
+`AttributedStorage.Transfer(rw, ref value)` helper remains available when needed.
+Fields declared as `object`, an interface or an abstract type default to registered
+polymorphic values; input never instantiates an arbitrary CLR type.
 
 The default layout is version 1, minimum reader 1. To evolve a contract, declare
 each supported version explicitly:
@@ -510,8 +535,9 @@ each supported version explicitly:
 [StorageRecord("example.versioned")]
 [StorageVersion(1, 1)]
 [StorageVersion(2, 1)]
-sealed class Versioned : AttributedStorageObject
+sealed class Versioned : IStorageExtensible
 {
+    public ExtensionData Storage { get; set; }
     [StorageField(0, "value")] public float Value;
     [StorageField(2, "detail", SinceVersion = 2)] public float Detail = 1;
     [StorageCanWriteVersion]
@@ -602,7 +628,7 @@ while (rw.Next())
 }
 ```
 
-`Settings` implements `ITransferable` like any other record. A registered schema
+`Settings` uses its prepared attribute contract. A registered schema
 can be inferred with `rw.JsonField(ref settings)`. Pass `indent: true` when needed.
 Read and write use the same call; it also works inside an `Items` delegate and
 supports concrete classes, structs and polymorphic fields inside the record.
@@ -677,7 +703,7 @@ The same handler is selected by `Field`, attributed fields and collection elemen
 An enum override also applies to attributed fields and enum collections. Explicit
 `Items` still requests sequence semantics. Use `Scalar`, `Components`, `Text`,
 `Blob` or `Raw` inside a value handler, not nested `Field` calls. Exactly one complete
-payload must be transferred. `ITransferable` types keep their record contract;
+payload must be transferred. Manual and attributed records keep their record contract;
 versioned structures and polymorphism belong to records/external record adapters.
 
 For an application-owned representation, allocate a permanent numeric ID >= 32:
@@ -723,8 +749,8 @@ in every field overload. These changes preserve the API and WTRW 2 bytes.
 
 Generic manual record fields bypass automatic value-handler discovery for
 `ITransferable` types. Typed attribute contracts and automatic `Items<T>` keep
-their completed dispatch delegates in generic caches; runtime-type attribute
-dispatch still uses the shared dictionary. Default built-in value delegates bind
+their completed dispatch delegates in generic caches; attribute schema preparation
+uses the shared contract cache. Default built-in value delegates bind
 directly to existing `Field` overloads, without compiling an expression.
 Collection orchestration, enum conversion and full attribute contracts retain
 their generated transfers. Cached dispatch still consults current registrations;

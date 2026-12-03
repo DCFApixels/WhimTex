@@ -4,8 +4,9 @@ using UnityEngine;
 
 namespace DCFApixels.WhimTex
 {
-    internal sealed class CurveStorageRecord : StorageObject
+    internal sealed class CurveStorageRecord : ITransferable, IStorageExtensible
     {
+        public ExtensionData Storage { get; set; }
         WrapMode before, after;
         Key[] keys = Array.Empty<Key>();
         static readonly TransferItem<Key> Item = (ReadWriter rw, ref Key key) => rw.Value(ref key, Key.Schema);
@@ -30,7 +31,7 @@ namespace DCFApixels.WhimTex
                 value = new AnimationCurve(frames) { preWrapMode = record.before, postWrapMode = record.after };
             }
         }
-        public override void Transfer(ReadWriter rw)
+        public void Transfer(ReadWriter rw)
         {
             rw.Record("whimtex.curve", "recordVersion");
             rw.DefineVersion(1, 1);
@@ -45,7 +46,7 @@ namespace DCFApixels.WhimTex
             if (rw.IsPreparing) return;
             if (keys == null || keys.Length > 65536) throw new WhimTexDocumentException("Invalid curve key array.");
         }
-        struct Key : ITransferable
+        struct Key : ITransferable, IStorageExtensible
         {
             float time, value, inTangent, outTangent, inWeight, outWeight;
             WeightedMode mode;

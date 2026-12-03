@@ -14,7 +14,7 @@ namespace DCFApixels.WhimTex.Storage
         readonly bool registrationProbe;
         int busy;
         internal Action<StorageRecordVisit, bool> Observer { get => rw.Observer; set => rw.Observer = value; }
-        internal byte[] KnownBytes(ITransferable value, RecordSchema schema)
+        internal byte[] KnownBytes(object value, RecordSchema schema)
         {
             using var output = new MemoryStream();
             Enter(schema);
@@ -31,12 +31,15 @@ namespace DCFApixels.WhimTex.Storage
         public StorageReadReport? LastReadReport { get; private set; }
         public StorageSerializer(StorageRegistry registry, StorageLimits limits = null)
             : this(registry, limits, false) { }
-        internal StorageSerializer(StorageRegistry registry, StorageLimits limits, bool registrationProbe)
+        public StorageSerializer(StorageRegistry registry, UnknownDataHandling unknownData, StorageLimits limits = null)
+            : this(registry, limits, false, unknownData) { }
+        internal StorageSerializer(StorageRegistry registry, StorageLimits limits, bool registrationProbe, UnknownDataHandling unknownData = UnknownDataHandling.Error)
         {
             if (registry == null) Throw.ArgumentNull(nameof(registry));
+            if (unknownData != UnknownDataHandling.Error && unknownData != UnknownDataHandling.Ignore) Throw.ArgumentOutOfRange(nameof(unknownData));
             registry.RequireSealed(); this.registry = registry; this.limits = limits ?? new StorageLimits();
             this.registrationProbe = registrationProbe;
-            binary = new BinaryStorageWire(this.limits); rw = new ReadWriter(registry);
+            binary = new BinaryStorageWire(this.limits); rw = new ReadWriter(registry, ignoreUnknownData: unknownData == UnknownDataHandling.Ignore);
         }
         void Enter(RecordSchema schema)
         {
@@ -46,11 +49,11 @@ namespace DCFApixels.WhimTex.Storage
             catch { Volatile.Write(ref busy, 0); throw; }
         }
         void Exit() { try { rw.Reset(); binary.Detach(); } finally { if (!registrationProbe) Storage.Exit(); Volatile.Write(ref busy, 0); } }
-        public T ReadBinary<T>(Stream input) where T : ITransferable => ReadBinary(input, registry.Get<T>());
-        public void WriteBinary<T>(Stream output, ref T value) where T : ITransferable => WriteBinary(output, ref value, registry.Get<T>());
-        public T ReadJson<T>(TextReader input) where T : ITransferable => ReadJson(input, registry.Get<T>());
-        public void WriteJson<T>(TextWriter output, ref T value, bool indent = false) where T : ITransferable => WriteJson(output, ref value, registry.Get<T>(), indent);
-        public T ReadBinary<T>(Stream input, RecordSchema<T> schema) where T : ITransferable
+        public T ReadBinary<T>(Stream input) => ReadBinary(input, registry.Get<T>());
+        public void WriteBinary<T>(Stream output, ref T value) => WriteBinary(output, ref value, registry.Get<T>());
+        public T ReadJson<T>(TextReader input) => ReadJson(input, registry.Get<T>());
+        public void WriteJson<T>(TextWriter output, ref T value, bool indent = false) => WriteJson(output, ref value, registry.Get<T>(), indent);
+        public T ReadBinary<T>(Stream input, RecordSchema<T> schema)
         {
             Enter(schema);
             try
@@ -63,7 +66,7 @@ namespace DCFApixels.WhimTex.Storage
             catch (Exception error) when (rw.CaptureError(error, schema)) { throw; }
             finally { Exit(); }
         }
-        public void WriteBinary<T>(Stream output, ref T value, RecordSchema<T> schema) where T : ITransferable
+        public void WriteBinary<T>(Stream output, ref T value, RecordSchema<T> schema)
         {
             Enter(schema);
             try
@@ -74,7 +77,7 @@ namespace DCFApixels.WhimTex.Storage
             catch (Exception error) when (rw.CaptureError(error, schema)) { throw; }
             finally { Exit(); }
         }
-        public T ReadJson<T>(TextReader input, RecordSchema<T> schema) where T : ITransferable
+        public T ReadJson<T>(TextReader input, RecordSchema<T> schema)
         {
             Enter(schema);
             try
@@ -92,7 +95,7 @@ namespace DCFApixels.WhimTex.Storage
             catch (Exception error) when (rw.CaptureError(error, schema)) { throw; }
             finally { Exit(); }
         }
-        public void WriteJson<T>(TextWriter output, ref T value, RecordSchema<T> schema, bool indent = false) where T : ITransferable
+        public void WriteJson<T>(TextWriter output, ref T value, RecordSchema<T> schema, bool indent = false)
         {
             Enter(schema);
             try

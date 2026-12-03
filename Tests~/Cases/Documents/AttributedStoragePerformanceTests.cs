@@ -11,16 +11,18 @@ using Unity.Profiling;
 public static class AttributedStoragePerformanceTests
 {
     [StorageRecord("measure.attributes")]
-    public sealed class Auto : AttributedStorageObject
+    public sealed class Auto : IStorageExtensible
     {
+        public ExtensionData Storage { get; set; }
         [StorageField(0,"a")] public float A=1.25f;
         [StorageField(1,"b")] public int B=42;
         [StorageField(2,"c")] public ulong C=1234567;
     }
-    public sealed class Manual : StorageObject
+    public sealed class Manual : ITransferable, IStorageExtensible
     {
+        public ExtensionData Storage { get; set; }
         public float A=1.25f;public int B=42;public ulong C=1234567;
-        public override void Transfer(ReadWriter rw){while(rw.Next())switch(rw.FieldID){case 0:rw.Field(ref A, "a");break;case 1:rw.Field(ref B, "b");break;case 2:rw.Field(ref C, "c");break;default:rw.EndWrite();break;}}
+        public void Transfer(ReadWriter rw){while(rw.Next())switch(rw.FieldID){case 0:rw.Field(ref A, "a");break;case 1:rw.Field(ref B, "b");break;case 2:rw.Field(ref C, "c");break;default:rw.EndWrite();break;}}
     }
     static (double ms,long bytes,int allocations) Measure(Meter meter,Action action,int count)
     {

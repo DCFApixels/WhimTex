@@ -6,8 +6,9 @@ namespace DCFApixels.WhimTex
 {
     public sealed partial class VectorBrushDraft
     {
-        internal sealed class StorageRecord : StorageObject
+        internal sealed class StorageRecord : ITransferable, IStorageExtensible
         {
+            public ExtensionData Storage { get; set; }
             internal VectorBrushDraft Data;
             StorageRecord(VectorBrushDraft value) { Data = value; }
             // Frozen layout defaults, independent of future tool defaults.
@@ -23,7 +24,7 @@ namespace DCFApixels.WhimTex
                 rw.Value(ref record, Schema);
                 if (rw.IsReading) value = record?.Data;
             }
-            public override void Transfer(ReadWriter rw)
+            public void Transfer(ReadWriter rw)
             {
                 rw.Record("whimtex.vector-brush-draft", "recordVersion");
                 rw.DefineVersion(1, 1);

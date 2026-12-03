@@ -6,7 +6,7 @@ using WhimTex.Tests;
 
 public static class StoragePositionTests
 {
-    public struct Item : ITransferable
+    public struct Item : ITransferable, IStorageExtensible
     {
         public ExtensionData Storage { get; set; }
         public int Number;
@@ -29,7 +29,7 @@ public static class StoragePositionTests
         }
         static void ThrowCaller() { throw CallerError; }
     }
-    public struct RawEnvelope : ITransferable
+    public struct RawEnvelope : ITransferable, IStorageExtensible
     {
         public ExtensionData Storage { get; set; }
         public string Inline;
@@ -40,7 +40,7 @@ public static class StoragePositionTests
             { case 0: rw.Field(ref Inline, "inline"); break; default: rw.EndWrite(); break; }
         }
     }
-    public struct Envelope : ITransferable
+    public struct Envelope : ITransferable, IStorageExtensible
     {
         public ExtensionData Storage { get; set; }
         public Item Inline;
@@ -52,9 +52,9 @@ public static class StoragePositionTests
         }
     }
     static StorageSerializer Session() => new StorageSerializer(new StorageRegistry().RegisterTransfer<Item>().Seal());
-    static byte[] Binary<T>(StorageSerializer s, T value) where T : ITransferable
+    static byte[] Binary<T>(StorageSerializer s, T value)
     { using var output = new MemoryStream(); s.WriteBinary(output, ref value); return output.ToArray(); }
-    static string Json<T>(StorageSerializer s, T value) where T : ITransferable
+    static string Json<T>(StorageSerializer s, T value)
     { using var output = new StringWriter(); s.WriteJson(output, ref value, true); return output.ToString(); }
     static Exception Failure(TestContext t, Action action)
     {

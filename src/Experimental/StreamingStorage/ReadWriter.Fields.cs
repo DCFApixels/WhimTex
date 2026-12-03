@@ -109,7 +109,7 @@ namespace DCFApixels.WhimTex.Storage
         { if (!PrepareKnownName(name) && (IsReading || value != defaultValue)) Value(ref value); }
         public void Field(ref bool value, string name, bool defaultValue)
         { if (!PrepareKnownName(name) && (IsReading || value != defaultValue)) Value(ref value); }
-        public void Field<T>(ref T value, string name, RecordSchema<T> schema) where T : ITransferable
+        public void Field<T>(ref T value, string name, RecordSchema<T> schema)
         {
             if (schema == null) Throw.ArgumentNull(nameof(schema));
             if (PrepareNamed<T>(name, explicitHandler: true))
@@ -125,7 +125,7 @@ namespace DCFApixels.WhimTex.Storage
         /// <summary>Transfer a collection element from an explicit Items callback; never a record field.</summary>
         public void Item<T>(ref T value, StorageFieldEncoding encoding = StorageFieldEncoding.Default)
         { RequireItem(); StorageValueTransfer.Get<T>(encoding)(this, ref value); }
-        public void Item<T>(ref T value, RecordSchema<T> schema) where T : ITransferable
+        public void Item<T>(ref T value, RecordSchema<T> schema)
         { RequireItem(); Value(ref value, schema); }
         public void Item<T>(ref T value, StorageAdapter<T> adapter)
         { RequireItem(); Value(ref value, adapter); }

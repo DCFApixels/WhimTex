@@ -29,12 +29,12 @@ public static class StreamingStorageRandomizedTests
     }
     static StorageLimits Limits() => new StorageLimits(maxDepth: 24, maxFields: 64, maxItems: 256,
         maxBlobBytes: 65536, maxStringBytes: 65536, maxBytes: 262144, maxUnknownBytes: 131072);
-    static byte[] Write<T>(StorageSerializer s, T value, bool json) where T : ITransferable
+    static byte[] Write<T>(StorageSerializer s, T value, bool json)
     {
         if (json) { using var w = new StringWriter(); s.WriteJson(w, ref value); return Encoding.UTF8.GetBytes(w.ToString()); }
         using var output = new MemoryStream(); s.WriteBinary(output, ref value); return output.ToArray();
     }
-    static T Read<T>(StorageSerializer s, byte[] bytes, bool json, int chunk = 16384) where T : ITransferable
+    static T Read<T>(StorageSerializer s, byte[] bytes, bool json, int chunk = 16384)
     {
         if (json) { using var r = new StringReader(Encoding.UTF8.GetString(bytes)); return s.ReadJson<T>(r); }
         using var input = new FragmentStream(bytes, chunk); return s.ReadBinary<T>(input);
@@ -45,18 +45,20 @@ public static class StreamingStorageRandomizedTests
         => t.Equal(a == null ? null : Convert.ToBase64String(a), b == null ? null : Convert.ToBase64String(b), label);
 
     [StorageRecord("random.packet")]
-    public sealed class Packet : AttributedStorageObject
+    public sealed class Packet : IStorageExtensible
     {
+        public ExtensionData Storage { get; set; }
         [StorageField(0, "text")] public string Text;
         [StorageField(1, "tint")] public Vector4 Tint;
         [StorageField(2, "samples")] public float[] Samples;
         [StorageField(3, "optional")] public int? Optional;
     }
-    public sealed class Versioned : StorageObject
+    public sealed class Versioned : ITransferable, IStorageExtensible
     {
+        public ExtensionData Storage { get; set; }
         public float X, Y;
         public int ReadVersion;
-        public override void Transfer(ReadWriter rw)
+        public void Transfer(ReadWriter rw)
         {
             rw.Record("random.versioned");
             rw.DefineVersion(1, canWrite: Y == 0); rw.DefineVersion(2);
@@ -70,15 +72,16 @@ public static class StreamingStorageRandomizedTests
             if (rw.IsReading) { ReadVersion = rw.Version; if (rw.Version == 2) { X = pair.x; Y = pair.y; } }
         }
     }
-    public sealed class Tree : StorageObject
+    public sealed class Tree : ITransferable, IStorageExtensible
     {
+        public ExtensionData Storage { get; set; }
         public int Id;
         public Tree[] Children;
         public Packet Extra;
         public Dictionary<string, Versioned> Map;
         public byte[] Blob;
         public Versioned Embedded;
-        public override void Transfer(ReadWriter rw)
+        public void Transfer(ReadWriter rw)
         {
             rw.Record("random.tree");
             while (rw.Next()) switch (rw.FieldID)
@@ -94,11 +97,12 @@ public static class StreamingStorageRandomizedTests
         }
     }
     // An older owner knows only two fields, including the same recursive child contract.
-    public sealed class OldTree : StorageObject
+    public sealed class OldTree : ITransferable, IStorageExtensible
     {
+        public ExtensionData Storage { get; set; }
         public int Id;
         public OldTree[] Children;
-        public override void Transfer(ReadWriter rw)
+        public void Transfer(ReadWriter rw)
         {
             rw.Record("random.tree");
             while (rw.Next()) switch (rw.FieldID)
@@ -304,8 +308,9 @@ public static class StreamingStorageRandomizedTests
         });
     });
 
-    public sealed class NativeRecord : StorageObject
+    public sealed class NativeRecord : ITransferable, IStorageExtensible
     {
+        public ExtensionData Storage { get; set; }
         public NativeArray<int> Array;
         public NativeList<int> List;
         public NativeRecord Child;
@@ -315,7 +320,7 @@ public static class StreamingStorageRandomizedTests
         internal static readonly List<AtomicSafetyHandle> ListHandles = new List<AtomicSafetyHandle>();
         internal static int ThrowAfter, Visited;
         internal static readonly IOException Failure = new IOException("Injected owner callback");
-        public override void Transfer(ReadWriter rw)
+        public void Transfer(ReadWriter rw)
         {
             rw.Record("random.native");
             while (rw.Next()) switch (rw.FieldID)

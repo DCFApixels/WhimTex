@@ -8,7 +8,7 @@ using static WhimTex.Tests.StorageContractTestAccess;
 
 public static class AutomaticSchemaContractsTests
 {
-    static byte[] Write<T>(StorageSerializer serializer, T value, bool json) where T : ITransferable
+    static byte[] Write<T>(StorageSerializer serializer, T value, bool json)
     {
         if (json)
         {
@@ -17,12 +17,12 @@ public static class AutomaticSchemaContractsTests
         }
         using var output = new MemoryStream(); serializer.WriteBinary(output, ref value); return output.ToArray();
     }
-    static T Read<T>(StorageSerializer serializer, byte[] bytes, bool json) where T : ITransferable
+    static T Read<T>(StorageSerializer serializer, byte[] bytes, bool json)
     {
         if (json) { using var reader = new StringReader(Encoding.UTF8.GetString(bytes)); return serializer.ReadJson<T>(reader); }
         using var input = new MemoryStream(bytes); return serializer.ReadBinary<T>(input);
     }
-    static byte[] Explicit<T>(T value, RecordSchema<T> schema, bool json) where T : ITransferable
+    static byte[] Explicit<T>(T value, RecordSchema<T> schema, bool json)
     {
         var serializer = new StorageSerializer(new StorageRegistry().Register(schema).Seal());
         return json ? Encoding.UTF8.GetBytes(Json(serializer, value, schema)) : Binary(serializer, value, schema);
@@ -41,10 +41,11 @@ public static class AutomaticSchemaContractsTests
     }
 
     // Deliberately keep an explicit schema as an independent pre-change wire oracle.
-    public sealed class Oracle : StorageObject
+    public sealed class Oracle : ITransferable, IStorageExtensible
     {
+        public ExtensionData Storage { get; set; }
         public int Number = 17, Quality = 4;
-        public override void Transfer(ReadWriter rw)
+        public void Transfer(ReadWriter rw)
         {
             while (rw.Next()) switch (rw.FieldID)
             {
@@ -59,14 +60,15 @@ public static class AutomaticSchemaContractsTests
             version == 1 ? Layout(1, minimum, Key(0, "number")) :
             Layout(version, minimum, Key(0, "number"), Key(1, "quality")) });
 
-    public sealed class FactoryRecord : StorageObject
+    public sealed class FactoryRecord : ITransferable, IStorageExtensible
     {
+        public ExtensionData Storage { get; set; }
         public int Number, Quality = 4, ReadVersion;
         FactoryRecord(int number) { Number = number; }
         public static int Creations;
         public static readonly RecordFactory<FactoryRecord> Factory = version => { Creations++; return new FactoryRecord(17); };
         public static FactoryRecord Value(int number, int quality = 4) => new FactoryRecord(number) { Quality = quality };
-        public override void Transfer(ReadWriter rw)
+        public void Transfer(ReadWriter rw)
         {
             rw.Record("automatic.factory"); rw.Alias("automatic.factory.old");
             rw.DefineVersion(1, 1, Quality == 4); rw.DefineVersion(2, 2);
@@ -80,13 +82,14 @@ public static class AutomaticSchemaContractsTests
         }
     }
 
-    public sealed class Converters : StorageObject
+    public sealed class Converters : ITransferable, IStorageExtensible
     {
+        public ExtensionData Storage { get; set; }
         public int[] Array = { 2, 4 };
         public List<int> List = new List<int> { 6, 8 };
         public float Quantized = 1.25f;
         public FactoryRecord Embedded = FactoryRecord.Value(23);
-        public StorageObject Polymorphic = FactoryRecord.Value(29, 7);
+        public object Polymorphic = FactoryRecord.Value(29, 7);
         public static int Calls;
         static readonly TransferItem<int> Element = (ReadWriter rw, ref int value) => { Calls++; rw.Item(ref value); };
         static readonly TransferItem<float> ConvertQuarter = (ReadWriter rw, ref float value) =>
@@ -97,7 +100,7 @@ public static class AutomaticSchemaContractsTests
             int stored = (int)(value * 4); rw.Field(ref stored, "quantized");
             if (rw.IsReading) value = stored * .25f;
         };
-        public override void Transfer(ReadWriter rw)
+        public void Transfer(ReadWriter rw)
         {
             rw.Record("automatic.converters");
             while (rw.Next()) switch (rw.FieldID)
@@ -151,8 +154,9 @@ public static class AutomaticSchemaContractsTests
         Fails(t, () => Write(missing, FactoryRecord.Value(1), false), "registered");
     });
 
-    public abstract class Inherited : AttributedStorageObject
+    public abstract class Inherited : IStorageExtensible
     {
+        public ExtensionData Storage { get; set; }
         [StorageField(0, "number")] int number = 17;
         public int Number { get => number; set => number = value; }
         public int Derived, ReadVersion;
@@ -169,7 +173,7 @@ public static class AutomaticSchemaContractsTests
     }
     [StorageRecord("automatic.lifecycle.struct")]
     [StorageVersion(1, 1), StorageVersion(2, 2)]
-    public struct StructOwner : ITransferable
+    public struct StructOwner : ITransferable, IStorageExtensible
     {
         public ExtensionData Storage { get; set; }
         [StorageField(0, "number")] public int Number;
@@ -181,17 +185,19 @@ public static class AutomaticSchemaContractsTests
     }
     [StorageRecord("automatic.preserved")]
     [StorageVersion(1, 1)]
-    public sealed class LifecycleOlder : AttributedStorageObject
+    public sealed class LifecycleOlder : IStorageExtensible
     {
+        public ExtensionData Storage { get; set; }
         [StorageField(0, "number")] public int Number;
         public int HookCalls;
         [StorageAfterRead] void Finish(int version) { HookCalls++; Number++; Storage = null; }
     }
-    public sealed class PreservedFuture : StorageObject
+    public sealed class PreservedFuture : ITransferable, IStorageExtensible
     {
+        public ExtensionData Storage { get; set; }
         public int Number;
         public byte[] Extra = { 0, 7, 255 };
-        public override void Transfer(ReadWriter rw)
+        public void Transfer(ReadWriter rw)
         {
             rw.Record("automatic.preserved"); rw.DefineVersion(2, 1);
             while (rw.Next()) switch (rw.FieldID)
@@ -202,10 +208,11 @@ public static class AutomaticSchemaContractsTests
             }
         }
     }
-    public sealed class TransferOlder : StorageObject
+    public sealed class TransferOlder : ITransferable, IStorageExtensible
     {
+        public ExtensionData Storage { get; set; }
         public int Number;
-        public override void Transfer(ReadWriter rw)
+        public void Transfer(ReadWriter rw)
         {
             rw.Record("automatic.preserved"); rw.DefineVersion(1, 1);
             while (rw.Next()) switch (rw.FieldID)
@@ -213,8 +220,9 @@ public static class AutomaticSchemaContractsTests
         }
     }
     [StorageRecord("automatic.after-read-check")]
-    public sealed class ReadCheck : AttributedStorageObject
+    public sealed class ReadCheck : IStorageExtensible
     {
+        public ExtensionData Storage { get; set; }
         [StorageField(0, "number")] public int Number;
         [StorageAfterRead] void Validate(int version) { if (Number < 0) throw new InvalidDataException("negative owner value"); }
     }
@@ -289,12 +297,13 @@ public static class AutomaticSchemaContractsTests
         public override void AfterRead(ref ForeignValue value, int version)
         { Completions++; value = new ForeignValue(value.Number, value.Quality, version); }
     }
-    public sealed class AdapterOwner : StorageObject
+    public sealed class AdapterOwner : ITransferable, IStorageExtensible
     {
+        public ExtensionData Storage { get; set; }
         public ForeignValue Value;
         public List<ForeignValue> Values;
         public ForeignBase Polymorphic;
-        public override void Transfer(ReadWriter rw)
+        public void Transfer(ReadWriter rw)
         {
             rw.Record("automatic.adapter-owner");
             while (rw.Next()) switch (rw.FieldID)
@@ -341,36 +350,47 @@ public static class AutomaticSchemaContractsTests
     });
 
     [StorageRecord("automatic.invalid.static")]
-    public sealed class StaticHook : AttributedStorageObject { [StorageAfterRead] static void Finish(int version) { } }
+    public sealed class StaticHook : IStorageExtensible {
+        public ExtensionData Storage { get; set; } [StorageAfterRead] static void Finish(int version) { } }
     [StorageRecord("automatic.invalid.return")]
-    public sealed class ReturnHook : AttributedStorageObject { [StorageAfterRead] bool Finish(int version) => true; }
+    public sealed class ReturnHook : IStorageExtensible {
+        public ExtensionData Storage { get; set; } [StorageAfterRead] bool Finish(int version) => true; }
     [StorageRecord("automatic.invalid.args")]
-    public sealed class ArgsHook : AttributedStorageObject { [StorageCanWriteVersion] bool Choose(string version) => true; }
+    public sealed class ArgsHook : IStorageExtensible {
+        public ExtensionData Storage { get; set; } [StorageCanWriteVersion] bool Choose(string version) => true; }
     [StorageRecord("automatic.invalid.ref")]
-    public sealed class RefHook : AttributedStorageObject { [StorageAfterRead] void Finish(ref int version) { } }
+    public sealed class RefHook : IStorageExtensible {
+        public ExtensionData Storage { get; set; } [StorageAfterRead] void Finish(ref int version) { } }
     [StorageRecord("automatic.invalid.generic")]
-    public sealed class GenericHook : AttributedStorageObject { [StorageAfterRead] void Finish<T>(int version) { } }
+    public sealed class GenericHook : IStorageExtensible {
+        public ExtensionData Storage { get; set; } [StorageAfterRead] void Finish<T>(int version) { } }
     [StorageRecord("automatic.invalid.both")]
-    public sealed class BothHooks : AttributedStorageObject { [StorageAfterRead, StorageCanWriteVersion] bool Finish(int version) => true; }
+    public sealed class BothHooks : IStorageExtensible {
+        public ExtensionData Storage { get; set; } [StorageAfterRead, StorageCanWriteVersion] bool Finish(int version) => true; }
     [StorageRecord("automatic.invalid.duplicate")]
-    public sealed class DuplicateHooks : AttributedStorageObject
-    { [StorageAfterRead] void First(int version) { } [StorageAfterRead] void Second(int version) { } }
-    public abstract class HookBase : AttributedStorageObject { [StorageAfterRead] void Finish(int version) { } }
+    public sealed class DuplicateHooks : IStorageExtensible
+    {
+        public ExtensionData Storage { get; set; } [StorageAfterRead] void First(int version) { } [StorageAfterRead] void Second(int version) { } }
+    public abstract class HookBase : IStorageExtensible {
+        public ExtensionData Storage { get; set; } [StorageAfterRead] void Finish(int version) { } }
     [StorageRecord("automatic.invalid.inherited")]
     public sealed class DuplicateInheritedHook : HookBase { [StorageAfterRead] void FinishAgain(int version) { } }
     [StorageRecord("automatic.invalid.writers")]
-    public sealed class DuplicateWriters : AttributedStorageObject
-    { [StorageCanWriteVersion] bool First(int version) => true; [StorageCanWriteVersion] bool Second(int version) => true; }
+    public sealed class DuplicateWriters : IStorageExtensible
+    {
+        public ExtensionData Storage { get; set; } [StorageCanWriteVersion] bool First(int version) => true; [StorageCanWriteVersion] bool Second(int version) => true; }
     [StorageRecord("automatic.no-lossless-version")]
     [StorageVersion(1), StorageVersion(2)]
-    public sealed class NoLosslessVersion : AttributedStorageObject
-    { [StorageCanWriteVersion] bool Choose(int version) => false; }
-
-    public sealed class AliasProbe : StorageObject
+    public sealed class NoLosslessVersion : IStorageExtensible
     {
+        public ExtensionData Storage { get; set; } [StorageCanWriteVersion] bool Choose(int version) => false; }
+
+    public sealed class AliasProbe : ITransferable, IStorageExtensible
+    {
+        public ExtensionData Storage { get; set; }
         public int Mode;
         int value;
-        public override void Transfer(ReadWriter rw)
+        public void Transfer(ReadWriter rw)
         {
             rw.Record("automatic.alias-probe");
             if (Mode == 0) { rw.Alias("old"); rw.Alias("old"); }
@@ -384,29 +404,35 @@ public static class AutomaticSchemaContractsTests
             }
         }
     }
-    public sealed class BadVersions : StorageObject
+    public sealed class BadVersions : ITransferable, IStorageExtensible
     {
-        public override void Transfer(ReadWriter rw)
+        public ExtensionData Storage { get; set; }
+        public void Transfer(ReadWriter rw)
         { rw.Record("automatic.bad-versions"); rw.DefineVersion(1, 2); while (rw.Next()) rw.EndWrite(); }
     }
-    public sealed class NullConverter : StorageObject
+    public sealed class NullConverter : ITransferable, IStorageExtensible
     {
+        public ExtensionData Storage { get; set; }
         int[] values;
-        public override void Transfer(ReadWriter rw)
+        public void Transfer(ReadWriter rw)
         {
             rw.Record("automatic.null-converter");
             while (rw.Next()) switch (rw.FieldID)
             { case 0: rw.Items(ref values, "values", (TransferItem<int>)null); break; default: rw.EndWrite(); break; }
         }
     }
-    public sealed class MissingDependency : StorageObject
+    public sealed class MissingDependency : ITransferable, IStorageExtensible
     {
+        public ExtensionData Storage { get; set; }
         public AdapterOwner Child;
-        public override void Transfer(ReadWriter rw)
+        public void Transfer(ReadWriter rw)
         { rw.Record("automatic.missing"); while (rw.Next()) switch (rw.FieldID) { case 0: rw.Field(ref Child, "child"); break; default: rw.EndWrite(); break; } }
     }
     public static string ValidationContracts() => TestContext.Run("Automatic contract validation before IO", t =>
     {
+        PlainContracts(t);
+        UnknownPolicies(t);
+        InheritedPolicies(t);
         t.True(!ContractType("FieldKey").IsVisible && !ContractType("RecordLayout").IsVisible, "manual field tables are internal");
         t.Equal(0, typeof(RecordSchema<Oracle>).GetConstructors().Length, "prepared schemas have no public constructor");
         var constructors = typeof(StorageAdapter<int>).GetConstructors(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
@@ -436,4 +462,314 @@ public static class AutomaticSchemaContractsTests
         var good = new StorageSerializer(new StorageRegistry().RegisterTransfer(FactoryRecord.Factory).Seal());
         t.Equal(19, Read<FactoryRecord>(good, Write(good, FactoryRecord.Value(19), false), false).Number, "Bad declarations leave valid registrations usable");
     });
+
+    [StorageRecord("plain.leaf")]
+    public struct PlainLeaf { [StorageField(0, "number")] public float Number; }
+    public class ApplicationBase { [StorageField(0, "private")] private int secret = 19; public int Secret => secret; }
+    [StorageRecord("plain.owner")]
+    public sealed class PlainOwner : ApplicationBase
+    {
+        [StorageField(1, "value")] public PlainLeaf Value;
+        [StorageField(2, "array")] public PlainLeaf[] Array;
+        [StorageField(3, "map")] public Dictionary<string, PlainLeaf> Map;
+        [StorageField(4, "poly")] public object Polymorphic;
+        [StorageField(5, "json", Encoding = StorageFieldEncoding.Json)] public PlainLeaf Embedded;
+        [StorageField(6, "nullable")] public PlainLeaf? Nullable;
+    }
+    public struct PlainManual : ITransferable
+    {
+        public float Number;
+        public void Transfer(ReadWriter rw)
+        { rw.Record("plain.leaf"); while (rw.Next()) switch (rw.FieldID) { case 0: rw.Field(ref Number, "number"); break; default: rw.EndWrite(); break; } }
+    }
+    [StorageRecord("plain.leaf")]
+    public struct FutureLeaf
+    { [StorageField(0, "number")] public float Number; [StorageField(1, "future")] public string Future; }
+    [StorageRecord("plain.leaf"), StorageUnknownData(UnknownDataHandling.Ignore)]
+    public struct ExtensibleLeaf : IStorageExtensible
+    { [StorageField(0, "number")] public float Number; public ExtensionData Storage { get; set; } }
+    static void PlainContracts(TestContext t)
+    {
+        var assembly = typeof(ReadWriter).Assembly; var ns = typeof(ReadWriter).Namespace;
+        t.True(assembly.GetType(ns + ".StorageObject") == null && assembly.GetType(ns + ".AttributedStorageObject") == null, "no serializer base classes");
+        t.Equal(0, typeof(ITransferable).GetProperties().Length, "manual Transfer has no extension-state requirement");
+        var leaf = new PlainLeaf { Number = 3.5f };
+        var serializer = new StorageSerializer(new StorageRegistry().RegisterAttributed<PlainLeaf>().RegisterAttributed<PlainOwner>().Seal());
+        var manual = TransferStorage.Schema<PlainManual>(); var attributed = AttributedStorage.Schema<PlainLeaf>();
+        var future = AttributedStorage.Schema<FutureLeaf>();
+        var preserved = AttributedStorage.CreateSchema<ExtensibleLeaf>(afterRead: (ref ExtensibleLeaf v, int _) => v = new ExtensibleLeaf { Number = v.Number + 1 });
+        foreach (bool json in new[] { false, true })
+        {
+            var source = new PlainOwner { Value = leaf, Array = new[] { leaf }, Map = new Dictionary<string, PlainLeaf> { ["a"] = leaf },
+                Polymorphic = leaf, Embedded = leaf, Nullable = leaf };
+            var copy = Read<PlainOwner>(serializer, Write(serializer, source, json), json);
+            t.Equal(19, copy.Secret, "application base private field");
+            foreach (var item in new[] { copy.Value, copy.Array[0], copy.Map["a"], (PlainLeaf)copy.Polymorphic, copy.Embedded, copy.Nullable.Value })
+                t.Equal(3.5f, item.Number, "plain attribute field/collection/polymorphic/JSON value");
+            Same(t, Explicit(new PlainManual { Number = leaf.Number }, manual, json), Explicit(leaf, attributed, json), "manual/attribute wire parity without inheritance");
+            var next = new FutureLeaf { Number = 7, Future = "retain" };
+            var bytes = Explicit(next, future, json);
+            var reader = new StorageSerializer(new StorageRegistry().Register(attributed).Seal());
+            Fails(t, () => Read<PlainLeaf>(reader, bytes, json), "IStorageExtensible", "plain.leaf");
+            reader = new StorageSerializer(new StorageRegistry().Register(preserved).Seal());
+            var retained = Read<ExtensibleLeaf>(reader, bytes, json);
+            t.True(retained.Storage != null && !retained.Storage.IsFullyUnderstood, "struct retains extensions after replacement migration");
+            var result = Read<FutureLeaf>(new StorageSerializer(new StorageRegistry().Register(future).Seal()), Write(reader, retained, json), json);
+            t.Equal("retain", result.Future, "new-old-new for optional extension interface"); t.Equal(8f, result.Number, "migration retained");
+            t.Equal(3.5f, Read<PlainLeaf>(serializer, Write(serializer, leaf, json), json).Number, "known plain record still works after rejection");
+        }
+        Fails(t, () => Storage.RegisterValueAdapter<PlainLeaf>(StorageLayouts.Float32, (ReadWriter rw, ref PlainLeaf v) => rw.Scalar(ref v.Number)), "record contract");
+    }
+
+    [StorageRecord("plain.leaf"), StorageUnknownData(UnknownDataHandling.Ignore)]
+    public class IgnoringLeaf { [StorageField(0, "number")] public float Number; }
+    [StorageRecord("plain.leaf")]
+    public sealed class UnmarkedLeaf : IgnoringLeaf { }
+    [StorageRecord("plain.leaf"), StorageUnknownData(UnknownDataHandling.Error)]
+    public sealed class StrictLeaf : IgnoringLeaf { }
+    [StorageRecord("plain.leaf")]
+    public sealed class NestedFutureLeaf : IgnoringLeaf { [StorageField(1, "future")] public string Future; }
+    public class PolicyManual : ITransferable
+    {
+        public float Number;
+        public int Mode;
+        public void Transfer(ReadWriter rw)
+        {
+            if (Mode == 8) rw.UnknownData(UnknownDataHandling.Ignore);
+            rw.Record("plain.leaf");
+            if (Mode == 0 || Mode == 1 && rw.Version == 0 || Mode == 3 && !rw.IsPreparing || Mode == 4 && rw.IsPreparing)
+                rw.UnknownData(UnknownDataHandling.Ignore);
+            if (Mode == 6) { rw.UnknownData(UnknownDataHandling.Ignore); rw.UnknownData(UnknownDataHandling.Ignore); }
+            if (Mode == 7) rw.UnknownData((UnknownDataHandling)99);
+            if (Mode == 10) rw.UnknownData(rw.Version == 0 ? UnknownDataHandling.Ignore : UnknownDataHandling.Error);
+            if (Mode == 11) rw.UnknownData(rw.IsPreparing ? UnknownDataHandling.Ignore : UnknownDataHandling.Error);
+            while (rw.Next()) switch (rw.FieldID)
+            {
+                case 0: if (Mode == 2) rw.UnknownData(UnknownDataHandling.Ignore); rw.Field(ref Number, "number"); break;
+                default: rw.EndWrite(); break;
+            }
+        }
+    }
+    [StorageUnknownData(UnknownDataHandling.Ignore)]
+    public sealed class AttributedManualPolicy : PolicyManual { public AttributedManualPolicy() { Mode = 5; } }
+    [StorageRecord("policy.owner"), StorageUnknownData(UnknownDataHandling.Ignore)]
+    public class PolicyOwner<T>
+    {
+        [StorageField(0, "child")] public T Child;
+        [StorageField(1, "json", Encoding = StorageFieldEncoding.Json)] public T Embedded;
+        [StorageField(2, "items")] public T[] Items;
+    }
+    [StorageRecord("policy.poly")]
+    public sealed class PolicyPoly
+    {
+        [StorageField(0, "child")] public object Child;
+        [StorageField(1, "array")] public object[] Array;
+        [StorageField(2, "list")] public List<object> List;
+        [StorageField(3, "map")] public Dictionary<string, object> Map;
+    }
+    [StorageRecord("plain.leaf"), StorageVersion(2, 1)]
+    public class FutureMetadata { [StorageField(0, "number")] public float Number; }
+    [StorageRecord("plain.leaf"), StorageVersion(2)]
+    public sealed class RequiredMetadata : FutureMetadata { }
+    [StorageRecord("plain.leaf")]
+    public sealed class WrongNumber { [StorageField(0, "number")] public string Number = "wrong"; }
+    static void UnknownPolicies(TestContext t)
+    {
+        var oldRegistry = new StorageRegistry().RegisterAttributed<PlainLeaf>().Seal();
+        var old = new StorageSerializer(oldRegistry);
+        var ignore = new StorageSerializer(oldRegistry, unknownData: UnknownDataHandling.Ignore);
+        var local = new StorageSerializer(new StorageRegistry().RegisterAttributed<IgnoringLeaf>().Seal());
+        var manual = new StorageSerializer(new StorageRegistry().RegisterTransfer<PolicyManual>().Seal());
+        var markedManual = new StorageSerializer(new StorageRegistry().RegisterTransfer<AttributedManualPolicy>().Seal());
+        var extensible = new StorageSerializer(new StorageRegistry().RegisterAttributed<ExtensibleLeaf>().Seal(), UnknownDataHandling.Ignore);
+        var future = new StorageSerializer(new StorageRegistry().RegisterAttributed<FutureLeaf>().Seal());
+        Fails(t, () => new StorageSerializer(oldRegistry, (UnknownDataHandling)99), "unknownData");
+        Fails(t, () => Storage.CreateSerializer((UnknownDataHandling)99), "unknownData");
+        Fails(t, () => TransferStorage.CreateSchema<PolicyManual>(_ => new PolicyManual { Mode = 1 }), "declarations");
+        Fails(t, () => TransferStorage.CreateSchema<PolicyManual>(_ => new PolicyManual { Mode = 2 }), "UnknownData");
+        var shared = Storage.CreateSerializer(UnknownDataHandling.Ignore);
+        foreach (bool json in new[] { false, true })
+        {
+            var bytes = Write(future, new FutureLeaf { Number = 7, Future = "retain" }, json);
+            Fails(t, () => Read<PlainLeaf>(old, bytes, json), "IStorageExtensible");
+            var value = Read<PlainLeaf>(ignore, bytes, json);
+            t.Equal(7f, value.Number, "global Ignore reads known fields");
+            t.Equal(1, ignore.LastReadReport.Value.UnknownFields, "ignored fields remain in read report");
+            t.True(!ignore.LastReadReport.Value.IsFullyUnderstood, "ignored is not fully understood");
+            t.True(Read<FutureLeaf>(future, Write(ignore, value, json), json).Future == null, "ignored data is not replayed");
+            Same(t, Write(old, value, json), Write(ignore, value, json), "policy does not alter wire encoding");
+            t.Equal(7f, Read<IgnoringLeaf>(local, bytes, json).Number, "attribute overrides global Error");
+            t.Equal(7f, Read<PolicyManual>(manual, bytes, json).Number, "Transfer declaration overrides global Error");
+            t.Equal(7f, Read<AttributedManualPolicy>(markedManual, bytes, json).Number, "attribute also applies to manual record");
+            var inherited = new StorageSerializer(new StorageRegistry().RegisterAttributed<UnmarkedLeaf>().Seal());
+            Fails(t, () => Read<UnmarkedLeaf>(inherited, bytes, json), "IStorageExtensible");
+            var retained = Read<ExtensibleLeaf>(extensible, bytes, json);
+            t.Equal("retain", Read<FutureLeaf>(future, Write(extensible, retained, json), json).Future, "extension owner wins over both ignore policies");
+            var sharedValue = json ? ReadJson(shared, Encoding.UTF8.GetString(bytes), AttributedStorage.Schema<PlainLeaf>())
+                : StorageContractTestAccess.Read(shared, bytes, AttributedStorage.Schema<PlainLeaf>());
+            t.Equal(7f, sharedValue.Number, "shared serializer policy");
+            for (int mode = 3; mode <= 4; mode++)
+            {
+                int selected = mode;
+                var badSchema = TransferStorage.CreateSchema<PolicyManual>(_ => new PolicyManual { Mode = selected });
+                var bad = new StorageSerializer(new StorageRegistry().Register(badSchema).Seal());
+                Fails(t, () => Read<PolicyManual>(bad, bytes, json), "prepared");
+                Fails(t, () => Write(bad, new PolicyManual { Mode = selected }, json), "prepared");
+            }
+            var limited = new StorageSerializer(oldRegistry, UnknownDataHandling.Ignore, new StorageLimits(maxUnknownBytes: 1));
+            Fails(t, () => Read<PlainLeaf>(limited, bytes, json), "limit");
+            var truncated = new byte[bytes.Length - 1]; System.Array.Copy(bytes, truncated, truncated.Length);
+            Fails(t, () => Read<PlainLeaf>(ignore, truncated, json));
+            t.True(ignore.LastReadReport == null, "failed read has no success report");
+            var wrong = Explicit(new WrongNumber(), AttributedStorage.Schema<WrongNumber>(), json);
+            Fails(t, () => Read<PlainLeaf>(ignore, wrong, json));
+            var metadata = Explicit(new FutureMetadata { Number = 9 }, AttributedStorage.Schema<FutureMetadata>(), json);
+            t.Equal(9f, Read<PlainLeaf>(ignore, metadata, json).Number, "optional future metadata can be dropped");
+            t.Equal(1, ignore.LastReadReport.Value.FutureRecords, "future metadata still reported");
+            Fails(t, () => Read<PlainLeaf>(ignore, Explicit(new RequiredMetadata(), AttributedStorage.Schema<RequiredMetadata>(), json), json), "reader version");
+            t.Equal(7f, Read<PlainLeaf>(ignore, bytes, json).Number, "policy and session survive rejected data");
+
+            var writer = new StorageSerializer(new StorageRegistry().RegisterAttributed<PolicyOwner<NestedFutureLeaf>>().RegisterAttributed<NestedFutureLeaf>().Seal());
+            var nested = Write(writer, new PolicyOwner<NestedFutureLeaf> { Child = new NestedFutureLeaf { Number = 3, Future = "child" } }, json);
+            var strictChild = new StorageSerializer(new StorageRegistry().RegisterAttributed<PolicyOwner<StrictLeaf>>().RegisterAttributed<StrictLeaf>().Seal());
+            Fails(t, () => Read<PolicyOwner<StrictLeaf>>(strictChild, nested, json), "IStorageExtensible", ".child");
+            nested = Write(writer, new PolicyOwner<NestedFutureLeaf> { Embedded = new NestedFutureLeaf { Future = "json" } }, json);
+            Fails(t, () => Read<PolicyOwner<StrictLeaf>>(strictChild, nested, json), "IStorageExtensible", ".json");
+            nested = Write(writer, new PolicyOwner<NestedFutureLeaf> { Items = new[] { new NestedFutureLeaf { Future = "item" } } }, json);
+            Fails(t, () => Read<PolicyOwner<StrictLeaf>>(strictChild, nested, json), "IStorageExtensible", ".items");
+            var markedChild = new StorageSerializer(new StorageRegistry().RegisterAttributed<PolicyOwner<IgnoringLeaf>>().RegisterAttributed<IgnoringLeaf>().Seal());
+            t.Equal(1, Read<PolicyOwner<IgnoringLeaf>>(markedChild, nested, json).Items.Length, "nested record can opt in independently");
+
+            var polyWriter = new StorageSerializer(new StorageRegistry().RegisterAttributed<PolicyPoly>().RegisterAttributed<FutureLeaf>().Seal());
+            var poly = new PolicyPoly { Child = new FutureLeaf(), Array = new object[] { new FutureLeaf() }, List = new List<object> { new FutureLeaf() }, Map = new Dictionary<string, object> { ["a"] = new FutureLeaf() } };
+            var polyBytes = Write(polyWriter, poly, json);
+            var polyRegistry = new StorageRegistry().RegisterAttributed<PolicyPoly>().Seal();
+            Fails(t, () => Read<PolicyPoly>(new StorageSerializer(polyRegistry), polyBytes, json));
+            var polyReader = new StorageSerializer(polyRegistry, UnknownDataHandling.Ignore);
+            var skipped = Read<PolicyPoly>(polyReader, polyBytes, json);
+            t.True(skipped.Child == null && skipped.Array[0] == null && skipped.List[0] == null && skipped.Map["a"] == null, "unknown subtypes become null, collection positions stay intact");
+            t.Equal(4, polyReader.LastReadReport.Value.OpaqueTypes, "ignored subtypes counted");
+            var requiredWriter = new StorageSerializer(new StorageRegistry().RegisterAttributed<PolicyPoly>().RegisterAttributed<RequiredMetadata>().Seal());
+            var knownOld = new StorageSerializer(new StorageRegistry().RegisterAttributed<PolicyPoly>().RegisterAttributed<PlainLeaf>().Seal(), UnknownDataHandling.Ignore);
+            Fails(t, () => Read<PolicyPoly>(knownOld, Write(requiredWriter, new PolicyPoly { Child = new RequiredMetadata() }, json), json), "reader version");
+        }
+    }
+
+    [StorageUnknownData(UnknownDataHandling.Error)]
+    public sealed class ConflictingManualPolicy : PolicyManual { }
+    [StorageUnknownData(UnknownDataHandling.Ignore)]
+    public sealed class MatchingManualPolicy : PolicyManual { }
+    [StorageRecord("plain.leaf"), StorageUnknownData((UnknownDataHandling)99)]
+    public sealed class InvalidPolicyLeaf : IgnoringLeaf { }
+    [StorageRecord("policy.owner"), StorageUnknownData(UnknownDataHandling.Inherit)]
+    public class InheritedOwner<T> : PolicyOwner<T> { }
+    [StorageRecord("policy.owner"), StorageUnknownData(UnknownDataHandling.Error)]
+    public class StrictOwner<T> : PolicyOwner<T> { }
+    [StorageRecord("policy.tree"), StorageUnknownData(UnknownDataHandling.Ignore)]
+    public class PolicyTree<T> : PolicyOwner<T> { }
+    [StorageRecord("policy.tree"), StorageUnknownData(UnknownDataHandling.Error)]
+    public sealed class StrictTree<T> : PolicyOwner<T> { }
+    [StorageRecord("policy.sibling-second")]
+    public sealed class SiblingOwner<T> : PolicyOwner<T> { }
+    [StorageRecord("policy.owner")]
+    public class ExtensibleOwner<T> : PolicyOwner<T>, IStorageExtensible
+    { public ExtensionData Storage { get; set; } }
+    [StorageRecord("policy.owner"), StorageUnknownData(UnknownDataHandling.Error)]
+    public sealed class StrictExtensibleOwner<T> : ExtensibleOwner<T> { }
+    [StorageRecord("policy.owner")]
+    public sealed class FutureOwner<T> : PolicyOwner<T>
+    { [StorageField(3, "future")] public string Future; }
+    [StorageRecord("policy.siblings")]
+    public sealed class PolicySiblings<TA, TB>
+    { [StorageField(0, "first")] public TA First; [StorageField(1, "second")] public TB Second; }
+    public sealed class ManualOwner<T> : ITransferable
+    {
+        public UnknownDataHandling Handling;
+        public T Child, Embedded;
+        public T[] Items;
+        public void Transfer(ReadWriter rw)
+        {
+            rw.Record("policy.owner"); rw.UnknownData(Handling);
+            while (rw.Next()) switch (rw.FieldID)
+            {
+                case 0: rw.Field(ref Child, "child"); break;
+                case 1: rw.JsonField(ref Embedded, "json"); break;
+                case 2: rw.Field(ref Items, "items"); break;
+                default: rw.EndWrite(); break;
+            }
+        }
+    }
+    static void InheritedPolicies(TestContext t)
+    {
+        var registry = new StorageRegistry().RegisterAttributed<UnmarkedLeaf>().Seal();
+        Fails(t, () => new StorageSerializer(registry, UnknownDataHandling.Inherit), "unknownData");
+        Fails(t, () => Storage.CreateSerializer(UnknownDataHandling.Inherit), "unknownData");
+        Fails(t, () => AttributedStorage.Schema<InvalidPolicyLeaf>(), "handling");
+        Fails(t, () => TransferStorage.Schema<ConflictingManualPolicy>(), "Conflicting");
+        t.True(TransferStorage.Schema<MatchingManualPolicy>() != null, "equal attribute/Transfer policies accepted");
+        t.True(typeof(ReadWriter).GetMethod("IgnoreUnknownData") == null, "specialized declaration replaced");
+        foreach (int mode in new[] { 6, 7, 8, 10 })
+            Fails(t, () => TransferStorage.CreateSchema<PolicyManual>(_ => new PolicyManual { Mode = mode }));
+        var writer = new StorageSerializer(new StorageRegistry().RegisterAttributed<PolicyOwner<NestedFutureLeaf>>().RegisterAttributed<NestedFutureLeaf>().Seal());
+        var treeWriter = new StorageSerializer(new StorageRegistry().RegisterAttributed<PolicyTree<PolicyOwner<NestedFutureLeaf>>>().RegisterAttributed<PolicyOwner<NestedFutureLeaf>>().RegisterAttributed<NestedFutureLeaf>().Seal());
+        var leaf = new NestedFutureLeaf { Number = 13, Future = "future-child" };
+        var owner = new PolicyOwner<NestedFutureLeaf> { Child = leaf, Embedded = leaf, Items = new[] { leaf } };
+        foreach (bool json in new[] { false, true })
+        {
+            var bytes = Write(writer, owner, json);
+            var plain = new StorageSerializer(new StorageRegistry().RegisterAttributed<PolicyOwner<UnmarkedLeaf>>().RegisterAttributed<UnmarkedLeaf>().Seal());
+            var copy = Read<PolicyOwner<UnmarkedLeaf>>(plain, bytes, json);
+            t.True(copy.Child.Number == 13 && copy.Embedded.Number == 13 && copy.Items[0].Number == 13, "parent Ignore flows through record, JSON and items");
+            t.Equal(3, plain.LastReadReport.Value.UnknownFields, "inherited ignored fields reported");
+            foreach (var global in new[] { UnknownDataHandling.Error, UnknownDataHandling.Ignore })
+            foreach (var local in new[] { UnknownDataHandling.Inherit, UnknownDataHandling.Error, UnknownDataHandling.Ignore })
+            {
+                var schema = TransferStorage.CreateSchema<ManualOwner<UnmarkedLeaf>>(_ => new ManualOwner<UnmarkedLeaf> { Handling = local });
+                var reader = new StorageSerializer(new StorageRegistry().Register(schema).RegisterAttributed<UnmarkedLeaf>().Seal(), global);
+                bool ignore = local == UnknownDataHandling.Ignore || local == UnknownDataHandling.Inherit && global == UnknownDataHandling.Ignore;
+                if (!ignore) Fails(t, () => Read<ManualOwner<UnmarkedLeaf>>(reader, bytes, json), "IStorageExtensible", ".child");
+                else
+                {
+                    var manual = Read<ManualOwner<UnmarkedLeaf>>(reader, bytes, json);
+                    t.True(manual.Child.Number == 13 && manual.Embedded.Number == 13 && manual.Items[0].Number == 13, "manual inherited policy matrix");
+                    t.True(Read<PolicyOwner<NestedFutureLeaf>>(writer, Write(reader, manual, json), json).Child.Future == null, "inherited discard not replayed");
+                }
+            }
+            var inheritedRegistry = new StorageRegistry().RegisterAttributed<InheritedOwner<UnmarkedLeaf>>().RegisterAttributed<UnmarkedLeaf>().Seal();
+            Fails(t, () => Read<InheritedOwner<UnmarkedLeaf>>(new StorageSerializer(inheritedRegistry), bytes, json), "IStorageExtensible");
+            t.Equal(13f, Read<InheritedOwner<UnmarkedLeaf>>(new StorageSerializer(inheritedRegistry, UnknownDataHandling.Ignore), bytes, json).Child.Number, "explicit Inherit uses serializer root policy");
+
+            var tree = Write(treeWriter, new PolicyTree<PolicyOwner<NestedFutureLeaf>> { Child = owner, Items = new[] { owner } }, json);
+            var inheritedTree = new StorageSerializer(new StorageRegistry().RegisterAttributed<PolicyTree<InheritedOwner<UnmarkedLeaf>>>().RegisterAttributed<InheritedOwner<UnmarkedLeaf>>().RegisterAttributed<UnmarkedLeaf>().Seal());
+            t.Equal(13f, Read<PolicyTree<InheritedOwner<UnmarkedLeaf>>>(inheritedTree, tree, json).Items[0].Items[0].Number, "inheritance across several levels and nested arrays");
+            var strictTree = new StorageSerializer(new StorageRegistry().RegisterAttributed<PolicyTree<StrictOwner<UnmarkedLeaf>>>().RegisterAttributed<StrictOwner<UnmarkedLeaf>>().RegisterAttributed<UnmarkedLeaf>().Seal(), UnknownDataHandling.Ignore);
+            Fails(t, () => Read<PolicyTree<StrictOwner<UnmarkedLeaf>>>(strictTree, tree, json), "IStorageExtensible", ".child");
+            var restoreIgnore = new StorageSerializer(new StorageRegistry().RegisterAttributed<StrictTree<PolicyOwner<UnmarkedLeaf>>>().RegisterAttributed<PolicyOwner<UnmarkedLeaf>>().RegisterAttributed<UnmarkedLeaf>().Seal());
+            t.Equal(13f, Read<StrictTree<PolicyOwner<UnmarkedLeaf>>>(restoreIgnore, tree, json).Child.Child.Number, "nested Ignore overrides parent Error");
+            var manualChildSchema = TransferStorage.CreateSchema<ManualOwner<UnmarkedLeaf>>(_ => new ManualOwner<UnmarkedLeaf> { Handling = UnknownDataHandling.Error });
+            var manualChild = new StorageSerializer(new StorageRegistry().RegisterAttributed<PolicyTree<ManualOwner<UnmarkedLeaf>>>().Register(manualChildSchema).RegisterAttributed<UnmarkedLeaf>().Seal());
+            Fails(t, () => Read<PolicyTree<ManualOwner<UnmarkedLeaf>>>(manualChild, tree, json), "IStorageExtensible");
+            var siblingsWriter = new StorageSerializer(new StorageRegistry().RegisterAttributed<PolicySiblings<PolicyOwner<NestedFutureLeaf>, SiblingOwner<NestedFutureLeaf>>>().RegisterAttributed<PolicyOwner<NestedFutureLeaf>>().RegisterAttributed<SiblingOwner<NestedFutureLeaf>>().RegisterAttributed<NestedFutureLeaf>().Seal());
+            var siblings = Write(siblingsWriter, new PolicySiblings<PolicyOwner<NestedFutureLeaf>, SiblingOwner<NestedFutureLeaf>> { First = owner, Second = new SiblingOwner<NestedFutureLeaf> { Child = leaf } }, json);
+            var siblingsReader = new StorageSerializer(new StorageRegistry().RegisterAttributed<PolicySiblings<PolicyOwner<UnmarkedLeaf>, SiblingOwner<UnmarkedLeaf>>>().RegisterAttributed<PolicyOwner<UnmarkedLeaf>>().RegisterAttributed<SiblingOwner<UnmarkedLeaf>>().RegisterAttributed<UnmarkedLeaf>().Seal());
+            Fails(t, () => Read<PolicySiblings<PolicyOwner<UnmarkedLeaf>, SiblingOwner<UnmarkedLeaf>>>(siblingsReader, siblings, json), "IStorageExtensible", ".second");
+            var polyWriter = new StorageSerializer(new StorageRegistry().RegisterAttributed<PolicyPoly>().RegisterAttributed<PolicyOwner<NestedFutureLeaf>>().RegisterAttributed<NestedFutureLeaf>().Seal());
+            var polyReader = new StorageSerializer(new StorageRegistry().RegisterAttributed<PolicyPoly>().RegisterAttributed<PolicyOwner<UnmarkedLeaf>>().RegisterAttributed<UnmarkedLeaf>().Seal());
+            var poly = Read<PolicyPoly>(polyReader, Write(polyWriter, new PolicyPoly { Child = owner }, json), json);
+            t.Equal(13f, ((PolicyOwner<UnmarkedLeaf>)poly.Child).Child.Number, "known polymorphic subtype supplies inherited policy");
+
+            var futureWriter = new StorageSerializer(new StorageRegistry().RegisterAttributed<FutureOwner<NestedFutureLeaf>>().RegisterAttributed<NestedFutureLeaf>().Seal());
+            var futureBytes = Write(futureWriter, new FutureOwner<NestedFutureLeaf> { Child = leaf, Future = "future-owner" }, json);
+            var extended = new StorageSerializer(new StorageRegistry().RegisterAttributed<ExtensibleOwner<UnmarkedLeaf>>().RegisterAttributed<UnmarkedLeaf>().Seal(), UnknownDataHandling.Ignore);
+            var preserved = Read<ExtensibleOwner<UnmarkedLeaf>>(extended, futureBytes, json);
+            t.True(preserved.Storage != null && preserved.Child.Number == 13, "extension owner does not interrupt inherited Ignore");
+            var back = Read<FutureOwner<NestedFutureLeaf>>(futureWriter, Write(extended, preserved, json), json);
+            t.True(back.Future == "future-owner" && back.Child.Future == null, "owner preserved, child discarded independently");
+            var strictExtended = new StorageSerializer(new StorageRegistry().RegisterAttributed<StrictExtensibleOwner<UnmarkedLeaf>>().RegisterAttributed<UnmarkedLeaf>().Seal(), UnknownDataHandling.Ignore);
+            Fails(t, () => Read<StrictExtensibleOwner<UnmarkedLeaf>>(strictExtended, futureBytes, json), "IStorageExtensible");
+            var drift = TransferStorage.CreateSchema<PolicyManual>(_ => new PolicyManual { Mode = 11 });
+            Fails(t, () => Write(new StorageSerializer(new StorageRegistry().Register(drift).Seal()), new PolicyManual { Mode = 11 }, json), "prepared");
+            Fails(t, () => Read<UnmarkedLeaf>(new StorageSerializer(registry), Explicit(new FutureLeaf { Future = "still strict" }, AttributedStorage.Schema<FutureLeaf>(), json), json), "IStorageExtensible");
+        }
+    }
 }

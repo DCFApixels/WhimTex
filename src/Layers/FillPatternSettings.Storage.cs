@@ -6,8 +6,9 @@ namespace DCFApixels.WhimTex
 {
     public sealed partial class FillPatternSettings
     {
-        internal sealed class StorageRecord : StorageObject
+        internal sealed class StorageRecord : ITransferable, IStorageExtensible
         {
+            public ExtensionData Storage { get; set; }
             internal FillPatternSettings Value;
             internal StorageRecord(FillPatternSettings value) { Value = value; }
             // Frozen defaults for layout 1, independent of future UI defaults.
@@ -19,7 +20,7 @@ namespace DCFApixels.WhimTex
                 gap = 0, roundness = 0, bulge = 0, distanceRange = 1, position = SDFLayerBehaviour.DistancePosition.Signed,
                 inverted = false, profile = AnimationCurve.Linear(0, 0, 1, 1), gradient = WhimTexGradient.StorageRecord.CreatePatternV1()
             };
-            public override void Transfer(ReadWriter rw)
+            public void Transfer(ReadWriter rw)
             {
                 rw.Record("whimtex.fill-pattern", "recordVersion");
                 rw.DefineVersion(1, 1);

@@ -46,6 +46,9 @@ namespace DCFApixels.WhimTex.Storage
             var discovery = new TransferPreparation(0);
             Prepare(factory, discovery);
             if (discovery.TypeId == null) Throw.Storage("Transfer must declare Record: " + typeof(T));
+            var policy = (StorageUnknownDataAttribute)Attribute.GetCustomAttribute(typeof(T), typeof(StorageUnknownDataAttribute), false);
+            if (policy != null && discovery.UnknownDataDeclared && policy.Handling != discovery.UnknownData)
+                Throw.Storage("Conflicting unknown-data policies in attribute and Transfer: " + discovery.TypeId);
             var versions = discovery.Versions;
             int declared = versions.Count;
             if (declared == 0) versions.Add(new TransferVersion(1, 1, true));
@@ -58,7 +61,8 @@ namespace DCFApixels.WhimTex.Storage
             {
                 var part = new TransferPreparation(versions[i].Version);
                 Prepare(factory, part);
-                if (part.TypeId != discovery.TypeId || part.VersionKey != discovery.VersionKey || part.Versions.Count != declared)
+                if (part.TypeId != discovery.TypeId || part.VersionKey != discovery.VersionKey || part.Versions.Count != declared ||
+                    part.UnknownDataDeclared != discovery.UnknownDataDeclared || part.UnknownData != discovery.UnknownData)
                     Throw.Storage("Record declarations must not depend on record values or the selected version.");
                 for (int v = 0; v < declared; v++)
                     if (!part.Versions[v].Equals(versions[v])) Throw.Storage("Version declarations changed during preparation.");
@@ -75,9 +79,11 @@ namespace DCFApixels.WhimTex.Storage
                 layouts[i] = new RecordLayout(versions[i].Version, versions[i].Minimum, part.Fields.ToArray()) { StrictVersion = versions[i].Strict };
                 dependencies.AddRange(part.Dependencies);
             }
-            return new RecordSchema<T>(new RecordSchema.Definition(discovery.TypeId, discovery.VersionKey, layouts), factory, null, afterRead)
-            { TransferDefined = true, DeclaredVersions = declared, Dependencies = dependencies.ToArray(), Aliases = discovery.Aliases.ToArray() };
+            return new RecordSchema<T>(new RecordSchema.Definition(discovery.TypeId, discovery.VersionKey, layouts), factory, null, afterRead, TransferValue<T>)
+            { TransferDefined = true, DeclaredVersions = declared, Dependencies = dependencies.ToArray(), Aliases = discovery.Aliases.ToArray(),
+                UnknownDataDeclared = discovery.UnknownDataDeclared, UnknownDataPolicy = policy?.Handling ?? discovery.UnknownData };
         }
+        internal static void TransferValue<T>(ReadWriter rw, ref T value) where T : ITransferable => value.Transfer(rw);
         static void Prepare<T>(RecordFactory<T> factory, TransferPreparation part) where T : ITransferable
         {
             var rw = new ReadWriter(null, part);
@@ -121,7 +127,8 @@ namespace DCFApixels.WhimTex.Storage
         internal readonly List<RecordDependency> Dependencies = new List<RecordDependency>();
         internal string TypeId, VersionKey, FieldName;
         internal int FieldId = -1;
-        internal bool Ended, Visited, Consumed;
+        internal bool Ended, Visited, Consumed, UnknownDataDeclared;
+        internal UnknownDataHandling UnknownData = UnknownDataHandling.Inherit;
         internal TransferPreparation(int version) { Version = version; }
         internal bool Next()
         {

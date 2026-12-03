@@ -6,8 +6,9 @@ namespace DCFApixels.WhimTex
 {
     public sealed partial class WhimTexGradient
     {
-        internal sealed class StorageRecord : StorageObject
+        internal sealed class StorageRecord : ITransferable, IStorageExtensible
         {
+            public ExtensionData Storage { get; set; }
             internal WhimTexGradient Value;
             internal StorageRecord(WhimTexGradient value) { Value = value; }
             internal static WhimTexGradient CreatePatternV1()
@@ -38,7 +39,7 @@ namespace DCFApixels.WhimTex
                 rw.Value(ref record, Schema);
                 if (rw.IsReading) value = record?.Value;
             }
-            public override void Transfer(ReadWriter rw)
+            public void Transfer(ReadWriter rw)
             {
                 rw.Record("whimtex.color-ramp", "recordVersion");
                 rw.DefineVersion(1, 1);
@@ -69,7 +70,7 @@ namespace DCFApixels.WhimTex
             internal static readonly RecordSchema<StorageRecord> Schema =
                 TransferStorage.CreateSchema<StorageRecord>(_ => new StorageRecord(CreateV1()));
         }
-        struct ColorRecord : ITransferable
+        struct ColorRecord : ITransferable, IStorageExtensible
         {
             internal ColorStop Value;
             public ExtensionData Storage { get; set; }
@@ -108,7 +109,7 @@ namespace DCFApixels.WhimTex
             static readonly RecordSchema<ColorRecord> Schema =
                 TransferStorage.CreateSchema<ColorRecord>(_ => default);
         }
-        struct AlphaRecord : ITransferable
+        struct AlphaRecord : ITransferable, IStorageExtensible
         {
             internal AlphaStop Value;
             public ExtensionData Storage { get; set; }
@@ -147,7 +148,7 @@ namespace DCFApixels.WhimTex
             static readonly RecordSchema<AlphaRecord> Schema =
                 TransferStorage.CreateSchema<AlphaRecord>(_ => default);
         }
-        struct KeyRecord : ITransferable
+        struct KeyRecord : ITransferable, IStorageExtensible
         {
             internal WhimTexGradientCurveKey Value;
             public ExtensionData Storage { get; set; }

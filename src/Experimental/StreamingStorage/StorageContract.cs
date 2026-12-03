@@ -5,21 +5,20 @@ using System.Runtime.CompilerServices;
 
 namespace DCFApixels.WhimTex.Storage
 {
-    /// <summary>Storage is null for fully understood records. Keep it when editing/copying a record.</summary>
     public interface ITransferable
     {
-        ExtensionData Storage { get; set; }
         void Transfer(ReadWriter rw);
     }
 
-    public abstract class StorageObject : ITransferable
+    /// <summary>Retain unknown data when reading, editing and copying a record.</summary>
+    public interface IStorageExtensible
     {
-        public ExtensionData Storage { get; set; }
-        public abstract void Transfer(ReadWriter rw);
+        ExtensionData Storage { get; set; }
     }
 
     public enum RWStage { Read, Write, Prepare }
     public enum StorageFormat { Binary, Json }
+    public enum UnknownDataHandling { Error, Ignore, Inherit }
     public readonly struct StorageReadReport
     {
         public int UnknownFields { get; }
@@ -28,9 +27,9 @@ namespace DCFApixels.WhimTex.Storage
         public bool IsFullyUnderstood => UnknownFields == 0 && OpaqueTypes == 0 && FutureRecords == 0;
         internal StorageReadReport(int fields, int types, int future) { UnknownFields = fields; OpaqueTypes = types; FutureRecords = future; }
     }
-    public delegate T RecordFactory<T>(int version) where T : ITransferable;
-    public delegate bool CanWriteVersion<T>(in T value, int version) where T : ITransferable;
-    public delegate void CompleteRead<T>(ref T value, int version) where T : ITransferable;
+    public delegate T RecordFactory<T>(int version);
+    public delegate bool CanWriteVersion<T>(in T value, int version);
+    public delegate void CompleteRead<T>(ref T value, int version);
     public delegate void TransferItem<T>(ReadWriter rw, ref T value);
 
     public sealed class StorageException : IOException
@@ -126,6 +125,8 @@ namespace DCFApixels.WhimTex.Storage
         internal RecordDependency[] Dependencies;
         internal StorageAdapter Adapter;
         internal bool TransferDefined;
+        internal bool Extensible, UnknownDataDeclared;
+        internal UnknownDataHandling UnknownDataPolicy = UnknownDataHandling.Inherit;
         internal int DeclaredVersions;
         internal string[] Aliases = Array.Empty<string>();
         internal RecordSchema(Type type, Definition definition)
@@ -168,22 +169,37 @@ namespace DCFApixels.WhimTex.Storage
         }
         internal bool AcceptsVersion(int version, int minimum) => minimum <= CurrentVersion &&
             (!layouts[layouts.Length - 1].StrictVersion || version <= CurrentVersion);
+        static void AccessExtensions<T>(ref T value, ref ExtensionData data, bool reading) where T : IStorageExtensible
+        { if (reading) value.Storage = data; else data = value.Storage; }
         internal abstract object ReadObject(ReadWriter rw, RecordHeader header);
         internal abstract void WriteObject(ReadWriter rw, object value);
     }
 
-    public sealed class RecordSchema<T> : RecordSchema, IStorageValue<T> where T : ITransferable
+    public sealed class RecordSchema<T> : RecordSchema, IStorageValue<T>
     {
+        internal readonly TransferItem<T> Transfer;
         internal readonly RecordFactory<T> Factory;
         internal readonly CompleteRead<T> Completed;
         readonly CanWriteVersion<T> canWrite;
         internal RecordSchema(Definition definition, RecordFactory<T> factory,
-            CanWriteVersion<T> canWrite, CompleteRead<T> afterRead)
+            CanWriteVersion<T> canWrite, CompleteRead<T> afterRead, TransferItem<T> transfer)
             : base(typeof(T), definition)
         {
             if (factory == null) Throw.ArgumentNull(nameof(factory));
-            Factory = factory;
+            if (transfer == null) Throw.ArgumentNull(nameof(transfer));
+            Factory = factory; Transfer = transfer; Extensible = Extensions != null;
             this.canWrite = canWrite; Completed = afterRead;
+        }
+        delegate void ExtensionAccess(ref T value, ref ExtensionData data, bool reading);
+        static readonly ExtensionAccess Extensions = typeof(IStorageExtensible).IsAssignableFrom(typeof(T))
+            ? (ExtensionAccess)typeof(RecordSchema).GetMethod("AccessExtensions", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)
+                .MakeGenericMethod(typeof(T)).CreateDelegate(typeof(ExtensionAccess)) : null;
+        internal ExtensionData GetExtensions(ref T value)
+        { ExtensionData data = null; Extensions?.Invoke(ref value, ref data, false); return data; }
+        internal void SetExtensions(ref T value, ExtensionData data, bool ignore = false)
+        {
+            if (Extensions != null) Extensions(ref value, ref data, true);
+            else if (data != null && !ignore) Throw.Storage("Unknown data requires IStorageExtensible: " + TypeId);
         }
         internal RecordLayout ForWrite(in T value)
         {
@@ -212,12 +228,12 @@ namespace DCFApixels.WhimTex.Storage
         internal readonly bool IsShared;
         public StorageRegistry() { }
         internal StorageRegistry(bool shared) { IsShared = shared; }
-        public StorageRegistry Register<T>(RecordSchema<T> schema, params string[] aliases) where T : ITransferable
+        public StorageRegistry Register<T>(RecordSchema<T> schema, params string[] aliases)
         {
             if (IsShared) { Storage.RegisterRecord(schema, aliases); return this; }
             return RegisterSchema(schema, aliases);
         }
-        internal void RegisterShared<T>(RecordSchema<T> schema, string[] aliases) where T : ITransferable
+        internal void RegisterShared<T>(RecordSchema<T> schema, string[] aliases)
         { RegisterSchema(schema, aliases); sealedRegistry = false; }
         public StorageRegistry RegisterAdapter<T>(StorageAdapter<T> adapter, params string[] aliases)
         {
@@ -232,7 +248,7 @@ namespace DCFApixels.WhimTex.Storage
             if (sealedRegistry && !IsShared) Throw.InvalidOperation("Registry is sealed.");
             var type = typeof(T);
             if (type.IsAbstract || type.IsInterface || type.ContainsGenericParameters || type.IsPointer || type.IsByRef ||
-                typeof(ITransferable).IsAssignableFrom(type) || StorageValueTransfer.IsBuiltIn(type) ||
+                typeof(ITransferable).IsAssignableFrom(type) || type.IsDefined(typeof(StorageRecordAttribute), false) || StorageValueTransfer.IsBuiltIn(type) ||
                 StorageValueTransfer.IsCollection(type) || adapters.ContainsKey(type) || types.ContainsKey(type))
                 Throw.Argument("An adapter requires a distinct concrete external type: " + type);
             RegisterSchema(adapter.Schema, aliases);
@@ -301,7 +317,7 @@ namespace DCFApixels.WhimTex.Storage
             return Throw.Storage<IStorageValue<T>>("Unregistered type: " + typeof(T));
         }
         internal RecordSchema ValueSchema(Type type) => adapters.TryGetValue(type, out var adapter) ? adapter.RecordSchema : Get(type);
-        public RecordSchema<T> Get<T>() where T : ITransferable => (RecordSchema<T>)Value<T>();
+        public RecordSchema<T> Get<T>() => (RecordSchema<T>)Value<T>();
     }
 
     internal readonly struct RecordDependency

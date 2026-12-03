@@ -5,8 +5,9 @@ using UnityEngine;
 
 namespace DCFApixels.WhimTex
 {
-    internal sealed class ShaderControlRecord : StorageObject
+    internal sealed class ShaderControlRecord : ITransferable, IStorageExtensible
     {
+        public ExtensionData Storage { get; set; }
         internal ShaderParameterControl Value;
         ShaderControlRecord(ShaderParameterControl value) { Value = value; }
         static ShaderParameterControl CreateV1() => new ShaderParameterControl
@@ -62,7 +63,7 @@ namespace DCFApixels.WhimTex
                 if (records != null) foreach(var record in records) values.Add(record?.Value);
             }
         }
-        public override void Transfer(ReadWriter rw)
+        public void Transfer(ReadWriter rw)
         {
             rw.Record("whimtex.shader-control", "recordVersion");
             rw.DefineVersion(1, 1);
@@ -103,7 +104,7 @@ namespace DCFApixels.WhimTex
                 default: rw.EndWrite(); break;
             }
         }
-        struct ContainerRecord : ITransferable
+        struct ContainerRecord : ITransferable, IStorageExtensible
         {
             internal ShaderLayoutContainer Value;
             public ExtensionData Storage { get; set; }
@@ -140,7 +141,7 @@ namespace DCFApixels.WhimTex
             static readonly RecordSchema<ContainerRecord> Schema =
                 TransferStorage.CreateSchema<ContainerRecord>(_ => default);
         }
-        struct ConditionRecord : ITransferable
+        struct ConditionRecord : ITransferable, IStorageExtensible
         {
             internal ShaderEnableCondition Value;
             public ExtensionData Storage { get; set; }

@@ -11,13 +11,13 @@ using static WhimTex.Tests.StorageContractTestAccess;
 
 public static class StreamingStorageTests
 {
-    static T Read<T>(StorageSerializer s, byte[] bytes, RecordSchema<T> schema) where T : ITransferable
+    static T Read<T>(StorageSerializer s, byte[] bytes, RecordSchema<T> schema)
     { using (var stream = new ChunkStream(bytes)) return s.ReadBinary(stream, schema); }
     static void Fails(TestContext c, Action action, string message)
     { bool failed = false; try { action(); } catch (Exception e) when (e is IOException || e is ArgumentException || e is OverflowException || e is FormatException || e.GetType().Name.Contains("Json")) { failed = true; } c.True(failed, message); }
     static readonly RecordSchema<Numbers> NumbersSchema = StorageContractTestAccess.Schema<Numbers>("test.numbers", v => default,
         new[] { Layout(1, 1, Key(0,"number"), Key(1,"signed"), Key(2,"wide"), Key(3,"color"), Key(4,"integer"), Key(5,"matrix")) }, versionKey:"layerVersion");
-    public struct Numbers : ITransferable
+    public struct Numbers : ITransferable, IStorageExtensible
     {
         public ExtensionData Storage { get; set; }
         public float Number; public int Signed; public ulong Wide; public Color Color; public Vector3Int Integer; public Matrix4x4 Matrix;
@@ -35,7 +35,9 @@ public static class StreamingStorageTests
             }
         }
     }
-    public abstract class Effect : StorageObject { }
+    public abstract class Effect : ITransferable, IStorageExtensible {
+        public ExtensionData Storage { get; set; }
+        public abstract void Transfer(ReadWriter rw); }
     public sealed class Blur : Effect
     {
         public float Radius = 3;
@@ -50,8 +52,9 @@ public static class StreamingStorageTests
     }
     static readonly RecordSchema<Blur> BlurSchema = StorageContractTestAccess.Schema<Blur>("test.blur", v => new Blur(), new[] { Layout(1,1,Key(0,"radius")) }, versionKey:"behaviourVersion");
     static readonly RecordSchema<FutureEffect> FutureSchema = StorageContractTestAccess.Schema<FutureEffect>("test.future", v => new FutureEffect(), new[] { Layout(1,1,Key(0,"data")) }, versionKey:"behaviourVersion");
-    public sealed class Document : StorageObject
+    public sealed class Document : ITransferable, IStorageExtensible
     {
+        public ExtensionData Storage { get; set; }
         public string Title = "default";
         public Numbers Nested;
         public Effect Effect;
@@ -62,7 +65,7 @@ public static class StreamingStorageTests
         public decimal Money;
         public Guid Id;
         public double Double;
-        public override void Transfer(ReadWriter rw)
+        public void Transfer(ReadWriter rw)
         {
             while (rw.Next()) switch (rw.FieldID)
             {
@@ -138,19 +141,21 @@ public static class StreamingStorageTests
         ((Blur)one.Effect).Radius=99; c.Equal(7f,((Blur)two.Effect).Radius,"no shared mutable FX");
     });
 
-    public sealed class Old : StorageObject
+    public sealed class Old : ITransferable, IStorageExtensible
     {
+        public ExtensionData Storage { get; set; }
         public int Before=11, After=22;
-        public override void Transfer(ReadWriter rw)
+        public void Transfer(ReadWriter rw)
         {
             if(rw.Version!=1) throw new IOException("Old reader received an unknown interpretation version.");
             while(rw.Next()) switch(rw.FieldID) { case 0: rw.Field(ref Before, "before"); break; case 1: break; case 2: rw.Field(ref After, "after"); break; default: rw.EndWrite(); break; }
         }
     }
-    public sealed class New : StorageObject
+    public sealed class New : ITransferable, IStorageExtensible
     {
+        public ExtensionData Storage { get; set; }
         public int Before=11, After=22; public Document Extra=Sample();
-        public override void Transfer(ReadWriter rw)
+        public void Transfer(ReadWriter rw)
         { while(rw.Next()) switch(rw.FieldID) { case 0: rw.Field(ref Before, "before"); break; case 1: rw.Field(ref Extra, "extra"); break; case 2: rw.Field(ref After, "after"); break; default: rw.EndWrite(); break; } }
     }
     static readonly RecordSchema<Old> OldSchema = StorageContractTestAccess.Schema<Old>("test.compatible",v=>new Old(),new[]{Layout(1,1,Key(0,"before"),Key(2,"after"))});
@@ -192,10 +197,11 @@ public static class StreamingStorageTests
         c.True(Json(serializer,shuffled,OldSchema).Contains("anything"),"unknown JSON survives");
     });
 
-    public sealed class Evolving : StorageObject
+    public sealed class Evolving : ITransferable, IStorageExtensible
     {
+        public ExtensionData Storage { get; set; }
         public float X=3,Y=3;
-        public override void Transfer(ReadWriter rw)
+        public void Transfer(ReadWriter rw)
         {
             float radius=X;
             while(rw.Next()) switch(rw.FieldID)
@@ -210,19 +216,21 @@ public static class StreamingStorageTests
     static readonly RecordSchema<Evolving> EvolvingSchema = StorageContractTestAccess.Schema<Evolving>("test.evolving",v=>new Evolving(),
         new[]{Layout(1,1,Key(0,"radius")),Layout(2,2,Key(0,"radiusX"),Key(1,"radiusY"))},
         (in Evolving value,int version)=>version==2||value.X==value.Y);
-    public sealed class TreeNode : StorageObject
+    public sealed class TreeNode : ITransferable, IStorageExtensible
     {
+        public ExtensionData Storage { get; set; }
         public int Id; public TreeNode[] Children;
         static readonly TransferItem<TreeNode> Item=(ReadWriter rw,ref TreeNode node)=>rw.Item(ref node);
-        public override void Transfer(ReadWriter rw)
+        public void Transfer(ReadWriter rw)
         { while(rw.Next()) switch(rw.FieldID) {case 0:rw.Field(ref Id, "id");break;case 1:rw.Items(ref Children,Item);break;default:rw.EndWrite();break;} }
     }
     static readonly RecordSchema<TreeNode> TreeSchema=StorageContractTestAccess.Schema<TreeNode>("test.tree-node",v=>new TreeNode(),new[]{Layout(1,1,Key(0,"id"),Key(1,"children"))});
-    public sealed class Hierarchy : StorageObject
+    public sealed class Hierarchy : ITransferable, IStorageExtensible
     {
+        public ExtensionData Storage { get; set; }
         public int[] Ids, Parents;
         static readonly TransferItem<TreeNode> TreeItem=(ReadWriter rw,ref TreeNode node)=>rw.Item(ref node);
-        public override void Transfer(ReadWriter rw)
+        public void Transfer(ReadWriter rw)
         {
             TreeNode[] legacy=null;
             if(!rw.IsReading && rw.Version==1)
@@ -328,17 +336,17 @@ public static class StreamingStorageTests
         Same(c,Sample(),Read(serializer,bytes,DocumentSchema)); // failed operations leave the reusable session clean
     });
 
-    public struct ColorRecord : ITransferable
+    public struct ColorRecord : ITransferable, IStorageExtensible
     {
         public ExtensionData Storage{get;set;} public Color Value;
         public void Transfer(ReadWriter rw){while(rw.Next())switch(rw.FieldID){case 0:rw.Field(ref Value, "value");break;default:rw.EndWrite();break;}}
     }
-    public struct VectorRecord : ITransferable
+    public struct VectorRecord : ITransferable, IStorageExtensible
     {
         public ExtensionData Storage{get;set;} public System.Numerics.Vector4 Value;
         public void Transfer(ReadWriter rw){while(rw.Next())switch(rw.FieldID){case 0:rw.Field(ref Value, "value");break;default:rw.EndWrite();break;}}
     }
-    public struct LayoutProbe : ITransferable
+    public struct LayoutProbe : ITransferable, IStorageExtensible
     {
         public ExtensionData Storage { get; set; }
         public int Last, A, B, C, D, E;
@@ -456,30 +464,30 @@ public static class StreamingStorageTests
         c.True(sealedRejected,"sealed registry still rejects registrations");
     });
 
-    public struct PackedSamples : ITransferable
+    public struct PackedSamples : ITransferable, IStorageExtensible
     {
         public ExtensionData Storage{get;set;} public float[] Values;
         public void Transfer(ReadWriter rw){while(rw.Next())switch(rw.FieldID){case 0:rw.Field(ref Values, "values");break;default:rw.EndWrite();break;}}
     }
-    public struct GenericSamples : ITransferable
+    public struct GenericSamples : ITransferable, IStorageExtensible
     {
         public ExtensionData Storage{get;set;} public float[] Values;
         static readonly TransferItem<float> Item=(ReadWriter rw,ref float value)=>rw.Item(ref value);
         public void Transfer(ReadWriter rw){while(rw.Next())switch(rw.FieldID){case 0:rw.Items(ref Values,Item);break;default:rw.EndWrite();break;}}
     }
 
-    public struct IntSamples : ITransferable
+    public struct IntSamples : ITransferable, IStorageExtensible
     {
         public ExtensionData Storage{get;set;} public int[] Values;
         public void Transfer(ReadWriter rw){while(rw.Next())switch(rw.FieldID){case 0:rw.Field(ref Values, "values");break;default:rw.EndWrite();break;}}
     }
-    public struct TextSample : ITransferable
+    public struct TextSample : ITransferable, IStorageExtensible
     {
         public ExtensionData Storage{get;set;} public string Value;
         public void Transfer(ReadWriter rw){while(rw.Next())switch(rw.FieldID){case 0:rw.Field(ref Value, "value");break;default:rw.EndWrite();break;}}
     }
 
-    public struct UnknownSample : ITransferable
+    public struct UnknownSample : ITransferable, IStorageExtensible
     {
         public ExtensionData Storage { get; set; }
         public void Transfer(ReadWriter rw) { while (rw.Next()) rw.EndWrite(); }
@@ -622,7 +630,7 @@ public static class StreamingStorageTests
         output.Dispose(); input.Dispose();
     });
 
-    static string MeasurePayload<T>(string name,ref T source,RecordSchema<T> schema,StorageRegistry registry,int count,TestContext c) where T:ITransferable
+    static string MeasurePayload<T>(string name,ref T source,RecordSchema<T> schema,StorageRegistry registry,int count,TestContext c)
     {
         using var output=new MemoryStream(262144);
         using var meter=new AllocationMeter();var watch=new Stopwatch();

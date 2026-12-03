@@ -7,8 +7,9 @@ namespace DCFApixels.WhimTex
 {
     internal sealed partial class BrushPressureBinding
     {
-        internal sealed class StorageRecord : StorageObject
+        internal sealed class StorageRecord : ITransferable, IStorageExtensible
         {
+            public ExtensionData Storage { get; set; }
             internal BrushPressureBinding Data;
             internal static void TransferValue(ReadWriter rw,ref BrushPressureBinding data, string name = null)
             {
@@ -16,7 +17,7 @@ namespace DCFApixels.WhimTex
                 var record=rw.IsReading||data==null ? null : new StorageRecord {Data=data};
                 rw.Value(ref record,Schema);if(rw.IsReading)data=record?.Data;
             }
-            public override void Transfer(ReadWriter rw)
+            public void Transfer(ReadWriter rw)
             {
                 rw.Record("whimtex.brush-pressure", "recordVersion");
                 rw.DefineVersion(1, 1);
@@ -33,8 +34,9 @@ namespace DCFApixels.WhimTex
     }
     internal sealed partial class BrushDynamics
     {
-        internal sealed class StorageRecord : StorageObject
+        internal sealed class StorageRecord : ITransferable, IStorageExtensible
         {
+            public ExtensionData Storage { get; set; }
             internal BrushDynamics Data;
             internal TextureStorageRecord Tip;
             internal ShaderParameter.StorageRecord[] Parameters;
@@ -101,7 +103,7 @@ namespace DCFApixels.WhimTex
                 }
                 return Data;
             }
-            public override void Transfer(ReadWriter rw)
+            public void Transfer(ReadWriter rw)
             {
                 rw.Record("whimtex.brush-dynamics", "recordVersion");
                 rw.DefineVersion(2, 2);

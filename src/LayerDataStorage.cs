@@ -27,8 +27,9 @@ namespace DCFApixels.WhimTex
         internal static readonly TransferItem<Color> ColorItem = (ReadWriter rw, ref Color value) => OwnerStorage.Field(rw, ref value);
         internal static readonly TransferItem<MeshGradientNodeMode> MeshGradientNodeModeItem = (ReadWriter rw, ref MeshGradientNodeMode value) => OwnerStorage.Enum(rw, ref value);
 
-        internal sealed class FreeformGradientPointRecord : StorageObject
+        internal sealed class FreeformGradientPointRecord : ITransferable, IStorageExtensible
         {
+            public ExtensionData Storage { get; set; }
             internal FreeformGradientPoint Data;
             internal FreeformGradientPointRecord(FreeformGradientPoint value) { Data = value; }
             internal static FreeformGradientPoint CreateV1() => new FreeformGradientPoint
@@ -46,7 +47,7 @@ namespace DCFApixels.WhimTex
                 if (record == null) throw new WhimTexDocumentException("A stored value cannot be null.");
                 if (rw.IsReading) value = record.Data;
             }
-            public override void Transfer(ReadWriter rw)
+            public void Transfer(ReadWriter rw)
             {
                 rw.Record("whimtex.freeform-point", "recordVersion");
                 rw.DefineVersion(1, 1);
@@ -62,8 +63,9 @@ namespace DCFApixels.WhimTex
                 TransferStorage.CreateSchema<FreeformGradientPointRecord>(_ => new FreeformGradientPointRecord(CreateV1()));
         }
 
-        internal sealed class FreeformGradientRecord : StorageObject
+        internal sealed class FreeformGradientRecord : ITransferable, IStorageExtensible
         {
+            public ExtensionData Storage { get; set; }
             internal FreeformGradient Data;
             internal FreeformGradientRecord(FreeformGradient value) { Data = value; }
             internal static FreeformGradient CreateV1() => new FreeformGradient
@@ -79,7 +81,7 @@ namespace DCFApixels.WhimTex
                 rw.Value(ref record, Schema);
                 if (rw.IsReading) value = record?.Data;
             }
-            public override void Transfer(ReadWriter rw)
+            public void Transfer(ReadWriter rw)
             {
                 rw.Record("whimtex.freeform-gradient", "recordVersion");
                 rw.DefineVersion(1, 1);
@@ -96,8 +98,9 @@ namespace DCFApixels.WhimTex
                 TransferStorage.CreateSchema<FreeformGradientRecord>(_ => new FreeformGradientRecord(CreateV1()));
         }
 
-        internal sealed class MeshGradientRecord : StorageObject
+        internal sealed class MeshGradientRecord : ITransferable, IStorageExtensible
         {
+            public ExtensionData Storage { get; set; }
             internal MeshGradient Data;
             internal MeshGradientRecord(MeshGradient value) { Data = value; }
             internal static MeshGradient CreateV1()
@@ -121,7 +124,7 @@ namespace DCFApixels.WhimTex
                 rw.Value(ref record, Schema);
                 if (rw.IsReading) value = record?.Data;
             }
-            public override void Transfer(ReadWriter rw)
+            public void Transfer(ReadWriter rw)
             {
                 rw.Record("whimtex.mesh-gradient", "recordVersion");
                 rw.DefineVersion(1, 1);
@@ -144,8 +147,9 @@ namespace DCFApixels.WhimTex
                 TransferStorage.CreateSchema<MeshGradientRecord>(_ => new MeshGradientRecord(CreateV1()));
         }
 
-        internal sealed class ShapeCornerRecord : StorageObject
+        internal sealed class ShapeCornerRecord : ITransferable, IStorageExtensible
         {
+            public ExtensionData Storage { get; set; }
             internal ShapeLayerBehaviour.Corner Data;
             internal ShapeCornerRecord(ShapeLayerBehaviour.Corner value) { Data = value; }
             internal static ShapeLayerBehaviour.Corner CreateV1() => new ShapeLayerBehaviour.Corner
@@ -162,7 +166,7 @@ namespace DCFApixels.WhimTex
                 if (record == null) throw new WhimTexDocumentException("A stored value cannot be null.");
                 if (rw.IsReading) value = record.Data;
             }
-            public override void Transfer(ReadWriter rw)
+            public void Transfer(ReadWriter rw)
             {
                 rw.Record("whimtex.shape-corner", "recordVersion");
                 rw.DefineVersion(1, 1);
@@ -180,8 +184,9 @@ namespace DCFApixels.WhimTex
                 TransferStorage.CreateSchema<ShapeCornerRecord>(_ => new ShapeCornerRecord(CreateV1()));
         }
 
-        internal sealed class VectorShapeRecord : StorageObject
+        internal sealed class VectorShapeRecord : ITransferable, IStorageExtensible
         {
+            public ExtensionData Storage { get; set; }
             internal VectorShape Data;
             internal VectorShapeRecord(VectorShape value) { Data = value; }
             internal static VectorShape CreateV1() => new VectorShape
@@ -224,7 +229,7 @@ namespace DCFApixels.WhimTex
                 rw.Value(ref record, Schema);
                 if (rw.IsReading) value = record?.Data;
             }
-            public override void Transfer(ReadWriter rw)
+            public void Transfer(ReadWriter rw)
             {
                 rw.Record("whimtex.vector-style", "recordVersion");
                 rw.DefineVersion(1, 1);
@@ -265,8 +270,9 @@ namespace DCFApixels.WhimTex
                 TransferStorage.CreateSchema<VectorShapeRecord>(_ => new VectorShapeRecord(CreateV1()));
         }
 
-        internal sealed class VectorContourRecord : StorageObject
+        internal sealed class VectorContourRecord : ITransferable, IStorageExtensible
         {
+            public ExtensionData Storage { get; set; }
             internal VectorContour Data;
             internal VectorContourRecord(VectorContour value) { Data = value; }
             internal static VectorContour CreateV1() => new VectorContour
@@ -283,7 +289,7 @@ namespace DCFApixels.WhimTex
                 rw.Value(ref record, Schema);
                 if (rw.IsReading) value = record?.Data;
             }
-            public override void Transfer(ReadWriter rw)
+            public void Transfer(ReadWriter rw)
             {
                 rw.Record("whimtex.vector-contour", "recordVersion");
                 rw.DefineVersion(1, 1);
@@ -299,8 +305,9 @@ namespace DCFApixels.WhimTex
                 TransferStorage.CreateSchema<VectorContourRecord>(_ => new VectorContourRecord(CreateV1()));
         }
 
-        internal sealed class VectorPointRecord : StorageObject
+        internal sealed class VectorPointRecord : ITransferable, IStorageExtensible
         {
+            public ExtensionData Storage { get; set; }
             internal VectorPoint Data;
             internal VectorPointRecord(VectorPoint value) { Data = value; }
             internal static VectorPoint CreateV1() => new VectorPoint
@@ -319,7 +326,7 @@ namespace DCFApixels.WhimTex
                 rw.Value(ref record, Schema);
                 if (rw.IsReading) value = record?.Data;
             }
-            public override void Transfer(ReadWriter rw)
+            public void Transfer(ReadWriter rw)
             {
                 rw.Record("whimtex.vector-point", "recordVersion");
                 rw.DefineVersion(1, 1);
@@ -337,8 +344,9 @@ namespace DCFApixels.WhimTex
                 TransferStorage.CreateSchema<VectorPointRecord>(_ => new VectorPointRecord(CreateV1()));
         }
 
-        internal sealed class MorphTransitionRecord : StorageObject
+        internal sealed class MorphTransitionRecord : ITransferable, IStorageExtensible
         {
+            public ExtensionData Storage { get; set; }
             internal MorphTransition Data;
             internal MorphTransitionRecord(MorphTransition value) { Data = value; }
             internal static MorphTransition CreateV1() => new MorphTransition
@@ -360,7 +368,7 @@ namespace DCFApixels.WhimTex
                 rw.Value(ref record, Schema);
                 if (rw.IsReading) value = record?.Data;
             }
-            public override void Transfer(ReadWriter rw)
+            public void Transfer(ReadWriter rw)
             {
                 rw.Record("whimtex.morph-transition", "recordVersion");
                 rw.DefineVersion(2, 2);
@@ -385,8 +393,9 @@ namespace DCFApixels.WhimTex
                 TransferStorage.CreateSchema<MorphTransitionRecord>(_ => new MorphTransitionRecord(CreateV1()));
         }
 
-        internal sealed class MorphSegmentRecord : StorageObject
+        internal sealed class MorphSegmentRecord : ITransferable, IStorageExtensible
         {
+            public ExtensionData Storage { get; set; }
             internal MorphSegment Data;
             internal MorphSegmentRecord(MorphSegment value) { Data = value; }
             internal static MorphSegment CreateV1() => new MorphSegment
@@ -416,7 +425,7 @@ namespace DCFApixels.WhimTex
                 rw.Value(ref record, Schema);
                 if (rw.IsReading) value = record?.Data;
             }
-            public override void Transfer(ReadWriter rw)
+            public void Transfer(ReadWriter rw)
             {
                 rw.Record("whimtex.morph-segment", "recordVersion");
                 rw.DefineVersion(2, 2);
@@ -446,8 +455,9 @@ namespace DCFApixels.WhimTex
                 TransferStorage.CreateSchema<MorphSegmentRecord>(_ => new MorphSegmentRecord(CreateV1()));
         }
 
-        internal sealed class MorphAnchorRecord : StorageObject
+        internal sealed class MorphAnchorRecord : ITransferable, IStorageExtensible
         {
+            public ExtensionData Storage { get; set; }
             internal MorphAnchor Data;
             internal MorphAnchorRecord(MorphAnchor value) { Data = value; }
             internal static MorphAnchor CreateV1() => new MorphAnchor
@@ -465,7 +475,7 @@ namespace DCFApixels.WhimTex
                 rw.Value(ref record, Schema);
                 if (rw.IsReading) value = record?.Data;
             }
-            public override void Transfer(ReadWriter rw)
+            public void Transfer(ReadWriter rw)
             {
                 rw.Record("whimtex.morph-anchor", "recordVersion");
                 rw.DefineVersion(1, 1);
@@ -482,8 +492,9 @@ namespace DCFApixels.WhimTex
                 TransferStorage.CreateSchema<MorphAnchorRecord>(_ => new MorphAnchorRecord(CreateV1()));
         }
 
-        internal sealed class MorphGuideCorrectionRecord : StorageObject
+        internal sealed class MorphGuideCorrectionRecord : ITransferable, IStorageExtensible
         {
+            public ExtensionData Storage { get; set; }
             internal MorphGuideCorrection Data;
             internal MorphGuideCorrectionRecord(MorphGuideCorrection value) { Data = value; }
             internal static MorphGuideCorrection CreateV1() => new MorphGuideCorrection
@@ -502,7 +513,7 @@ namespace DCFApixels.WhimTex
                 if (record == null) throw new WhimTexDocumentException("A stored value cannot be null.");
                 if (rw.IsReading) value = record.Data;
             }
-            public override void Transfer(ReadWriter rw)
+            public void Transfer(ReadWriter rw)
             {
                 rw.Record("whimtex.morph-correction", "recordVersion");
                 rw.DefineVersion(1, 1);
@@ -519,8 +530,9 @@ namespace DCFApixels.WhimTex
                 TransferStorage.CreateSchema<MorphGuideCorrectionRecord>(_ => new MorphGuideCorrectionRecord(CreateV1()));
         }
 
-        internal sealed class MorphGuideNodeRecord : StorageObject
+        internal sealed class MorphGuideNodeRecord : ITransferable, IStorageExtensible
         {
+            public ExtensionData Storage { get; set; }
             internal MorphGuideNode Data;
             internal MorphGuideNodeRecord(MorphGuideNode value) { Data = value; }
             internal static MorphGuideNode CreateV1() => new MorphGuideNode
@@ -537,7 +549,7 @@ namespace DCFApixels.WhimTex
                 rw.Value(ref record, Schema);
                 if (rw.IsReading) value = record?.Data;
             }
-            public override void Transfer(ReadWriter rw)
+            public void Transfer(ReadWriter rw)
             {
                 rw.Record("whimtex.morph-node", "recordVersion");
                 rw.DefineVersion(1, 1);
@@ -553,8 +565,9 @@ namespace DCFApixels.WhimTex
                 TransferStorage.CreateSchema<MorphGuideNodeRecord>(_ => new MorphGuideNodeRecord(CreateV1()));
         }
 
-        internal sealed class MorphGuidePathRecord : StorageObject
+        internal sealed class MorphGuidePathRecord : ITransferable, IStorageExtensible
         {
+            public ExtensionData Storage { get; set; }
             internal MorphGuidePath Data;
             internal MorphGuidePathRecord(MorphGuidePath value) { Data = value; }
             internal static MorphGuidePath CreateV1() => new MorphGuidePath
@@ -576,7 +589,7 @@ namespace DCFApixels.WhimTex
                 rw.Value(ref record, Schema);
                 if (rw.IsReading) value = record?.Data;
             }
-            public override void Transfer(ReadWriter rw)
+            public void Transfer(ReadWriter rw)
             {
                 rw.Record("whimtex.morph-path", "recordVersion");
                 rw.DefineVersion(2, 2);
@@ -600,8 +613,9 @@ namespace DCFApixels.WhimTex
                 TransferStorage.CreateSchema<MorphGuidePathRecord>(_ => new MorphGuidePathRecord(CreateV1()));
         }
 
-        internal sealed class MorphPathKnotRecord : StorageObject
+        internal sealed class MorphPathKnotRecord : ITransferable, IStorageExtensible
         {
+            public ExtensionData Storage { get; set; }
             internal MorphPathKnot Data;
             internal MorphPathKnotRecord(MorphPathKnot value) { Data = value; }
             internal static MorphPathKnot CreateV1() => new MorphPathKnot
@@ -619,7 +633,7 @@ namespace DCFApixels.WhimTex
                 rw.Value(ref record, Schema);
                 if (rw.IsReading) value = record?.Data;
             }
-            public override void Transfer(ReadWriter rw)
+            public void Transfer(ReadWriter rw)
             {
                 rw.Record("whimtex.morph-knot", "recordVersion");
                 rw.DefineVersion(1, 1);

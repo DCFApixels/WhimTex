@@ -26,6 +26,18 @@ namespace DCFApixels.WhimTex.Storage
 
     public enum StorageFieldEncoding { Default, Polymorphic, Json }
 
+    /// <summary>Override the inherited unknown-data policy for this record and its descendants.</summary>
+    [AttributeUsage(AttributeTargets.Class | AttributeTargets.Struct, Inherited = false)]
+    public sealed class StorageUnknownDataAttribute : Attribute
+    {
+        public UnknownDataHandling Handling { get; }
+        public StorageUnknownDataAttribute(UnknownDataHandling handling)
+        {
+            if ((uint)handling > (uint)UnknownDataHandling.Inherit) Throw.ArgumentOutOfRange(nameof(handling));
+            Handling = handling;
+        }
+    }
+
     /// <summary>Instance bool Method(int version): certify a lossless representation of the owner.</summary>
     [AttributeUsage(AttributeTargets.Method, Inherited = false)]
     public sealed class StorageCanWriteVersionAttribute : Attribute { }
@@ -46,9 +58,4 @@ namespace DCFApixels.WhimTex.Storage
         public StorageFieldAttribute(int id, string name) { Id = id; Name = name; }
     }
 
-    /// <summary>Attribute-driven class records, including private fields in base classes.</summary>
-    public abstract class AttributedStorageObject : StorageObject
-    {
-        public sealed override void Transfer(ReadWriter rw) => AttributedStorage.TransferObject(rw, this);
-    }
 }

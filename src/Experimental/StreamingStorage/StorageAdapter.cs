@@ -73,7 +73,7 @@ namespace DCFApixels.WhimTex.Storage
     }
 
     /// <summary>Root value and its retained extension data. Keep this container when editing and saving.</summary>
-    public struct AdaptedValue<T> : ITransferable
+    public struct AdaptedValue<T> : ITransferable, IStorageExtensible
     {
         public T Value;
         public ExtensionData Storage { get; set; }

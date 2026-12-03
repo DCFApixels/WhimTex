@@ -7,7 +7,7 @@ namespace DCFApixels.WhimTex.Storage
     public static partial class AttributedStorage
     {
         // Discover once with the fields. IO only invokes the cached typed callback.
-        static void Lifecycle<T>(out CanWriteVersion<T> canWrite, out CompleteRead<T> completed) where T : ITransferable
+        static void Lifecycle<T>(out CanWriteVersion<T> canWrite, out CompleteRead<T> completed)
         {
             MethodInfo writer = null, reader = null;
             for (var type = typeof(T); type != null && type != typeof(object); type = type.BaseType)

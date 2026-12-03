@@ -109,8 +109,9 @@ namespace DCFApixels.WhimTex
             internal static readonly RecordSchema<StorageRecord> Schema =
                 TransferStorage.CreateSchema<StorageRecord>(_ => new StorageRecord(CreateV1()));
         }
-        sealed class SpacingRecord : StorageObject
+        sealed class SpacingRecord : ITransferable, IStorageExtensible
         {
+            public ExtensionData Storage { get; set; }
             TextSpacing Value;
             internal static void TransferValue(ReadWriter rw, ref TextSpacing value, string name = null)
             {
@@ -120,7 +121,7 @@ namespace DCFApixels.WhimTex
                 if (record == null) throw new WhimTexDocumentException("Text spacing cannot be null.");
                 if (rw.IsReading) value = record.Value;
             }
-            public override void Transfer(ReadWriter rw)
+            public void Transfer(ReadWriter rw)
             {
                 rw.Record("whimtex.text-spacing", "recordVersion");
                 rw.DefineVersion(1, 1);

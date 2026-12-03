@@ -16,16 +16,16 @@ namespace DCFApixels.WhimTex.Storage
         // Accessed only by Build, under the table's writer lock. No failure map on successful lookups.
         static Dictionary<Type, ExceptionDispatchInfo> failedContracts;
 
-        public static RecordSchema<T> Schema<T>() where T : ITransferable => Get<T>().DefaultSchema;
+        public static RecordSchema<T> Schema<T>() => Get<T>().DefaultSchema;
 
         /// <summary>Explicit factories and migration hooks retain the normal RecordSchema semantics.</summary>
         public static RecordSchema<T> CreateSchema<T>(RecordFactory<T> factory = null,
-            CanWriteVersion<T> canWrite = null, CompleteRead<T> afterRead = null) where T : ITransferable
+            CanWriteVersion<T> canWrite = null, CompleteRead<T> afterRead = null)
             => Get<T>().CreateSchema(factory, canWrite, afterRead);
 
         public static StorageRegistry RegisterAttributed<T>(this StorageRegistry registry,
             RecordFactory<T> factory = null, CanWriteVersion<T> canWrite = null,
-            CompleteRead<T> afterRead = null) where T : ITransferable
+            CompleteRead<T> afterRead = null)
         {
             if (registry == null) Throw.ArgumentNull(nameof(registry));
             var contract = Get<T>();
@@ -34,15 +34,14 @@ namespace DCFApixels.WhimTex.Storage
             return registry.Register(schema, contract.Record.Aliases);
         }
 
-        /// <summary>For structs or classes with another base: forward ITransferable.Transfer here.</summary>
-        public static void Transfer<T>(ReadWriter rw, ref T value) where T : ITransferable
+        /// <summary>Invoke the prepared attribute field transfer explicitly.</summary>
+        public static void Transfer<T>(ReadWriter rw, ref T value)
         {
             if (rw == null) Throw.ArgumentNull(nameof(rw));
             Get<T>().Transfer(rw, ref value);
         }
 
-        internal static void TransferObject(ReadWriter rw, AttributedStorageObject value) => Get(value.GetType()).TransferObject(rw, value);
-        static Contract<T> Get<T>() where T : ITransferable
+        static Contract<T> Get<T>()
         {
             var cached = Volatile.Read(ref TypedContract<T>.Value);
             if (cached != null) return cached;
@@ -50,7 +49,7 @@ namespace DCFApixels.WhimTex.Storage
             Volatile.Write(ref TypedContract<T>.Value, cached);
             return cached;
         }
-        static class TypedContract<T> where T : ITransferable
+        static class TypedContract<T>
         {
             // Publish only completed contracts. Failed construction keeps its original exception type.
             internal static Contract<T> Value;
@@ -62,8 +61,8 @@ namespace DCFApixels.WhimTex.Storage
             if (failedContracts != null) ThrowCachedFailure(type);
             try
             {
-                if (type.IsAbstract || type.ContainsGenericParameters || typeof(UnityEngine.Object).IsAssignableFrom(type) || !typeof(ITransferable).IsAssignableFrom(type))
-                    Throw.Argument("Attribute records must be concrete ITransferable types: " + type);
+                if (type.IsAbstract || type.ContainsGenericParameters || typeof(UnityEngine.Object).IsAssignableFrom(type))
+                    Throw.Argument("Attribute records must be concrete non-Unity types: " + type);
                 return (Contract)Activator.CreateInstance(typeof(Contract<>).MakeGenericType(type));
             }
             catch (Exception error) { return RememberFailure(type, error); }
@@ -84,16 +83,16 @@ namespace DCFApixels.WhimTex.Storage
         abstract class Contract
         {
             internal StorageRecordAttribute Record;
-            internal abstract void TransferObject(ReadWriter rw, object value);
         }
 
-        sealed class Contract<T> : Contract where T : ITransferable
+        sealed class Contract<T> : Contract
         {
             internal readonly TransferItem<T> Transfer;
             readonly RecordSchema.Definition definition;
             readonly RecordDependency[] dependencies;
             readonly CanWriteVersion<T> canWriteVersion;
             readonly CompleteRead<T> completeRead;
+            readonly UnknownDataHandling unknownData;
             readonly Lazy<RecordFactory<T>> factory;
             readonly Lazy<RecordSchema<T>> schema;
             internal RecordSchema<T> DefaultSchema => schema.Value;
@@ -102,6 +101,7 @@ namespace DCFApixels.WhimTex.Storage
                 var type = typeof(T);
                 Record = type.GetCustomAttribute<StorageRecordAttribute>(false);
                 if (Record == null) Throw.Argument("Missing StorageRecord on " + type);
+                unknownData = type.GetCustomAttribute<StorageUnknownDataAttribute>(false)?.Handling ?? UnknownDataHandling.Inherit;
                 var fields = DescribeFields(type);
                 var versions = new List<StorageVersionAttribute>(type.GetCustomAttributes<StorageVersionAttribute>(false));
                 if (versions.Count == 0) versions.Add(new StorageVersionAttribute(1, 1));
@@ -125,10 +125,8 @@ namespace DCFApixels.WhimTex.Storage
                 schema = new Lazy<RecordSchema<T>>(() => CreateSchema(null, null, null));
             }
             internal RecordSchema<T> CreateSchema(RecordFactory<T> create, CanWriteVersion<T> canWrite, CompleteRead<T> afterRead)
-                => new RecordSchema<T>(definition, create ?? factory.Value, canWrite ?? canWriteVersion, afterRead ?? completeRead)
-                    { Dependencies = dependencies };
-            internal override void TransferObject(ReadWriter rw, object value)
-            { var typed = (T)value; Transfer(rw, ref typed); }
+                => new RecordSchema<T>(definition, create ?? factory.Value, canWrite ?? canWriteVersion, afterRead ?? completeRead, Transfer)
+                    { Dependencies = dependencies, UnknownDataPolicy = unknownData };
         }
 
         sealed class FieldDescription
@@ -162,7 +160,7 @@ namespace DCFApixels.WhimTex.Storage
             return fields;
         }
 
-        static RecordFactory<T> CreateFactory<T>() where T : ITransferable
+        static RecordFactory<T> CreateFactory<T>()
         {
             var type = typeof(T);
             var version = Expression.Parameter(typeof(int), "version");

@@ -11,19 +11,21 @@ using static WhimTex.Tests.StorageContractTestAccess;
 public static class AttributedStorageTests
 {
     public enum Flags : ulong { High = 1UL << 63 }
-    public abstract class Base : AttributedStorageObject
+    public abstract class Base : IStorageExtensible
     {
+        public ExtensionData Storage { get; set; }
         [StorageField(0,"private")] private int secret = 19;
         public int Secret => secret;
     }
     [StorageRecord("auto.point")]
-    public struct Point : ITransferable
+    public struct Point : ITransferable, IStorageExtensible
     {
         public ExtensionData Storage { get; set; }
         [StorageField(0,"position")] public Vector3 Position;
         public void Transfer(ReadWriter rw) => AttributedStorage.Transfer(rw, ref this);
     }
-    public abstract class Effect : AttributedStorageObject { }
+    public abstract class Effect : IStorageExtensible {
+        public ExtensionData Storage { get; set; } }
     [StorageRecord("auto.blur")]
     public sealed class Blur : Effect { [StorageField(0,"radius")] public float Radius=7; }
     [StorageRecord("auto.payload", Aliases=new[]{"auto.old-payload"})]
@@ -44,15 +46,16 @@ public static class AttributedStorageTests
         [StorageField(13,"nullList")] public List<int> NullList;
         public int NotStored=42;
     }
-    public sealed class Manual : StorageObject
+    public sealed class Manual : ITransferable, IStorageExtensible
     {
+        public ExtensionData Storage { get; set; }
         public int Secret=19; public float Number=BitConverter.Int32BitsToSingle(unchecked((int)0x80000000));
         public string Text="雪 Привет \"test\""; public ulong Flags=1UL<<63; public Color Color=new Color(2,-1,.3f,.7f);
         public float[] Packed={1,-2,3}; public Vector2[] List={new Vector2(3,4),new Vector2(5,6)};
         public long[][] Nested={null,Array.Empty<long>(),new[]{long.MinValue,long.MaxValue}};
         public Effect Effect=new Blur();public Point Point=new Point{Position=new Vector3(3,-2,1)},Json=new Point{Position=new Vector3(8,9,10)};
         public Point[] Points={new Point{Position=Vector3.up}};public int[] NullList;
-        public override void Transfer(ReadWriter rw) { while(rw.Next())switch(rw.FieldID){
+        public void Transfer(ReadWriter rw) { while(rw.Next())switch(rw.FieldID){
             case 0:rw.Field(ref Secret, "private");break;case 1:rw.Field(ref Number, "number");break;case 2:rw.Field(ref Text, "text");break;
             case 3:rw.Field(ref Flags, "flags");break;case 4:rw.Field(ref Color, "color");break;case 5:rw.Field(ref Packed, "packed");break;
             case 6:rw.Items(ref List,(ReadWriter r,ref Vector2 x)=>r.Item(ref x));break;
@@ -90,10 +93,12 @@ public static class AttributedStorageTests
     });
 
     [StorageRecord("auto.evolving")]
-    public sealed class Old : AttributedStorageObject { [StorageField(0,"value")] public int Value; }
+    public sealed class Old : IStorageExtensible {
+        public ExtensionData Storage { get; set; } [StorageField(0,"value")] public int Value; }
     [StorageRecord("auto.evolving")][StorageVersion(1,1)][StorageVersion(2,1)]
-    public sealed class New : AttributedStorageObject
+    public sealed class New : IStorageExtensible
     {
+        public ExtensionData Storage { get; set; }
         [StorageField(0,"value")] public int Renamed;
         [StorageField(2,"extra",SinceVersion=2)] public string Extra="default";
         public int MigrationSeen;
@@ -101,7 +106,8 @@ public static class AttributedStorageTests
     [StorageRecord("auto.future")]
     public sealed class Future : Effect { [StorageField(0,"token")] public string Token="keep"; }
     [StorageRecord("auto.no-ctor")]
-    public sealed class NoCtor : AttributedStorageObject { [StorageField(0,"n")] public int Number; public NoCtor(int n){Number=n;} }
+    public sealed class NoCtor : IStorageExtensible {
+        public ExtensionData Storage { get; set; } [StorageField(0,"n")] public int Number; public NoCtor(int n){Number=n;} }
     public static string Compatibility()=>TestContext.Run("Attributed versions, migrations and opaque preservation",t=>{
         var schema=AttributedStorage.CreateSchema<New>(canWrite:(in New x,int version)=>version>=2 || x.Extra=="default",
             afterRead:(ref New x,int version)=>{x.MigrationSeen=version;if(version==1)x.Renamed+=10;});
@@ -127,28 +133,45 @@ public static class AttributedStorageTests
     });
 
     [StorageRecord("bad.duplicate")] public sealed class Duplicate : Base { [StorageField(0,"other")] public int Value; }
-    [StorageRecord("bad.name")] public sealed class DuplicateName : AttributedStorageObject { [StorageField(0,"x")] public int A;[StorageField(1,"x")] public int B; }
-    [StorageRecord("bad.static")] public sealed class StaticField : AttributedStorageObject { [StorageField(0,"x")] public static int A; }
-    [StorageRecord("bad.readonly")] public sealed class ReadonlyField : AttributedStorageObject { [StorageField(0,"x")] public readonly int A; }
-    [StorageRecord("bad.dictionary")] public sealed class DictionaryField : AttributedStorageObject { [StorageField(0,"x")] public SortedDictionary<int,int> A; }
-    [StorageRecord("bad.interval")] public sealed class Interval : AttributedStorageObject { [StorageField(0,"x",SinceVersion=3,UntilVersion=2)] public int A; }
-    [StorageRecord("bad.absent")] public sealed class Absent : AttributedStorageObject { [StorageField(0,"x",SinceVersion=2)] public int A; }
-    [StorageRecord("bad.versions")][StorageVersion(1,1)][StorageVersion(1,1)] public sealed class Versions : AttributedStorageObject { }
-    public sealed class Missing : AttributedStorageObject { }
-    [StorageRecord("bad.json")] public sealed class JsonAbstract : AttributedStorageObject { [StorageField(0,"x",Encoding=StorageFieldEncoding.Json)] public Effect A; }
-    [StorageRecord("bad.poly")] public sealed class PolyStruct : AttributedStorageObject { [StorageField(0,"x",Encoding=StorageFieldEncoding.Polymorphic)] public Point A; }
-    [StorageRecord("auto.concrete")] public class Concrete : AttributedStorageObject { [StorageField(0,"a")] public int A; }
+    [StorageRecord("bad.name")] public sealed class DuplicateName : IStorageExtensible {
+        public ExtensionData Storage { get; set; } [StorageField(0,"x")] public int A;[StorageField(1,"x")] public int B; }
+    [StorageRecord("bad.static")] public sealed class StaticField : IStorageExtensible {
+        public ExtensionData Storage { get; set; } [StorageField(0,"x")] public static int A; }
+    [StorageRecord("bad.readonly")] public sealed class ReadonlyField : IStorageExtensible {
+        public ExtensionData Storage { get; set; } [StorageField(0,"x")] public readonly int A; }
+    [StorageRecord("bad.dictionary")] public sealed class DictionaryField : IStorageExtensible {
+        public ExtensionData Storage { get; set; } [StorageField(0,"x")] public SortedDictionary<int,int> A; }
+    [StorageRecord("bad.interval")] public sealed class Interval : IStorageExtensible {
+        public ExtensionData Storage { get; set; } [StorageField(0,"x",SinceVersion=3,UntilVersion=2)] public int A; }
+    [StorageRecord("bad.absent")] public sealed class Absent : IStorageExtensible {
+        public ExtensionData Storage { get; set; } [StorageField(0,"x",SinceVersion=2)] public int A; }
+    [StorageRecord("bad.versions")][StorageVersion(1,1)][StorageVersion(1,1)] public sealed class Versions : IStorageExtensible {
+        public ExtensionData Storage { get; set; } }
+    public sealed class Missing : IStorageExtensible {
+        public ExtensionData Storage { get; set; } }
+    [StorageRecord("bad.json")] public sealed class JsonAbstract : IStorageExtensible {
+        public ExtensionData Storage { get; set; } [StorageField(0,"x",Encoding=StorageFieldEncoding.Json)] public Effect A; }
+    [StorageRecord("bad.poly")] public sealed class PolyStruct : IStorageExtensible {
+        public ExtensionData Storage { get; set; } [StorageField(0,"x",Encoding=StorageFieldEncoding.Polymorphic)] public Point A; }
+    [StorageRecord("auto.concrete")] public class Concrete : IStorageExtensible {
+        public ExtensionData Storage { get; set; } [StorageField(0,"a")] public int A; }
     [StorageRecord("auto.derived")] public sealed class Derived : Concrete { [StorageField(1,"b")] public int B; }
-    [StorageRecord("auto.holder")] public sealed class Holder : AttributedStorageObject { [StorageField(0,"a")] public Concrete A; }
-    [StorageRecord("auto.loop")] public sealed class Loop : AttributedStorageObject { [StorageField(0,"child")] public Loop Child; }
+    [StorageRecord("auto.holder")] public sealed class Holder : IStorageExtensible {
+        public ExtensionData Storage { get; set; } [StorageField(0,"a")] public Concrete A; }
+    [StorageRecord("auto.loop")] public sealed class Loop : IStorageExtensible {
+        public ExtensionData Storage { get; set; } [StorageField(0,"child")] public Loop Child; }
     // Invalid schema metadata must win over an invalid transfer, before delegate compilation.
-    [StorageRecord(" ")] public sealed class InvalidIdentity : AttributedStorageObject { [StorageField(0,"x",Encoding=StorageFieldEncoding.Json)] public Effect A; }
-    [StorageRecord("bad.key",VersionKey="$bad")] public sealed class InvalidVersionKey : AttributedStorageObject { [StorageField(0,"x",Encoding=StorageFieldEncoding.Json)] public Effect A; }
+    [StorageRecord(" ")] public sealed class InvalidIdentity : IStorageExtensible {
+        public ExtensionData Storage { get; set; } [StorageField(0,"x",Encoding=StorageFieldEncoding.Json)] public Effect A; }
+    [StorageRecord("bad.key",VersionKey="$bad")] public sealed class InvalidVersionKey : IStorageExtensible {
+        public ExtensionData Storage { get; set; } [StorageField(0,"x",Encoding=StorageFieldEncoding.Json)] public Effect A; }
     [StorageRecord("bad.early-versions")][StorageVersion(1,1)][StorageVersion(1,1)]
-    public sealed class InvalidVersions : AttributedStorageObject { [StorageField(0,"x",Encoding=StorageFieldEncoding.Json)] public Effect A; }
+    public sealed class InvalidVersions : IStorageExtensible {
+        public ExtensionData Storage { get; set; } [StorageField(0,"x",Encoding=StorageFieldEncoding.Json)] public Effect A; }
     [StorageRecord("auto.схема",VersionKey="layout")][StorageVersion(3,2)][StorageVersion(1,1)][StorageVersion(2,1)]
-    public sealed class SchemaOptions : AttributedStorageObject
+    public sealed class SchemaOptions : IStorageExtensible
     {
+        public ExtensionData Storage { get; set; }
         [StorageField(0,"number")] public int Number=9;
         public int Marker;
     }

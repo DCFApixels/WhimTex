@@ -6,8 +6,9 @@ namespace DCFApixels.WhimTex
     public sealed partial class ShaderFX
     {
         // FX are layer-owned. This header follows layerVersion, never a separate fxVersion.
-        internal sealed class StorageRecord : StorageObject
+        internal sealed class StorageRecord : ITransferable, IStorageExtensible
         {
+            public ExtensionData Storage { get; set; }
             internal string Id, Name="Shader FX";
             internal bool Active=true;
             internal string[] FormerIds=Array.Empty<string>();
@@ -15,7 +16,7 @@ namespace DCFApixels.WhimTex
             internal StorageRecord() { }
             internal StorageRecord(ShaderFX fx, ShaderProgram.StorageRecord program)
             { Id=fx.Id; Name=fx.name; Active=fx.active; FormerIds=fx.formerIds?.ToArray() ?? Array.Empty<string>(); Program=program; }
-            public override void Transfer(ReadWriter rw)
+            public void Transfer(ReadWriter rw)
             {
                 rw.Record("whimtex.fx", "layerVersion");
                 rw.DefineVersion(4, 4);

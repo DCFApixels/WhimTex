@@ -31,10 +31,11 @@ namespace DCFApixels.WhimTex
                 throw new WhimTexDocumentException("The comments block contains unsupported records or fields.");
             return record.Values;
         }
-        internal sealed class CommentsRecord : StorageObject
+        internal sealed class CommentsRecord : ITransferable, IStorageExtensible
         {
+            public ExtensionData Storage { get; set; }
             internal List<WhimTexComment> Values=new();
-            public override void Transfer(ReadWriter rw)
+            public void Transfer(ReadWriter rw)
             {
                 rw.Record("whimtex.comments", "recordVersion");
                 rw.DefineVersion(1, 1);
@@ -48,8 +49,9 @@ namespace DCFApixels.WhimTex
             internal static readonly RecordSchema<CommentsRecord> Schema =
                 TransferStorage.CreateSchema<CommentsRecord>(_ => new CommentsRecord());
         }
-        internal sealed class ThreadRecord : StorageObject
+        internal sealed class ThreadRecord : ITransferable, IStorageExtensible
         {
+            public ExtensionData Storage { get; set; }
             internal WhimTexComment Data;
             internal ThreadRecord(WhimTexComment value) { Data=value; }
             internal static readonly TransferItem<WhimTexComment> Item = (ReadWriter rw, ref WhimTexComment value) => TransferValue(rw, ref value);
@@ -60,7 +62,7 @@ namespace DCFApixels.WhimTex
                 rw.Value(ref record,Schema);
                 if(rw.IsReading) value=record?.Data;
             }
-            public override void Transfer(ReadWriter rw)
+            public void Transfer(ReadWriter rw)
             {
                 rw.Record("whimtex.comment", "recordVersion");
                 rw.DefineVersion(1, 1);
@@ -81,8 +83,9 @@ namespace DCFApixels.WhimTex
             internal static readonly RecordSchema<ThreadRecord> Schema =
                 TransferStorage.CreateSchema<ThreadRecord>(_ => new ThreadRecord(new WhimTexComment { id=null, number=0, anchor=default, color=new UnityEngine.Color32(48,96,133,255), useAuthorColor=false, colorAuthorId=null, resolved=false, awaitingReview=false, messages=new List<WhimTexCommentMessage>() }));
         }
-        internal sealed class MessageRecord : StorageObject
+        internal sealed class MessageRecord : ITransferable, IStorageExtensible
         {
+            public ExtensionData Storage { get; set; }
             internal WhimTexCommentMessage Data;
             internal MessageRecord(WhimTexCommentMessage value) { Data=value; }
             internal static readonly TransferItem<WhimTexCommentMessage> Item = (ReadWriter rw, ref WhimTexCommentMessage value) => TransferValue(rw, ref value);
@@ -93,7 +96,7 @@ namespace DCFApixels.WhimTex
                 rw.Value(ref record,Schema);
                 if(rw.IsReading) value=record?.Data;
             }
-            public override void Transfer(ReadWriter rw)
+            public void Transfer(ReadWriter rw)
             {
                 rw.Record("whimtex.comment-message", "recordVersion");
                 rw.DefineVersion(1, 1);
@@ -115,8 +118,9 @@ namespace DCFApixels.WhimTex
             internal static readonly RecordSchema<MessageRecord> Schema =
                 TransferStorage.CreateSchema<MessageRecord>(_ => new MessageRecord(new WhimTexCommentMessage { id=null, author="User", authorId=null, authorColor=default, text=null, createdUtcTicks=0, editedUtcTicks=0, attachments=new List<WhimTexCommentAttachment>(), agentWorkId=null, agentContentHash=null }));
         }
-        internal sealed class AttachmentRecord : StorageObject
+        internal sealed class AttachmentRecord : ITransferable, IStorageExtensible
         {
+            public ExtensionData Storage { get; set; }
             internal WhimTexCommentAttachment Data;
             internal AttachmentRecord(WhimTexCommentAttachment value) { Data=value; }
             internal static readonly TransferItem<WhimTexCommentAttachment> Item = (ReadWriter rw, ref WhimTexCommentAttachment value) => TransferValue(rw, ref value);
@@ -127,7 +131,7 @@ namespace DCFApixels.WhimTex
                 rw.Value(ref record,Schema);
                 if(rw.IsReading) value=record?.Data;
             }
-            public override void Transfer(ReadWriter rw)
+            public void Transfer(ReadWriter rw)
             {
                 rw.Record("whimtex.comment-attachment", "recordVersion");
                 rw.DefineVersion(1, 1);
@@ -144,8 +148,9 @@ namespace DCFApixels.WhimTex
             internal static readonly RecordSchema<AttachmentRecord> Schema =
                 TransferStorage.CreateSchema<AttachmentRecord>(_ => new AttachmentRecord(new WhimTexCommentAttachment { layerId=null, assetGuid=null, localId=0, name=null, mask=null }));
         }
-        internal sealed class MaskRecord : StorageObject
+        internal sealed class MaskRecord : ITransferable, IStorageExtensible
         {
+            public ExtensionData Storage { get; set; }
             internal WhimTexCommentMask Data;
             internal MaskRecord(WhimTexCommentMask value) { Data=value; }
             internal static readonly TransferItem<WhimTexCommentMask> Item = (ReadWriter rw, ref WhimTexCommentMask value) => TransferValue(rw, ref value);
@@ -156,7 +161,7 @@ namespace DCFApixels.WhimTex
                 rw.Value(ref record,Schema);
                 if(rw.IsReading) value=record?.Data;
             }
-            public override void Transfer(ReadWriter rw)
+            public void Transfer(ReadWriter rw)
             {
                 rw.Record("whimtex.comment-mask", "recordVersion");
                 rw.DefineVersion(1, 1);

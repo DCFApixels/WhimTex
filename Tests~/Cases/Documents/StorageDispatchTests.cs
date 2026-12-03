@@ -9,7 +9,7 @@ using static WhimTex.Tests.StorageContractTestAccess;
 
 public static class StorageDispatchTests
 {
-    public struct Box<T> : ITransferable
+    public struct Box<T> : ITransferable, IStorageExtensible
     {
         public T Value;
         public TransferItem<T> Direct;
@@ -24,7 +24,7 @@ public static class StorageDispatchTests
         }
     }
     [StorageRecord("test.dispatch.cached")]
-    public struct Cached : ITransferable
+    public struct Cached : ITransferable, IStorageExtensible
     {
         [StorageField(0, "value")] public float Value;
         [StorageField(1, "items")] public List<float> Items;

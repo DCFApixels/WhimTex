@@ -7,8 +7,9 @@ namespace DCFApixels.WhimTex
 {
     public sealed partial class WhimTexDocument
     {
-        internal sealed class SettingsRecord : StorageObject
+        internal sealed class SettingsRecord : ITransferable, IStorageExtensible
         {
+            public ExtensionData Storage { get; set; }
             internal FilterMode OutputFilter=FilterMode.Bilinear;
             internal WhimTexOutputPrecision OutputPrecision=WhimTexOutputPrecision.Auto;
             internal bool OutputSrgb=true;
@@ -45,7 +46,7 @@ namespace DCFApixels.WhimTex
                     item.Data.cookie=texture(item.Cookie,item.Data,nameof(WhimTexLight.cookie));doc.lights.Add(item.Data);
                 }
             }
-            public override void Transfer(ReadWriter rw)
+            public void Transfer(ReadWriter rw)
             {
                 rw.Record("whimtex.document-settings", "recordVersion");
                 rw.DefineVersion(2, 2);
@@ -68,8 +69,9 @@ namespace DCFApixels.WhimTex
                     default: rw.EndWrite(); break;
                 }
             }
-            sealed class NameRecord : StorageObject
+            sealed class NameRecord : ITransferable, IStorageExtensible
             {
+                public ExtensionData Storage { get; set; }
                 LayerNameCounter Data;
                 internal static readonly TransferItem<LayerNameCounter> Item= (ReadWriter rw, ref LayerNameCounter value) => TransferValue(rw, ref value);
                 static void TransferValue(ReadWriter rw,ref LayerNameCounter value, string name = null)
@@ -78,7 +80,7 @@ namespace DCFApixels.WhimTex
                     var record=rw.IsReading || value==null ? null : new NameRecord {Data=value};
                     rw.Value(ref record,Schema);if(rw.IsReading)value=record?.Data;
                 }
-                public override void Transfer(ReadWriter rw)
+                public void Transfer(ReadWriter rw)
                 {
                     rw.Record("whimtex.layer-name-counter", "recordVersion");
                     rw.DefineVersion(1, 1);
@@ -91,8 +93,9 @@ namespace DCFApixels.WhimTex
                 static readonly RecordSchema<NameRecord> Schema =
                     TransferStorage.CreateSchema<NameRecord>(_=>new NameRecord {Data=new LayerNameCounter {prefix=null,next=1} });
             }
-            sealed class ReceiptRecord : StorageObject
+            sealed class ReceiptRecord : ITransferable, IStorageExtensible
             {
+                public ExtensionData Storage { get; set; }
                 WhimTexAgentReceipt Data;
                 internal static readonly TransferItem<WhimTexAgentReceipt> Item= (ReadWriter rw, ref WhimTexAgentReceipt value) => TransferValue(rw, ref value);
                 static void TransferValue(ReadWriter rw,ref WhimTexAgentReceipt value, string name = null)
@@ -101,7 +104,7 @@ namespace DCFApixels.WhimTex
                     var record=rw.IsReading || value==null ? null : new ReceiptRecord {Data=value};
                     rw.Value(ref record,Schema);if(rw.IsReading)value=record?.Data;
                 }
-                public override void Transfer(ReadWriter rw)
+                public void Transfer(ReadWriter rw)
                 {
                     rw.Record("whimtex.agent-receipt", "recordVersion");
                     rw.DefineVersion(1, 1);
@@ -117,13 +120,14 @@ namespace DCFApixels.WhimTex
                 static readonly RecordSchema<ReceiptRecord> Schema =
                     TransferStorage.CreateSchema<ReceiptRecord>(_=>new ReceiptRecord {Data=new WhimTexAgentReceipt {workId=null,requestId=null,requestHash=null,resultJson=null,createdUtcTicks=0} });
             }
-            internal sealed class LightRecord : StorageObject
+            internal sealed class LightRecord : ITransferable, IStorageExtensible
             {
+                public ExtensionData Storage { get; set; }
                 internal WhimTexLight Data;
                 internal TextureStorageRecord Cookie;
                 internal LightRecord(WhimTexLight data) {Data=data;}
                 internal static readonly TransferItem<LightRecord> Item=(ReadWriter rw,ref LightRecord value)=>rw.Value(ref value,Schema);
-                public override void Transfer(ReadWriter rw)
+                public void Transfer(ReadWriter rw)
                 {
                     rw.Record("whimtex.light", "recordVersion");
                     rw.DefineVersion(1, 1);

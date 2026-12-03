@@ -9,15 +9,16 @@ using UnityEngine;
 namespace DCFApixels.WhimTex
 {
     // Metadata only. Pixel and sampling blocks retain their existing container contract.
-    internal sealed class TextureStorageRecord : StorageObject
+    internal sealed class TextureStorageRecord : ITransferable, IStorageExtensible
     {
+        public ExtensionData Storage { get; set; }
         internal enum SourceKind { Embedded, Asset }
         internal SourceKind Kind;
         internal string Block, Format, Guid, LocalId, AssetPath, AssetType;
         internal int Width, Height, MipCount = 1;
         internal bool Linear;
         static readonly StorageLimits Limits = new StorageLimits(maxBytes: 4096, maxStringBytes: 2048);
-        public override void Transfer(ReadWriter rw)
+        public void Transfer(ReadWriter rw)
         {
             rw.Record("whimtex.texture", "recordVersion");
             rw.DefineVersion(1, 1);

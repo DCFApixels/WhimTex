@@ -11,12 +11,14 @@ using Registration = DCFApixels.WhimTex.Storage.Storage;
 public static class StorageCollectionOverrideTests
 {
     [StorageRecord("test.collection-override")]
-    public sealed class Owner<T> : AttributedStorageObject
-    { [StorageField(0,"value")] public T Value; }
-    public sealed class Explicit<T> : StorageObject
+    public sealed class Owner<T> : IStorageExtensible
     {
+        public ExtensionData Storage { get; set; } [StorageField(0,"value")] public T Value; }
+    public sealed class Explicit<T> : ITransferable, IStorageExtensible
+    {
+        public ExtensionData Storage { get; set; }
         public T Value;
-        public override void Transfer(ReadWriter rw)
+        public void Transfer(ReadWriter rw)
         { while(rw.Next()) switch(rw.FieldID) { case 0: rw.Items(ref Value); break; default:rw.EndWrite();break; } }
     }
     static void Same(TestContext t,byte[] expected,byte[] actual,string label)
@@ -99,10 +101,12 @@ public static class StorageCollectionOverrideTests
     }
 
     [StorageRecord("test.collection-leaf")]
-    public sealed class Leaf:AttributedStorageObject { [StorageField(0,"number")]public int Number; }
+    public sealed class Leaf:IStorageExtensible {
+        public ExtensionData Storage { get; set; } [StorageField(0,"number")]public int Number; }
     [StorageRecord("test.collection-encodings")]
-    public sealed class Encoded:AttributedStorageObject
+    public sealed class Encoded:IStorageExtensible
     {
+        public ExtensionData Storage { get; set; }
         [StorageField(0,"json",Encoding=StorageFieldEncoding.Json)]public List<Leaf> Json;
         [StorageField(1,"polymorphic",Encoding=StorageFieldEncoding.Polymorphic)]public List<Leaf> Polymorphic;
     }

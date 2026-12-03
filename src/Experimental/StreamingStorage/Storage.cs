@@ -18,16 +18,18 @@ namespace DCFApixels.WhimTex.Storage
         static StorageRegistry shared;
         internal static int ActiveStreams => Math.Max(0, Volatile.Read(ref active));
 
-        public static void RegisterRecord<T>(RecordSchema<T> schema, params string[] aliases) where T : ITransferable
+        public static void RegisterRecord<T>(RecordSchema<T> schema, params string[] aliases)
         { lock (Gate) { BeginRegistration(); try { Shared.RegisterShared(schema, aliases); } finally { EndRegistration(); } } }
         public static void RegisterTransfer<T>() where T : ITransferable, new() => RegisterRecord(TransferStorage.Schema<T>());
         public static void RegisterTransfer<T>(RecordFactory<T> factory) where T : ITransferable => RegisterRecord(TransferStorage.Schema(factory));
-        public static void RegisterAttributed<T>(RecordFactory<T> factory = null) where T : ITransferable
+        public static void RegisterAttributed<T>(RecordFactory<T> factory = null)
         { lock (Gate) { Shared.RegisterAttributed(factory); } }
         public static void RegisterAdapter<T>(StorageAdapter<T> adapter, params string[] aliases)
         { lock (Gate) { BeginRegistration(); try { Shared.RegisterSharedAdapter(adapter, aliases); } finally { EndRegistration(); } } }
         public static StorageSerializer CreateSerializer(StorageLimits limits = null)
         { lock (Gate) { return new StorageSerializer(Shared.Seal(), limits); } }
+        public static StorageSerializer CreateSerializer(UnknownDataHandling unknownData, StorageLimits limits = null)
+        { lock (Gate) { return new StorageSerializer(Shared.Seal(), unknownData, limits); } }
         static StorageRegistry Shared => shared ?? (shared = new StorageRegistry(true));
 
         public static void RegisterValueAdapter<T>(StorageLayout layout, TransferItem<T> transfer, bool replace = false)
@@ -35,8 +37,8 @@ namespace DCFApixels.WhimTex.Storage
             if (layout == null) Throw.ArgumentNull(nameof(layout));
             if (transfer == null) Throw.ArgumentNull(nameof(transfer));
             var type = typeof(T);
-            if (type.IsAbstract || type.IsInterface || type.ContainsGenericParameters || typeof(ITransferable).IsAssignableFrom(type))
-                Throw.Argument("Value adapters require a concrete value type or class; ITransferable records keep their record contract.");
+            if (type.IsAbstract || type.IsInterface || type.ContainsGenericParameters || typeof(ITransferable).IsAssignableFrom(type) || type.IsDefined(typeof(StorageRecordAttribute), false))
+                Throw.Argument("Value adapters require a concrete value type or class; Attributed and manual records keep their record contract.");
             lock (Gate)
             {
                 BeginRegistration();

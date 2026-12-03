@@ -10,7 +10,7 @@ using static WhimTex.Tests.StorageContractTestAccess;
 // Optional integration exercised by the host project. No Mathematics reference in the storage module.
 public static class StorageMathematicsLayoutTests
 {
-    public struct Value<T>:ITransferable
+    public struct Value<T>:ITransferable, IStorageExtensible
     {
         public T Data;
         public ExtensionData Storage{get;set;}

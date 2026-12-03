@@ -53,8 +53,10 @@ namespace DCFApixels.WhimTex
         static void Invalid() => throw new WhimTexDocumentException("A stored numeric value must be finite (only curve tangents allow infinity).");
     }
 
-    internal abstract class LayerBehaviourRecord : StorageObject
+    internal abstract class LayerBehaviourRecord : ITransferable, IStorageExtensible
     {
+        public ExtensionData Storage { get; set; }
+        public abstract void Transfer(ReadWriter rw);
         internal abstract LayerBehaviour Value { get; }
     }
 }

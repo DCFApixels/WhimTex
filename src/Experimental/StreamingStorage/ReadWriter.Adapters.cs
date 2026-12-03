@@ -43,12 +43,17 @@ namespace DCFApixels.WhimTex.Storage
             WriteRecord(ref record, adapter.Schema, type);
         }
 
-        int AdapterOwner()
+        int RecordOwner()
         {
             int owner = depth - 1;
             while (owner >= 0 && frames[owner].Item) owner--;
-            if (owner < 0) Throw.InvalidOperation("An adapted field requires an owning record.");
+            if (owner < 0) Throw.InvalidOperation("A value requires an owning record.");
             return owner;
+        }
+        bool CanDiscardUnknown()
+        {
+            ref var owner = ref frames[RecordOwner()];
+            return !owner.Schema.Extensible && owner.IgnoreUnknownData;
         }
         string AdapterSlot(int owner)
         {
@@ -62,7 +67,7 @@ namespace DCFApixels.WhimTex.Storage
         void RetainAdapter<T>(StorageAdapter<T> adapter, ref AdaptedValue<T> record)
         {
             if (record.Storage == null || record.Storage.IsFullyUnderstood) return;
-            int owner = AdapterOwner();
+            int owner = RecordOwner();
             ref var frame = ref frames[owner];
             if (frame.Extensions == null) frame.Extensions = new ExtensionData();
             if (frame.Extensions.Adapters == null) frame.Extensions.Adapters = new List<AdapterExtension>();
@@ -75,7 +80,7 @@ namespace DCFApixels.WhimTex.Storage
         ExtensionData AdapterData<T>(StorageAdapter<T> adapter, ref AdaptedValue<T> record)
         {
             if (SuppressExtensions) return null;
-            int owner = AdapterOwner();
+            int owner = RecordOwner();
             ref var frame = ref frames[owner];
             var retained = frame.Extensions?.Adapters;
             if (retained == null) return null;

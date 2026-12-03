@@ -10,12 +10,13 @@ using static WhimTex.Tests.StorageContractTestAccess;
 
 public static class StorageCollectionTests
 {
-    public sealed class Box<T> : StorageObject
+    public sealed class Box<T> : ITransferable, IStorageExtensible
     {
+        public ExtensionData Storage { get; set; }
         public T Value;
         public int Tail = 7;
         public TransferItem<T> Handler;
-        public override void Transfer(ReadWriter rw)
+        public void Transfer(ReadWriter rw)
         {
             while (rw.Next()) switch (rw.FieldID)
             {
@@ -44,9 +45,9 @@ public static class StorageCollectionTests
         public T Read(byte[] bytes) => Serializer.ReadBinary(new MemoryStream(bytes), Schema).Value;
         public T Round(T value, bool binary) => binary ? Read(Binary(value)) : Read(Json(value));
     }
-    static byte[] ToBinary<T>(StorageSerializer s, T value, RecordSchema<T> schema) where T : ITransferable
+    static byte[] ToBinary<T>(StorageSerializer s, T value, RecordSchema<T> schema)
     { using var stream=new MemoryStream(); s.WriteBinary(stream, ref value, schema); return stream.ToArray(); }
-    static string ToJson<T>(StorageSerializer s, T value, RecordSchema<T> schema) where T : ITransferable
+    static string ToJson<T>(StorageSerializer s, T value, RecordSchema<T> schema)
     { using var text=new StringWriter(); s.WriteJson(text, ref value, schema); return text.ToString(); }
     static Exception Fails(TestContext t, Action action, string label, string fragment = null)
     {
@@ -60,10 +61,12 @@ public static class StorageCollectionTests
         => t.True(expected.SequenceEqual(actual), label);
 
     [StorageRecord("collections.leaf")]
-    public sealed class Leaf : AttributedStorageObject { [StorageField(0,"number")] public int Number; }
+    public sealed class Leaf : IStorageExtensible {
+        public ExtensionData Storage { get; set; } [StorageField(0,"number")] public int Number; }
     [StorageRecord("collections.attributes")]
-    public sealed class Attributes : AttributedStorageObject
+    public sealed class Attributes : IStorageExtensible
     {
+        public ExtensionData Storage { get; set; }
         [StorageField(0,"map")] public Dictionary<string,List<Leaf[,]>> Map;
         [StorageField(1,"set")] public HashSet<string> Set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         [StorageField(2,"queue")] public Queue<Vector3> Queue;
@@ -163,10 +166,11 @@ public static class StorageCollectionTests
     });
 
     // Two existing sequence items: a packed shape and a typed flat array.
-    public sealed class RectWire : StorageObject
+    public sealed class RectWire : ITransferable, IStorageExtensible
     {
+        public ExtensionData Storage { get; set; }
         public int[] Shape; public int[] Flat;
-        public override void Transfer(ReadWriter rw)
+        public void Transfer(ReadWriter rw)
         {
             while(rw.Next()) switch(rw.FieldID)
             {
@@ -297,15 +301,17 @@ public static class StorageCollectionTests
         finally{embedded.Data.Data.Dispose();}
     });
     [StorageRecord("collections.native")]
-    public sealed class NativeRecord : AttributedStorageObject
+    public sealed class NativeRecord : IStorageExtensible
     {
+        public ExtensionData Storage { get; set; }
         public static NativeRecord Last;
         public NativeRecord(){Last=this;}
         [StorageField(0,"data")]public NativeArray<int> Data;
     }
     [StorageRecord("collections.embedded")]
-    public sealed class Embedded : AttributedStorageObject
+    public sealed class Embedded : IStorageExtensible
     {
+        public ExtensionData Storage { get; set; }
         [StorageField(0,"data",Encoding=StorageFieldEncoding.Json)] public NativeRecord Data;
         [StorageField(1,"tail")] public int Tail=7;
     }

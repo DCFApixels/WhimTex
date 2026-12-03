@@ -22,7 +22,7 @@ namespace DCFApixels.WhimTex.Storage
                 return;
             }
             if (StorageValueTransfer.IsBuiltIn(type) || encoding == StorageFieldEncoding.Polymorphic ||
-                encoding == StorageFieldEncoding.Default && (type.IsAbstract || type.IsInterface)) return;
+                encoding == StorageFieldEncoding.Default && (type == typeof(object) || type.IsAbstract || type.IsInterface)) return;
             result.Add(new RecordDependency(type, field.Id, field.Name));
         }
     }
