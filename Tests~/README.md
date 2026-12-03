@@ -1,5 +1,17 @@
 # Карта тестов WhimTex
 
+`streaming-native-focused` проверяет владение native-памятью, откат,
+пользовательские обработчики и nullable-проверки без лишнего boxing. Все три новых
+сценария входят в `streaming-layouts`: полный профиль прошёл 48 сценариев /
+70 499 проверок. На native-контейнер остаётся одна managed-аллокация учёта владения.
+`streaming-native-performance` отдельно измеряет первый вызов,
+повторные операции и GC.Alloc; [аудит и замеры](Cases/Documents/StorageNativeMeasurements.md).
+
+`streaming-randomized` — четыре воспроизводимых сценария надёжности сериализатора:
+случайные деревья и версии, сохранение неизвестных полей, повреждение Binary/JSON,
+отказы IO и откат native-коллекций. Seed и номер операции выводятся при сбое.
+Включены в `streaming-layouts`; [покрытие, ограничения и результат](RUNNING_TESTS.md#randomized-storage-reliability).
+
 `streaming-transfer` проверяет описание схем внутри Transfer, минимальные версии,
 структурные миграции и стабильные enum в Binary/JSON. Оба сценария включены в
 `streaming-layouts`; 164 новые проверки. Полный профиль и интеграционные проверки

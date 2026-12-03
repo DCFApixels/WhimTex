@@ -16,6 +16,20 @@ namespace DCFApixels.WhimTex.Storage
             diagnosedException = error;
             try
             {
+                // A caller may throw the same exception in several operations/encodings.
+                error.Data.Remove("StorageByteOffset");
+                error.Data.Remove("StorageLine");
+                error.Data.Remove("StorageColumn");
+                error.Data.Remove("StorageFormat");
+                error.Data.Remove("StoragePosition");
+                if (error is StorageException previous) previous.StoragePosition = null;
+                if (wire != null)
+                {
+                    error.Data["StorageFormat"] = wire.Format;
+                    string position = wire.CapturePosition(error);
+                    error.Data["StoragePosition"] = position;
+                    if (error is StorageException located) located.StoragePosition = position;
+                }
                 const string key = "StoragePath";
                 var path = new StringBuilder();
                 for (int i = 0; i < depth; i++)

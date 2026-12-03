@@ -9,6 +9,8 @@ namespace DCFApixels.WhimTex.Storage
         internal readonly StorageLimits Limits;
         internal abstract StorageFormat Format { get; }
         protected StorageWire(StorageLimits limits) { Limits = limits; }
+        // Error-only: positions are logical cursors, independent of caller stream seeking/prefetch.
+        internal abstract string CapturePosition(Exception error);
         internal abstract void BeginFile();
         internal abstract void EndFile();
         internal abstract RecordHeader ReadHeader(RecordSchema expected = null);

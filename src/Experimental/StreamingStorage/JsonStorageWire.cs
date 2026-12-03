@@ -8,7 +8,10 @@ namespace DCFApixels.WhimTex.Storage
 {
     internal sealed class JsonStorageWire : StorageWire, IDisposable
     {
-        readonly JsonTextReader reader;
+        // Read and write are exclusive. Reuse this slot for the output's position counter;
+        // successful JSON operations need no additional tracking object or object storage.
+        readonly object inputOrOutput;
+        JsonTextReader reader => (JsonTextReader)inputOrOutput;
         readonly JsonTextWriter writer;
         int writeDepth;
         int MaxTokenDepth => (int)Math.Min(int.MaxValue, (long)Limits.MaxDepth * 4 + 8);
@@ -17,16 +20,35 @@ namespace DCFApixels.WhimTex.Storage
         {
             if (input == null) Throw.ArgumentNull(nameof(input));
             Stage = RWStage.Read;
-            reader = new JsonTextReader(new LimitedReader(input, limits.MaxBytes))
+            inputOrOutput = new JsonTextReader(new LimitedReader(input, limits.MaxBytes))
             { CloseInput = false, DateParseHandling = DateParseHandling.None, MaxDepth = MaxTokenDepth };
         }
         internal JsonStorageWire(TextWriter output, StorageLimits limits, bool indent) : base(limits)
         {
             if (output == null) Throw.ArgumentNull(nameof(output));
             Stage = RWStage.Write;
-            writer = new JsonTextWriter(new LimitedWriter(output, limits.MaxBytes))
+            var limited = new LimitedWriter(output, limits.MaxBytes);
+            inputOrOutput = limited;
+            writer = new JsonTextWriter(limited)
             { CloseOutput = false, AutoCompleteOnClose = false,
                 Formatting = indent ? Formatting.Indented : Formatting.None, Culture = CultureInfo.InvariantCulture };
+        }
+        internal override string CapturePosition(Exception error)
+        {
+            int line, column;
+            if (Stage == RWStage.Read)
+            {
+                line = reader.LineNumber; column = reader.LinePosition;
+            }
+            else
+            {
+                var output = (LimitedWriter)inputOrOutput;
+                line = output.Line; column = output.Column;
+            }
+            error.Data["StorageLine"] = line;
+            error.Data["StorageColumn"] = column;
+            return "JSON line " + line.ToString(CultureInfo.InvariantCulture) +
+                ", column " + column.ToString(CultureInfo.InvariantCulture);
         }
         void Advance()
         {
@@ -340,7 +362,7 @@ namespace DCFApixels.WhimTex.Storage
             }
             WriteProperty(field.Name); writer.WriteRawValue(field.Json);
         }
-        public void Dispose() { reader?.Close(); writer?.Close(); }
+        public void Dispose() { if (Stage == RWStage.Read) reader.Close(); else writer.Close(); }
 
         sealed class LimitedReader : TextReader
         {
@@ -351,10 +373,21 @@ namespace DCFApixels.WhimTex.Storage
         }
         sealed class LimitedWriter : TextWriter
         {
-            readonly TextWriter inner; readonly long limit; long total;
-            internal LimitedWriter(TextWriter inner, long limit) { this.inner = inner; this.limit = limit; }
+            readonly TextWriter inner; long remaining;
+            int line = 1, column;
+            internal int Line => line;
+            internal int Column => Math.Max(0, column);
+            internal LimitedWriter(TextWriter inner, long limit) { this.inner = inner; remaining = limit; }
             public override System.Text.Encoding Encoding => inner.Encoding;
-            public override void Write(char value) { if (++total > limit) Throw.Storage("JSON character limit."); inner.Write(value); }
+            public override void Write(char value)
+            {
+                if (remaining <= 0) Throw.Storage("JSON character limit.");
+                inner.Write(value); remaining--;
+                // -1 denotes CR, so CRLF counts once without an extra state field.
+                if (value == '\r') { line++; column = -1; }
+                else if (value == '\n') { if (column != -1) line++; column = 0; }
+                else column = Math.Max(0, column) + 1;
+            }
             public override void Flush() => inner.Flush();
         }
     }

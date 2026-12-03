@@ -298,6 +298,8 @@ public static class StreamingStorageTests
             c.Equal(expected.GetType(),actual.GetType(),"exception type preserved");
             string suffix=actual is StorageException && actual.Data["StoragePath"] is string location
                 ? "\nStorage path: "+location : "";
+            if(actual is StorageException && actual.Data["StoragePosition"] is string position)
+                suffix="\nStorage position: "+position+suffix;
             c.Equal(expected.Message+suffix,actual.Message,"original exception message preserved with diagnostic suffix");
             if(expected is ArgumentException argument)
                 c.Equal(argument.ParamName,((ArgumentException)actual).ParamName,"argument name preserved");

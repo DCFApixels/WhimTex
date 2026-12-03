@@ -1,5 +1,103 @@
 # Running WhimTex tests
 
+## Native ownership and boxing
+
+On 2026-12-03 Unity 6000.7.0a6 passed **48 `streaming-layouts` scenarios /
+70,499 assertions**. New cases cover alternating native types, independent
+returned allocations, more than 64 tracked containers, rollback after trailing
+data, live/custom handlers, nullable adapter null rejection and dictionary-key
+error paths. Reused nullable-adapter sessions require zero managed allocation
+events; ordinary dictionary keys must not introduce boxing. Native ownership
+allows one tracking allocation per container, never per element.
+
+Report: `Temp/WhimTex/test-runs/storage-direct-checks-final.json`.
+The [boxing audit and before/after measurements](Cases/Documents/StorageNativeMeasurements.md)
+supersede the rejected typed ownership pool and describe the retained direct
+checks, remaining boxing and noisy paired Release-source timings.
+API and binary format are unchanged.
+
+## Storage error positions
+
+On 2026-12-03 Unity 6000.7.0a6 passed **45 `streaming-layouts` scenarios /
+70,173 assertions** after adding Binary/JSON error coordinates. The two new
+`StoragePositionTests` entries contribute 252 assertions: fragmented non-seekable
+input, truncation inside scalars/text/large blocks, nonzero caller stream origin,
+JSON syntax and output failures, exception reuse, and embedded JSON header/field/
+trailing-data failures. Original exception instances and paths remain intact.
+Two existing exact-message checks now include the position suffix too.
+
+Reports: `Temp/WhimTex/test-runs/storage-positions-final.json` and
+`storage-positions-hot-path.json`. The separate hot-path test passes zero allocation
+events for reused numeric Binary IO and exactly one result-array allocation for
+packed-array reads. A calibrated `GC.Alloc` probe before/after found unchanged
+events per operation: Binary read/write 0, JSON write 16 and read 20. JSON uses
+its existing allocations; this is not a claim of allocation-free JSON.
+`GC.Alloc.Value` is a duration, not a byte count; early probe byte labels were
+discarded. The final live `GC Allocated In Frame` probe measured 0 B Binary,
+1,036 B JSON write and 3,164 B JSON read per operation; no before/after byte claim
+is made from the invalid early labels. The byte counter is editor-wide.
+API signatures, Binary/JSON output, migration and unknown-data rules are unchanged.
+
+## Standalone serializer isolation
+
+On 2026-12-03 the separate WhimSerialize package passed **42 scenarios / 5,142
+assertions** before and after an Editor script reload in Test6.6. The previous
+verification DLL was confirmed unloaded. Runtime and consumers compile into
+separate Release assemblies with explicit reference allowlists; five negative
+controls reject WhimTex, Mathematics, UnityEditor, NUnit and internal API access.
+The actual package NUnit entry runs its 38 cases; three examples and all six
+literal README C# snippets also execute. Package metadata and documentation checks pass.
+
+This uncovered two missing cases in the standalone NUnit dispatcher (Transfer
+definitions and enum mapping), which are fixed in that repository. The old merged
+check called these cases directly and missed the routing error. Runtime code,
+API, binary format, project settings and assets are unchanged.
+
+Final reports: `Temp/WhimSerialize/Isolation/report-380d60c663e04e1fa35f56b5d2346c62.json`
+and `report-03a02ea1054b40fe917ab144707e06e3.json`. Unity 6000.7.0a6 / Editor Mono,
+Collections 6.7.0, Newtonsoft package 3.2.2. This does not verify UPM installation,
+actual asmdef import, Test Runner UI discovery, minimum dependency versions or AOT.
+The newer four randomized WhimTex cases below remain a separate verification set.
+
+## Randomized storage reliability
+
+On 2026-12-03 Unity 6000.7.0a6 passed all **43 `streaming-layouts` scenarios /
+69,921 assertions**. Receipt: `Temp/WhimTex/test-runs/randomized-full.json`.
+The four new `streaming-randomized` cases contribute 64,791 assertions:
+
+- `roundtrips`: 64 fixed seeds in Binary and JSON, bounded recursive trees with
+  manual/attribute contracts, null/empty collections, Unicode, component blocks,
+  nullable values, embedded JSON and structural v1/v2 migrations. Independent
+  model comparisons verify the oldest lossless version. New → old → new preserves
+  unknown fields while the old owner edits an ID and reorders child records.
+- `mutations`: 512 edits per encoding: truncation, bit flip, deletion and insertion.
+  Counts, depth and byte budgets bound malformed input. Valid mutations are allowed
+  and must stabilize after reserialization; rejected input must report an input
+  error, clear the read report and leave the session usable. Every attempt is
+  followed by a valid read and comparison against the original model.
+- `faults`: 40 positions across each of binary read/write and JSON read/write,
+  including the 16 KiB binary buffer boundary. Checks retain the original injected
+  exception, stop IO after failure, keep caller streams open and reuse the session.
+- `native`: 12 seeds in both encodings, with three nested records and six native
+  allocations. Three owner-callback failure positions and trailing-root corruption
+  exercise rollback; every attempt is followed by a successful read. Public atomic
+  safety handles verify disposal without reading freed memory. Positive/negative
+  controls require enabled safety checks, and test cleanup releases surviving
+  allocations if a regression fails an assertion.
+
+The fixed xorshift seed is `0x51a7e123`; failures include seed, encoding and operation
+index. Re-run the reported scenario with the same source to reproduce it. Review
+and run `--profile streaming-randomized` with the normal runner and explicit project
+path. The focused run takes about three seconds including Pipeline test compilation
+on the checked Editor; this is not a serializer performance benchmark.
+
+All inputs are synthetic and bounded. No production source, asset, document, setting,
+public API or binary encoding changed. These checks found no new implementation
+failure. They are a deterministic regression corpus, not exhaustive fuzzing, a
+security certification, an allocation-exhaustion test or a file-system transaction
+test. JSON mutations enter through TextReader; strict binary UTF-8 and independent
+wire goldens remain covered by the existing block/reliability cases.
+
 ## Automatic schemas for adapters and WhimTex records
 
 On 2026-12-03 Unity 6000.7.0a6 passed the final `streaming-layouts` profile:

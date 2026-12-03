@@ -37,7 +37,10 @@ namespace DCFApixels.WhimTex.Storage
     {
         public StorageException(string message) : base(message) { }
         internal string StoragePath;
-        public override string Message => StoragePath == null ? base.Message : base.Message + "\nStorage path: " + StoragePath;
+        internal string StoragePosition;
+        public override string Message => base.Message +
+            (StoragePosition == null ? "" : "\nStorage position: " + StoragePosition) +
+            (StoragePath == null ? "" : "\nStorage path: " + StoragePath);
     }
 
     public sealed class StorageLimits

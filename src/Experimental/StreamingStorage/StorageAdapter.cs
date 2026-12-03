@@ -68,8 +68,10 @@ namespace DCFApixels.WhimTex.Storage
 
         internal void RequireValue(T value)
         {
-            if (value is null) Throw.Storage("A concrete adapted record cannot be null: " + Schema.TypeId);
-            if (!typeof(T).IsValueType && value.GetType() != typeof(T))
+            bool valueType = typeof(T).IsValueType;
+            if (valueType ? default(T) is null && value.Equals(null) : value is null)
+                Throw.Storage("A concrete adapted record cannot be null: " + Schema.TypeId);
+            if (!valueType && value.GetType() != typeof(T))
                 Throw.Storage("Derived adapted value requires Polymorphic encoding: " + typeof(T));
         }
         void IStorageValue<T>.Field(ReadWriter rw, ref T value, bool json, bool indent)

@@ -19,6 +19,12 @@ namespace DCFApixels.WhimTex.Storage
         MemoryStream capture;
         internal override StorageFormat Format => StorageFormat.Binary;
         internal BinaryStorageWire(StorageLimits limits) : base(limits) { }
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal override string CapturePosition(Exception error)
+        {
+            error.Data["StorageByteOffset"] = bytes;
+            return "Binary byte offset " + bytes.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
         internal void Attach(Stream target, RWStage stage)
         {
             if (target == null) Throw.ArgumentNull(nameof(target));
@@ -239,13 +245,21 @@ namespace DCFApixels.WhimTex.Storage
             if (length - offset >= count) return;
             int remaining = length - offset;
             Buffer.BlockCopy(buffer, offset, buffer, 0, remaining); offset = 0; length = remaining;
-            while (length < count)
+            try
             {
-                int n = stream.Read(buffer, length, buffer.Length - length);
-                if (n == 0) Throw.EndOfStream();
-                length += n;
+                while (length < count)
+                {
+                    int n = stream.Read(buffer, length, buffer.Length - length);
+                    if (n == 0) Throw.EndOfStream();
+                    length += n;
+                }
             }
+            // The unfinished text has not reached Account yet. Include bytes actually received
+            // when reporting truncation/IO failure; the failed operation cannot resume.
+            catch (Exception) when (AccountIncompleteText()) { throw; }
         }
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        bool AccountIncompleteText() { bytes += length; return false; }
         internal override void BeginFile()
         {
             // WTRW, encoding version 2; independent of record versions. No v1 reader.

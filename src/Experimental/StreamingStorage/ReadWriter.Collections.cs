@@ -101,12 +101,15 @@ namespace DCFApixels.WhimTex.Storage
                 var entry = new DictionaryEntry<TKey, TValue> { KeyTransfer = keyTransfer, ValueTransfer = valueTransfer };
                 if (IsReading)
                 {
+                    bool nullableKey = default(TKey) is null && typeof(TKey).IsValueType;
                     var result = new Dictionary<TKey, TValue>(count, comparer ?? values?.Comparer ?? EqualityComparer<TKey>.Default);
                     for (int i = 0; i < count; i++)
                     {
                         entry.Key = default; entry.Value = default;
                         TransferElement(i, ref entry, DictionaryEntry<TKey, TValue>.Transfer);
-                        if (entry.Key is null) RejectItem(i, "Null dictionary key.");
+                        // The outer guard also lets Mono eliminate boxing for nonnullable struct keys.
+                        if (default(TKey) is null && (nullableKey ? entry.Key.Equals(null) : entry.Key is null))
+                            RejectItem(i, "Null dictionary key.");
                         if (!result.TryAdd(entry.Key, entry.Value)) RejectItem(i, "Duplicate dictionary key under the target comparer.");
                     }
                     wire.EndSequence(); values = result;

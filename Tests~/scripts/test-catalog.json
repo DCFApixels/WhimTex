@@ -1763,6 +1763,8 @@
       "streaming-storage-attributes-validation",
       "streaming-storage-diagnostics-contracts",
       "streaming-storage-diagnostics-paths",
+      "streaming-storage-diagnostics-embedded-positions",
+      "streaming-storage-diagnostics-positions",
       "streaming-storage-collections-managed",
       "streaming-storage-collections-wire",
       "streaming-storage-collections-rectangular",
@@ -1788,7 +1790,14 @@
       "streaming-auto-schemas-transfer",
       "streaming-auto-schemas-lifecycle",
       "streaming-auto-schemas-adapters",
-      "streaming-auto-schemas-validation"
+      "streaming-auto-schemas-validation",
+      "streaming-randomized-roundtrips",
+      "streaming-randomized-mutations",
+      "streaming-randomized-faults",
+      "streaming-randomized-native",
+      "streaming-storage-native-reuse",
+      "streaming-storage-native-handlers",
+      "streaming-storage-boxing"
     ],
     "regressions": [
       "streaming-storage-roundtrip",
@@ -2714,6 +2723,8 @@
       "streaming-storage-attributes-validation",
       "streaming-storage-diagnostics-contracts",
       "streaming-storage-diagnostics-paths",
+      "streaming-storage-diagnostics-embedded-positions",
+      "streaming-storage-diagnostics-positions",
       "streaming-storage-collections-managed",
       "streaming-storage-collections-wire",
       "streaming-storage-collections-rectangular",
@@ -2739,7 +2750,14 @@
       "streaming-auto-schemas-transfer",
       "streaming-auto-schemas-lifecycle",
       "streaming-auto-schemas-adapters",
-      "streaming-auto-schemas-validation"
+      "streaming-auto-schemas-validation",
+      "streaming-randomized-roundtrips",
+      "streaming-randomized-mutations",
+      "streaming-randomized-faults",
+      "streaming-randomized-native",
+      "streaming-storage-native-reuse",
+      "streaming-storage-native-handlers",
+      "streaming-storage-boxing"
     ],
     "source-guards": [
       "agent-command-inventory-v2",
@@ -3422,7 +3440,8 @@
       "automatic-schema-documents-before",
       "automatic-schema-documents-after",
       "automatic-schema-documents-before-allocations",
-      "automatic-schema-documents-after-allocations"
+      "automatic-schema-documents-after-allocations",
+      "streaming-storage-native-performance"
     ],
     "unity-memory": [
       "distance-corner-fit-v1",
@@ -4437,6 +4456,8 @@
       "streaming-storage-attributes-validation",
       "streaming-storage-diagnostics-contracts",
       "streaming-storage-diagnostics-paths",
+      "streaming-storage-diagnostics-embedded-positions",
+      "streaming-storage-diagnostics-positions",
       "streaming-storage-collections-managed",
       "streaming-storage-collections-wire",
       "streaming-storage-collections-rectangular",
@@ -4462,7 +4483,14 @@
       "streaming-auto-schemas-transfer",
       "streaming-auto-schemas-lifecycle",
       "streaming-auto-schemas-adapters",
-      "streaming-auto-schemas-validation"
+      "streaming-auto-schemas-validation",
+      "streaming-randomized-roundtrips",
+      "streaming-randomized-mutations",
+      "streaming-randomized-faults",
+      "streaming-randomized-native",
+      "streaming-storage-native-reuse",
+      "streaming-storage-native-handlers",
+      "streaming-storage-boxing"
     ],
     "color": [
       "freeform-figure-v1",
@@ -5347,7 +5375,9 @@
     ],
     "streaming-diagnostics-focused": [
       "streaming-storage-diagnostics-contracts",
-      "streaming-storage-diagnostics-paths"
+      "streaming-storage-diagnostics-paths",
+      "streaming-storage-diagnostics-positions",
+      "streaming-storage-diagnostics-embedded-positions"
     ],
     "streaming-diagnostics": [
       "streaming-storage-diagnostics-contracts",
@@ -5366,7 +5396,9 @@
       "streaming-storage-reliability",
       "streaming-storage-json-fields",
       "streaming-storage-json-compatibility",
-      "streaming-storage-json-limits"
+      "streaming-storage-json-limits",
+      "streaming-storage-diagnostics-positions",
+      "streaming-storage-diagnostics-embedded-positions"
     ],
     "streaming-collections-focused": [
       "streaming-storage-collections-managed",
@@ -5518,7 +5550,16 @@
       "streaming-auto-schemas-transfer",
       "streaming-auto-schemas-lifecycle",
       "streaming-auto-schemas-adapters",
-      "streaming-auto-schemas-validation"
+      "streaming-auto-schemas-validation",
+      "streaming-randomized-roundtrips",
+      "streaming-randomized-mutations",
+      "streaming-randomized-faults",
+      "streaming-randomized-native",
+      "streaming-storage-diagnostics-positions",
+      "streaming-storage-diagnostics-embedded-positions",
+      "streaming-storage-native-reuse",
+      "streaming-storage-native-handlers",
+      "streaming-storage-boxing"
     ],
     "streaming-hot-path": [
       "streaming-storage-hot-path"
@@ -5546,6 +5587,23 @@
       "streaming-auto-schemas-lifecycle",
       "streaming-auto-schemas-adapters",
       "streaming-auto-schemas-validation"
+    ],
+    "streaming-randomized": [
+      "streaming-randomized-roundtrips",
+      "streaming-randomized-mutations",
+      "streaming-randomized-faults",
+      "streaming-randomized-native"
+    ],
+    "streaming-native-performance": [
+      "streaming-storage-native-performance"
+    ],
+    "streaming-native-focused": [
+      "streaming-storage-collections-native",
+      "streaming-storage-adapters-preservation",
+      "streaming-randomized-native",
+      "streaming-storage-native-reuse",
+      "streaming-storage-native-handlers",
+      "streaming-storage-boxing"
     ]
   },
   "scenarios": [
@@ -64747,6 +64805,96 @@
       "teardown": "Only owned managed records and streams; no assets, windows or user state."
     },
     {
+      "id": "streaming-storage-diagnostics-embedded-positions",
+      "file": "Tests~/Cases/Documents/StoragePositionTests.cs",
+      "runner": "run_script",
+      "entry": "StoragePositionTests.Embedded",
+      "args": [],
+      "timeoutMs": 60000,
+      "category": "regression",
+      "groups": [
+        "documents",
+        "streaming-storage"
+      ],
+      "supportFiles": [
+        "Tests~/Framework/TestApi.cs"
+      ],
+      "reviewFiles": [
+        "src/Experimental/StreamingStorage/StorageContract.cs",
+        "src/Experimental/StreamingStorage/StorageWire.cs",
+        "src/Experimental/StreamingStorage/BinaryStorageWire.cs",
+        "src/Experimental/StreamingStorage/JsonStorageWire.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Values.cs",
+        "src/Experimental/StreamingStorage/StorageSerializer.cs",
+        "src/Experimental/StreamingStorage/Throw.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Json.cs",
+        "src/Experimental/StreamingStorage/StorageAttributes.cs",
+        "src/Experimental/StreamingStorage/AttributedStorage.cs",
+        "src/Experimental/StreamingStorage/AttributedStorage.Values.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Lists.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Diagnostics.cs",
+        "src/Experimental/StreamingStorage/StorageValueTransfer.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Collections.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Native.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Rectangular.cs",
+        "src/Experimental/StreamingStorage/DCFApixels.WhimTex.StreamingStorage.asmdef",
+        "src/Experimental/StreamingStorage/AttributedStorage.ContractCache.cs"
+      ],
+      "effects": [],
+      "result": {
+        "kind": "structured"
+      },
+      "prerequisites": "Idle Test6.6 Editor with the isolated DCFApixels.WhimTex.StreamingStorage assembly compiled and loaded.",
+      "setup": "Synthetic binary/JSON errors and partial IO; exact cursor and original exception checks, including nested JSON. No assets or documents.",
+      "teardown": "Only owned managed records and streams; no assets, windows or user state."
+    },
+    {
+      "id": "streaming-storage-diagnostics-positions",
+      "file": "Tests~/Cases/Documents/StoragePositionTests.cs",
+      "runner": "run_script",
+      "entry": "StoragePositionTests.Positions",
+      "args": [],
+      "timeoutMs": 60000,
+      "category": "regression",
+      "groups": [
+        "documents",
+        "streaming-storage"
+      ],
+      "supportFiles": [
+        "Tests~/Framework/TestApi.cs"
+      ],
+      "reviewFiles": [
+        "src/Experimental/StreamingStorage/StorageContract.cs",
+        "src/Experimental/StreamingStorage/StorageWire.cs",
+        "src/Experimental/StreamingStorage/BinaryStorageWire.cs",
+        "src/Experimental/StreamingStorage/JsonStorageWire.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Values.cs",
+        "src/Experimental/StreamingStorage/StorageSerializer.cs",
+        "src/Experimental/StreamingStorage/Throw.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Json.cs",
+        "src/Experimental/StreamingStorage/StorageAttributes.cs",
+        "src/Experimental/StreamingStorage/AttributedStorage.cs",
+        "src/Experimental/StreamingStorage/AttributedStorage.Values.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Lists.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Diagnostics.cs",
+        "src/Experimental/StreamingStorage/StorageValueTransfer.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Collections.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Native.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Rectangular.cs",
+        "src/Experimental/StreamingStorage/DCFApixels.WhimTex.StreamingStorage.asmdef",
+        "src/Experimental/StreamingStorage/AttributedStorage.ContractCache.cs"
+      ],
+      "effects": [],
+      "result": {
+        "kind": "structured"
+      },
+      "prerequisites": "Idle Test6.6 Editor with the isolated DCFApixels.WhimTex.StreamingStorage assembly compiled and loaded.",
+      "setup": "Synthetic binary/JSON errors and partial IO; exact cursor and original exception checks, including nested JSON. No assets or documents.",
+      "teardown": "Only owned managed records and streams; no assets, windows or user state."
+    },
+    {
       "id": "streaming-storage-collections-managed",
       "file": "Tests~/Cases/Documents/StorageCollectionTests.cs",
       "runner": "run_script",
@@ -66884,6 +67032,420 @@
       "setup": "Use owned temporary document fixtures only. Compare exact wire and raw resources; measure timing separately from allocation counters.",
       "teardown": "Dispose temporary documents/textures; retain evidence in Temp/WhimTex/AutomaticSchemas. Does not edit the user document.",
       "description": "Settings and comments transfer: RunTypedDocument"
+    },
+    {
+      "id": "streaming-randomized-roundtrips",
+      "file": "Tests~/Cases/Documents/StreamingStorageRandomizedTests.cs",
+      "runner": "run_script",
+      "entry": "StreamingStorageRandomizedTests.Roundtrips",
+      "args": [],
+      "timeoutMs": 60000,
+      "category": "regression",
+      "groups": [
+        "documents",
+        "streaming-storage"
+      ],
+      "supportFiles": [
+        "Tests~/Framework/TestApi.cs"
+      ],
+      "reviewFiles": [
+        "src/Experimental/StreamingStorage/AttributedStorage.ContractCache.cs",
+        "src/Experimental/StreamingStorage/AttributedStorage.Lifecycle.cs",
+        "src/Experimental/StreamingStorage/AttributedStorage.Values.cs",
+        "src/Experimental/StreamingStorage/AttributedStorage.cs",
+        "src/Experimental/StreamingStorage/BinaryStorageWire.cs",
+        "src/Experimental/StreamingStorage/JsonStorageWire.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Adapters.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Collections.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Definition.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Diagnostics.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Fields.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Json.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Layouts.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Lists.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Native.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Rectangular.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Values.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.cs",
+        "src/Experimental/StreamingStorage/Storage.cs",
+        "src/Experimental/StreamingStorage/StorageAdapter.cs",
+        "src/Experimental/StreamingStorage/StorageAttributes.cs",
+        "src/Experimental/StreamingStorage/StorageContract.cs",
+        "src/Experimental/StreamingStorage/StorageEnums.cs",
+        "src/Experimental/StreamingStorage/StorageLayout.cs",
+        "src/Experimental/StreamingStorage/StorageLayoutProbe.cs",
+        "src/Experimental/StreamingStorage/StorageRecordVisit.cs",
+        "src/Experimental/StreamingStorage/StorageSerializer.cs",
+        "src/Experimental/StreamingStorage/StorageValueTransfer.cs",
+        "src/Experimental/StreamingStorage/StorageWire.cs",
+        "src/Experimental/StreamingStorage/Throw.cs",
+        "src/Experimental/StreamingStorage/TransferStorage.cs"
+      ],
+      "effects": [],
+      "result": {
+        "kind": "structured"
+      },
+      "prerequisites": "Idle Test6.6 Editor with the isolated DCFApixels.WhimTex.StreamingStorage assembly compiled and loaded.",
+      "setup": "Bounded deterministic data and injected failures; seed and operation in every failure.",
+      "teardown": "Caller-owned test streams and native containers disposed in finally; no assets or settings."
+    },
+    {
+      "id": "streaming-randomized-mutations",
+      "file": "Tests~/Cases/Documents/StreamingStorageRandomizedTests.cs",
+      "runner": "run_script",
+      "entry": "StreamingStorageRandomizedTests.Mutations",
+      "args": [],
+      "timeoutMs": 60000,
+      "category": "regression",
+      "groups": [
+        "documents",
+        "streaming-storage"
+      ],
+      "supportFiles": [
+        "Tests~/Framework/TestApi.cs"
+      ],
+      "reviewFiles": [
+        "src/Experimental/StreamingStorage/AttributedStorage.ContractCache.cs",
+        "src/Experimental/StreamingStorage/AttributedStorage.Lifecycle.cs",
+        "src/Experimental/StreamingStorage/AttributedStorage.Values.cs",
+        "src/Experimental/StreamingStorage/AttributedStorage.cs",
+        "src/Experimental/StreamingStorage/BinaryStorageWire.cs",
+        "src/Experimental/StreamingStorage/JsonStorageWire.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Adapters.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Collections.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Definition.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Diagnostics.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Fields.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Json.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Layouts.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Lists.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Native.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Rectangular.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Values.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.cs",
+        "src/Experimental/StreamingStorage/Storage.cs",
+        "src/Experimental/StreamingStorage/StorageAdapter.cs",
+        "src/Experimental/StreamingStorage/StorageAttributes.cs",
+        "src/Experimental/StreamingStorage/StorageContract.cs",
+        "src/Experimental/StreamingStorage/StorageEnums.cs",
+        "src/Experimental/StreamingStorage/StorageLayout.cs",
+        "src/Experimental/StreamingStorage/StorageLayoutProbe.cs",
+        "src/Experimental/StreamingStorage/StorageRecordVisit.cs",
+        "src/Experimental/StreamingStorage/StorageSerializer.cs",
+        "src/Experimental/StreamingStorage/StorageValueTransfer.cs",
+        "src/Experimental/StreamingStorage/StorageWire.cs",
+        "src/Experimental/StreamingStorage/Throw.cs",
+        "src/Experimental/StreamingStorage/TransferStorage.cs"
+      ],
+      "effects": [],
+      "result": {
+        "kind": "structured"
+      },
+      "prerequisites": "Idle Test6.6 Editor with the isolated DCFApixels.WhimTex.StreamingStorage assembly compiled and loaded.",
+      "setup": "Bounded deterministic data and injected failures; seed and operation in every failure.",
+      "teardown": "Caller-owned test streams and native containers disposed in finally; no assets or settings."
+    },
+    {
+      "id": "streaming-randomized-faults",
+      "file": "Tests~/Cases/Documents/StreamingStorageRandomizedTests.cs",
+      "runner": "run_script",
+      "entry": "StreamingStorageRandomizedTests.Faults",
+      "args": [],
+      "timeoutMs": 60000,
+      "category": "regression",
+      "groups": [
+        "documents",
+        "streaming-storage"
+      ],
+      "supportFiles": [
+        "Tests~/Framework/TestApi.cs"
+      ],
+      "reviewFiles": [
+        "src/Experimental/StreamingStorage/AttributedStorage.ContractCache.cs",
+        "src/Experimental/StreamingStorage/AttributedStorage.Lifecycle.cs",
+        "src/Experimental/StreamingStorage/AttributedStorage.Values.cs",
+        "src/Experimental/StreamingStorage/AttributedStorage.cs",
+        "src/Experimental/StreamingStorage/BinaryStorageWire.cs",
+        "src/Experimental/StreamingStorage/JsonStorageWire.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Adapters.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Collections.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Definition.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Diagnostics.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Fields.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Json.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Layouts.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Lists.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Native.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Rectangular.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Values.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.cs",
+        "src/Experimental/StreamingStorage/Storage.cs",
+        "src/Experimental/StreamingStorage/StorageAdapter.cs",
+        "src/Experimental/StreamingStorage/StorageAttributes.cs",
+        "src/Experimental/StreamingStorage/StorageContract.cs",
+        "src/Experimental/StreamingStorage/StorageEnums.cs",
+        "src/Experimental/StreamingStorage/StorageLayout.cs",
+        "src/Experimental/StreamingStorage/StorageLayoutProbe.cs",
+        "src/Experimental/StreamingStorage/StorageRecordVisit.cs",
+        "src/Experimental/StreamingStorage/StorageSerializer.cs",
+        "src/Experimental/StreamingStorage/StorageValueTransfer.cs",
+        "src/Experimental/StreamingStorage/StorageWire.cs",
+        "src/Experimental/StreamingStorage/Throw.cs",
+        "src/Experimental/StreamingStorage/TransferStorage.cs"
+      ],
+      "effects": [],
+      "result": {
+        "kind": "structured"
+      },
+      "prerequisites": "Idle Test6.6 Editor with the isolated DCFApixels.WhimTex.StreamingStorage assembly compiled and loaded.",
+      "setup": "Bounded deterministic data and injected failures; seed and operation in every failure.",
+      "teardown": "Caller-owned test streams and native containers disposed in finally; no assets or settings."
+    },
+    {
+      "id": "streaming-randomized-native",
+      "file": "Tests~/Cases/Documents/StreamingStorageRandomizedTests.cs",
+      "runner": "run_script",
+      "entry": "StreamingStorageRandomizedTests.NativeRollback",
+      "args": [],
+      "timeoutMs": 60000,
+      "category": "regression",
+      "groups": [
+        "documents",
+        "streaming-storage"
+      ],
+      "supportFiles": [
+        "Tests~/Framework/TestApi.cs"
+      ],
+      "reviewFiles": [
+        "src/Experimental/StreamingStorage/AttributedStorage.ContractCache.cs",
+        "src/Experimental/StreamingStorage/AttributedStorage.Lifecycle.cs",
+        "src/Experimental/StreamingStorage/AttributedStorage.Values.cs",
+        "src/Experimental/StreamingStorage/AttributedStorage.cs",
+        "src/Experimental/StreamingStorage/BinaryStorageWire.cs",
+        "src/Experimental/StreamingStorage/JsonStorageWire.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Adapters.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Collections.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Definition.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Diagnostics.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Fields.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Json.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Layouts.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Lists.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Native.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Rectangular.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Values.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.cs",
+        "src/Experimental/StreamingStorage/Storage.cs",
+        "src/Experimental/StreamingStorage/StorageAdapter.cs",
+        "src/Experimental/StreamingStorage/StorageAttributes.cs",
+        "src/Experimental/StreamingStorage/StorageContract.cs",
+        "src/Experimental/StreamingStorage/StorageEnums.cs",
+        "src/Experimental/StreamingStorage/StorageLayout.cs",
+        "src/Experimental/StreamingStorage/StorageLayoutProbe.cs",
+        "src/Experimental/StreamingStorage/StorageRecordVisit.cs",
+        "src/Experimental/StreamingStorage/StorageSerializer.cs",
+        "src/Experimental/StreamingStorage/StorageValueTransfer.cs",
+        "src/Experimental/StreamingStorage/StorageWire.cs",
+        "src/Experimental/StreamingStorage/Throw.cs",
+        "src/Experimental/StreamingStorage/TransferStorage.cs"
+      ],
+      "effects": [],
+      "result": {
+        "kind": "structured"
+      },
+      "prerequisites": "Idle Test6.6 Editor with the isolated DCFApixels.WhimTex.StreamingStorage assembly compiled and loaded.",
+      "setup": "Bounded deterministic data and injected failures; seed and operation in every failure.",
+      "teardown": "Caller-owned test streams and native containers disposed in finally; no assets or settings."
+    },
+    {
+      "id": "streaming-storage-native-performance",
+      "file": "Tests~/Cases/Documents/StorageNativePerformanceTests.cs",
+      "runner": "run_script",
+      "entry": "StorageNativePerformanceTests.Run",
+      "args": [],
+      "timeoutMs": 60000,
+      "category": "diagnostic",
+      "groups": [
+        "documents",
+        "streaming-storage"
+      ],
+      "supportFiles": [
+        "Tests~/Framework/TestApi.cs"
+      ],
+      "reviewFiles": [
+        "src/Experimental/StreamingStorage/AttributedStorage.cs",
+        "src/Experimental/StreamingStorage/AttributedStorage.Values.cs",
+        "src/Experimental/StreamingStorage/BinaryStorageWire.cs",
+        "src/Experimental/StreamingStorage/JsonStorageWire.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Adapters.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Collections.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Diagnostics.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Json.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Layouts.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Lists.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Native.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Rectangular.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Values.cs",
+        "src/Experimental/StreamingStorage/Storage.cs",
+        "src/Experimental/StreamingStorage/StorageAdapter.cs",
+        "src/Experimental/StreamingStorage/StorageAttributes.cs",
+        "src/Experimental/StreamingStorage/StorageContract.cs",
+        "src/Experimental/StreamingStorage/StorageLayout.cs",
+        "src/Experimental/StreamingStorage/StorageLayoutProbe.cs",
+        "src/Experimental/StreamingStorage/StorageRecordVisit.cs",
+        "src/Experimental/StreamingStorage/StorageSerializer.cs",
+        "src/Experimental/StreamingStorage/StorageValueTransfer.cs",
+        "src/Experimental/StreamingStorage/StorageWire.cs",
+        "src/Experimental/StreamingStorage/Throw.cs",
+        "src/Experimental/StreamingStorage/AttributedStorage.ContractCache.cs"
+      ],
+      "effects": [
+        "temp-files"
+      ],
+      "result": {
+        "kind": "structured"
+      },
+      "prerequisites": "Idle Test6.6 Editor with the isolated DCFApixels.WhimTex.StreamingStorage assembly compiled and loaded.",
+      "setup": "Run first after script reload. Own persistent native containers, memory streams and calibrated public GC counters; warm throughput runs without GC.Alloc.",
+      "teardown": "Dispose only owned native containers/streams. One benchmark report under project Temp/WhimTex/NativeStorage."
+    },
+    {
+      "id": "streaming-storage-native-reuse",
+      "file": "Tests~/Cases/Documents/StorageNativeReuseTests.cs",
+      "runner": "run_script",
+      "entry": "StorageNativeReuseTests.Reuse",
+      "args": [],
+      "timeoutMs": 60000,
+      "category": "regression",
+      "groups": [
+        "documents",
+        "streaming-storage"
+      ],
+      "supportFiles": [
+        "Tests~/Framework/TestApi.cs"
+      ],
+      "reviewFiles": [
+        "src/Experimental/StreamingStorage/StorageContract.cs",
+        "src/Experimental/StreamingStorage/StorageWire.cs",
+        "src/Experimental/StreamingStorage/BinaryStorageWire.cs",
+        "src/Experimental/StreamingStorage/JsonStorageWire.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Values.cs",
+        "src/Experimental/StreamingStorage/StorageSerializer.cs",
+        "src/Experimental/StreamingStorage/Throw.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Json.cs",
+        "src/Experimental/StreamingStorage/StorageAttributes.cs",
+        "src/Experimental/StreamingStorage/AttributedStorage.cs",
+        "src/Experimental/StreamingStorage/AttributedStorage.Values.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Lists.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Diagnostics.cs",
+        "src/Experimental/StreamingStorage/StorageValueTransfer.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Collections.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Native.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Rectangular.cs",
+        "src/Experimental/StreamingStorage/DCFApixels.WhimTex.StreamingStorage.asmdef",
+        "src/Experimental/StreamingStorage/AttributedStorage.ContractCache.cs"
+      ],
+      "effects": [],
+      "result": {
+        "kind": "structured"
+      },
+      "prerequisites": "Idle Test6.6 Editor with the isolated DCFApixels.WhimTex.StreamingStorage assembly compiled and loaded.",
+      "setup": "Owned native arrays/lists, alternating field presence, more than 64 allocations, rollback and calibrated GC.Alloc. No assets or user documents.",
+      "teardown": "Dispose all successful native results; failed reads release newly allocated containers. No persistent project changes."
+    },
+    {
+      "id": "streaming-storage-native-handlers",
+      "file": "Tests~/Cases/Documents/StorageNativeReuseTests.cs",
+      "runner": "run_script",
+      "entry": "StorageNativeReuseTests.Handlers",
+      "args": [],
+      "timeoutMs": 60000,
+      "category": "regression",
+      "groups": [
+        "documents",
+        "streaming-storage"
+      ],
+      "supportFiles": [
+        "Tests~/Framework/TestApi.cs"
+      ],
+      "reviewFiles": [
+        "src/Experimental/StreamingStorage/StorageContract.cs",
+        "src/Experimental/StreamingStorage/StorageWire.cs",
+        "src/Experimental/StreamingStorage/BinaryStorageWire.cs",
+        "src/Experimental/StreamingStorage/JsonStorageWire.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Values.cs",
+        "src/Experimental/StreamingStorage/StorageSerializer.cs",
+        "src/Experimental/StreamingStorage/Throw.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Json.cs",
+        "src/Experimental/StreamingStorage/StorageAttributes.cs",
+        "src/Experimental/StreamingStorage/AttributedStorage.cs",
+        "src/Experimental/StreamingStorage/AttributedStorage.Values.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Lists.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Diagnostics.cs",
+        "src/Experimental/StreamingStorage/StorageValueTransfer.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Collections.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Native.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Rectangular.cs",
+        "src/Experimental/StreamingStorage/DCFApixels.WhimTex.StreamingStorage.asmdef",
+        "src/Experimental/StreamingStorage/AttributedStorage.ContractCache.cs"
+      ],
+      "effects": [],
+      "result": {
+        "kind": "structured"
+      },
+      "prerequisites": "Idle Test6.6 Editor with the isolated DCFApixels.WhimTex.StreamingStorage assembly compiled and loaded.",
+      "setup": "Owned native arrays/lists, alternating field presence, more than 64 allocations, rollback and calibrated GC.Alloc. No assets or user documents.",
+      "teardown": "Dispose all successful native results; failed reads release newly allocated containers. No persistent project changes."
+    },
+    {
+      "id": "streaming-storage-boxing",
+      "file": "Tests~/Cases/Documents/StorageBoxingTests.cs",
+      "runner": "run_script",
+      "entry": "StorageBoxingTests.Run",
+      "args": [],
+      "timeoutMs": 60000,
+      "category": "regression",
+      "groups": [
+        "documents",
+        "streaming-storage"
+      ],
+      "supportFiles": [
+        "Tests~/Framework/TestApi.cs"
+      ],
+      "reviewFiles": [
+        "src/Experimental/StreamingStorage/StorageContract.cs",
+        "src/Experimental/StreamingStorage/StorageWire.cs",
+        "src/Experimental/StreamingStorage/BinaryStorageWire.cs",
+        "src/Experimental/StreamingStorage/JsonStorageWire.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Values.cs",
+        "src/Experimental/StreamingStorage/StorageSerializer.cs",
+        "src/Experimental/StreamingStorage/Throw.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Json.cs",
+        "src/Experimental/StreamingStorage/StorageAttributes.cs",
+        "src/Experimental/StreamingStorage/AttributedStorage.cs",
+        "src/Experimental/StreamingStorage/AttributedStorage.Values.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Lists.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Diagnostics.cs",
+        "src/Experimental/StreamingStorage/StorageValueTransfer.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Collections.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Native.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Rectangular.cs",
+        "src/Experimental/StreamingStorage/DCFApixels.WhimTex.StreamingStorage.asmdef",
+        "src/Experimental/StreamingStorage/AttributedStorage.ContractCache.cs",
+        "src/Experimental/StreamingStorage/StorageAdapter.cs",
+        "src/Experimental/StreamingStorage/ReadWriter.Adapters.cs"
+      ],
+      "effects": [],
+      "result": {
+        "kind": "structured"
+      },
+      "prerequisites": "Idle Test6.6 Editor with the isolated DCFApixels.WhimTex.StreamingStorage assembly compiled and loaded.",
+      "setup": "Nullable adapter and dictionary values, calibrated GC.Alloc, null rejection with field paths. No assets.",
+      "teardown": "Restore test-only static flags; dispose in-memory streams and recorders."
     }
   ]
 }

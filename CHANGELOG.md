@@ -6,6 +6,14 @@ All notable changes to WhimTex are documented in this file.
 
 ### Added
 
+- Streaming storage errors include a logical binary byte offset or JSON line/column,
+  including embedded JSON envelopes and trailing data, alongside the full field path.
+  Original exceptions are preserved; successful IO needs no extra tracking allocations.
+- Streaming storage has a reproducible randomized reliability profile: nested
+  Transfer/attribute records, lossless version selection, structural migrations,
+  unknown-field preservation through older owners, bounded binary/JSON mutations,
+  injected IO failures and nested native-allocation rollback. Runtime API and
+  encoding are unchanged.
 - Streaming storage adapters can declare their contract in Transfer after construction.
   Attribute records can own version-selection and after-read hooks; aliases and custom
   factories no longer require a handwritten field table. Registered roots support IO
@@ -1218,6 +1226,12 @@ All notable changes to WhimTex are documented in this file.
 - Mapping adds `1 - Luminance` and an inverse-luminance-to-alpha preset. On Windows, pixel-copy commands also publish a transparent PNG to the system clipboard while retaining the internal HDR copy for same-session pasting.
 
 ### Changed
+
+- Streaming storage removes nullable-validation boxing with a direct check, without
+  reflection-based method binding or a delegate cache.
+  Native numeric handlers are selected once per nonempty container; existing
+  native ownership tracking and rollback remain intact.
+  APIs, binary encoding, migrations and unknown-data retention are unchanged.
 
 - Built-in document, layer, behaviour, Shader Graph and resource records now derive
   their cached schemas from Transfer. Duplicate field/version tables were removed;

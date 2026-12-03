@@ -108,6 +108,7 @@ public static class StreamingStorageBlockTests
         StorageException error=null;try{action();}catch(StorageException e){error=e;}
         c.True(error!=null,label+" throws StorageException");
         string suffix=error.Data["StoragePath"] is string location ? "\nStorage path: "+location : "";
+        if(error.Data["StoragePosition"] is string position) suffix="\nStorage position: "+position+suffix;
         c.Equal(expected+suffix,error.Message,label);
     }
     static Payload Make(int prefix, int count, string text)

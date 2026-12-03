@@ -235,6 +235,26 @@ record when the field itself has not been decoded yet. Paths are constructed onl
 on failure from existing scope frames; successful transfers do not allocate path
 strings or per-field diagnostic objects.
 
+After a backend is attached, `Data` also contains `StorageFormat` (the enum),
+`StoragePosition` (readable text) and format-specific coordinates:
+
+- `StorageByteOffset` (`long`): zero-based logical Binary cursor relative to the
+  start of this operation, including the file header. It does not use `Stream.Position`
+  and works with prefetched, fragmented and non-seekable streams. It marks detection,
+  not necessarily the first malformed byte. Buffered writes report the logical cursor,
+  not how many bytes an external stream persisted before throwing.
+- `StorageLine` / `StorageColumn` (`int`): JSON reader token position, or the last
+  character successfully submitted to the caller's writer. Lines start at 1; column
+  0 means before the first character on a line (the reader may report 0/0 before input).
+  Columns count UTF-16 code units, not UTF-8 bytes. CRLF counts as one newline.
+
+For `JsonField`, coordinates refer to the embedded JSON document and the path still
+identifies the outer field. Header and trailing-data errors follow the same rule.
+`StorageException.Message` includes position before the existing path suffix;
+other exception messages are unchanged. Reusing an exception replaces old coordinates.
+Preparation/attachment errors have no fabricated stream position. Diagnostics add no
+success-path allocation; JSON output tracks coordinates in its existing limit wrapper.
+
 `rw.Items(ref array, cachedItemDelegate)` transfers each element once. It supports
 null/empty arrays, primitive values, concrete records and known polymorphic values.
 For **forward-compatible polymorphic arrays**, use concrete entry records with a
@@ -314,12 +334,22 @@ remain distinct from uncreated containers.
 
 New native allocations are tracked until the entire outer read succeeds. Failed
 collections, records, migrations, embedded JSON and trailing-data validation roll
-them back. Tracking is one managed lease per container, not per element; this is
-not a zero-allocation native reader. A failed read must not expose/use its partial
-objects. Factories should leave native fields uncreated, including native values
-inside managed collections; replacing a managed collection does not dispose its
-previous elements. Transfer callbacks/migrations must not publish or independently
-dispose allocations still owned by the ongoing read transaction.
+them back. Tracking uses one boxed IDisposable per container, never per element.
+Successful completion clears the list without disposing the caller's allocations;
+failure disposes only allocations owned by the current read. There is no typed
+slot pool or native-specific cache. Built-in numeric native items select their
+fast path once per container; custom handlers and JSON retain item validation.
+
+A failed read must not expose/use its partial objects. Factories should leave
+native fields uncreated, including native values inside managed collections;
+replacing a managed collection does not dispose its previous elements. Transfer
+callbacks/migrations must not publish or independently dispose allocations still
+owned by the ongoing read transaction.
+
+Nullable keys and adapters use a direct generic null check: ordinary structs
+short-circuit, nullable values call Equals(null) without boxing, and references
+use the ordinary null test. No reflected checking delegate or nullable cache is
+created. Struct adapter snapshots retain their existing object dispatch. See the [measurements and audit](../../../Tests~/Cases/Documents/StorageNativeMeasurements.md).
 
 ## External adapters
 

@@ -69,6 +69,8 @@ namespace DCFApixels.WhimTex.Storage
                         json.EndFile();
                     }
                 }
+                // Capture envelope/trailing-data failures before restoring the outer backend too.
+                catch (Exception error) when (CaptureError(error, schema)) { throw; }
                 finally { wire = parent; }
             }
             catch { RollbackNativeReads(checkpoint); throw; }
