@@ -7,23 +7,16 @@ using DCFApixels.WhimTex.Storage;
 using UnityEngine;
 using Unity.Profiling;
 using WhimTex.Tests;
+using static WhimTex.Tests.StorageContractTestAccess;
 
 public static class StreamingStorageTests
 {
-    static FieldKey K(int id, string name) => new FieldKey(id, name);
-    static RecordLayout L(int version, int minimum, params FieldKey[] fields) => new RecordLayout(version, minimum, fields);
-    static byte[] Binary<T>(StorageSerializer s, T value, RecordSchema<T> schema) where T : ITransferable
-    { using (var stream = new MemoryStream()) { s.WriteBinary(stream, ref value, schema); return stream.ToArray(); } }
     static T Read<T>(StorageSerializer s, byte[] bytes, RecordSchema<T> schema) where T : ITransferable
     { using (var stream = new ChunkStream(bytes)) return s.ReadBinary(stream, schema); }
-    static string Json<T>(StorageSerializer s, T value, RecordSchema<T> schema) where T : ITransferable
-    { using (var writer = new StringWriter(System.Globalization.CultureInfo.InvariantCulture)) { s.WriteJson(writer, ref value, schema); return writer.ToString(); } }
-    static T ReadJson<T>(StorageSerializer s, string json, RecordSchema<T> schema) where T : ITransferable
-    { using (var reader = new StringReader(json)) return s.ReadJson(reader, schema); }
     static void Fails(TestContext c, Action action, string message)
     { bool failed = false; try { action(); } catch (Exception e) when (e is IOException || e is ArgumentException || e is OverflowException || e is FormatException || e.GetType().Name.Contains("Json")) { failed = true; } c.True(failed, message); }
-    static readonly RecordSchema<Numbers> NumbersSchema = new RecordSchema<Numbers>("test.numbers", v => default,
-        new[] { L(1, 1, K(0,"number"), K(1,"signed"), K(2,"wide"), K(3,"color"), K(4,"integer"), K(5,"matrix")) }, versionKey:"layerVersion");
+    static readonly RecordSchema<Numbers> NumbersSchema = StorageContractTestAccess.Schema<Numbers>("test.numbers", v => default,
+        new[] { Layout(1, 1, Key(0,"number"), Key(1,"signed"), Key(2,"wide"), Key(3,"color"), Key(4,"integer"), Key(5,"matrix")) }, versionKey:"layerVersion");
     public struct Numbers : ITransferable
     {
         public ExtensionData Storage { get; set; }
@@ -55,8 +48,8 @@ public static class StreamingStorageTests
         public override void Transfer(ReadWriter rw)
         { while (rw.Next()) switch (rw.FieldID) { case 0: rw.Field(ref Data, "data"); break; default: rw.EndWrite(); break; } }
     }
-    static readonly RecordSchema<Blur> BlurSchema = new RecordSchema<Blur>("test.blur", v => new Blur(), new[] { L(1,1,K(0,"radius")) }, versionKey:"behaviourVersion");
-    static readonly RecordSchema<FutureEffect> FutureSchema = new RecordSchema<FutureEffect>("test.future", v => new FutureEffect(), new[] { L(1,1,K(0,"data")) }, versionKey:"behaviourVersion");
+    static readonly RecordSchema<Blur> BlurSchema = StorageContractTestAccess.Schema<Blur>("test.blur", v => new Blur(), new[] { Layout(1,1,Key(0,"radius")) }, versionKey:"behaviourVersion");
+    static readonly RecordSchema<FutureEffect> FutureSchema = StorageContractTestAccess.Schema<FutureEffect>("test.future", v => new FutureEffect(), new[] { Layout(1,1,Key(0,"data")) }, versionKey:"behaviourVersion");
     public sealed class Document : StorageObject
     {
         public string Title = "default";
@@ -87,8 +80,8 @@ public static class StreamingStorageTests
             }
         }
     }
-    static readonly RecordSchema<Document> DocumentSchema = new RecordSchema<Document>("test.document", v => new Document(),
-        new[] { L(1,1,K(0,"title"),K(1,"nested"),K(2,"effect"),K(3,"samples"),K(4,"blob"),K(5,"names"),K(6,"enabled"),K(7,"money"),K(8,"id"),K(9,"double")) }, versionKey:"documentVersion");
+    static readonly RecordSchema<Document> DocumentSchema = StorageContractTestAccess.Schema<Document>("test.document", v => new Document(),
+        new[] { Layout(1,1,Key(0,"title"),Key(1,"nested"),Key(2,"effect"),Key(3,"samples"),Key(4,"blob"),Key(5,"names"),Key(6,"enabled"),Key(7,"money"),Key(8,"id"),Key(9,"double")) }, versionKey:"documentVersion");
     static StorageRegistry Registry(bool future = true)
     {
         var registry = new StorageRegistry().Register(NumbersSchema, "old.numbers").Register(DocumentSchema).Register(BlurSchema, "old.blur");
@@ -160,8 +153,8 @@ public static class StreamingStorageTests
         public override void Transfer(ReadWriter rw)
         { while(rw.Next()) switch(rw.FieldID) { case 0: rw.Field(ref Before, "before"); break; case 1: rw.Field(ref Extra, "extra"); break; case 2: rw.Field(ref After, "after"); break; default: rw.EndWrite(); break; } }
     }
-    static readonly RecordSchema<Old> OldSchema = new RecordSchema<Old>("test.compatible",v=>new Old(),new[]{L(1,1,K(0,"before"),K(2,"after"))});
-    static readonly RecordSchema<New> NewSchema = new RecordSchema<New>("test.compatible",v=>new New(),new[]{L(2,1,K(0,"before"),K(1,"extra"),K(2,"after"))});
+    static readonly RecordSchema<Old> OldSchema = StorageContractTestAccess.Schema<Old>("test.compatible",v=>new Old(),new[]{Layout(1,1,Key(0,"before"),Key(2,"after"))});
+    static readonly RecordSchema<New> NewSchema = StorageContractTestAccess.Schema<New>("test.compatible",v=>new New(),new[]{Layout(2,1,Key(0,"before"),Key(1,"extra"),Key(2,"after"))});
     public static string RunCompatibility() => TestContext.Run("Forward compatibility, unknown fields and subtypes",c=>
     {
         var serializer = new StorageSerializer(Registry());
@@ -214,8 +207,8 @@ public static class StreamingStorageTests
             if(rw.IsReading && rw.Version==1) X=Y=radius;
         }
     }
-    static readonly RecordSchema<Evolving> EvolvingSchema = new RecordSchema<Evolving>("test.evolving",v=>new Evolving(),
-        new[]{L(1,1,K(0,"radius")),L(2,2,K(0,"radiusX"),K(1,"radiusY"))},
+    static readonly RecordSchema<Evolving> EvolvingSchema = StorageContractTestAccess.Schema<Evolving>("test.evolving",v=>new Evolving(),
+        new[]{Layout(1,1,Key(0,"radius")),Layout(2,2,Key(0,"radiusX"),Key(1,"radiusY"))},
         (in Evolving value,int version)=>version==2||value.X==value.Y);
     public sealed class TreeNode : StorageObject
     {
@@ -224,7 +217,7 @@ public static class StreamingStorageTests
         public override void Transfer(ReadWriter rw)
         { while(rw.Next()) switch(rw.FieldID) {case 0:rw.Field(ref Id, "id");break;case 1:rw.Items(ref Children,Item);break;default:rw.EndWrite();break;} }
     }
-    static readonly RecordSchema<TreeNode> TreeSchema=new RecordSchema<TreeNode>("test.tree-node",v=>new TreeNode(),new[]{L(1,1,K(0,"id"),K(1,"children"))});
+    static readonly RecordSchema<TreeNode> TreeSchema=StorageContractTestAccess.Schema<TreeNode>("test.tree-node",v=>new TreeNode(),new[]{Layout(1,1,Key(0,"id"),Key(1,"children"))});
     public sealed class Hierarchy : StorageObject
     {
         public int[] Ids, Parents;
@@ -255,8 +248,8 @@ public static class StreamingStorageTests
     }
     static bool CanWriteHierarchy(in Hierarchy value,int version)
     { if(version==2)return true;foreach(int parent in value.Parents)if(parent!=0)return false;return true; }
-    static readonly RecordSchema<Hierarchy> HierarchySchema=new RecordSchema<Hierarchy>("test.hierarchy",v=>new Hierarchy(),
-        new[]{L(1,1,K(0,"roots")),L(2,2,K(0,"ids"),K(1,"parents"))},CanWriteHierarchy,versionKey:"documentVersion");
+    static readonly RecordSchema<Hierarchy> HierarchySchema=StorageContractTestAccess.Schema<Hierarchy>("test.hierarchy",v=>new Hierarchy(),
+        new[]{Layout(1,1,Key(0,"roots")),Layout(2,2,Key(0,"ids"),Key(1,"parents"))},CanWriteHierarchy,versionKey:"documentVersion");
     public static string RunMigrations() => TestContext.Run("Versioned defaults, structural migration and lossless minimum",c=>
     {
         var serializer=new StorageSerializer(Registry());
@@ -270,14 +263,14 @@ public static class StreamingStorageTests
                 c.True(json.Contains(item.X==item.Y?"\"recordVersion\":1":"\"recordVersion\":2"),"minimum lossless version");
             }
         }
-        var oldOnly=new RecordSchema<Evolving>("test.evolving",v=>new Evolving(),new[]{L(1,1,K(0,"radius"))});
+        var oldOnly=StorageContractTestAccess.Schema<Evolving>("test.evolving",v=>new Evolving(),new[]{Layout(1,1,Key(0,"radius"))});
         Fails(c,()=>Read(serializer,Binary(serializer,new Evolving{X=1,Y=2},EvolvingSchema),oldOnly),"required v2 refuses old binary reader");
         Fails(c,()=>ReadJson(serializer,Json(serializer,new Evolving{X=1,Y=2},EvolvingSchema),oldOnly),"required v2 refuses old JSON reader");
         string defaults="{\"$storage\":1,\"$root\":{\"$type\":\"test.evolving\",\"recordVersion\":1,\"$minimumReaderVersion\":1,\"$fields\":{}}}";
         c.Equal(3f,ReadJson(serializer,defaults,EvolvingSchema).Y,"frozen v1 default feeds migration");
         Fails(c,()=>new StorageRegistry().Register(BlurSchema).Register(FutureSchema,"test.blur"),"duplicate alias");
-        Fails(c,()=>new RecordLayout(1,1,K(0,"a"),K(0,"b")),"duplicate ID");
-        Fails(c,()=>new RecordLayout(1,1,K(0,"a"),K(1,"a")),"duplicate JSON key");
+        Fails(c,()=>Layout(1,1,Key(0,"a"),Key(0,"b")),"duplicate ID");
+        Fails(c,()=>Layout(1,1,Key(0,"a"),Key(1,"a")),"duplicate JSON key");
         var treeSerializer=new StorageSerializer(new StorageRegistry().Register(TreeSchema).Seal());
         string tree="{\"$storage\":1,\"$root\":{\"$type\":\"test.hierarchy\",\"documentVersion\":1,\"$minimumReaderVersion\":1,\"$fields\":{\"roots\":{\"$count\":1,\"$items\":[{\"recordVersion\":1,\"$minimumReaderVersion\":1,\"$fields\":{\"id\":101,\"children\":{\"$count\":1,\"$items\":[{\"recordVersion\":1,\"$minimumReaderVersion\":1,\"$fields\":{\"id\":202,\"children\":null}}]}}}]}}}}";
         var hierarchy=ReadJson(treeSerializer,tree,HierarchySchema);
@@ -306,8 +299,8 @@ public static class StreamingStorageTests
         }
         SameFailure(()=>new StorageSerializer(null),new ArgumentNullException("registry"));
         SameFailure(()=>new StorageSerializer(new StorageRegistry()),new InvalidOperationException("Seal the registry before use."));
-        SameFailure(()=>new FieldKey(-1,"invalid"),new ArgumentOutOfRangeException("id"));
-        SameFailure(()=>new FieldKey(0,"$reserved"),new ArgumentException("Invalid field key."));
+        SameFailure(()=>Key(-1,"invalid"),new ArgumentOutOfRangeException("id"));
+        SameFailure(()=>Key(0,"$reserved"),new ArgumentException("Invalid field key."));
         SameFailure(()=>serializer.ReadBinary(null,NumbersSchema),new ArgumentNullException("target"));
         SameFailure(()=>Read(serializer,Array.Empty<byte>(),NumbersSchema),new EndOfStreamException("Truncated storage stream."));
         SameFailure(()=>Read(serializer,new byte[]{0},NumbersSchema),new StorageException("Unknown storage encoding."));
@@ -368,8 +361,8 @@ public static class StreamingStorageTests
     public static string RunLayouts() => TestContext.Run("Canonical vector layouts and binary golden",c=>
     {
         var serializer=new StorageSerializer(Registry());
-        var colorSchema=new RecordSchema<ColorRecord>("test.four",v=>default,new[]{L(1,1,K(0,"value"))});
-        var vectorSchema=new RecordSchema<VectorRecord>("test.four",v=>default,new[]{L(1,1,K(0,"value"))});
+        var colorSchema=StorageContractTestAccess.Schema<ColorRecord>("test.four",v=>default,new[]{Layout(1,1,Key(0,"value"))});
+        var vectorSchema=StorageContractTestAccess.Schema<VectorRecord>("test.four",v=>default,new[]{Layout(1,1,Key(0,"value"))});
         var source=new ColorRecord{Value=new Color(-1,2,3,0.25f)};
         foreach(bool binary in new[]{true,false})
         {
@@ -406,7 +399,7 @@ public static class StreamingStorageTests
             Fails(c,()=>serializer.ReadBinary(chunks,NumbersSchema),"fragmented header validates UTF8");
         foreach(int size in new[]{1023,1024,1025,16380,16385})
         {
-            var longSchema=new RecordSchema<ColorRecord>("type."+new string('x',size),v=>default,new[]{L(1,1,K(0,"value"))});
+            var longSchema=StorageContractTestAccess.Schema<ColorRecord>("type."+new string('x',size),v=>default,new[]{Layout(1,1,Key(0,"value"))});
             var data=Binary(serializer,source,longSchema);
             c.Equal(source.Value,Read(serializer,data,longSchema).Value,"long contiguous type ID "+size);
             using var chunks=new ChunkStream(data);
@@ -419,12 +412,12 @@ public static class StreamingStorageTests
         foreach(int last in new[]{4095,4096})
         {
             // Out-of-order declarations, gaps, bitmap/hash-set boundary, dense/sparse lookup boundary.
-            var keys=new List<FieldKey>{K(64,"c"),K(0,"a"),K(4095,"d"),K(63,"b")};
-            if(last==4096)keys.Add(K(4096,"e"));
+            var keys=new List<object>{Key(64,"c"),Key(0,"a"),Key(4095,"d"),Key(63,"b")};
+            if(last==4096)keys.Add(Key(4096,"e"));
             var fields=keys.ToArray();
-            var layout=L(1,1,fields);
-            fields[0]=K(1,"changed"); // construction must own frozen mappings
-            var schema=new RecordSchema<LayoutProbe>("test.layout",v=>new LayoutProbe{Last=last},new[]{layout});
+            var layout=Layout(1,1,fields);
+            fields[0]=Key(1,"changed"); // construction must own frozen mappings
+            var schema=StorageContractTestAccess.Schema<LayoutProbe>("test.layout",v=>new LayoutProbe{Last=last},new[]{layout});
             var probe=new LayoutProbe{Last=last,A=11,B=22,C=33,D=44,E=last==4096?55:0};
             foreach(bool binary in new[]{true,false})
             {
@@ -433,23 +426,23 @@ public static class StreamingStorageTests
                 c.Equal(probe.C,restored.C,"layout field64");c.Equal(probe.D,restored.D,"layout field4095");
                 c.Equal(probe.E,restored.E,"layout field4096");c.True(restored.Storage==null,"all fields understood");
             }
-            Fails(c,()=>L(1,1,K(last,"a"),K(last,"b")),"duplicate dense/sparse ID");
-            Fails(c,()=>L(1,1,K(0,"a"),K(last,"a")),"duplicate dense/sparse JSON name");
+            Fails(c,()=>Layout(1,1,Key(last,"a"),Key(last,"b")),"duplicate dense/sparse ID");
+            Fails(c,()=>Layout(1,1,Key(0,"a"),Key(last,"a")),"duplicate dense/sparse JSON name");
         }
-        var versions=new[]{L(3,1,K(0,"value")),L(1,1,K(0,"value")),L(2,1,K(0,"value"))};
-        var latest=new RecordSchema<ColorRecord>("test.version",v=>default,versions);
-        versions[0]=L(99,99,K(0,"changed"));
+        var versions=new[]{Layout(3,1,Key(0,"value")),Layout(1,1,Key(0,"value")),Layout(2,1,Key(0,"value"))};
+        var latest=StorageContractTestAccess.Schema<ColorRecord>("test.version",v=>default,versions);
+        versions[0]=Layout(99,99,Key(0,"changed"));
         c.Equal(3,latest.CurrentVersion,"schema owns sorted version array");
         c.True(Json(serializer,source,latest).Contains("\"recordVersion\":3"),"absent predicate chooses latest version");
-        var minimum=new RecordSchema<ColorRecord>("test.version",v=>default,
-            new[]{L(3,1,K(0,"value")),L(1,1,K(0,"value")),L(2,1,K(0,"value"))},
+        var minimum=StorageContractTestAccess.Schema<ColorRecord>("test.version",v=>default,
+            new[]{Layout(3,1,Key(0,"value")),Layout(1,1,Key(0,"value")),Layout(2,1,Key(0,"value"))},
             (in ColorRecord value,int version)=>version>=2);
         c.True(Json(serializer,source,minimum).Contains("\"recordVersion\":2"),"predicate chooses minimum even if declared out of order");
-        var rejecting=new RecordSchema<ColorRecord>("test.version",v=>default,new[]{L(1,1,K(0,"value"))},
+        var rejecting=StorageContractTestAccess.Schema<ColorRecord>("test.version",v=>default,new[]{Layout(1,1,Key(0,"value"))},
             (in ColorRecord value,int version)=>false);
         Fails(c,()=>Binary(serializer,source,rejecting),"single-version predicate cannot be skipped");
-        Fails(c,()=>new RecordSchema<ColorRecord>("test.version",v=>default,new[]{L(1,1),L(1,1)}),"duplicate version validation");
-        Fails(c,()=>L(1,1,default(FieldKey)),"default key is invalid");
+        Fails(c,()=>StorageContractTestAccess.Schema<ColorRecord>("test.version",v=>default,new[]{Layout(1,1),Layout(1,1)}),"duplicate version validation");
+        Fails(c,()=>Layout(1,1,Activator.CreateInstance(StorageContractTestAccess.ContractType("FieldKey"))),"default key is invalid");
         var registry=new StorageRegistry();
         Fails(c,()=>registry.Register(colorSchema,"old","old"),"duplicate aliases within registration");
         Fails(c,()=>registry.Register(colorSchema,colorSchema.TypeId),"alias cannot equal canonical ID");
@@ -544,8 +537,8 @@ public static class StreamingStorageTests
         stopwatch.Stop(); double readMs=stopwatch.Elapsed.TotalMilliseconds; var readAllocation=allocations.Stop();
         c.Equal(0,writeAllocation.Events,"known binary struct writes allocate zero after setup");
         c.Equal(0,readAllocation.Events,"known binary struct reads allocate zero after setup"); c.True(checksum<0,"reads evaluated");
-        var packedSchema=new RecordSchema<PackedSamples>("test.samples",v=>default,new[]{L(1,1,K(0,"values"))});
-        var genericSchema=new RecordSchema<GenericSamples>("test.samples",v=>default,new[]{L(1,1,K(0,"values"))});
+        var packedSchema=StorageContractTestAccess.Schema<PackedSamples>("test.samples",v=>default,new[]{Layout(1,1,Key(0,"values"))});
+        var genericSchema=StorageContractTestAccess.Schema<GenericSamples>("test.samples",v=>default,new[]{Layout(1,1,Key(0,"values"))});
         var data=new float[32768];for(int i=0;i<data.Length;i++)data[i]=(float)Math.Sin(i*0.013);
         var packed=new PackedSamples{Values=data};var generic=new GenericSamples{Values=data};
         byte[] packedBytes=Binary(serializer,packed,packedSchema),genericBytes=Binary(serializer,generic,genericSchema);
@@ -611,10 +604,10 @@ public static class StreamingStorageTests
             " packedReadAllocated="+packedReadAllocation.Bytes+" packedReadAllocationEvents="+packedReadAllocation.Events+
             "\nunityVersion="+Application.unityVersion+" processor="+SystemInfo.processorType+
             "\nAllocation bytes are editor-wide deltas; event counts are main-thread only. Timings exclude CLI, compilation, disk IO and prebuilt schema construction.";
-        var intSchema=new RecordSchema<IntSamples>("test.ints",v=>default,new[]{L(1,1,K(0,"values"))});
+        var intSchema=StorageContractTestAccess.Schema<IntSamples>("test.ints",v=>default,new[]{Layout(1,1,Key(0,"values"))});
         var ints=new IntSamples{Values=new int[32768]};for(int i=0;i<ints.Values.Length;i++)ints.Values[i]=unchecked(i*1234567);
         report+=MeasurePayload("intArray",ref ints,intSchema,registry,100,c);
-        var textSchema=new RecordSchema<TextSample>("test.text",v=>default,new[]{L(1,1,K(0,"value"))});
+        var textSchema=StorageContractTestAccess.Schema<TextSample>("test.text",v=>default,new[]{Layout(1,1,Key(0,"value"))});
         var shortText=new TextSample{Value=new string('a',128)};
         var longText=new TextSample{Value=string.Concat(System.Linq.Enumerable.Repeat("текст🌊",512))};
         report+=MeasurePayload("text128",ref shortText,textSchema,registry,2000,c);
@@ -667,7 +660,7 @@ public static class StreamingStorageTests
     }
     static string MeasureUnknown(string name,byte[] encoded,int count,TestContext c)
     {
-        var schema=new RecordSchema<UnknownSample>("test.unknown.bench",v=>default,new[]{L(1,1)});
+        var schema=StorageContractTestAccess.Schema<UnknownSample>("test.unknown.bench",v=>default,new[]{Layout(1,1)});
         var registry=new StorageRegistry().Seal();using var input=new MemoryStream(encoded,false);
         using var output=new MemoryStream(encoded.Length+16);using var meter=new AllocationMeter();var watch=new Stopwatch();
         meter.Start();watch.Start();var session=new StorageSerializer(registry);var value=session.ReadBinary(input,schema);

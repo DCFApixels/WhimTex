@@ -4,6 +4,7 @@ using System.Text;
 using DCFApixels.WhimTex.Storage;
 using UnityEngine;
 using WhimTex.Tests;
+using static WhimTex.Tests.StorageContractTestAccess;
 
 public static class StreamingStorageBlockTests
 {
@@ -55,11 +56,11 @@ public static class StreamingStorageBlockTests
             }
         }
     }
-    static readonly RecordSchema<Payload> Schema = new RecordSchema<Payload>("test.blocks", v => default,
-        new[] { new RecordLayout(1, 1, new FieldKey(0, "prefix"), new FieldKey(1, "floats"),
-            new FieldKey(2, "ints"), new FieldKey(3, "text"), new FieldKey(4, "vector"), new FieldKey(5, "matrix")) });
-    static readonly RecordSchema<Unknown> UnknownSchema = new RecordSchema<Unknown>("test.blocks", v => default,
-        new[] { new RecordLayout(1, 1) });
+    static readonly RecordSchema<Payload> Schema = StorageContractTestAccess.Schema<Payload>("test.blocks", v => default,
+        new[] { Layout(1, 1, Key(0, "prefix"), Key(1, "floats"),
+            Key(2, "ints"), Key(3, "text"), Key(4, "vector"), Key(5, "matrix")) });
+    static readonly RecordSchema<Unknown> UnknownSchema = StorageContractTestAccess.Schema<Unknown>("test.blocks", v => default,
+        new[] { Layout(1, 1) });
     static readonly UTF8Encoding Utf8 = new UTF8Encoding(false, true);
     static StorageSerializer Session(StorageLimits limits = null) => new StorageSerializer(new StorageRegistry().Seal(), limits);
     static byte[] Write(StorageSerializer session, Payload value)
@@ -122,8 +123,8 @@ public static class StreamingStorageBlockTests
     }
     static void CheckVectors(TestContext c, StorageSerializer session)
     {
-        var fields = new FieldKey[10]; for (int i = 0; i < fields.Length; i++) fields[i] = new FieldKey(i,"v"+i);
-        var schema = new RecordSchema<Vectors>("test.vectors",v=>default,new[]{new RecordLayout(1,1,fields)});
+        var fields = new object[10]; for (int i = 0; i < fields.Length; i++) fields[i] = Key(i,"v"+i);
+        var schema = StorageContractTestAccess.Schema<Vectors>("test.vectors",v=>default,new[]{Layout(1,1,fields)});
         var value = new Vectors { A=new Vector2(-1,2),B=new Vector3(-1,2,3),C=new Color(-1,2,3,4),D=new Quaternion(-1,2,3,4),
             E=new System.Numerics.Vector2(-1,2),F=new System.Numerics.Vector3(-1,2,3),G=new System.Numerics.Vector4(-1,2,3,4),
             H=new System.Numerics.Quaternion(-1,2,3,4),I=new Vector2Int(-1,2),J=new Vector3Int(-1,2,3) };
@@ -174,7 +175,7 @@ public static class StreamingStorageBlockTests
         // Versions also exercise the writer's 1–5 byte paths through the public API.
         foreach(int version in new[]{1,127,128,16383,16384,2097151,2097152,268435455,268435456,int.MaxValue})
         {
-            var schema=new RecordSchema<Unknown>("test.blocks",v=>default,new[]{new RecordLayout(version,version)});
+            var schema=StorageContractTestAccess.Schema<Unknown>("test.blocks",v=>default,new[]{Layout(version,version)});
             var expected=Envelope(w=>{},version,version);
             Same(c,expected,SaveUnknown(session,default,schema),"version writer "+version);
             StorageFailure(c,()=>SaveUnknown(Session(new StorageLimits(maxBytes:expected.Length-1)),default,schema),

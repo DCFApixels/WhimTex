@@ -4,6 +4,7 @@ using System.IO;
 using System.Text;
 using DCFApixels.WhimTex.Storage;
 using WhimTex.Tests;
+using static WhimTex.Tests.StorageContractTestAccess;
 
 public static class StreamingStorageReliabilityTests
 {
@@ -29,8 +30,8 @@ public static class StreamingStorageReliabilityTests
         }
     }
     static RecordSchema<Data> Schema(bool known, RecordFactory<Data> factory=null, string id="t") =>
-        new RecordSchema<Data>(id,factory??(v=>new Data{Known=known}),new[]{new RecordLayout(1,1,
-            known?new[]{new FieldKey(0,"number"),new FieldKey(1,"blob"),new FieldKey(2,"floats"),new FieldKey(3,"ints")}:Array.Empty<FieldKey>())});
+        StorageContractTestAccess.Schema<Data>(id,factory??(v=>new Data{Known=known}),new[]{Layout(1,1,
+            known?new[]{Key(0,"number"),Key(1,"blob"),Key(2,"floats"),Key(3,"ints")}:Array.Empty<object>())});
     static StorageSerializer Session(StorageLimits limits=null)=>new StorageSerializer(new StorageRegistry().Seal(),limits);
     static void Var(BinaryWriter w,uint value) { while(value>=128){w.Write((byte)(value|128));value>>=7;}w.Write((byte)value); }
     static void Tag(BinaryWriter w,int id,int kind)=>Var(w,((uint)id+1)<<5|(uint)kind);
@@ -69,8 +70,8 @@ public static class StreamingStorageReliabilityTests
         }
     }
     static readonly RecordSchema<Data> UnknownSchema=Schema(false);
-    static readonly RecordSchema<Envelope> EnvelopeSchema=new RecordSchema<Envelope>("envelope",v=>new Envelope(),
-        new[]{new RecordLayout(1,1,new FieldKey(0,"data"),new FieldKey(1,"next"))});
+    static readonly RecordSchema<Envelope> EnvelopeSchema=StorageContractTestAccess.Schema<Envelope>("envelope",v=>new Envelope(),
+        new[]{Layout(1,1,Key(0,"data"),Key(1,"next"))});
     sealed class FailingWriter : StringWriter
     {
         internal readonly Exception Error=new IOException("destination failed");
@@ -140,12 +141,12 @@ public static class StreamingStorageReliabilityTests
         });
         Case("Schema validation",()=>
         {
-            c.True(Failure(()=>new RecordLayout(1,1,(FieldKey[])null)) is ArgumentException,"null fields have explicit diagnostic");
-            c.True(Failure(()=>new RecordSchema<Data>("t",v=>new Data(),new RecordLayout[]{null})) is ArgumentException,"null layout rejected at construction");
+            c.True(Failure(()=>Layout(1,1,(object[])null)) is ArgumentException,"null fields have explicit diagnostic");
+            c.True(Failure(()=>StorageContractTestAccess.Schema<Data>("t",v=>new Data(),new object[]{null})) is ArgumentException,"null layout rejected at construction");
             var schema=Schema(false);var registry=new StorageRegistry();
             c.True(Failure(()=>registry.Register(schema,(string[])null)) is ArgumentException,"null aliases rejected explicitly");
             registry.Register(schema).Seal();c.True(ReferenceEquals(schema,registry.Get<Data>()),"failed registration atomic");
-            c.True(Failure(()=>new RecordLayout(1,1,default(FieldKey))) is ArgumentException,"default key rejected");
+            c.True(Failure(()=>Layout(1,1,Activator.CreateInstance(StorageContractTestAccess.ContractType("FieldKey")))) is ArgumentException,"default key rejected");
         });
         Case("Relocated retained data",()=>
         {
@@ -207,7 +208,7 @@ public static class StreamingStorageReliabilityTests
         {
             var session=Session();var schema=Schema(true);var value=new Data{Known=true,Number=12};
             var bytes=WriteBinary(session,value,schema);var error=new InvalidOperationException("migration failed");
-            var broken=new RecordSchema<Data>("t",v=>new Data{Known=true},new[]{new RecordLayout(1,1,new FieldKey(0,"number"),new FieldKey(1,"blob"),new FieldKey(2,"floats"),new FieldKey(3,"ints"))},
+            var broken=StorageContractTestAccess.Schema<Data>("t",v=>new Data{Known=true},new[]{Layout(1,1,Key(0,"number"),Key(1,"blob"),Key(2,"floats"),Key(3,"ints"))},
                 afterRead:(ref Data data,int version)=>throw error);
             using(var r=new MemoryStream(bytes))c.True(ReferenceEquals(error,Failure(()=>session.ReadBinary(r,broken))),"migration error preserved");
             c.True(session.LastReadReport==null,"failed migration has no success report");

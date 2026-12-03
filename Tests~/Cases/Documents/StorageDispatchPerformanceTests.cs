@@ -8,6 +8,7 @@ using DCFApixels.WhimTex.Storage;
 using Unity.Profiling;
 using UnityEngine;
 using WhimTex.Tests;
+using static WhimTex.Tests.StorageContractTestAccess;
 
 // Run first after a domain reload. Later fixtures share initialization paid by earlier fixtures.
 public static class StorageDispatchPerformanceTests
@@ -42,7 +43,7 @@ public static class StorageDispatchPerformanceTests
         public void Transfer(ReadWriter rw) => AttributedStorage.Transfer(rw, ref this);
     }
     static RecordSchema<T> Schema<T>(string id) where T : ITransferable =>
-        new RecordSchema<T>(id, _ => default, new[] { new RecordLayout(1, 1, new FieldKey(0, "value")) });
+        StorageContractTestAccess.Schema<T>(id, _ => default, new[] { Layout(1, 1, Key(0, "value")) });
     public static string Run() => TestContext.Run("Dispatch startup and repeated binary operations", t =>
     {
         const string marker = "WhimTex.StorageDispatchPerformance";

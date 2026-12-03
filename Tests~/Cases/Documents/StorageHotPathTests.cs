@@ -6,6 +6,7 @@ using DCFApixels.WhimTex.Storage;
 using UnityEngine;
 using Unity.Profiling;
 using WhimTex.Tests;
+using static WhimTex.Tests.StorageContractTestAccess;
 
 // Warm throughput only. Cold initialization is deliberately a separate deferred task.
 public static class StorageHotPathTests
@@ -37,8 +38,8 @@ public static class StorageHotPathTests
     }
     static RecordSchema<T> Schema<T>(int count) where T : ITransferable
     {
-        var keys = new FieldKey[count]; for (int i=0;i<count;i++) keys[i]=new FieldKey(i,"field"+i);
-        return new RecordSchema<T>("test.hot-path", version=>default, new[]{new RecordLayout(1,1,keys)});
+        var keys = new object[count]; for (int i=0;i<count;i++) keys[i]=Key(i,"field"+i);
+        return StorageContractTestAccess.Schema<T>("test.hot-path", version=>default, new[]{Layout(1,1,keys)});
     }
     public static string Run() => TestContext.Run("Warm binary throughput and allocation events", t =>
     {

@@ -4,6 +4,14 @@ All notable changes to WhimTex are documented in this file.
 
 ## [Unreleased]
 
+### Removed
+
+- Streaming storage no longer exposes handwritten FieldKey/RecordLayout tables,
+  RecordSchema constructors, the legacy adapter constructor/CanWrite hook or the
+  ActiveStreams counter. Declare contracts and version selection in Transfer or
+  attributes; prepared schemas remain usable. Wire encoding, migrations and
+  validation are preserved; independent test oracles use a test-only helper.
+
 ### Added
 
 - Streaming storage errors include a logical binary byte offset or JSON line/column,
@@ -21,7 +29,7 @@ All notable changes to WhimTex are documented in this file.
 - Streaming storage can prepare cached record contracts directly from named
   Transfer fields and version declarations. Compatible additions retain their
   version; owners choose the oldest lossless write and migrate structural changes.
-  New version declarations need only one version number; existing explicit schemas
+  New version declarations need only one version number; prepared schemas
   and two-number declarations remain supported, and the binary layout is unchanged.
 - Stable enum IDs and JSON keys can be declared with attributes or registered
   explicitly for external enums, including Flags, nullable values and collections.

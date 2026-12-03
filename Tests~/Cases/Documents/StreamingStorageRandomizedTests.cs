@@ -7,6 +7,7 @@ using Unity.Collections;
 using Unity.Collections.LowLevel.Unsafe;
 using UnityEngine;
 using WhimTex.Tests;
+using static WhimTex.Tests.StorageContractTestAccess;
 
 // Fixed seeds and bounded inputs: every failure prints the seed and operation for replay.
 // Malformed mutations may remain valid. Acceptance is checked, not treated as an error.
@@ -39,7 +40,7 @@ public static class StreamingStorageRandomizedTests
         using var input = new FragmentStream(bytes, chunk); return s.ReadBinary<T>(input);
     }
     static Exception Error(Action action) { try { action(); return null; } catch (Exception e) { return e; } }
-    static void Idle(TestContext t) => t.Equal(0, Storage.ActiveStreams, "All stream admissions released");
+    static void Idle(TestContext t) => t.Equal(0, StorageContractTestAccess.ActiveStreams, "All stream admissions released");
     static void Bytes(TestContext t, byte[] a, byte[] b, string label)
         => t.Equal(a == null ? null : Convert.ToBase64String(a), b == null ? null : Convert.ToBase64String(b), label);
 

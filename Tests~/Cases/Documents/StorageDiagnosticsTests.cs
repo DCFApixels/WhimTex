@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using DCFApixels.WhimTex.Storage;
 using WhimTex.Tests;
+using static WhimTex.Tests.StorageContractTestAccess;
 
 public static class StorageDiagnosticsTests
 {
@@ -97,8 +98,8 @@ public static class StorageDiagnosticsTests
         }
     }
     static RecordSchema<Manual> ManualSchema(RecordFactory<Manual> factory = null) =>
-        new RecordSchema<Manual>("path.manual", factory ?? (_ => new Manual()),
-            new[] { new RecordLayout(1, 1, new FieldKey(0, "number")) });
+        StorageContractTestAccess.Schema<Manual>("path.manual", factory ?? (_ => new Manual()),
+            new[] { Layout(1, 1, Key(0, "number")) });
     static StorageRegistry Registry(RecordFactory<Manual> factory = null) => new StorageRegistry()
         .RegisterAttributed<Root>().RegisterAttributed<Branch>().Register(ManualSchema(factory)).Seal();
     static Branch NewBranch() => new Branch { Children = new[] { Array.Empty<Manual>(), new[] { new Manual() } } };

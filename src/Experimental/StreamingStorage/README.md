@@ -35,8 +35,8 @@ configuration or a guarantee of lower first-call latency; see the
 `TransferStorage.Schema<T>()` prepares and caches a manual contract. Supply a
 public parameterless constructor, or use `RegisterTransfer(factory)` for fixed
 constructor defaults. `TransferStorage.Schema(factory)` caches that contract;
-`CreateSchema(factory, afterRead)` creates an independent contract when needed. Explicit `RecordSchema` contracts remain
-supported; their Field calls now require the frozen name too.
+`CreateSchema(factory, afterRead)` creates an independent prepared contract when needed.
+Field calls require the frozen JSON name as well as the FieldID.
 
 ```csharp
 public sealed class BlurSettings : StorageObject
@@ -71,6 +71,9 @@ do not perform external actions or mutate data in that stage. Do not branch fiel
 declarations on instance values. Named fields accept `StorageFieldEncoding.Json`
 and `Polymorphic`; default encoding resolves collections and abstract types.
 JSON needs this preparation before it can map incoming names to FieldID.
+`RecordSchema<T>` is a prepared contract returned by Schema/CreateSchema; its
+constructors and the FieldKey/RecordLayout tables are internal. Prepared schemas
+remain valid arguments to registration, IO and field APIs.
 
 Declare Record once, then `rw.Alias("former.id")` if needed, and increasing
 versions before the first Next. Aliases are registered automatically; conflicting
@@ -82,7 +85,7 @@ retain their source version or reject an incompatible edit; canWrite cannot drop
 unknown data. Structural migration belongs in Transfer after a successful read,
 or in the existing afterRead callback. Factories initialize absent-field defaults.
 
-`RecordLayout(version, fields)` and `[StorageVersion(version)]` omit the separate
+`rw.DefineVersion(version)` and `[StorageVersion(version)]` omit the separate
 reader threshold and reject unsupported newer versions. The existing header slot
 is retained and written equal to version; WTRW 2 and JSON envelope layouts do not
 change. Explicit two-number overloads retain their earlier compatibility policy.
@@ -405,8 +408,7 @@ An immutable class can start as null from `Create(version)` and be constructed
 at the end of `Transfer`. A non-null record must produce a non-null concrete value;
 null fields keep the existing Null encoding. `Create(version)` supplies defaults;
 `AfterRead(ref value, version)` performs structural migrations. Transfer-defined
-adapters select versions through `rw.DefineVersion(version, canWrite)`. The legacy
-explicit-layout constructor uses `CanWrite(in value, version)`. Stable
+adapters select versions through `rw.DefineVersion(version, canWrite)`. Stable
 IDs, explicit aliases and minimum-reader versions work as for ordinary schemas.
 Polymorphic external base/interface fields resolve only registered concrete types.
 Unknown polymorphic collection elements still require a wrapper record, just as
@@ -712,7 +714,7 @@ static generic cache; registered record selection uses a cached type slot and ar
 Ordinary operations acquire and release an atomic admission counter instead of
 locking the registration gate twice. Registration reserves an exclusive state;
 concurrent IO waits until candidate verification finishes. Private binary/JSON
-probes run under that reservation and are excluded from `ActiveStreams`. Public
+probes run under that reservation and are excluded from the internal active-stream counter. Public
 IO reentered by a registration callback is rejected to avoid waiting on itself.
 Exceptions release admission; a rejected candidate leaves the former handler intact.
 The shared registry is sealed under the gate only when it has new registrations.

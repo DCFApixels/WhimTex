@@ -5,6 +5,7 @@ using Registration = DCFApixels.WhimTex.Storage.Storage;
 using Unity.Mathematics;
 using UnityEngine;
 using WhimTex.Tests;
+using static WhimTex.Tests.StorageContractTestAccess;
 
 // Optional integration exercised by the host project. No Mathematics reference in the storage module.
 public static class StorageMathematicsLayoutTests
@@ -15,7 +16,7 @@ public static class StorageMathematicsLayoutTests
         public ExtensionData Storage{get;set;}
         public void Transfer(ReadWriter rw){while(rw.Next())switch(rw.FieldID){case 0:rw.Field(ref Data, "value");break;default:rw.EndWrite();break;}}
     }
-    static RecordSchema<Value<T>> Schema<T>()=>new RecordSchema<Value<T>>("test.float4-interchange",v=>default,new[]{new RecordLayout(1,1,new FieldKey(0,"value"))});
+    static RecordSchema<Value<T>> Schema<T>()=>StorageContractTestAccess.Schema<Value<T>>("test.float4-interchange",v=>default,new[]{Layout(1,1,Key(0,"value"))});
     static byte[] Write<T>(StorageSerializer s,T value)
     {using var stream=new MemoryStream();var wrapper=new Value<T>{Data=value};s.WriteBinary(stream,ref wrapper,Schema<T>());return stream.ToArray();}
     static T Read<T>(StorageSerializer s,byte[] bytes)

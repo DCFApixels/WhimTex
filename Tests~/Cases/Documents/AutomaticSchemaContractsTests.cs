@@ -4,6 +4,7 @@ using System.IO;
 using System.Text;
 using DCFApixels.WhimTex.Storage;
 using WhimTex.Tests;
+using static WhimTex.Tests.StorageContractTestAccess;
 
 public static class AutomaticSchemaContractsTests
 {
@@ -24,12 +25,7 @@ public static class AutomaticSchemaContractsTests
     static byte[] Explicit<T>(T value, RecordSchema<T> schema, bool json) where T : ITransferable
     {
         var serializer = new StorageSerializer(new StorageRegistry().Register(schema).Seal());
-        if (json)
-        {
-            using var writer = new StringWriter(); serializer.WriteJson(writer, ref value, schema);
-            return Encoding.UTF8.GetBytes(writer.ToString());
-        }
-        using var output = new MemoryStream(); serializer.WriteBinary(output, ref value, schema); return output.ToArray();
+        return json ? Encoding.UTF8.GetBytes(Json(serializer, value, schema)) : Binary(serializer, value, schema);
     }
     static void Same(TestContext t, byte[] expected, byte[] actual, string message)
         => t.Equal(Convert.ToBase64String(expected), Convert.ToBase64String(actual), message);
@@ -59,9 +55,9 @@ public static class AutomaticSchemaContractsTests
         }
     }
     static RecordSchema<Oracle> OracleSchema(string typeId, int version, int minimum)
-        => new RecordSchema<Oracle>(typeId, _ => new Oracle(), new[] {
-            version == 1 ? new RecordLayout(1, minimum, new FieldKey(0, "number")) :
-            new RecordLayout(version, minimum, new FieldKey(0, "number"), new FieldKey(1, "quality")) });
+        => StorageContractTestAccess.Schema<Oracle>(typeId, _ => new Oracle(), new[] {
+            version == 1 ? Layout(1, minimum, Key(0, "number")) :
+            Layout(version, minimum, Key(0, "number"), Key(1, "quality")) });
 
     public sealed class FactoryRecord : StorageObject
     {
@@ -411,6 +407,12 @@ public static class AutomaticSchemaContractsTests
     }
     public static string ValidationContracts() => TestContext.Run("Automatic contract validation before IO", t =>
     {
+        t.True(!ContractType("FieldKey").IsVisible && !ContractType("RecordLayout").IsVisible, "manual field tables are internal");
+        t.Equal(0, typeof(RecordSchema<Oracle>).GetConstructors().Length, "prepared schemas have no public constructor");
+        var constructors = typeof(StorageAdapter<int>).GetConstructors(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+        t.True(constructors.Length == 1 && constructors[0].GetParameters().Length == 0, "only parameterless adapter construction");
+        t.True(typeof(StorageAdapter<int>).GetMethod("CanWrite") == null, "adapter version selection belongs to Transfer");
+        t.True(typeof(Storage).GetProperty("ActiveStreams") == null, "stream counter is internal");
         Fails(t, () => AttributedStorage.Schema<StaticHook>(), "lifecycle", "Finish");
         Fails(t, () => AttributedStorage.Schema<ReturnHook>(), "lifecycle", "Finish");
         Fails(t, () => AttributedStorage.Schema<ArgsHook>(), "lifecycle", "Choose");

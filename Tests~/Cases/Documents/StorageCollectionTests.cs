@@ -6,6 +6,7 @@ using DCFApixels.WhimTex.Storage;
 using Unity.Collections;
 using UnityEngine;
 using WhimTex.Tests;
+using static WhimTex.Tests.StorageContractTestAccess;
 
 public static class StorageCollectionTests
 {
@@ -32,9 +33,9 @@ public static class StorageCollectionTests
         public Fixture(Func<T> initial = null, TransferItem<T> handler = null, StorageLimits limits = null,
             CompleteRead<Box<T>> after = null)
         {
-            Schema = new RecordSchema<Box<T>>("collections.box", _ => Last = new Box<T>
+            Schema = StorageContractTestAccess.Schema<Box<T>>("collections.box", _ => Last = new Box<T>
                 { Value = initial == null ? default : initial(), Handler = handler },
-                new[] { new RecordLayout(1, 1, new FieldKey(0, "value"), new FieldKey(1, "tail")) }, afterRead: after);
+                new[] { Layout(1, 1, Key(0, "value"), Key(1, "tail")) }, afterRead: after);
             Serializer = new StorageSerializer(new StorageRegistry().Register(Schema).RegisterAttributed<Leaf>().Seal(), limits);
         }
         public string Json(T value, TransferItem<T> handler = null) => ToJson(Serializer, new Box<T> { Value=value, Handler=handler }, Schema);
@@ -177,8 +178,8 @@ public static class StorageCollectionTests
             }
         }
     }
-    static RecordSchema<RectWire> RectSchema()=>new RecordSchema<RectWire>("collections.box",_=>new RectWire(),
-        new[]{new RecordLayout(1,1,new FieldKey(0,"value"),new FieldKey(1,"tail"))});
+    static RecordSchema<RectWire> RectSchema()=>StorageContractTestAccess.Schema<RectWire>("collections.box",_=>new RectWire(),
+        new[]{Layout(1,1,Key(0,"value"),Key(1,"tail"))});
     public static string Rectangular() => TestContext.Run("Rectangular arrays preserve shape and row-major coordinates",t=>
     {
         var two=new Fixture<int[,]>(); var three=new Fixture<string[,,]>(); var four=new Fixture<int[,,,]>();

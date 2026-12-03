@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using DCFApixels.WhimTex.Storage;
 using WhimTex.Tests;
+using static WhimTex.Tests.StorageContractTestAccess;
 
 public static class StorageTransferDefinitionTests
 {
@@ -106,10 +107,7 @@ public static class StorageTransferDefinitionTests
     }
     static StorageSerializer Serializer(params RecordSchema[] unused) => new StorageSerializer(new StorageRegistry().Seal());
     static byte[] Write<T>(StorageSerializer s, T value, RecordSchema<T> schema, bool json) where T:ITransferable
-    {
-        if (json) { using var text = new StringWriter(); s.WriteJson(text,ref value,schema); return System.Text.Encoding.UTF8.GetBytes(text.ToString()); }
-        using var output = new MemoryStream(); s.WriteBinary(output,ref value,schema); return output.ToArray();
-    }
+        => json ? System.Text.Encoding.UTF8.GetBytes(Json(s, value, schema)) : Binary(s, value, schema);
     static T Read<T>(StorageSerializer s, byte[] bytes, RecordSchema<T> schema, bool json) where T:ITransferable
     { if(json) return s.ReadJson(new StringReader(System.Text.Encoding.UTF8.GetString(bytes)),schema); return s.ReadBinary(new MemoryStream(bytes),schema); }
     static void Same(TestContext t,byte[] a,byte[] b,string message) => t.True(Convert.ToBase64String(a)==Convert.ToBase64String(b),message);
@@ -160,7 +158,7 @@ public static class StorageTransferDefinitionTests
             var args=method.GetParameters();
             t.True(args.Length>=2 && args[1].ParameterType==typeof(string) && args[1].Name=="name" && !args[1].IsOptional,"every public Field requires a name: "+method);
         }
-        var schema=new RecordSchema<NamedProbe>("test.named-probe",_=>new NamedProbe(),new[]{new RecordLayout(1,new FieldKey(0,"value"))});
+        var schema=StorageContractTestAccess.Schema<NamedProbe>("test.named-probe",_=>new NamedProbe(),new[]{Layout(1,Key(0,"value"))});
         var s=new StorageSerializer(new StorageRegistry().Seal());
         foreach(bool json in new[]{false,true})
         {
@@ -170,7 +168,7 @@ public static class StorageTransferDefinitionTests
             source.DefaultInstead=true;Fails(t,()=>Write(s,source,schema,json),"Field key");
             source.Key=null;Fails(t,()=>Write(s,source,schema,json),"Field key");
             source.ItemInstead=true;Fails(t,()=>Write(s,source,schema,json),"collection element");
-            var wrongRead=new RecordSchema<NamedProbe>(schema.TypeId,_=>new NamedProbe{Key="wrong"},new[]{new RecordLayout(1,new FieldKey(0,"value"))});
+            var wrongRead=StorageContractTestAccess.Schema<NamedProbe>(schema.TypeId,_=>new NamedProbe{Key="wrong"},new[]{Layout(1,Key(0,"value"))});
             Fails(t,()=>Read(s,bytes,wrongRead,json),"Field key");
             t.Equal(7,Read(s,bytes,schema,json).Value,"session recovers after field validation failures");
             var explicitSchema=TransferStorage.Schema<ExplicitOwner>();
@@ -184,7 +182,7 @@ public static class StorageTransferDefinitionTests
         var schema = TransferStorage.Schema<Blur>();
         t.True(ReferenceEquals(schema,TransferStorage.Schema<Blur>()),"cached schema");
         var attributes = AttributedStorage.CreateSchema<AttributeBlur>(canWrite:(in AttributeBlur v,int version)=>version==2||v.Quality==4);
-        var oldSchema = new RecordSchema<Old>(schema.TypeId,_=>new Old(),new[]{new RecordLayout(1,new FieldKey(0,"radius"))},versionKey:"behaviourVersion");
+        var oldSchema = StorageContractTestAccess.Schema<Old>(schema.TypeId,_=>new Old(),new[]{Layout(1,Key(0,"radius"))},versionKey:"behaviourVersion");
         var future = TransferStorage.Schema<Future>();
         var layer = TransferStorage.Schema<Layer>();
         var envelope = TransferStorage.Schema<Envelope>();
@@ -233,7 +231,7 @@ public static class StorageTransferDefinitionTests
         var cached=new RecordSchema<Blur>[8];
         System.Threading.Tasks.Parallel.For(0,cached.Length,i=>cached[i]=TransferStorage.Schema<Blur>());
         foreach(var entry in cached)t.True(ReferenceEquals(entry,schema),"published contract reused concurrently");
-        var futureLayout=new RecordSchema<Old>(schema.TypeId,_=>new Old(),new[]{new RecordLayout(3,1,new FieldKey(0,"radius"))},versionKey:"behaviourVersion");
+        var futureLayout=StorageContractTestAccess.Schema<Old>(schema.TypeId,_=>new Old(),new[]{Layout(3,1,Key(0,"radius"))},versionKey:"behaviourVersion");
         foreach(bool json in new[]{false,true})Fails(t,()=>Read(s,Write(s,new Old(),futureLayout,json),schema,json),"version");
     });
 }

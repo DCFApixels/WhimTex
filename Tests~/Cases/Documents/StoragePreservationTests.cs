@@ -8,6 +8,7 @@ using DCFApixels.WhimTex.Storage;
 using UnityEditor;
 using UnityEngine;
 using WhimTex.Tests;
+using static WhimTex.Tests.StorageContractTestAccess;
 
 public static partial class DocumentVersioningTests
 {
@@ -26,10 +27,10 @@ public static partial class DocumentVersioningTests
                 else if(rw.FieldID>400 || !Future) rw.EndWrite();
             }
         }
-        internal static readonly RecordSchema<ExtensionProbe> Old = new RecordSchema<ExtensionProbe>(
-            "test.extension", _=>new ExtensionProbe(), new[]{new RecordLayout(1,1)});
-        internal static readonly RecordSchema<ExtensionProbe> New = new RecordSchema<ExtensionProbe>(
-            "test.extension", _=>new ExtensionProbe {Future=true},new[]{new RecordLayout(1,1,new FieldKey(400,"future"))});
+        internal static readonly RecordSchema<ExtensionProbe> Old = StorageContractTestAccess.Schema<ExtensionProbe>(
+            "test.extension", _=>new ExtensionProbe(), new[]{Layout(1,1)});
+        internal static readonly RecordSchema<ExtensionProbe> New = StorageContractTestAccess.Schema<ExtensionProbe>(
+            "test.extension", _=>new ExtensionProbe {Future=true},new[]{Layout(1,1,Key(400,"future"))});
     }
     static ExtensionData FutureField(string text)
     {

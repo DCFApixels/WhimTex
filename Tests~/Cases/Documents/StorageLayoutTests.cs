@@ -9,6 +9,7 @@ using Registration = DCFApixels.WhimTex.Storage.Storage;
 using UnityEngine;
 using Unity.Collections;
 using WhimTex.Tests;
+using static WhimTex.Tests.StorageContractTestAccess;
 
 public static class StorageLayoutTests
 {
@@ -66,15 +67,9 @@ public static class StorageLayoutTests
         public override void Transfer(ReadWriter rw)
         {while(rw.Next())switch(rw.FieldID){case 0:rw.Raw(Destination.AsSpan());break;default:rw.EndWrite();break;}}
     }
-    static RecordSchema<Future> FutureSchema(bool full) => new RecordSchema<Future>("test.layout-future",v=>new Future{Include=full},
-        new[]{new RecordLayout(full?2:1,1,full?new[]{new FieldKey(0,"number"),new FieldKey(1,"extra")}:new[]{new FieldKey(0,"number")})});
-    static readonly RecordSchema<RawOwner> RawSchema = new RecordSchema<RawOwner>("test.layout-raw",v=>new RawOwner(),new[]{new RecordLayout(1,1,new FieldKey(0,"raw"))});
-    static byte[] Write<T>(StorageSerializer s,T v,RecordSchema<T> schema)where T:ITransferable
-    {using var o=new MemoryStream();s.WriteBinary(o,ref v,schema);return o.ToArray();}
-    static T Read<T>(StorageSerializer s,byte[] data,RecordSchema<T> schema)where T:ITransferable
-    {using var i=new MemoryStream(data,false);return s.ReadBinary(i,schema);}
-    static string Json<T>(StorageSerializer s,T v,RecordSchema<T> schema)where T:ITransferable
-    {using var o=new StringWriter(System.Globalization.CultureInfo.InvariantCulture);s.WriteJson(o,ref v,schema);return o.ToString();}
+    static RecordSchema<Future> FutureSchema(bool full) => StorageContractTestAccess.Schema<Future>("test.layout-future",v=>new Future{Include=full},
+        new[]{Layout(full?2:1,1,full?new[]{Key(0,"number"),Key(1,"extra")}:new[]{Key(0,"number")})});
+    static readonly RecordSchema<RawOwner> RawSchema = StorageContractTestAccess.Schema<RawOwner>("test.layout-raw",v=>new RawOwner(),new[]{Layout(1,1,Key(0,"raw"))});
     static void Equal(TestContext t,Four a,Four b,string name)
     {t.Equal(BitConverter.SingleToInt32Bits(a.X),BitConverter.SingleToInt32Bits(b.X),name+" X");t.Equal(BitConverter.SingleToInt32Bits(a.Y),BitConverter.SingleToInt32Bits(b.Y),name+" Y");t.Equal(BitConverter.SingleToInt32Bits(a.Z),BitConverter.SingleToInt32Bits(b.Z),name+" Z");t.Equal(BitConverter.SingleToInt32Bits(a.W),BitConverter.SingleToInt32Bits(b.W),name+" W");}
     static void Fails(TestContext t,Action action,string fragment)
@@ -92,24 +87,24 @@ public static class StorageLayoutTests
             value.Native[0]=Example;value.JsonValue=Example;value.Choice=Choice.Second;value.Choices=new[]{Choice.Second};Owner b=null,j=null;
             try
             {
-                byte[] bytes=Write(s,value,schema);t.Equal((byte)2,bytes[4],"encoding v2");b=Read(s,bytes,schema);
+                byte[] bytes=Binary(s,value,schema);t.Equal((byte)2,bytes[4],"encoding v2");b=Read(s,bytes,schema);
                 Equal(t,value.Value,b.Value,"field");Equal(t,value.Array[0],b.Array[0],"array");Equal(t,value.Map["x"],b.Map["x"],"dictionary");Equal(t,value.Matrix[0,0],b.Matrix[0,0],"rectangular");Equal(t,value.Native[0],b.Native[0],"native");
                 Equal(t,value.JsonValue,b.JsonValue,"embedded JSON value adapter");
                 t.Equal(Choice.Second,b.Choice,"enum override");t.Equal(Choice.Second,b.Choices[0],"enum collection override");
                 t.True(Json(s,value,schema).Contains("\"$layout\":70004"),"enum uses registered layout in attributed fields");
                 using var text=new StringReader(Json(s,value,schema));j=s.ReadJson(text,schema);Equal(t,value.Value,j.Value,"json");
-                Same(t,bytes,Write(s,j,schema),"JSON preserves Float4 bits");
+                Same(t,bytes,Binary(s,j,schema),"JSON preserves Float4 bits");
                 byte[] old=(byte[])bytes.Clone();old[4]=1;Fails(t,()=>Read(s,old,schema),"Unknown storage encoding");
             }
             finally{value.Native.Dispose();if(b?.Native.IsCreated==true)b.Native.Dispose();if(j?.Native.IsCreated==true)j.Native.Dispose();}
             var raw=new RawOwner{Value=new Bits{A=0x89abcdef,B=BitConverter.Int32BitsToSingle(0x7fc01234),C=ulong.MaxValue}};
-            byte[] rawBytes=Write(s,raw,RawSchema);var rawBack=Read(s,rawBytes,RawSchema);
+            byte[] rawBytes=Binary(s,raw,RawSchema);var rawBack=Read(s,rawBytes,RawSchema);
             t.Equal(raw.Value.A,rawBack.Value.A,"raw uint");t.Equal(BitConverter.SingleToInt32Bits(raw.Value.B),BitConverter.SingleToInt32Bits(rawBack.Value.B),"raw NaN");t.Equal(raw.Value.C,rawBack.Value.C,"raw ulong");
-            using(var input=new StringReader(Json(s,raw,RawSchema))){rawBack=s.ReadJson(input,RawSchema);Same(t,rawBytes,Write(s,rawBack,RawSchema),"raw Base64");}
+            using(var input=new StringReader(Json(s,raw,RawSchema))){rawBack=s.ReadJson(input,RawSchema);Same(t,rawBytes,Binary(s,rawBack,RawSchema),"raw Base64");}
             for(int n=rawBytes.Length-16;n<rawBytes.Length;n++){var truncated=new byte[n];System.Array.Copy(rawBytes,truncated,n);Fails(t,()=>Read(s,truncated,RawSchema),"Truncated");}
-            var spanSchema=new RecordSchema<SpanOwner>("test.layout-span",v=>new SpanOwner(),new[]{new RecordLayout(1,1,new FieldKey(0,"raw"))});
+            var spanSchema=StorageContractTestAccess.Schema<SpanOwner>("test.layout-span",v=>new SpanOwner(),new[]{Layout(1,1,Key(0,"raw"))});
             SpanOwner.Destination=new byte[300];for(int i=0;i<300;i++)SpanOwner.Destination[i]=(byte)i;
-            var spanBytes=Write(s,new SpanOwner(),spanSchema);SpanOwner.Destination=new byte[300];var cutSpan=new byte[spanBytes.Length-30];System.Array.Copy(spanBytes,cutSpan,cutSpan.Length);
+            var spanBytes=Binary(s,new SpanOwner(),spanSchema);SpanOwner.Destination=new byte[300];var cutSpan=new byte[spanBytes.Length-30];System.Array.Copy(spanBytes,cutSpan,cutSpan.Length);
             Fails(t,()=>Read(s,cutSpan,spanSchema),"Truncated");foreach(byte item in SpanOwner.Destination)t.Equal((byte)0,item,"failed raw span read stays atomic");
             Read(s,spanBytes,spanSchema);for(int i=0;i<300;i++)t.Equal((byte)i,SpanOwner.Destination[i],"raw span contents");SpanOwner.Destination=null;
         }
@@ -122,21 +117,21 @@ public static class StorageLayoutTests
         try
         {
             var s=new StorageSerializer(new StorageRegistry().Seal());var newer=FutureSchema(true);var older=FutureSchema(false);
-            var source=new Future{Number=17,Extra=Example};byte[] bytes=Write(s,source,newer);
+            var source=new Future{Number=17,Extra=Example};byte[] bytes=Binary(s,source,newer);
             var old=Read(s,bytes,older);t.True(old.Storage!=null&&old.Storage.UnknownFieldCount==1,"unknown extended field");
-            Same(t,bytes,Write(s,old,older),"new-old-new exact bytes");old.Storage=old.Storage.Clone();old.Number=42;
-            var restored=Read(s,Write(s,old,older),newer);t.Equal(42f,restored.Number,"known edit");Equal(t,Example,restored.Extra,"unknown retained");
+            Same(t,bytes,Binary(s,old,older),"new-old-new exact bytes");old.Storage=old.Storage.Clone();old.Number=42;
+            var restored=Read(s,Binary(s,old,older),newer);t.Equal(42f,restored.Number,"known edit");Equal(t,Example,restored.Extra,"unknown retained");
             string json=Json(s,source,newer);t.True(json.Contains("\"$layout\":70001"),"explicit JSON layout ID");
             using(var text=new StringReader(json)){old=s.ReadJson(text,older);}
             using(var text=new StringReader(Json(s,old,older))){restored=s.ReadJson(text,newer);Equal(t,Example,restored.Extra,"unknown JSON");}
-            var migrated=new RecordSchema<Future>("test.layout-future",v=>new Future{Include=true},new[]{new RecordLayout(2,1,new FieldKey(0,"number"),new FieldKey(1,"extra"))},
+            var migrated=StorageContractTestAccess.Schema<Future>("test.layout-future",v=>new Future{Include=true},new[]{Layout(2,1,Key(0,"number"),Key(1,"extra"))},
                 afterRead:(ref Future v,int version)=>v.Number+=1);
             restored=Read(s,bytes,migrated);t.Equal(18f,restored.Number,"migration callback");Equal(t,Example,restored.Extra,"migration value");
             for(int n=bytes.Length-17;n<bytes.Length;n++){var cut=new byte[n];System.Array.Copy(bytes,cut,n);Fails(t,()=>Read(s,cut,older),"Truncated");}
-            Registration.UnregisterValueAdapter<Four>();old=Read(s,bytes,older);Same(t,bytes,Write(s,old,older),"no handler needed to preserve unknown layout");
-            Registration.RegisterValueAdapter<Four>(layout,FourTransfer);restored=Read(s,Write(s,old,older),newer);Equal(t,Example,restored.Extra,"handler restored");
+            Registration.UnregisterValueAdapter<Four>();old=Read(s,bytes,older);Same(t,bytes,Binary(s,old,older),"no handler needed to preserve unknown layout");
+            Registration.RegisterValueAdapter<Four>(layout,FourTransfer);restored=Read(s,Binary(s,old,older),newer);Equal(t,Example,restored.Extra,"handler restored");
             Registration.RegisterValueAdapter<Four>(StorageLayout.Float32Components(uint.MaxValue,4),FourTransfer,true);
-            Equal(t,Example,Read(s,Write(s,source,newer),newer).Extra,"full uint layout ID");
+            Equal(t,Example,Read(s,Binary(s,source,newer),newer).Extra,"full uint layout ID");
         }
         finally{Registration.UnregisterValueAdapter<Four>();}
         Registration.RegisterValueAdapter<Bits>(StorageLayout.Raw(70002,16),RawTransfer);
@@ -156,30 +151,30 @@ public static class StorageLayoutTests
             Fails(t,()=>Registration.RegisterValueAdapter<Pair>(StorageLayouts.Float4,PairTransfer),"components do not match");
             Fails(t,()=>Registration.RegisterValueAdapter<Pair>(StorageLayouts.Float2,(ReadWriter rw,ref Pair v)=>{}),"did not transfer");
             var schema=FutureSchema(true);var s=new StorageSerializer(new StorageRegistry().Seal());var value=new Future{Extra=Example};
-            Equal(t,Example,Read(s,Write(s,value,schema),schema).Extra,"failed candidate was not published");
+            Equal(t,Example,Read(s,Binary(s,value,schema),schema).Extra,"failed candidate was not published");
             using var entered=new ManualResetEventSlim();using var release=new ManualResetEventSlim();using var output=new BlockingStream(entered,release);
             var task=Task.Run(()=>s.WriteBinary(output,ref value,schema));
             try
             {
-                t.True(entered.Wait(5000),"write entered stream");t.True(Registration.ActiveStreams>0,"active count");
+                t.True(entered.Wait(5000),"write entered stream");t.True(StorageContractTestAccess.ActiveStreams>0,"active count");
                 Fails(t,()=>Registration.RegisterValueAdapter<Color>(StorageLayouts.Float4,ColorTransfer,true),"while a stream");
                 Fails(t,()=>Registration.UnregisterValueAdapter<Four>(),"while a stream");
             }
             finally{release.Set();t.True(task.Wait(5000),"worker completed");}
-            t.Equal(0,Registration.ActiveStreams,"stream lease released");
+            t.Equal(0,StorageContractTestAccess.ActiveStreams,"stream lease released");
             Registration.RegisterValueAdapter<Color>(StorageLayouts.Float4,ColorTransfer,true);
             t.True(Registration.UnregisterValueAdapter<Color>(),"override accepted after stream ended");
             Registration.RegisterValueAdapter<Four>(StorageLayouts.Float4,FourTransfer,true);
-            Equal(t,Example,Read(s,Write(s,value,schema),schema).Extra,"existing serializer sees replacement");
+            Equal(t,Example,Read(s,Binary(s,value,schema),schema).Extra,"existing serializer sees replacement");
             Fails(t,()=>Registration.RegisterValueAdapter<Four>(StorageLayouts.Float4,(ReadWriter rw,ref Four v)=>{Registration.UnregisterValueAdapter<Four>();FourTransfer(rw,ref v);},true),"while a stream");
-            t.Equal(0,Registration.ActiveStreams,"probe failure releases leases");
+            t.Equal(0,StorageContractTestAccess.ActiveStreams,"probe failure releases leases");
             string suffix=Guid.NewGuid().ToString("N");
-            var childSchema=new RecordSchema<SharedChild>("test.shared-child-"+suffix,v=>new SharedChild(),new[]{new RecordLayout(1,1,new FieldKey(0,"number"))});
+            var childSchema=StorageContractTestAccess.Schema<SharedChild>("test.shared-child-"+suffix,v=>new SharedChild(),new[]{Layout(1,1,Key(0,"number"))});
             Registration.RegisterRecord(childSchema);var shared=Registration.CreateSerializer();
-            var parentSchema=new RecordSchema<SharedParent>("test.shared-parent-"+suffix,v=>new SharedParent(),new[]{new RecordLayout(1,1,new FieldKey(0,"child"))});
+            var parentSchema=StorageContractTestAccess.Schema<SharedParent>("test.shared-parent-"+suffix,v=>new SharedParent(),new[]{Layout(1,1,Key(0,"child"))});
             Registration.RegisterRecord(parentSchema);
             var parent=new SharedParent{Child=new SharedChild{Number=123}};
-            t.Equal(123,Read(shared,Write(shared,parent,parentSchema),parentSchema).Child.Number,"shared registry extends existing session");
+            t.Equal(123,Read(shared,Binary(shared,parent,parentSchema),parentSchema).Child.Number,"shared registry extends existing session");
         }
         finally{Registration.UnregisterValueAdapter<Four>();Registration.UnregisterValueAdapter<Pair>();Registration.UnregisterValueAdapter<Color>();}
     });

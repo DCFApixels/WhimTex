@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using DCFApixels.WhimTex.Storage;
 using UnityEngine;
 using WhimTex.Tests;
+using static WhimTex.Tests.StorageContractTestAccess;
 
 public static class AttributedStorageTests
 {
@@ -61,14 +62,9 @@ public static class AttributedStorageTests
             case 13:rw.Items(ref NullList,(ReadWriter r,ref int x)=>r.Item(ref x));break;default:rw.EndWrite();break;}}
     }
     static readonly string[] Keys={"private","number","text","flags","color","packed","list","nested","effect","point","json",null,"points","nullList"};
-    static RecordSchema<Manual> ManualSchema()=>new RecordSchema<Manual>("auto.payload",_=>new Manual(),new[]{new RecordLayout(1,1,
-        Keys.Select((x,i)=>new{x,i}).Where(x=>x.x!=null).Select(x=>new FieldKey(x.i,x.x)).ToArray())});
+    static RecordSchema<Manual> ManualSchema()=>StorageContractTestAccess.Schema<Manual>("auto.payload",_=>new Manual(),new[]{Layout(1,1,
+        Keys.Select((x,i)=>new{x,i}).Where(x=>x.x!=null).Select(x=>Key(x.i,x.x)).ToArray())});
     static StorageRegistry Registry()=>new StorageRegistry().RegisterAttributed<Point>().RegisterAttributed<Blur>().RegisterAttributed<Payload>();
-    static byte[] Binary<T>(StorageSerializer s,T value,RecordSchema<T> schema) where T:ITransferable
-    {using var stream=new MemoryStream();s.WriteBinary(stream,ref value,schema);return stream.ToArray();}
-    static string Json<T>(StorageSerializer s,T value,RecordSchema<T> schema) where T:ITransferable
-    {using var text=new StringWriter();s.WriteJson(text,ref value,schema);return text.ToString();}
-    static T Read<T>(StorageSerializer s,byte[] bytes,RecordSchema<T> schema) where T:ITransferable=>s.ReadBinary(new MemoryStream(bytes),schema);
     static void Fails(TestContext t,Action body,string label)
     {try{body();}catch(Exception e) when(e is ArgumentException || e is StorageException || e is InvalidOperationException || e is TypeInitializationException){t.True(true,label);return;}t.True(false,label);}
 
@@ -169,15 +165,15 @@ public static class AttributedStorageTests
         SchemaFailure(t,()=>AttributedStorage.Schema<InvalidIdentity>(),"A durable type ID and version key are required.");
         SchemaFailure(t,()=>AttributedStorage.Schema<InvalidVersionKey>(),"A durable type ID and version key are required.");
         SchemaFailure(t,()=>AttributedStorage.Schema<InvalidVersions>(),"Duplicate version.");
-        var layouts=new[]{new RecordLayout(3,2,new FieldKey(0,"number")),new RecordLayout(1,1,new FieldKey(0,"number")),new RecordLayout(2,1,new FieldKey(0,"number"))};
+        var layouts=new[]{Layout(3,2,Key(0,"number")),Layout(1,1,Key(0,"number")),Layout(2,1,Key(0,"number"))};
         int factories=0;
         var first=AttributedStorage.CreateSchema<SchemaOptions>(_=>{factories++;return new SchemaOptions{Marker=100};},
             (in SchemaOptions x,int v)=>true,(ref SchemaOptions x,int v)=>x.Marker+=v);
         var second=AttributedStorage.CreateSchema<SchemaOptions>(_=>{factories++;return new SchemaOptions{Marker=200};},
             (in SchemaOptions x,int v)=>v>=2,(ref SchemaOptions x,int v)=>x.Marker+=10*v);
         var normal=AttributedStorage.Schema<SchemaOptions>();
-        var manual=new RecordSchema<SchemaOptions>("auto.схема",_=>new SchemaOptions(),layouts,versionKey:"layout");
-        t.Equal(3,layouts[0].Version,"public schema leaves caller array order intact");
+        var manual=StorageContractTestAccess.Schema<SchemaOptions>("auto.схема",_=>new SchemaOptions(),layouts,versionKey:"layout");
+        t.Equal(3,(int)layouts[0].GetType().GetProperty("Version").GetValue(layouts[0]),"schema leaves caller array order intact");
         layouts[0]=layouts[1]=layouts[2]=null;
         t.Equal(0,factories,"preparation never invokes factories");
         t.Equal(3,normal.CurrentVersion,"unordered versions sorted");
@@ -197,10 +193,10 @@ public static class AttributedStorageTests
             index++;
         }
         t.Equal(4,factories,"only explicit schema reads invoke factories");
-        Fails(t,()=>new RecordSchema<SchemaOptions>("\ud800",_=>new SchemaOptions(),new[]{new RecordLayout(1,1)}),"strict type ID UTF8 validation");
-        Fails(t,()=>new RecordSchema<SchemaOptions>("bad",_=>new SchemaOptions(),Array.Empty<RecordLayout>()),"empty versions rejected");
-        Fails(t,()=>new RecordSchema<SchemaOptions>("bad",_=>new SchemaOptions(),new RecordLayout[]{null}),"null layout rejected");
-        Fails(t,()=>new RecordSchema<SchemaOptions>("bad",null,new[]{new RecordLayout(1,1)}),"null factory rejected");
+        Fails(t,()=>StorageContractTestAccess.Schema<SchemaOptions>("\ud800",_=>new SchemaOptions(),new[]{Layout(1,1)}),"strict type ID UTF8 validation");
+        Fails(t,()=>StorageContractTestAccess.Schema<SchemaOptions>("bad",_=>new SchemaOptions(),Array.Empty<object>()),"empty versions rejected");
+        Fails(t,()=>StorageContractTestAccess.Schema<SchemaOptions>("bad",_=>new SchemaOptions(),new object[]{null}),"null layout rejected");
+        Fails(t,()=>StorageContractTestAccess.Schema<SchemaOptions>("bad",null,new[]{Layout(1,1)}),"null factory rejected");
     }
     public static string Validation()=>TestContext.Run("Attribute validation and normal safety limits",t=>{
         SchemaPreparation(t);

@@ -5620,7 +5620,8 @@
         "streaming-storage"
       ],
       "supportFiles": [
-        "Tests~/Framework/TestApi.cs"
+        "Tests~/Framework/TestApi.cs",
+        "Tests~/Framework/StorageContractTestAccess.cs"
       ],
       "reviewFiles": [
         "src/Experimental/StreamingStorage/StorageContract.cs",
@@ -5659,7 +5660,8 @@
         "streaming-storage"
       ],
       "supportFiles": [
-        "Tests~/Framework/TestApi.cs"
+        "Tests~/Framework/TestApi.cs",
+        "Tests~/Framework/StorageContractTestAccess.cs"
       ],
       "reviewFiles": [
         "src/Experimental/StreamingStorage/StorageContract.cs",
@@ -5698,7 +5700,8 @@
         "streaming-storage"
       ],
       "supportFiles": [
-        "Tests~/Framework/TestApi.cs"
+        "Tests~/Framework/TestApi.cs",
+        "Tests~/Framework/StorageContractTestAccess.cs"
       ],
       "reviewFiles": [
         "src/Experimental/StreamingStorage/StorageContract.cs",
@@ -5737,7 +5740,8 @@
         "streaming-storage"
       ],
       "supportFiles": [
-        "Tests~/Framework/TestApi.cs"
+        "Tests~/Framework/TestApi.cs",
+        "Tests~/Framework/StorageContractTestAccess.cs"
       ],
       "reviewFiles": [
         "src/Experimental/StreamingStorage/StorageContract.cs",
@@ -5776,7 +5780,8 @@
         "streaming-storage"
       ],
       "supportFiles": [
-        "Tests~/Framework/TestApi.cs"
+        "Tests~/Framework/TestApi.cs",
+        "Tests~/Framework/StorageContractTestAccess.cs"
       ],
       "reviewFiles": [
         "src/Experimental/StreamingStorage/StorageContract.cs",
@@ -5815,7 +5820,8 @@
         "streaming-storage"
       ],
       "supportFiles": [
-        "Tests~/Framework/TestApi.cs"
+        "Tests~/Framework/TestApi.cs",
+        "Tests~/Framework/StorageContractTestAccess.cs"
       ],
       "reviewFiles": [
         "src/Experimental/StreamingStorage/StorageContract.cs",
@@ -5854,7 +5860,8 @@
         "streaming-storage"
       ],
       "supportFiles": [
-        "Tests~/Framework/TestApi.cs"
+        "Tests~/Framework/TestApi.cs",
+        "Tests~/Framework/StorageContractTestAccess.cs"
       ],
       "reviewFiles": [
         "src/Experimental/StreamingStorage/StorageContract.cs",
@@ -5893,7 +5900,8 @@
         "streaming-storage"
       ],
       "supportFiles": [
-        "Tests~/Framework/TestApi.cs"
+        "Tests~/Framework/TestApi.cs",
+        "Tests~/Framework/StorageContractTestAccess.cs"
       ],
       "reviewFiles": [
         "src/Experimental/StreamingStorage/StorageContract.cs",
@@ -5932,7 +5940,8 @@
         "streaming-storage"
       ],
       "supportFiles": [
-        "Tests~/Framework/TestApi.cs"
+        "Tests~/Framework/TestApi.cs",
+        "Tests~/Framework/StorageContractTestAccess.cs"
       ],
       "reviewFiles": [
         "src/Experimental/StreamingStorage/StorageContract.cs",
@@ -5973,7 +5982,8 @@
         "streaming-storage"
       ],
       "supportFiles": [
-        "Tests~/Framework/TestApi.cs"
+        "Tests~/Framework/TestApi.cs",
+        "Tests~/Framework/StorageContractTestAccess.cs"
       ],
       "reviewFiles": [
         "src/Experimental/StreamingStorage/StorageContract.cs",
@@ -6014,7 +6024,8 @@
         "streaming-storage"
       ],
       "supportFiles": [
-        "Tests~/Framework/TestApi.cs"
+        "Tests~/Framework/TestApi.cs",
+        "Tests~/Framework/StorageContractTestAccess.cs"
       ],
       "reviewFiles": [
         "src/Experimental/StreamingStorage/StorageContract.cs",
@@ -6055,7 +6066,8 @@
         "streaming-storage"
       ],
       "supportFiles": [
-        "Tests~/Framework/TestApi.cs"
+        "Tests~/Framework/TestApi.cs",
+        "Tests~/Framework/StorageContractTestAccess.cs"
       ],
       "reviewFiles": [
         "src/Experimental/StreamingStorage/StorageContract.cs",
@@ -6096,7 +6108,8 @@
         "streaming-storage"
       ],
       "supportFiles": [
-        "Tests~/Framework/TestApi.cs"
+        "Tests~/Framework/TestApi.cs",
+        "Tests~/Framework/StorageContractTestAccess.cs"
       ],
       "reviewFiles": [
         "src/Experimental/StreamingStorage/StorageContract.cs",
@@ -6137,7 +6150,8 @@
         "streaming-storage"
       ],
       "supportFiles": [
-        "Tests~/Framework/TestApi.cs"
+        "Tests~/Framework/TestApi.cs",
+        "Tests~/Framework/StorageContractTestAccess.cs"
       ],
       "reviewFiles": [
         "src/Experimental/StreamingStorage/StorageContract.cs",
@@ -64053,7 +64067,8 @@
         "Tests~/Cases/Documents/DocumentVersioningTests.cs",
         "Tests~/Cases/Documents/TypedRasterStorageTests.cs",
         "Tests~/Cases/Documents/TypedDocumentStorageTests.cs",
-        "Tests~/Cases/Documents/TypedGraphStorageTests.cs"
+        "Tests~/Cases/Documents/TypedGraphStorageTests.cs",
+        "Tests~/Framework/StorageContractTestAccess.cs"
       ],
       "reviewFiles": [
         "src/WhimTexDocumentJson.cs",
@@ -64179,7 +64194,8 @@
         "Tests~/Cases/Documents/DocumentVersioningTests.cs",
         "Tests~/Cases/Documents/TypedRasterStorageTests.cs",
         "Tests~/Cases/Documents/TypedDocumentStorageTests.cs",
-        "Tests~/Cases/Documents/TypedGraphStorageTests.cs"
+        "Tests~/Cases/Documents/TypedGraphStorageTests.cs",
+        "Tests~/Framework/StorageContractTestAccess.cs"
       ],
       "reviewFiles": [
         "src/WhimTexDocumentJson.cs",
@@ -64305,7 +64321,8 @@
         "Tests~/Cases/Documents/DocumentVersioningTests.cs",
         "Tests~/Cases/Documents/TypedRasterStorageTests.cs",
         "Tests~/Cases/Documents/TypedDocumentStorageTests.cs",
-        "Tests~/Cases/Documents/TypedGraphStorageTests.cs"
+        "Tests~/Cases/Documents/TypedGraphStorageTests.cs",
+        "Tests~/Framework/StorageContractTestAccess.cs"
       ],
       "reviewFiles": [
         "src/WhimTexDocumentJson.cs",
@@ -64427,7 +64444,8 @@
         "streaming-storage"
       ],
       "supportFiles": [
-        "Tests~/Framework/TestApi.cs"
+        "Tests~/Framework/TestApi.cs",
+        "Tests~/Framework/StorageContractTestAccess.cs"
       ],
       "reviewFiles": [
         "src/Experimental/StreamingStorage/StorageContract.cs",
@@ -64467,7 +64485,8 @@
         "streaming-storage"
       ],
       "supportFiles": [
-        "Tests~/Framework/TestApi.cs"
+        "Tests~/Framework/TestApi.cs",
+        "Tests~/Framework/StorageContractTestAccess.cs"
       ],
       "reviewFiles": [
         "src/Experimental/StreamingStorage/StorageContract.cs",
@@ -64507,7 +64526,8 @@
         "streaming-storage"
       ],
       "supportFiles": [
-        "Tests~/Framework/TestApi.cs"
+        "Tests~/Framework/TestApi.cs",
+        "Tests~/Framework/StorageContractTestAccess.cs"
       ],
       "reviewFiles": [
         "src/Experimental/StreamingStorage/StorageContract.cs",
@@ -64547,7 +64567,8 @@
         "streaming-storage"
       ],
       "supportFiles": [
-        "Tests~/Framework/TestApi.cs"
+        "Tests~/Framework/TestApi.cs",
+        "Tests~/Framework/StorageContractTestAccess.cs"
       ],
       "reviewFiles": [
         "src/Experimental/StreamingStorage/StorageContract.cs",
@@ -64592,7 +64613,8 @@
         "streaming-storage"
       ],
       "supportFiles": [
-        "Tests~/Framework/TestApi.cs"
+        "Tests~/Framework/TestApi.cs",
+        "Tests~/Framework/StorageContractTestAccess.cs"
       ],
       "reviewFiles": [
         "src/Experimental/StreamingStorage/StorageContract.cs",
@@ -64637,7 +64659,8 @@
         "streaming-storage"
       ],
       "supportFiles": [
-        "Tests~/Framework/TestApi.cs"
+        "Tests~/Framework/TestApi.cs",
+        "Tests~/Framework/StorageContractTestAccess.cs"
       ],
       "reviewFiles": [
         "src/Experimental/StreamingStorage/StorageContract.cs",
@@ -64682,7 +64705,8 @@
         "streaming-storage"
       ],
       "supportFiles": [
-        "Tests~/Framework/TestApi.cs"
+        "Tests~/Framework/TestApi.cs",
+        "Tests~/Framework/StorageContractTestAccess.cs"
       ],
       "reviewFiles": [
         "src/Experimental/StreamingStorage/StorageContract.cs",
@@ -64727,7 +64751,8 @@
         "streaming-storage"
       ],
       "supportFiles": [
-        "Tests~/Framework/TestApi.cs"
+        "Tests~/Framework/TestApi.cs",
+        "Tests~/Framework/StorageContractTestAccess.cs"
       ],
       "reviewFiles": [
         "src/Experimental/StreamingStorage/StorageContract.cs",
@@ -64772,7 +64797,8 @@
         "streaming-storage"
       ],
       "supportFiles": [
-        "Tests~/Framework/TestApi.cs"
+        "Tests~/Framework/TestApi.cs",
+        "Tests~/Framework/StorageContractTestAccess.cs"
       ],
       "reviewFiles": [
         "src/Experimental/StreamingStorage/StorageContract.cs",
@@ -64907,7 +64933,8 @@
         "streaming-storage"
       ],
       "supportFiles": [
-        "Tests~/Framework/TestApi.cs"
+        "Tests~/Framework/TestApi.cs",
+        "Tests~/Framework/StorageContractTestAccess.cs"
       ],
       "reviewFiles": [
         "src/Experimental/StreamingStorage/StorageContract.cs",
@@ -64952,7 +64979,8 @@
         "streaming-storage"
       ],
       "supportFiles": [
-        "Tests~/Framework/TestApi.cs"
+        "Tests~/Framework/TestApi.cs",
+        "Tests~/Framework/StorageContractTestAccess.cs"
       ],
       "reviewFiles": [
         "src/Experimental/StreamingStorage/StorageContract.cs",
@@ -64997,7 +65025,8 @@
         "streaming-storage"
       ],
       "supportFiles": [
-        "Tests~/Framework/TestApi.cs"
+        "Tests~/Framework/TestApi.cs",
+        "Tests~/Framework/StorageContractTestAccess.cs"
       ],
       "reviewFiles": [
         "src/Experimental/StreamingStorage/StorageContract.cs",
@@ -65042,7 +65071,8 @@
         "streaming-storage"
       ],
       "supportFiles": [
-        "Tests~/Framework/TestApi.cs"
+        "Tests~/Framework/TestApi.cs",
+        "Tests~/Framework/StorageContractTestAccess.cs"
       ],
       "reviewFiles": [
         "src/Experimental/StreamingStorage/StorageContract.cs",
@@ -65465,7 +65495,8 @@
         "streaming-storage"
       ],
       "supportFiles": [
-        "Tests~/Framework/TestApi.cs"
+        "Tests~/Framework/TestApi.cs",
+        "Tests~/Framework/StorageContractTestAccess.cs"
       ],
       "reviewFiles": [
         "src/Experimental/StreamingStorage/StorageContract.cs",
@@ -65512,7 +65543,8 @@
         "streaming-storage"
       ],
       "supportFiles": [
-        "Tests~/Framework/TestApi.cs"
+        "Tests~/Framework/TestApi.cs",
+        "Tests~/Framework/StorageContractTestAccess.cs"
       ],
       "reviewFiles": [
         "src/Experimental/StreamingStorage/StorageContract.cs",
@@ -65559,7 +65591,8 @@
         "streaming-storage"
       ],
       "supportFiles": [
-        "Tests~/Framework/TestApi.cs"
+        "Tests~/Framework/TestApi.cs",
+        "Tests~/Framework/StorageContractTestAccess.cs"
       ],
       "reviewFiles": [
         "src/Experimental/StreamingStorage/StorageContract.cs",
@@ -65606,7 +65639,8 @@
         "streaming-storage"
       ],
       "supportFiles": [
-        "Tests~/Framework/TestApi.cs"
+        "Tests~/Framework/TestApi.cs",
+        "Tests~/Framework/StorageContractTestAccess.cs"
       ],
       "reviewFiles": [
         "src/Experimental/StreamingStorage/AttributedStorage.cs",
@@ -65657,7 +65691,8 @@
         "streaming-storage"
       ],
       "supportFiles": [
-        "Tests~/Framework/TestApi.cs"
+        "Tests~/Framework/TestApi.cs",
+        "Tests~/Framework/StorageContractTestAccess.cs"
       ],
       "reviewFiles": [
         "src/Experimental/StreamingStorage/AttributedStorage.cs",
@@ -65708,7 +65743,8 @@
         "streaming-storage"
       ],
       "supportFiles": [
-        "Tests~/Framework/TestApi.cs"
+        "Tests~/Framework/TestApi.cs",
+        "Tests~/Framework/StorageContractTestAccess.cs"
       ],
       "reviewFiles": [
         "src/Experimental/StreamingStorage/AttributedStorage.cs",
@@ -65759,7 +65795,8 @@
         "streaming-storage"
       ],
       "supportFiles": [
-        "Tests~/Framework/TestApi.cs"
+        "Tests~/Framework/TestApi.cs",
+        "Tests~/Framework/StorageContractTestAccess.cs"
       ],
       "reviewFiles": [
         "src/Experimental/StreamingStorage/AttributedStorage.cs",
@@ -65810,7 +65847,8 @@
         "streaming-storage"
       ],
       "supportFiles": [
-        "Tests~/Framework/TestApi.cs"
+        "Tests~/Framework/TestApi.cs",
+        "Tests~/Framework/StorageContractTestAccess.cs"
       ],
       "reviewFiles": [
         "src/Experimental/StreamingStorage/AttributedStorage.cs",
@@ -65863,7 +65901,8 @@
         "streaming-storage"
       ],
       "supportFiles": [
-        "Tests~/Framework/TestApi.cs"
+        "Tests~/Framework/TestApi.cs",
+        "Tests~/Framework/StorageContractTestAccess.cs"
       ],
       "reviewFiles": [
         "src/Experimental/StreamingStorage/AttributedStorage.cs",
@@ -65914,7 +65953,8 @@
         "streaming-storage"
       ],
       "supportFiles": [
-        "Tests~/Framework/TestApi.cs"
+        "Tests~/Framework/TestApi.cs",
+        "Tests~/Framework/StorageContractTestAccess.cs"
       ],
       "reviewFiles": [
         "src/Experimental/StreamingStorage/AttributedStorage.cs",
@@ -65967,7 +66007,8 @@
         "streaming-storage"
       ],
       "supportFiles": [
-        "Tests~/Framework/TestApi.cs"
+        "Tests~/Framework/TestApi.cs",
+        "Tests~/Framework/StorageContractTestAccess.cs"
       ],
       "reviewFiles": [
         "src/Experimental/StreamingStorage/AttributedStorage.cs",
@@ -66018,7 +66059,8 @@
         "streaming-storage"
       ],
       "supportFiles": [
-        "Tests~/Framework/TestApi.cs"
+        "Tests~/Framework/TestApi.cs",
+        "Tests~/Framework/StorageContractTestAccess.cs"
       ],
       "reviewFiles": [
         "src/Experimental/StreamingStorage/AttributedStorage.cs",
@@ -66069,7 +66111,8 @@
         "streaming-storage"
       ],
       "supportFiles": [
-        "Tests~/Framework/TestApi.cs"
+        "Tests~/Framework/TestApi.cs",
+        "Tests~/Framework/StorageContractTestAccess.cs"
       ],
       "reviewFiles": [
         "src/Experimental/StreamingStorage/StorageContract.cs",
@@ -66114,7 +66157,8 @@
         "streaming-storage"
       ],
       "supportFiles": [
-        "Tests~/Framework/TestApi.cs"
+        "Tests~/Framework/TestApi.cs",
+        "Tests~/Framework/StorageContractTestAccess.cs"
       ],
       "reviewFiles": [
         "src/Experimental/StreamingStorage/StorageContract.cs",
@@ -66159,7 +66203,8 @@
         "streaming-storage"
       ],
       "supportFiles": [
-        "Tests~/Framework/TestApi.cs"
+        "Tests~/Framework/TestApi.cs",
+        "Tests~/Framework/StorageContractTestAccess.cs"
       ],
       "reviewFiles": [
         "src/Experimental/StreamingStorage/StorageContract.cs",
@@ -66204,7 +66249,8 @@
         "streaming-storage"
       ],
       "supportFiles": [
-        "Tests~/Framework/TestApi.cs"
+        "Tests~/Framework/TestApi.cs",
+        "Tests~/Framework/StorageContractTestAccess.cs"
       ],
       "reviewFiles": [
         "src/Experimental/StreamingStorage/AttributedStorage.ContractCache.cs",
@@ -66259,7 +66305,8 @@
         "streaming-storage"
       ],
       "supportFiles": [
-        "Tests~/Framework/TestApi.cs"
+        "Tests~/Framework/TestApi.cs",
+        "Tests~/Framework/StorageContractTestAccess.cs"
       ],
       "reviewFiles": [
         "src/Experimental/StreamingStorage/AttributedStorage.ContractCache.cs",
@@ -66314,7 +66361,8 @@
         "streaming-storage"
       ],
       "supportFiles": [
-        "Tests~/Framework/TestApi.cs"
+        "Tests~/Framework/TestApi.cs",
+        "Tests~/Framework/StorageContractTestAccess.cs"
       ],
       "reviewFiles": [
         "src/Experimental/StreamingStorage/AttributedStorage.ContractCache.cs",
@@ -66370,7 +66418,8 @@
         "streaming-storage"
       ],
       "supportFiles": [
-        "Tests~/Framework/TestApi.cs"
+        "Tests~/Framework/TestApi.cs",
+        "Tests~/Framework/StorageContractTestAccess.cs"
       ],
       "reviewFiles": [
         "src/Experimental/StreamingStorage/AttributedStorage.ContractCache.cs",
@@ -66426,7 +66475,8 @@
         "streaming-storage"
       ],
       "supportFiles": [
-        "Tests~/Framework/TestApi.cs"
+        "Tests~/Framework/TestApi.cs",
+        "Tests~/Framework/StorageContractTestAccess.cs"
       ],
       "reviewFiles": [
         "src/Experimental/StreamingStorage/AttributedStorage.ContractCache.cs",
@@ -66482,7 +66532,8 @@
         "streaming-storage"
       ],
       "supportFiles": [
-        "Tests~/Framework/TestApi.cs"
+        "Tests~/Framework/TestApi.cs",
+        "Tests~/Framework/StorageContractTestAccess.cs"
       ],
       "reviewFiles": [
         "src/Experimental/StreamingStorage/AttributedStorage.ContractCache.cs",
@@ -67046,7 +67097,8 @@
         "streaming-storage"
       ],
       "supportFiles": [
-        "Tests~/Framework/TestApi.cs"
+        "Tests~/Framework/TestApi.cs",
+        "Tests~/Framework/StorageContractTestAccess.cs"
       ],
       "reviewFiles": [
         "src/Experimental/StreamingStorage/AttributedStorage.ContractCache.cs",
@@ -67102,7 +67154,8 @@
         "streaming-storage"
       ],
       "supportFiles": [
-        "Tests~/Framework/TestApi.cs"
+        "Tests~/Framework/TestApi.cs",
+        "Tests~/Framework/StorageContractTestAccess.cs"
       ],
       "reviewFiles": [
         "src/Experimental/StreamingStorage/AttributedStorage.ContractCache.cs",
@@ -67158,7 +67211,8 @@
         "streaming-storage"
       ],
       "supportFiles": [
-        "Tests~/Framework/TestApi.cs"
+        "Tests~/Framework/TestApi.cs",
+        "Tests~/Framework/StorageContractTestAccess.cs"
       ],
       "reviewFiles": [
         "src/Experimental/StreamingStorage/AttributedStorage.ContractCache.cs",
@@ -67214,7 +67268,8 @@
         "streaming-storage"
       ],
       "supportFiles": [
-        "Tests~/Framework/TestApi.cs"
+        "Tests~/Framework/TestApi.cs",
+        "Tests~/Framework/StorageContractTestAccess.cs"
       ],
       "reviewFiles": [
         "src/Experimental/StreamingStorage/AttributedStorage.ContractCache.cs",

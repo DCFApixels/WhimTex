@@ -75,7 +75,7 @@ namespace DCFApixels.WhimTex.Storage
                 layouts[i] = new RecordLayout(versions[i].Version, versions[i].Minimum, part.Fields.ToArray()) { StrictVersion = versions[i].Strict };
                 dependencies.AddRange(part.Dependencies);
             }
-            return new RecordSchema<T>(discovery.TypeId, factory, layouts, afterRead: afterRead, versionKey: discovery.VersionKey)
+            return new RecordSchema<T>(new RecordSchema.Definition(discovery.TypeId, discovery.VersionKey, layouts), factory, null, afterRead)
             { TransferDefined = true, DeclaredVersions = declared, Dependencies = dependencies.ToArray(), Aliases = discovery.Aliases.ToArray() };
         }
         static void Prepare<T>(RecordFactory<T> factory, TransferPreparation part) where T : ITransferable

@@ -8,6 +8,7 @@ using UnityEngine;
 using Unity.Collections;
 using Unity.Profiling;
 using WhimTex.Tests;
+using static WhimTex.Tests.StorageContractTestAccess;
 
 // Diagnostic only. Run one scenario immediately after a normal domain reload.
 // No serializer warmup precedes the first write. Meter calibration touches no storage code.
@@ -63,9 +64,9 @@ public static class StreamingStorageColdStartTests
     [MethodImpl(MethodImplOptions.NoInlining)]
     static RecordSchema<T> Schema<T>(int fields) where T : ITransferable
     {
-        var keys = new FieldKey[fields];
-        for (int i = 0; i < fields; i++) keys[i] = new FieldKey(i, "field" + i);
-        return new RecordSchema<T>("test.numbers", version => default, new[] { new RecordLayout(1, 1, keys) });
+        var keys = new object[fields];
+        for (int i = 0; i < fields; i++) keys[i] = Key(i, "field" + i);
+        return StorageContractTestAccess.Schema<T>("test.numbers", version => default, new[] { Layout(1, 1, keys) });
     }
     static string Run<T>(string name, T value, int fields) where T : ITransferable
         => TestContext.Run("Cold storage phases and allocator ownership", c =>

@@ -4131,3 +4131,22 @@ manual writes 0.0014 vs 0.0013 ms (both 0 B/op), reads 0.0017 vs 0.0016 ms (both
 40 B/op for a new record instance). This is neither a domain-cold measurement nor
 a full-document benchmark. Attribute contracts compile expressions once per CLR
 type; no AOT/IL2CPP validation or source generation is claimed.
+# StreamingStorage API cleanup — 2026-12-03
+
+Manual FieldKey/RecordLayout tables, RecordSchema constructors, the legacy adapter
+constructor/CanWrite and ActiveStreams are no longer public. The test-only
+StorageContractTestAccess helper calls our internal constructors so malformed
+schema checks and independent wire oracles still exercise the actual validation.
+Common test IO helpers are shared; production has no new reflection path.
+
+Unity: `storage-api-2.json` passed 48 scenarios / 70,504 assertions;
+`storage-api-documents-3.json` passed 4 scenarios / 84 assertions, including
+document reopening, copy, Undo/Redo and retained unknown fields/resources.
+Runner contracts passed 3,475 assertions. Reports are under
+`Temp/WhimTex/test-runs/` in the test project.
+
+Physical C# lines, including comments and blank lines: module 4,814 → 4,800;
+affected tests (including the new helper) 5,373 → 5,385; net −2.
+No assertions or production exception checks were removed. Further removal of
+internal layouts would affect prepared lookup, version selection and unknown-field
+handling; removing the independent oracles would reduce validation coverage.

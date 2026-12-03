@@ -5,6 +5,7 @@ using DCFApixels.WhimTex.Storage;
 using Registration = DCFApixels.WhimTex.Storage.Storage;
 using UnityEngine;
 using WhimTex.Tests;
+using static WhimTex.Tests.StorageContractTestAccess;
 
 public static class StorageDispatchTests
 {
@@ -69,16 +70,12 @@ public static class StorageDispatchTests
         Check<List<float>>(t, new List<float> { 1, 2 }, (ReadWriter rw, ref List<float> v) => rw.Items(ref v));
         Overrides(t);
     });
-    static byte[] Binary<T>(StorageSerializer s, T value, RecordSchema<T> schema) where T : ITransferable
-    { using var stream = new MemoryStream(); s.WriteBinary(stream, ref value, schema); return stream.ToArray(); }
-    static string Json<T>(StorageSerializer s, T value, RecordSchema<T> schema) where T : ITransferable
-    { using var text = new StringWriter(); s.WriteJson(text, ref value, schema); return text.ToString(); }
     static void Same(TestContext t, byte[] a, byte[] b, string label)
         => t.Equal(Convert.ToBase64String(a), Convert.ToBase64String(b), label);
     static void Check<T>(TestContext t, T value, TransferItem<T> direct)
     {
-        var schema = new RecordSchema<Box<T>>("test.dispatch.value", _ => default,
-            new[] { new RecordLayout(1, 1, new FieldKey(0, "value")) });
+        var schema = StorageContractTestAccess.Schema<Box<T>>("test.dispatch.value", _ => default,
+            new[] { Layout(1, 1, Key(0, "value")) });
         var s = new StorageSerializer(new StorageRegistry().Seal());
         var generic = new Box<T> { Value = value }; var explicitValue = new Box<T> { Value = value, Direct = direct };
         var bytes = Binary(s, explicitValue, schema);

@@ -6,6 +6,7 @@ using DCFApixels.WhimTex.Storage;
 using Unity.Collections;
 using UnityEngine;
 using WhimTex.Tests;
+using static WhimTex.Tests.StorageContractTestAccess;
 
 public static class StorageAdapterTests
 {
@@ -18,15 +19,13 @@ public static class StorageAdapterTests
         public override bool Equals(object other) => other is Point p && Equals(p);
         public override int GetHashCode() => X * 397 ^ Y;
     }
-    static RecordLayout Layout(int version, int minimum, params FieldKey[] keys) => new RecordLayout(version, minimum, keys);
-    static FieldKey K(int id, string name) => new FieldKey(id, name);
     sealed class PointAdapter : StorageAdapter<Point>
     {
         readonly bool full;
-        public PointAdapter(bool full = true) : base("adapter.point", new[] {
-            full ? Layout(2, 1, K(0,"x"), K(1,"y")) : Layout(1, 1, K(0,"x")) }) { this.full = full; }
+        public PointAdapter(bool full = true) { this.full = full; }
         public override void Transfer(ReadWriter rw, ref Point value)
         {
+            rw.Record("adapter.point"); rw.DefineVersion(full ? 2 : 1, 1);
             int x = value.X, y = value.Y;
             while (rw.Next()) switch (rw.FieldID) {
                 case 0: rw.Field(ref x, "x"); break;
@@ -38,9 +37,9 @@ public static class StorageAdapterTests
     }
     sealed class BoundsAdapter : StorageAdapter<Bounds>
     {
-        public BoundsAdapter() : base("adapter.bounds",new[] { Layout(1,1,K(0,"center"),K(1,"size")) }) { }
         public override void Transfer(ReadWriter rw,ref Bounds value)
         {
+            rw.Record("adapter.bounds"); rw.DefineVersion(1, 1);
             var center=value.center; var size=value.size;
             while(rw.Next()) switch(rw.FieldID) {
                 case 0: rw.Field(ref center, "center"); break; case 1: rw.Field(ref size, "size"); break; default: rw.EndWrite(); break;
@@ -56,9 +55,9 @@ public static class StorageAdapterTests
     }
     sealed class TextAdapter : StorageAdapter<ForeignText>
     {
-        public TextAdapter() : base("adapter.text",new[] { Layout(1,1,K(0,"text")) }) { }
         public override void Transfer(ReadWriter rw,ref ForeignText value)
         {
+            rw.Record("adapter.text"); rw.DefineVersion(1, 1);
             string text=value?.Text;
             while(rw.Next()) switch(rw.FieldID) {case 0: rw.Field(ref text, "text"); break;default:rw.EndWrite();break;}
             if(rw.IsReading)value=new ForeignText(text);
@@ -88,14 +87,6 @@ public static class StorageAdapterTests
         if(text)registry.RegisterAdapter(new TextAdapter());
         return registry.Seal();
     }
-    static byte[] Binary<T>(StorageSerializer serializer,T value,RecordSchema<T> schema) where T:ITransferable
-    {using var stream=new MemoryStream();serializer.WriteBinary(stream,ref value,schema);return stream.ToArray();}
-    static T Read<T>(StorageSerializer serializer,byte[] bytes,RecordSchema<T> schema) where T:ITransferable
-    {using var stream=new MemoryStream(bytes);return serializer.ReadBinary(stream,schema);}
-    static string Json<T>(StorageSerializer serializer,T value,RecordSchema<T> schema) where T:ITransferable
-    {using var writer=new StringWriter();serializer.WriteJson(writer,ref value,schema);return writer.ToString();}
-    static T ReadJson<T>(StorageSerializer serializer,string text,RecordSchema<T> schema) where T:ITransferable
-    {using var reader=new StringReader(text);return serializer.ReadJson(reader,schema);}
     static Exception Fails(TestContext t,Action body,string part)
     {Exception found=null;try{body();}catch(Exception e){found=e;}t.True(found!=null,"reject "+part);t.True(found.Message.Contains(part),found.ToString());return found;}
     static void Dispose(Owner value)
@@ -134,13 +125,13 @@ public static class StorageAdapterTests
     public sealed class ManualOwner:StorageObject
     {
         public Point Point;public Point[] Items;
-        public static readonly RecordSchema<ManualOwner> Schema=new RecordSchema<ManualOwner>("adapter.manual",_=>new ManualOwner(),new[]{Layout(1,1,K(0,"point"),K(1,"items"))});
+        public static readonly RecordSchema<ManualOwner> Schema=StorageContractTestAccess.Schema<ManualOwner>("adapter.manual",_=>new ManualOwner(),new[]{Layout(1,1,Key(0,"point"),Key(1,"items"))});
         public override void Transfer(ReadWriter rw){while(rw.Next())switch(rw.FieldID){case 0:rw.Field(ref Point, "point");break;case 1:rw.Items(ref Items);break;default:rw.EndWrite();break;}}
     }
     public sealed class ReferencePoint:StorageObject
     {
         public int X,Y;
-        public static readonly RecordSchema<ReferencePoint> Schema=new RecordSchema<ReferencePoint>("adapter.point",_=>new ReferencePoint(),new[]{Layout(2,1,K(0,"x"),K(1,"y"))});
+        public static readonly RecordSchema<ReferencePoint> Schema=StorageContractTestAccess.Schema<ReferencePoint>("adapter.point",_=>new ReferencePoint(),new[]{Layout(2,1,Key(0,"x"),Key(1,"y"))});
         public override void Transfer(ReadWriter rw){while(rw.Next())switch(rw.FieldID){case 0:rw.Field(ref X, "x");break;case 1:rw.Field(ref Y, "y");break;default:rw.EndWrite();break;}}
     }
     [StorageRecord("adapter.wrappers")]
@@ -188,9 +179,13 @@ public static class StorageAdapterTests
     });
     sealed class MigratingAdapter:StorageAdapter<Point>
     {
-        public MigratingAdapter():base("adapter.migration",new[]{Layout(1,1,K(0,"half")),Layout(2,2,K(0,"exact"))}){}
-        public override bool CanWrite(in Point value,int version)=>version==2||value.X%2==0;
-        public override void Transfer(ReadWriter rw,ref Point value){int x=rw.IsReading?0:rw.Version==1?value.X/2:value.X;while(rw.Next())switch(rw.FieldID){case 0:rw.Field(ref x, rw.Version == 1 ? "half" : "exact");break;default:rw.EndWrite();break;}if(rw.IsReading)value=new Point(x);}
+        public override void Transfer(ReadWriter rw,ref Point value)
+        {
+            rw.Record("adapter.migration"); rw.DefineVersion(1, 1, value.X % 2 == 0); rw.DefineVersion(2, 2);
+            int x=0;
+            while(rw.Next())switch(rw.FieldID){case 0:if(!rw.IsReading)x=rw.Version==1?value.X/2:value.X;rw.Field(ref x,"amount");break;default:rw.EndWrite();break;}
+            if(rw.IsReading)value=new Point(x);
+        }
         public override void AfterRead(ref Point value,int version){if(version==1)value=new Point(value.X*2);}
     }
     [StorageRecord("adapter.poly")]

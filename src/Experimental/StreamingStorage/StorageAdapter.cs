@@ -51,19 +51,10 @@ namespace DCFApixels.WhimTex.Storage
         void Complete(ref AdaptedValue<T> value, int version)
         { AfterRead(ref value.Value, version); RequireValue(value.Value); }
 
-        protected StorageAdapter(string typeId, RecordLayout[] versions, string versionKey = "recordVersion")
-        {
-            schema = new RecordSchema<AdaptedValue<T>>(typeId,
-                version => new AdaptedValue<T>(this, Create(version)), versions,
-                (in AdaptedValue<T> value, int version) => CanWrite(in value.Value, version),
-                Complete, versionKey) { Adapter = this };
-        }
-
         /// <summary>Initialize defaults for the selected layout. Immutable values can be constructed in Transfer.</summary>
         public virtual T Create(int version) => default;
         public abstract void Transfer(ReadWriter rw, ref T value);
         public virtual void AfterRead(ref T value, int version) { }
-        public virtual bool CanWrite(in T value, int version) => version == Schema.CurrentVersion;
         public AdaptedValue<T> Wrap(T value) => new AdaptedValue<T>(this, value);
 
         internal void RequireValue(T value)

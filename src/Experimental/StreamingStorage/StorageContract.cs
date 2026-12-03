@@ -65,7 +65,7 @@ namespace DCFApixels.WhimTex.Storage
         }
     }
 
-    public readonly struct FieldKey
+    internal readonly struct FieldKey
     {
         public int Id { get; }
         public string Name { get; }
@@ -78,7 +78,7 @@ namespace DCFApixels.WhimTex.Storage
     }
 
     /// <summary>Freeze IDs, JSON keys, defaults and meanings for each version.</summary>
-    public sealed class RecordLayout
+    internal sealed class RecordLayout
     {
         public int Version { get; }
         public int MinimumReaderVersion { get; }
@@ -128,8 +128,6 @@ namespace DCFApixels.WhimTex.Storage
         internal bool TransferDefined;
         internal int DeclaredVersions;
         internal string[] Aliases = Array.Empty<string>();
-        protected RecordSchema(Type type, string typeId, string versionKey, RecordLayout[] versions)
-            : this(type, new Definition(typeId, versionKey, versions)) { }
         internal RecordSchema(Type type, Definition definition)
         {
             RuntimeType = type; TypeId = definition.TypeId; VersionKey = definition.VersionKey;
@@ -179,9 +177,6 @@ namespace DCFApixels.WhimTex.Storage
         internal readonly RecordFactory<T> Factory;
         internal readonly CompleteRead<T> Completed;
         readonly CanWriteVersion<T> canWrite;
-        public RecordSchema(string typeId, RecordFactory<T> factory, RecordLayout[] versions,
-            CanWriteVersion<T> canWrite = null, CompleteRead<T> afterRead = null, string versionKey = "recordVersion")
-            : this(new Definition(typeId, versionKey, versions), factory, canWrite, afterRead) { }
         internal RecordSchema(Definition definition, RecordFactory<T> factory,
             CanWriteVersion<T> canWrite, CompleteRead<T> afterRead)
             : base(typeof(T), definition)

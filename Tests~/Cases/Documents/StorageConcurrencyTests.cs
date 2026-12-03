@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using DCFApixels.WhimTex.Storage;
 using Registration = DCFApixels.WhimTex.Storage.Storage;
 using WhimTex.Tests;
+using static WhimTex.Tests.StorageContractTestAccess;
 
 public static class StorageConcurrencyTests
 {
@@ -17,8 +18,8 @@ public static class StorageConcurrencyTests
         { while(rw.Next())switch(rw.FieldID){case 0:rw.Field(ref A, "value");break;default:rw.EndWrite();break;} }
     }
     static void Transfer(ReadWriter rw,ref Four v)=>rw.Components(ref v.X,ref v.Y,ref v.Z,ref v.W);
-    static readonly RecordSchema<Value> Schema = new RecordSchema<Value>("test.storage-gate",v=>default,
-        new[]{new RecordLayout(1,1,new FieldKey(0,"value"))});
+    static readonly RecordSchema<Value> Schema = StorageContractTestAccess.Schema<Value>("test.storage-gate",v=>default,
+        new[]{Layout(1,1,Key(0,"value"))});
     static StorageSerializer Serializer()=>new StorageSerializer(new StorageRegistry().Seal());
     static Value Example => new Value{A=new Four{X=1,Y=-2,Z=.125f,W=4}};
     static void Roundtrip(bool json)
@@ -50,17 +51,17 @@ public static class StorageConcurrencyTests
             },true);
             t.True(rejected>0,"reentrant public IO rejected rather than deadlocking");
             Registration.RegisterValueAdapter<Four>(StorageLayouts.Float4,Transfer,true);
-            t.Equal(0,Registration.ActiveStreams,"probe exceptions leave no active operation");
+            t.Equal(0,StorageContractTestAccess.ActiveStreams,"probe exceptions leave no active operation");
             ParallelOperations(t);
             var s=Serializer();var value=Example;
             using(var broken=new BrokenOutput())ExpectFailure(t,()=>s.WriteBinary(broken,ref value,Schema),"test output failure");
-            t.Equal(0,Registration.ActiveStreams,"failed write releases admission");
+            t.Equal(0,StorageContractTestAccess.ActiveStreams,"failed write releases admission");
             using(var input=new MemoryStream(new byte[]{87,84,82}))ExpectFailure(t,()=>s.ReadBinary(input,Schema),"Truncated");
-            t.Equal(0,Registration.ActiveStreams,"failed read releases admission");
+            t.Equal(0,StorageContractTestAccess.ActiveStreams,"failed read releases admission");
             Roundtrip(false);Roundtrip(true);
         }
         finally{Registration.UnregisterValueAdapter<Four>();}
-        t.Equal(0,Registration.ActiveStreams,"all operation leases released");
+        t.Equal(0,StorageContractTestAccess.ActiveStreams,"all operation leases released");
     });
     static void WaitingOperations(TestContext t,bool fail)
     {
@@ -81,7 +82,7 @@ public static class StorageConcurrencyTests
         try
         {
             t.True(entered.Wait(5000),"candidate owns exclusive registration");
-            t.Equal(0,Registration.ActiveStreams,"private probes do not expose a negative active count");
+            t.Equal(0,StorageContractTestAccess.ActiveStreams,"private probes do not expose a negative active count");
             binary=Task.Run(()=>{binaryStarted.Set();Roundtrip(false);binaryDone.Set();});
             json=Task.Run(()=>{jsonStarted.Set();Roundtrip(true);jsonDone.Set();});
             t.True(binaryStarted.Wait(5000)&&jsonStarted.Wait(5000),"ordinary operations started");
@@ -95,7 +96,7 @@ public static class StorageConcurrencyTests
         }
         t.True(fail?registrationError!=null&&registrationError.Message.Contains("controlled probe failure"):registrationError==null,
             "registration outcome: "+registrationError);
-        t.Equal(0,Registration.ActiveStreams,"waiting operations released admission");
+        t.Equal(0,StorageContractTestAccess.ActiveStreams,"waiting operations released admission");
     }
     static void ParallelOperations(TestContext t)
     {
@@ -117,7 +118,7 @@ public static class StorageConcurrencyTests
         });
         start.Set();t.True(Task.WaitAll(jobs,15000),"parallel IO and registrations completed");
         t.Equal(32,accepted+refused,"every racing registration resolved");
-        t.Equal(0,Registration.ActiveStreams,"parallel operation counter balanced");
+        t.Equal(0,StorageContractTestAccess.ActiveStreams,"parallel operation counter balanced");
     }
     sealed class BrokenOutput:MemoryStream
     {public override void Write(byte[] b,int offset,int count)=>throw new IOException("test output failure");}

@@ -4,6 +4,7 @@ using System.IO;
 using Unity.Collections;
 using DCFApixels.WhimTex.Storage;
 using WhimTex.Tests;
+using static WhimTex.Tests.StorageContractTestAccess;
 using Registration = DCFApixels.WhimTex.Storage.Storage;
 
 public static class StorageEnumMappingTests
@@ -21,10 +22,6 @@ public static class StorageEnumMappingTests
         public T Value;
         public override void Transfer(ReadWriter rw) { rw.Record("test.enum");while(rw.Next())switch(rw.FieldID){case 0:rw.Field(ref Value,"value");break;default:rw.EndWrite();break;} }
     }
-    static byte[] Binary<T>(StorageSerializer s,T value,RecordSchema<T> schema) where T:ITransferable
-    {using var m=new MemoryStream();s.WriteBinary(m,ref value,schema);return m.ToArray();}
-    static string Json<T>(StorageSerializer s,T value,RecordSchema<T> schema) where T:ITransferable
-    {using var w=new StringWriter();s.WriteJson(w,ref value,schema);return w.ToString();}
     static void Fails(TestContext t,Action action,string fragment)
     {
         Exception caught=null;

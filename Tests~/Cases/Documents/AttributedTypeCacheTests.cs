@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using DCFApixels.WhimTex.Storage;
 using WhimTex.Tests;
+using static WhimTex.Tests.StorageContractTestAccess;
 
 public static class AttributedTypeCacheTests
 {

@@ -6,15 +6,15 @@ namespace DCFApixels.WhimTex.Storage
     // A structural contract plus deterministic adversarial samples, not proof for all possible values.
     internal static class StorageLayoutProbe
     {
-        static readonly RecordLayout[] RecordLayouts = { new RecordLayout(1, 1, new FieldKey(0, "value")) };
-        static readonly RecordSchema<Pattern> PatternSchema = new RecordSchema<Pattern>("storage.layout-probe", v => null, RecordLayouts);
+        static readonly RecordSchema.Definition Definition = new RecordSchema.Definition("storage.layout-probe", "recordVersion", new[] { new RecordLayout(1, 1, new FieldKey(0, "value")) });
+        static readonly RecordSchema<Pattern> PatternSchema = new RecordSchema<Pattern>(Definition, v => null, null, null);
         static readonly int[] FloatBits = { 0, unchecked((int)0x80000000), 1, unchecked((int)0x80000001),
             0x3f800000, unchecked((int)0xbf800000), 0x7f7fffff, unchecked((int)0xff7fffff),
             0x7f800000, unchecked((int)0xff800000), 0x7fc01234, unchecked((int)0xffc05678), 0x3eaaaaab, unchecked((int)0xc1234567) };
 
         internal static void Verify<T>(StorageValueHandler<T> handler)
         {
-            var schema = new RecordSchema<Destination<T>>("storage.layout-probe", v => new Destination<T>(handler), RecordLayouts);
+            var schema = new RecordSchema<Destination<T>>(Definition, v => new Destination<T>(handler), null, null);
             var serializer = new StorageSerializer(new StorageRegistry().Seal(), null, registrationProbe: true);
             for (int sample = 0; sample < FloatBits.Length; sample++)
             {

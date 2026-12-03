@@ -16,7 +16,7 @@ namespace DCFApixels.WhimTex.Storage
         static int active;
         static bool validating;
         static StorageRegistry shared;
-        public static int ActiveStreams => Math.Max(0, Volatile.Read(ref active));
+        internal static int ActiveStreams => Math.Max(0, Volatile.Read(ref active));
 
         public static void RegisterRecord<T>(RecordSchema<T> schema, params string[] aliases) where T : ITransferable
         { lock (Gate) { BeginRegistration(); try { Shared.RegisterShared(schema, aliases); } finally { EndRegistration(); } } }

@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using DCFApixels.WhimTex.Storage;
 using WhimTex.Tests;
+using static WhimTex.Tests.StorageContractTestAccess;
 using Unity.Profiling;
 
 public static class AttributedStoragePerformanceTests
@@ -57,7 +58,7 @@ public static class AttributedStoragePerformanceTests
         var registry=new StorageRegistry().Register(schema).Seal();var serializer=new StorageSerializer(registry);
         var value=new Auto();using var stream=new MemoryStream(4096);
         var first=Measure(meter,()=>serializer.WriteBinary(stream,ref value,schema),1);var bytes=stream.ToArray();
-        var manualSchema=new RecordSchema<Manual>("measure.attributes",_=>new Manual(),new[]{new RecordLayout(1,1,new FieldKey(0,"a"),new FieldKey(1,"b"),new FieldKey(2,"c"))});
+        var manualSchema=StorageContractTestAccess.Schema<Manual>("measure.attributes",_=>new Manual(),new[]{Layout(1,1,Key(0,"a"),Key(1,"b"),Key(2,"c"))});
         var manual=new Manual();using var other=new MemoryStream(4096);
         Action write=()=>{stream.Position=0;stream.SetLength(0);serializer.WriteBinary(stream,ref value,schema);};
         Action baseline=()=>{other.Position=0;other.SetLength(0);serializer.WriteBinary(other,ref manual,manualSchema);};

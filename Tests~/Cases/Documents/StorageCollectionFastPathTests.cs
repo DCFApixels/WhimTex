@@ -5,6 +5,7 @@ using System.Runtime.InteropServices;
 using DCFApixels.WhimTex.Storage;
 using UnityEngine;
 using WhimTex.Tests;
+using static WhimTex.Tests.StorageContractTestAccess;
 
 public static class StorageCollectionFastPathTests
 {
@@ -49,13 +50,9 @@ public static class StorageCollectionFastPathTests
     { [FieldOffset(0)] public uint U; [FieldOffset(0)] public float F; }
     static RecordSchema<T> Schema<T>(int fields = 1) where T : ITransferable
     {
-        var keys = new FieldKey[fields]; for (int i = 0; i < fields; i++) keys[i] = new FieldKey(i, "f" + i);
-        return new RecordSchema<T>("test.fast", _ => default, new[] { new RecordLayout(1, 1, keys) });
+        var keys = new object[fields]; for (int i = 0; i < fields; i++) keys[i] = Key(i, "f" + i);
+        return StorageContractTestAccess.Schema<T>("test.fast", _ => default, new[] { Layout(1, 1, keys) });
     }
-    static byte[] Write<T>(StorageSerializer s, T value, RecordSchema<T> schema) where T : ITransferable
-    { using var output = new MemoryStream(); s.WriteBinary(output, ref value, schema); return output.ToArray(); }
-    static T Read<T>(StorageSerializer s, byte[] bytes, RecordSchema<T> schema) where T : ITransferable
-    { using var input = new MemoryStream(bytes); return s.ReadBinary(input, schema); }
     static void Same(TestContext t, byte[] expected, byte[] actual, string label) =>
         t.Equal(Convert.ToBase64String(expected), Convert.ToBase64String(actual), label);
     public static string Run() => TestContext.Run("Numeric sequences and contiguous component blocks keep validation and wire bytes", t =>
@@ -76,19 +73,19 @@ public static class StorageCollectionFastPathTests
         var schema = Schema<Items<T>>(); var s = new StorageSerializer(new StorageRegistry().Seal());
         var automatic = new Items<T> { Values = values };
         var explicitValue = new Items<T> { Values = values, Explicit = explicitTransfer };
-        var expected = Write(s, explicitValue, schema);
-        Same(t, expected, Write(s, automatic, schema), typeof(T) + " default/custom wire equality");
-        Same(t, expected, Write(s, Read(s, expected, schema), schema), typeof(T) + " exact bits roundtrip");
+        var expected = Binary(s, explicitValue, schema);
+        Same(t, expected, Binary(s, automatic, schema), typeof(T) + " default/custom wire equality");
+        Same(t, expected, Binary(s, Read(s, expected, schema), schema), typeof(T) + " exact bits roundtrip");
         using var json = new StringWriter(); s.WriteJson(json, ref automatic, schema);
         using var other = new StringWriter(); s.WriteJson(other, ref explicitValue, schema);
         t.Equal(other.ToString(), json.ToString(), typeof(T) + " JSON unchanged");
         foreach (int count in new[] { 0, 1, 65537 })
         {
             automatic.Values = new T[count];
-            t.Equal(count, Read(s, Write(s, automatic, schema), schema).Values.Length, typeof(T) + " count");
+            t.Equal(count, Read(s, Binary(s, automatic, schema), schema).Values.Length, typeof(T) + " count");
         }
         automatic.Values = null;
-        t.True(Read(s, Write(s, automatic, schema), schema).Values == null, typeof(T) + " null");
+        t.True(Read(s, Binary(s, automatic, schema), schema).Values == null, typeof(T) + " null");
     }
     static Exception Reject(TestContext t, Action operation, string label)
     {
@@ -99,7 +96,7 @@ public static class StorageCollectionFastPathTests
     static void InvalidItems(TestContext t)
     {
         var schema = Schema<Items<bool>>(); var registry = new StorageRegistry().Seal(); var s = new StorageSerializer(registry);
-        var value = new Items<bool> { Values = new[] { true, false } }; var good = Write(s, value, schema);
+        var value = new Items<bool> { Values = new[] { true, false } }; var good = Binary(s, value, schema);
         // Last three bytes are the second Bool tag, its payload and the record terminator.
         var malformed = (byte[])good.Clone(); malformed[malformed.Length - 2] = 2;
         var error = Reject(t, () => Read(s, malformed, schema), "invalid boolean");
@@ -109,14 +106,14 @@ public static class StorageCollectionFastPathTests
         t.True(error.Message.Contains("Wrong wire type") && error.Message.Contains("[1]"), "wrong-kind diagnostic includes index");
         for (int n = 1; n <= 4; n++)
         { var truncated = new byte[good.Length - n]; Array.Copy(good, truncated, truncated.Length); Reject(t, () => Read(s, truncated, schema), "truncated item"); }
-        Reject(t, () => Write(new StorageSerializer(registry, new StorageLimits(maxDepth: 1)), value, schema), "numeric item depth");
-        Reject(t, () => Write(new StorageSerializer(registry, new StorageLimits(maxBytes: good.Length - 1)), value, schema), "numeric byte budget");
+        Reject(t, () => Binary(new StorageSerializer(registry, new StorageLimits(maxDepth: 1)), value, schema), "numeric item depth");
+        Reject(t, () => Binary(new StorageSerializer(registry, new StorageLimits(maxBytes: good.Length - 1)), value, schema), "numeric byte budget");
         value.Explicit = (ReadWriter rw, ref bool v) => { };
-        Reject(t, () => Write(s, value, schema), "empty custom delegate");
+        Reject(t, () => Binary(s, value, schema), "empty custom delegate");
         value.Explicit = (ReadWriter rw, ref bool v) => { rw.Item(ref v); rw.Item(ref v); };
-        Reject(t, () => Write(s, value, schema), "double custom delegate");
+        Reject(t, () => Binary(s, value, schema), "double custom delegate");
         value.Explicit = null;
-        Same(t, good, Write(s, Read(s, good, schema), schema), "reuse after errors");
+        Same(t, good, Binary(s, Read(s, good, schema), schema), "reuse after errors");
     }
     static void ComponentBlocks(TestContext t)
     {
@@ -128,12 +125,12 @@ public static class StorageCollectionFastPathTests
         for (int padding = 16200; padding <= 16400; padding++)
         {
             value.Padding = new byte[padding]; var expected = Oracle(value);
-            Same(t, expected, Write(s, value, schema), "explicit little-endian oracle " + padding);
-            Same(t, expected, Write(s, Read(s, expected, schema), schema), "contiguous roundtrip " + padding);
+            Same(t, expected, Binary(s, value, schema), "explicit little-endian oracle " + padding);
+            Same(t, expected, Binary(s, Read(s, expected, schema), schema), "contiguous roundtrip " + padding);
         }
         value.Padding = new byte[19]; var bytes = Oracle(value);
         foreach (int chunk in new[] { 1, 2, 3, 7, 16, 63 })
-        { using var input = new Chunks(bytes, chunk); Same(t, bytes, Write(s, s.ReadBinary(input, schema), schema), "fragmented read " + chunk); }
+        { using var input = new Chunks(bytes, chunk); Same(t, bytes, Binary(s, s.ReadBinary(input, schema), schema), "fragmented read " + chunk); }
         for (int cut = 1; cut < 112; cut++)
         { var input = new byte[bytes.Length - cut]; Array.Copy(bytes, input, input.Length); Reject(t, () => Read(s, input, schema), "truncated block"); }
         Reject(t, () => Read(new StorageSerializer(registry, new StorageLimits(maxBytes: bytes.Length - 1)), bytes, schema), "component byte budget");
@@ -141,19 +138,19 @@ public static class StorageCollectionFastPathTests
     static void OverrideItems(TestContext t)
     {
         var schema = Schema<Items<float>>(); var s = new StorageSerializer(new StorageRegistry().Seal());
-        var value = new Items<float> { Values = new[] { 1f, -2f, 3f } }; var original = Write(s, value, schema);
+        var value = new Items<float> { Values = new[] { 1f, -2f, 3f } }; var original = Binary(s, value, schema);
         int calls = 0;
         try
         {
             DCFApixels.WhimTex.Storage.Storage.RegisterValueAdapter<float>(StorageLayouts.Float32, (ReadWriter rw, ref float v) =>
             { calls++; Span<float> data = stackalloc float[1] { v }; rw.Components(data); if (rw.IsReading) v = data[0]; }, true);
-            calls = 0; Same(t, original, Write(s, value, schema), "override preserves sequence bytes");
+            calls = 0; Same(t, original, Binary(s, value, schema), "override preserves sequence bytes");
             t.Equal(3, calls, "cached numeric write calls override for every element");
             calls = 0; Read(s, original, schema);
             t.Equal(3, calls, "cached numeric read calls override for every element");
         }
         finally { DCFApixels.WhimTex.Storage.Storage.UnregisterValueAdapter<float>(); }
-        calls = 0; Same(t, original, Write(s, value, schema), "unregister restores numeric path");
+        calls = 0; Same(t, original, Binary(s, value, schema), "unregister restores numeric path");
         t.Equal(0, calls, "unregistered handler is not retained");
     }
     static byte[] Oracle(Blocks v)
