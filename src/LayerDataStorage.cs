@@ -1,3 +1,4 @@
+using StorageApi = DCFApixels.WhimTex.Storage.Storage;
 using System;
 using System.Collections.Generic;
 using DCFApixels.WhimTex.Storage;
@@ -60,7 +61,7 @@ namespace DCFApixels.WhimTex
                 }
             }
             internal static readonly RecordSchema<FreeformGradientPointRecord> Schema =
-                TransferStorage.CreateSchema<FreeformGradientPointRecord>(_ => new FreeformGradientPointRecord(CreateV1()));
+                StorageApi.CreateSchema<FreeformGradientPointRecord>(_ => new FreeformGradientPointRecord(CreateV1()));
         }
 
         internal sealed class FreeformGradientRecord : ITransferable, IStorageExtensible
@@ -95,7 +96,7 @@ namespace DCFApixels.WhimTex
                 if (rw.IsReading) Data.Validate();
             }
             internal static readonly RecordSchema<FreeformGradientRecord> Schema =
-                TransferStorage.CreateSchema<FreeformGradientRecord>(_ => new FreeformGradientRecord(CreateV1()));
+                StorageApi.CreateSchema<FreeformGradientRecord>(_ => new FreeformGradientRecord(CreateV1()));
         }
 
         internal sealed class MeshGradientRecord : ITransferable, IStorageExtensible
@@ -144,7 +145,7 @@ namespace DCFApixels.WhimTex
                 Data.Validate();
             }
             internal static readonly RecordSchema<MeshGradientRecord> Schema =
-                TransferStorage.CreateSchema<MeshGradientRecord>(_ => new MeshGradientRecord(CreateV1()));
+                StorageApi.CreateSchema<MeshGradientRecord>(_ => new MeshGradientRecord(CreateV1()));
         }
 
         internal sealed class ShapeCornerRecord : ITransferable, IStorageExtensible
@@ -181,7 +182,7 @@ namespace DCFApixels.WhimTex
                     throw new WhimTexDocumentException("Corner amount must be between 0 and 1.");
             }
             internal static readonly RecordSchema<ShapeCornerRecord> Schema =
-                TransferStorage.CreateSchema<ShapeCornerRecord>(_ => new ShapeCornerRecord(CreateV1()));
+                StorageApi.CreateSchema<ShapeCornerRecord>(_ => new ShapeCornerRecord(CreateV1()));
         }
 
         internal sealed class VectorShapeRecord : ITransferable, IStorageExtensible
@@ -267,7 +268,7 @@ namespace DCFApixels.WhimTex
                 }
             }
             internal static readonly RecordSchema<VectorShapeRecord> Schema =
-                TransferStorage.CreateSchema<VectorShapeRecord>(_ => new VectorShapeRecord(CreateV1()));
+                StorageApi.CreateSchema<VectorShapeRecord>(_ => new VectorShapeRecord(CreateV1()));
         }
 
         internal sealed class VectorContourRecord : ITransferable, IStorageExtensible
@@ -302,7 +303,7 @@ namespace DCFApixels.WhimTex
                 }
             }
             internal static readonly RecordSchema<VectorContourRecord> Schema =
-                TransferStorage.CreateSchema<VectorContourRecord>(_ => new VectorContourRecord(CreateV1()));
+                StorageApi.CreateSchema<VectorContourRecord>(_ => new VectorContourRecord(CreateV1()));
         }
 
         internal sealed class VectorPointRecord : ITransferable, IStorageExtensible
@@ -341,7 +342,7 @@ namespace DCFApixels.WhimTex
                 }
             }
             internal static readonly RecordSchema<VectorPointRecord> Schema =
-                TransferStorage.CreateSchema<VectorPointRecord>(_ => new VectorPointRecord(CreateV1()));
+                StorageApi.CreateSchema<VectorPointRecord>(_ => new VectorPointRecord(CreateV1()));
         }
 
         internal sealed class MorphTransitionRecord : ITransferable, IStorageExtensible
@@ -390,7 +391,7 @@ namespace DCFApixels.WhimTex
                 }
             }
             internal static readonly RecordSchema<MorphTransitionRecord> Schema =
-                TransferStorage.CreateSchema<MorphTransitionRecord>(_ => new MorphTransitionRecord(CreateV1()));
+                StorageApi.CreateSchema<MorphTransitionRecord>(_ => new MorphTransitionRecord(CreateV1()));
         }
 
         internal sealed class MorphSegmentRecord : ITransferable, IStorageExtensible
@@ -452,7 +453,7 @@ namespace DCFApixels.WhimTex
                 }
             }
             internal static readonly RecordSchema<MorphSegmentRecord> Schema =
-                TransferStorage.CreateSchema<MorphSegmentRecord>(_ => new MorphSegmentRecord(CreateV1()));
+                StorageApi.CreateSchema<MorphSegmentRecord>(_ => new MorphSegmentRecord(CreateV1()));
         }
 
         internal sealed class MorphAnchorRecord : ITransferable, IStorageExtensible
@@ -489,7 +490,7 @@ namespace DCFApixels.WhimTex
                 }
             }
             internal static readonly RecordSchema<MorphAnchorRecord> Schema =
-                TransferStorage.CreateSchema<MorphAnchorRecord>(_ => new MorphAnchorRecord(CreateV1()));
+                StorageApi.CreateSchema<MorphAnchorRecord>(_ => new MorphAnchorRecord(CreateV1()));
         }
 
         internal sealed class MorphGuideCorrectionRecord : ITransferable, IStorageExtensible
@@ -527,7 +528,7 @@ namespace DCFApixels.WhimTex
                 }
             }
             internal static readonly RecordSchema<MorphGuideCorrectionRecord> Schema =
-                TransferStorage.CreateSchema<MorphGuideCorrectionRecord>(_ => new MorphGuideCorrectionRecord(CreateV1()));
+                StorageApi.CreateSchema<MorphGuideCorrectionRecord>(_ => new MorphGuideCorrectionRecord(CreateV1()));
         }
 
         internal sealed class MorphGuideNodeRecord : ITransferable, IStorageExtensible
@@ -562,7 +563,7 @@ namespace DCFApixels.WhimTex
                 }
             }
             internal static readonly RecordSchema<MorphGuideNodeRecord> Schema =
-                TransferStorage.CreateSchema<MorphGuideNodeRecord>(_ => new MorphGuideNodeRecord(CreateV1()));
+                StorageApi.CreateSchema<MorphGuideNodeRecord>(_ => new MorphGuideNodeRecord(CreateV1()));
         }
 
         internal sealed class MorphGuidePathRecord : ITransferable, IStorageExtensible
@@ -610,7 +611,7 @@ namespace DCFApixels.WhimTex
                 }
             }
             internal static readonly RecordSchema<MorphGuidePathRecord> Schema =
-                TransferStorage.CreateSchema<MorphGuidePathRecord>(_ => new MorphGuidePathRecord(CreateV1()));
+                StorageApi.CreateSchema<MorphGuidePathRecord>(_ => new MorphGuidePathRecord(CreateV1()));
         }
 
         internal sealed class MorphPathKnotRecord : ITransferable, IStorageExtensible
@@ -647,7 +648,7 @@ namespace DCFApixels.WhimTex
                 }
             }
             internal static readonly RecordSchema<MorphPathKnotRecord> Schema =
-                TransferStorage.CreateSchema<MorphPathKnotRecord>(_ => new MorphPathKnotRecord(CreateV1()));
+                StorageApi.CreateSchema<MorphPathKnotRecord>(_ => new MorphPathKnotRecord(CreateV1()));
         }
     }
 }

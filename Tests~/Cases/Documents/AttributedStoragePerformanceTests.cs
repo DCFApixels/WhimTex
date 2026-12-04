@@ -1,3 +1,4 @@
+using StorageApi = DCFApixels.WhimTex.Storage.Storage;
 using System;
 using System.Diagnostics;
 using System.Globalization;
@@ -56,7 +57,7 @@ public static class AttributedStoragePerformanceTests
         var calibration=Measure(meter,()=>{var a=new byte[4096];var b=new byte[8192];GC.KeepAlive(a);GC.KeepAlive(b);},1);
         bool calibrated=calibration.bytes>=12352 && meter.Events==2;
         RecordSchema<Auto> schema=null;
-        var preparation=Measure(meter,()=>schema=AttributedStorage.Schema<Auto>(),1);
+        var preparation=Measure(meter,()=>schema=StorageApi.Schema<Auto>(),1);
         var registry=new StorageRegistry().Register(schema).Seal();var serializer=new StorageSerializer(registry);
         var value=new Auto();using var stream=new MemoryStream(4096);
         var first=Measure(meter,()=>serializer.WriteBinary(stream,ref value,schema),1);var bytes=stream.ToArray();

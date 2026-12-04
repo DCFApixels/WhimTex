@@ -1,3 +1,4 @@
+using StorageApi = DCFApixels.WhimTex.Storage.Storage;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -47,7 +48,7 @@ namespace DCFApixels.WhimTex
                 WhimTexDocument.ValidateCommentList(Values);
             }
             internal static readonly RecordSchema<CommentsRecord> Schema =
-                TransferStorage.CreateSchema<CommentsRecord>(_ => new CommentsRecord());
+                StorageApi.CreateSchema<CommentsRecord>(_ => new CommentsRecord());
         }
         internal sealed class ThreadRecord : ITransferable, IStorageExtensible
         {
@@ -81,7 +82,7 @@ namespace DCFApixels.WhimTex
                 }
             }
             internal static readonly RecordSchema<ThreadRecord> Schema =
-                TransferStorage.CreateSchema<ThreadRecord>(_ => new ThreadRecord(new WhimTexComment { id=null, number=0, anchor=default, color=new UnityEngine.Color32(48,96,133,255), useAuthorColor=false, colorAuthorId=null, resolved=false, awaitingReview=false, messages=new List<WhimTexCommentMessage>() }));
+                StorageApi.CreateSchema<ThreadRecord>(_ => new ThreadRecord(new WhimTexComment { id=null, number=0, anchor=default, color=new UnityEngine.Color32(48,96,133,255), useAuthorColor=false, colorAuthorId=null, resolved=false, awaitingReview=false, messages=new List<WhimTexCommentMessage>() }));
         }
         internal sealed class MessageRecord : ITransferable, IStorageExtensible
         {
@@ -116,7 +117,7 @@ namespace DCFApixels.WhimTex
                 }
             }
             internal static readonly RecordSchema<MessageRecord> Schema =
-                TransferStorage.CreateSchema<MessageRecord>(_ => new MessageRecord(new WhimTexCommentMessage { id=null, author="User", authorId=null, authorColor=default, text=null, createdUtcTicks=0, editedUtcTicks=0, attachments=new List<WhimTexCommentAttachment>(), agentWorkId=null, agentContentHash=null }));
+                StorageApi.CreateSchema<MessageRecord>(_ => new MessageRecord(new WhimTexCommentMessage { id=null, author="User", authorId=null, authorColor=default, text=null, createdUtcTicks=0, editedUtcTicks=0, attachments=new List<WhimTexCommentAttachment>(), agentWorkId=null, agentContentHash=null }));
         }
         internal sealed class AttachmentRecord : ITransferable, IStorageExtensible
         {
@@ -146,7 +147,7 @@ namespace DCFApixels.WhimTex
                 }
             }
             internal static readonly RecordSchema<AttachmentRecord> Schema =
-                TransferStorage.CreateSchema<AttachmentRecord>(_ => new AttachmentRecord(new WhimTexCommentAttachment { layerId=null, assetGuid=null, localId=0, name=null, mask=null }));
+                StorageApi.CreateSchema<AttachmentRecord>(_ => new AttachmentRecord(new WhimTexCommentAttachment { layerId=null, assetGuid=null, localId=0, name=null, mask=null }));
         }
         internal sealed class MaskRecord : ITransferable, IStorageExtensible
         {
@@ -178,7 +179,7 @@ namespace DCFApixels.WhimTex
                 }
             }
             internal static readonly RecordSchema<MaskRecord> Schema =
-                TransferStorage.CreateSchema<MaskRecord>(_ => new MaskRecord(new WhimTexCommentMask { version=1, id=null, width=0, height=0, coverageDeflate=null, sha256=null, localToCanvas=ProjectiveMatrix.Identity }));
+                StorageApi.CreateSchema<MaskRecord>(_ => new MaskRecord(new WhimTexCommentMask { version=1, id=null, width=0, height=0, coverageDeflate=null, sha256=null, localToCanvas=ProjectiveMatrix.Identity }));
         }
     }
 }

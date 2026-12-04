@@ -1,3 +1,4 @@
+using StorageApi = DCFApixels.WhimTex.Storage.Storage;
 using System;
 using DCFApixels.WhimTex.Storage;
 using UnityEngine;
@@ -31,7 +32,7 @@ namespace DCFApixels.WhimTex
                 }
             }
             internal static readonly RecordSchema<StorageRecord> Schema =
-                TransferStorage.CreateSchema<StorageRecord>(_=>new StorageRecord {Data=new FileLayerBehaviour {sourceTexture=null,externalSourcePath=null,
+                StorageApi.CreateSchema<StorageRecord>(_=>new StorageRecord {Data=new FileLayerBehaviour {sourceTexture=null,externalSourcePath=null,
                     sourceAssigned=false,portableAssetGuid=null,portableAssetLocalId=null}});
         }
     }

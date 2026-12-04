@@ -1,3 +1,4 @@
+using StorageApi = DCFApixels.WhimTex.Storage.Storage;
 using System;
 using System.Collections.Generic;
 using DCFApixels.WhimTex.Storage;
@@ -125,7 +126,7 @@ namespace DCFApixels.WhimTex
                 }
             }
             internal static readonly RecordSchema<StorageRecord> Schema =
-                TransferStorage.CreateSchema<StorageRecord>(_ => new StorageRecord {Data=CreateV1()});
+                StorageApi.CreateSchema<StorageRecord>(_ => new StorageRecord {Data=CreateV1()});
         }
         internal sealed class TileRecord : ITransferable, IStorageExtensible
         {
@@ -144,7 +145,7 @@ namespace DCFApixels.WhimTex
                 }
             }
             internal static readonly RecordSchema<TileRecord> Schema =
-                TransferStorage.CreateSchema<TileRecord>(_=>new TileRecord());
+                StorageApi.CreateSchema<TileRecord>(_=>new TileRecord());
         }
     }
     internal sealed class ProjectiveStorageRecord : ITransferable, IStorageExtensible
@@ -177,6 +178,6 @@ namespace DCFApixels.WhimTex
             }
         }
         static readonly RecordSchema<ProjectiveStorageRecord> Schema =
-            TransferStorage.CreateSchema<ProjectiveStorageRecord>(_=>new ProjectiveStorageRecord());
+            StorageApi.CreateSchema<ProjectiveStorageRecord>(_=>new ProjectiveStorageRecord());
     }
 }

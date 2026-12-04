@@ -113,8 +113,8 @@ public static class StreamingStorageRandomizedTests
             }
         }
     }
-    static StorageSerializer Session() => new StorageSerializer(new StorageRegistry().RegisterTransfer<Tree>()
-        .RegisterTransfer<Versioned>().RegisterAttributed<Packet>().Seal(), Limits());
+    static StorageSerializer Session() => new StorageSerializer(new StorageRegistry().Register<Tree>()
+        .Register<Versioned>().Register<Packet>().Seal(), Limits());
     static Versioned MakeVersion(Rng r) => new Versioned { X = r.Number(), Y = r.Pick(2) == 0 ? 0 : r.Number() };
     static Tree Make(Rng r, int depth)
     {
@@ -165,7 +165,7 @@ public static class StreamingStorageRandomizedTests
     }
     public static string Roundtrips() => TestContext.Run("Seeded trees, migrations and new-old-new preservation", t =>
     {
-        var s = Session(); var old = new StorageSerializer(new StorageRegistry().RegisterTransfer<OldTree>().Seal(), Limits());
+        var s = Session(); var old = new StorageSerializer(new StorageRegistry().Register<OldTree>().Seal(), Limits());
         for (uint i = 0; i < 64; i++) foreach (bool json in new[] { false, true }) Case(Seed + i, "roundtrip json=" + json, () =>
         {
             var source = Make(new Rng(Seed + i), 3); byte[] data = Write(s, source, json);
@@ -356,7 +356,7 @@ public static class StreamingStorageRandomizedTests
         var handle = NativeArrayUnsafeUtility.GetAtomicSafetyHandle(probe);
         try { t.True(Alive(handle), "Live safety-handle positive control"); } finally { probe.Dispose(); }
         t.True(!Alive(handle), "Safety checks required for disposal assertions");
-        var s = new StorageSerializer(new StorageRegistry().RegisterTransfer<NativeRecord>().Seal(), Limits());
+        var s = new StorageSerializer(new StorageRegistry().Register<NativeRecord>().Seal(), Limits());
         for (uint seed = Seed; seed < Seed + 12; seed++) foreach (bool json in new[] { false, true }) Case(seed, "native json=" + json, () =>
         {
             var source = Native(new Rng(seed), 2);

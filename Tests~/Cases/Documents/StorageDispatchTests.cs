@@ -1,3 +1,4 @@
+using StorageApi = DCFApixels.WhimTex.Storage.Storage;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -24,12 +25,12 @@ public static class StorageDispatchTests
         }
     }
     [StorageRecord("test.dispatch.cached")]
-    public struct Cached : ITransferable, IStorageExtensible
+    public struct Cached : IStorageExtensible
     {
         [StorageField(0, "value")] public float Value;
         [StorageField(1, "items")] public List<float> Items;
         public ExtensionData Storage { get; set; }
-        public void Transfer(ReadWriter rw) => AttributedStorage.Transfer(rw, ref this);
+
     }
     public static string Run() => TestContext.Run("Cached dispatch keeps wire bytes and replaceable handlers", t =>
     {
@@ -91,18 +92,18 @@ public static class StorageDispatchTests
     { Span<float> data = stackalloc float[1] { value }; rw.Components(data); if (rw.IsReading) value = data[0]; }
     static void Overrides(TestContext t)
     {
-        var schema = AttributedStorage.Schema<Cached>(); var s = new StorageSerializer(new StorageRegistry().Register(schema).Seal());
+        var schema = StorageApi.Schema<Cached>(); var s = new StorageSerializer(new StorageRegistry().Register(schema).Seal());
         var value = new Cached { Value = -3, Items = new List<float> { 1, 2 } };
         var before = Binary(s, value, schema); var json = Json(s, value, schema);
         int first = 0, second = 0;
         try
         {
-            Registration.RegisterValueAdapter<float>(StorageLayouts.Float32, (ReadWriter rw, ref float v) => { first++; Float(rw, ref v); }, true);
+            Registration.Register<float>(StorageLayouts.Float32, (ReadWriter rw, ref float v) => { first++; Float(rw, ref v); }, true);
             first = 0; Same(t, before, Binary(s, value, schema), "warm override wire");
             Check(t, 4f, (ReadWriter rw, ref float v) => rw.Field(ref v, "value"));
             Check(t, new List<float> { 1, 2 }, (ReadWriter rw, ref List<float> v) => rw.Items(ref v));
             t.True(first > 0, "warm generic, Items and attribute paths see registration");
-            Registration.RegisterValueAdapter<float>(StorageLayouts.Float32, (ReadWriter rw, ref float v) => { second++; Float(rw, ref v); }, true);
+            Registration.Register<float>(StorageLayouts.Float32, (ReadWriter rw, ref float v) => { second++; Float(rw, ref v); }, true);
             first = second = 0;
             t.Equal(json, Json(s, value, schema), "replacement JSON");
             using var input = new MemoryStream(before, false); s.ReadBinary(input, schema);

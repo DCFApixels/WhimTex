@@ -347,7 +347,7 @@ namespace DCFApixels.WhimTex.Storage
             if (IsReading) value = ReadRecord(schema, wire.ReadHeader(schema));
             else WriteRecord(ref value, schema, false);
         }
-        public void Polymorphic<T>(ref T value) where T : class
+        internal void Polymorphic<T>(ref T value) where T : class
         {
             // An unknown subtype is retained in the parent, even though no assignable CLR object exists.
             if (!IsReading && value == null && Current.Extensions != null)

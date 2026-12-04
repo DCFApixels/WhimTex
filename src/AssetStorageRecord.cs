@@ -1,3 +1,4 @@
+using StorageApi = DCFApixels.WhimTex.Storage.Storage;
 using System;
 using DCFApixels.WhimTex.Storage;
 using Newtonsoft.Json.Linq;
@@ -9,7 +10,7 @@ namespace DCFApixels.WhimTex
     {
         public ExtensionData Storage { get; set; }
         internal string Guid = "", Path = "", LocalId = "0", Type = "";
-        internal static readonly RecordSchema<AssetStorageRecord> Schema = TransferStorage.CreateSchema<AssetStorageRecord>(_ => new AssetStorageRecord());
+        internal static readonly RecordSchema<AssetStorageRecord> Schema = StorageApi.CreateSchema<AssetStorageRecord>(_ => new AssetStorageRecord());
         internal static AssetStorageRecord Capture(JToken token)
         {
             if (token == null || token.Type == JTokenType.Null) return null;

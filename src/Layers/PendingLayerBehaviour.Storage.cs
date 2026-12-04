@@ -1,3 +1,4 @@
+using StorageApi = DCFApixels.WhimTex.Storage.Storage;
 using DCFApixels.WhimTex.Storage;
 
 namespace DCFApixels.WhimTex
@@ -21,7 +22,7 @@ namespace DCFApixels.WhimTex
                 }
             }
             internal static readonly RecordSchema<StorageRecord> Schema =
-                TransferStorage.CreateSchema<StorageRecord>(_ => new StorageRecord(new PendingLayerBehaviour { jobId = null }));
+                StorageApi.CreateSchema<StorageRecord>(_ => new StorageRecord(new PendingLayerBehaviour { jobId = null }));
         }
     }
 }

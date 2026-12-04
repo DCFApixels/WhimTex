@@ -1,3 +1,4 @@
+using StorageApi = DCFApixels.WhimTex.Storage.Storage;
 using System;
 using System.Collections.Generic;
 using DCFApixels.WhimTex.Storage;
@@ -42,6 +43,6 @@ namespace DCFApixels.WhimTex
             }
         }
         static readonly RecordSchema<ShaderTransformRecord> Schema =
-            TransferStorage.CreateSchema<ShaderTransformRecord>(_ => new ShaderTransformRecord());
+            StorageApi.CreateSchema<ShaderTransformRecord>(_ => new ShaderTransformRecord());
     }
 }

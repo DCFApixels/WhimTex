@@ -1,3 +1,4 @@
+using StorageApi = DCFApixels.WhimTex.Storage.Storage;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -35,12 +36,12 @@ public static class StorageDispatchPerformanceTests
         { while (rw.Next()) switch (rw.FieldID) { case 0: rw.Items(ref Values); break; default: rw.EndWrite(); break; } }
     }
     [StorageRecord("test.dispatch.attributed")]
-    public struct Attributed : ITransferable, IStorageExtensible
+    public struct Attributed : IStorageExtensible
     {
         [StorageField(0, "number")] public float A;
         [StorageField(1, "integer")] public int B;
         public ExtensionData Storage { get; set; }
-        public void Transfer(ReadWriter rw) => AttributedStorage.Transfer(rw, ref this);
+
     }
     static RecordSchema<T> Schema<T>(string id) =>
         StorageContractTestAccess.Schema<T>(id, _ => default, new[] { Layout(1, 1, Key(0, "value")) });
@@ -58,7 +59,7 @@ public static class StorageDispatchPerformanceTests
         Measure(t, meter, report, oracle, "collection", new Collection { Values = new List<float> { 1, -2, .25f, 16 } },
             () => Schema<Collection>("test.dispatch.collection"), r => { }, 5000, 2);
         Measure(t, meter, report, oracle, "attributed", new Attributed { A = -17.25f, B = 123 },
-            () => AttributedStorage.Schema<Attributed>(), r => { }, 20000, 0);
+            () => StorageApi.Schema<Attributed>(), r => { }, 20000, 0);
         report.AppendLine("unity=" + Application.unityVersion + "; order=manual,collection,attributed; bytes=editor-wide; allocEvents=current-thread");
         Directory.CreateDirectory("Temp/WhimTex/StreamingStorage");
         File.WriteAllText("Temp/WhimTex/StreamingStorage/dispatch-current.txt", report.ToString());

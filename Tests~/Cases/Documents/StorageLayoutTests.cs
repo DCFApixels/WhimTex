@@ -84,11 +84,11 @@ public static class StorageLayoutTests
 
     public static string Roundtrip()=>TestContext.Run("StorageLayout fields, collections, binary v2 and raw bytes",t=>
     {
-        Registration.RegisterValueAdapter<Four>(StorageLayouts.Float4,FourTransfer);
-        Registration.RegisterValueAdapter<Choice>(new StorageLayout(70004,StorageLayouts.Int32),ChoiceTransfer,true);
+        Registration.Register<Four>(StorageLayouts.Float4,FourTransfer);
+        Registration.Register<Choice>(new StorageLayout(70004,StorageLayouts.Int32),ChoiceTransfer,true);
         try
         {
-            var registry=new StorageRegistry().RegisterAttributed<Owner>().Seal();var schema=registry.Get<Owner>();var s=new StorageSerializer(registry);
+            var registry=new StorageRegistry().Register<Owner>().Seal();var schema=registry.Get<Owner>();var s=new StorageSerializer(registry);
             var value=new Owner{Value=Example,Array=new[]{Example},Map=new Dictionary<string,Four>{{"x",Example}},Matrix=new Four[,]{{Example}},Native=new NativeArray<Four>(1,Allocator.Persistent)};
             value.Native[0]=Example;value.JsonValue=Example;value.Choice=Choice.Second;value.Choices=new[]{Choice.Second};Owner b=null,j=null;
             try
@@ -119,7 +119,7 @@ public static class StorageLayoutTests
 
     public static string Preservation()=>TestContext.Run("Extended layout IDs, unknown payloads, migrations and copies",t=>
     {
-        var layout=StorageLayout.Float32Components(70001,4);Registration.RegisterValueAdapter<Four>(layout,FourTransfer);
+        var layout=StorageLayout.Float32Components(70001,4);Registration.Register<Four>(layout,FourTransfer);
         try
         {
             var s=new StorageSerializer(new StorageRegistry().Seal());var newer=FutureSchema(true);var older=FutureSchema(false);
@@ -135,12 +135,12 @@ public static class StorageLayoutTests
             restored=Read(s,bytes,migrated);t.Equal(18f,restored.Number,"migration callback");Equal(t,Example,restored.Extra,"migration value");
             for(int n=bytes.Length-17;n<bytes.Length;n++){var cut=new byte[n];System.Array.Copy(bytes,cut,n);Fails(t,()=>Read(s,cut,older),"Truncated");}
             Registration.UnregisterValueAdapter<Four>();old=Read(s,bytes,older);Same(t,bytes,Binary(s,old,older),"no handler needed to preserve unknown layout");
-            Registration.RegisterValueAdapter<Four>(layout,FourTransfer);restored=Read(s,Binary(s,old,older),newer);Equal(t,Example,restored.Extra,"handler restored");
-            Registration.RegisterValueAdapter<Four>(StorageLayout.Float32Components(uint.MaxValue,4),FourTransfer,true);
+            Registration.Register<Four>(layout,FourTransfer);restored=Read(s,Binary(s,old,older),newer);Equal(t,Example,restored.Extra,"handler restored");
+            Registration.Register<Four>(StorageLayout.Float32Components(uint.MaxValue,4),FourTransfer,true);
             Equal(t,Example,Read(s,Binary(s,source,newer),newer).Extra,"full uint layout ID");
         }
         finally{Registration.UnregisterValueAdapter<Four>();}
-        Registration.RegisterValueAdapter<Bits>(StorageLayout.Raw(70002,16),RawTransfer);
+        Registration.Register<Bits>(StorageLayout.Raw(70002,16),RawTransfer);
         try{t.True(Registration.UnregisterValueAdapter<Bits>(),"fixed raw layout passed binary and JSON probes");}
         finally{Registration.UnregisterValueAdapter<Bits>();}
     });
@@ -148,14 +148,14 @@ public static class StorageLayoutTests
     public static string RegistrationChecks()=>TestContext.Run("Layout registration probes and active-stream guards",t=>
     {
         var layout=StorageLayout.Float32Components(70001,4);
-        Registration.RegisterValueAdapter<Four>(layout,FourTransfer);
+        Registration.Register<Four>(layout,FourTransfer);
         try
         {
-            Fails(t,()=>Registration.RegisterValueAdapter<Four>(layout,FourTransfer),"already exists");
-            Fails(t,()=>Registration.RegisterValueAdapter<Pair>(StorageLayout.Float32Components(70001,2),PairTransfer),"Conflicting StorageLayout");
-            Fails(t,()=>Registration.RegisterValueAdapter<Four>(layout,(ReadWriter rw,ref Four v)=>{if(!rw.IsReading)v.X+=1;FourTransfer(rw,ref v);},true),"probe failed");
-            Fails(t,()=>Registration.RegisterValueAdapter<Pair>(StorageLayouts.Float4,PairTransfer),"components do not match");
-            Fails(t,()=>Registration.RegisterValueAdapter<Pair>(StorageLayouts.Float2,(ReadWriter rw,ref Pair v)=>{}),"did not transfer");
+            Fails(t,()=>Registration.Register<Four>(layout,FourTransfer),"already exists");
+            Fails(t,()=>Registration.Register<Pair>(StorageLayout.Float32Components(70001,2),PairTransfer),"Conflicting StorageLayout");
+            Fails(t,()=>Registration.Register<Four>(layout,(ReadWriter rw,ref Four v)=>{if(!rw.IsReading)v.X+=1;FourTransfer(rw,ref v);},true),"probe failed");
+            Fails(t,()=>Registration.Register<Pair>(StorageLayouts.Float4,PairTransfer),"components do not match");
+            Fails(t,()=>Registration.Register<Pair>(StorageLayouts.Float2,(ReadWriter rw,ref Pair v)=>{}),"did not transfer");
             var schema=FutureSchema(true);var s=new StorageSerializer(new StorageRegistry().Seal());var value=new Future{Extra=Example};
             Equal(t,Example,Read(s,Binary(s,value,schema),schema).Extra,"failed candidate was not published");
             using var entered=new ManualResetEventSlim();using var release=new ManualResetEventSlim();using var output=new BlockingStream(entered,release);
@@ -163,22 +163,22 @@ public static class StorageLayoutTests
             try
             {
                 t.True(entered.Wait(5000),"write entered stream");t.True(StorageContractTestAccess.ActiveStreams>0,"active count");
-                Fails(t,()=>Registration.RegisterValueAdapter<Color>(StorageLayouts.Float4,ColorTransfer,true),"while a stream");
+                Fails(t,()=>Registration.Register<Color>(StorageLayouts.Float4,ColorTransfer,true),"while a stream");
                 Fails(t,()=>Registration.UnregisterValueAdapter<Four>(),"while a stream");
             }
             finally{release.Set();t.True(task.Wait(5000),"worker completed");}
             t.Equal(0,StorageContractTestAccess.ActiveStreams,"stream lease released");
-            Registration.RegisterValueAdapter<Color>(StorageLayouts.Float4,ColorTransfer,true);
+            Registration.Register<Color>(StorageLayouts.Float4,ColorTransfer,true);
             t.True(Registration.UnregisterValueAdapter<Color>(),"override accepted after stream ended");
-            Registration.RegisterValueAdapter<Four>(StorageLayouts.Float4,FourTransfer,true);
+            Registration.Register<Four>(StorageLayouts.Float4,FourTransfer,true);
             Equal(t,Example,Read(s,Binary(s,value,schema),schema).Extra,"existing serializer sees replacement");
-            Fails(t,()=>Registration.RegisterValueAdapter<Four>(StorageLayouts.Float4,(ReadWriter rw,ref Four v)=>{Registration.UnregisterValueAdapter<Four>();FourTransfer(rw,ref v);},true),"while a stream");
+            Fails(t,()=>Registration.Register<Four>(StorageLayouts.Float4,(ReadWriter rw,ref Four v)=>{Registration.UnregisterValueAdapter<Four>();FourTransfer(rw,ref v);},true),"while a stream");
             t.Equal(0,StorageContractTestAccess.ActiveStreams,"probe failure releases leases");
             string suffix=Guid.NewGuid().ToString("N");
             var childSchema=StorageContractTestAccess.Schema<SharedChild>("test.shared-child-"+suffix,v=>new SharedChild(),new[]{Layout(1,1,Key(0,"number"))});
-            Registration.RegisterRecord(childSchema);var shared=Registration.CreateSerializer();
+            Registration.Register(childSchema);var shared=Registration.CreateSerializer();
             var parentSchema=StorageContractTestAccess.Schema<SharedParent>("test.shared-parent-"+suffix,v=>new SharedParent(),new[]{Layout(1,1,Key(0,"child"))});
-            Registration.RegisterRecord(parentSchema);
+            Registration.Register(parentSchema);
             var parent=new SharedParent{Child=new SharedChild{Number=123}};
             t.Equal(123,Read(shared,Binary(shared,parent,parentSchema),parentSchema).Child.Number,"shared registry extends existing session");
         }

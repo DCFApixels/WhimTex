@@ -1,3 +1,4 @@
+using StorageApi = DCFApixels.WhimTex.Storage.Storage;
 using System;
 using DCFApixels.WhimTex.Storage;
 using UnityEngine;
@@ -68,7 +69,7 @@ namespace DCFApixels.WhimTex
                 WhimTexDocumentJson.ValidateGradientStorage(Value);
             }
             internal static readonly RecordSchema<StorageRecord> Schema =
-                TransferStorage.CreateSchema<StorageRecord>(_ => new StorageRecord(CreateV1()));
+                StorageApi.CreateSchema<StorageRecord>(_ => new StorageRecord(CreateV1()));
         }
         struct ColorRecord : ITransferable, IStorageExtensible
         {
@@ -107,7 +108,7 @@ namespace DCFApixels.WhimTex
                     }
             }
             static readonly RecordSchema<ColorRecord> Schema =
-                TransferStorage.CreateSchema<ColorRecord>(_ => default);
+                StorageApi.CreateSchema<ColorRecord>(_ => default);
         }
         struct AlphaRecord : ITransferable, IStorageExtensible
         {
@@ -146,7 +147,7 @@ namespace DCFApixels.WhimTex
                     }
             }
             static readonly RecordSchema<AlphaRecord> Schema =
-                TransferStorage.CreateSchema<AlphaRecord>(_ => default);
+                StorageApi.CreateSchema<AlphaRecord>(_ => default);
         }
         struct KeyRecord : ITransferable, IStorageExtensible
         {
@@ -194,7 +195,7 @@ namespace DCFApixels.WhimTex
                     }
             }
             static readonly RecordSchema<KeyRecord> Schema =
-                TransferStorage.CreateSchema<KeyRecord>(_ => default);
+                StorageApi.CreateSchema<KeyRecord>(_ => default);
         }
     }
 }

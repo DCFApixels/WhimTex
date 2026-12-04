@@ -1,3 +1,4 @@
+using StorageApi = DCFApixels.WhimTex.Storage.Storage;
 using System;
 using System.Collections.Generic;
 using DCFApixels.WhimTex.Storage;
@@ -42,7 +43,7 @@ namespace DCFApixels.WhimTex
                 WhimTexDocumentJson.ValidateMeshStorage(Data);
             }
             internal static readonly RecordSchema<StorageRecord> Schema =
-                TransferStorage.CreateSchema<StorageRecord>(_ => new StorageRecord(CreateV1()));
+                StorageApi.CreateSchema<StorageRecord>(_ => new StorageRecord(CreateV1()));
         }
     }
 }

@@ -5,7 +5,7 @@ using System.Threading;
 namespace DCFApixels.WhimTex.Storage
 {
     /// <summary>Build a cached contract from a side-effect-free Transfer on factory-owned instances.</summary>
-    public static class TransferStorage
+    internal static class TransferStorage
     {
         static class Cache<T> where T : ITransferable
         {
@@ -13,9 +13,25 @@ namespace DCFApixels.WhimTex.Storage
             internal static RecordSchema<T> Value;
             internal static bool Building;
         }
-        static class DefaultFactory<T> where T : ITransferable, new()
-        { internal static readonly RecordFactory<T> Value = _ => new T(); }
-        public static RecordSchema<T> Schema<T>() where T : ITransferable, new() => Schema(DefaultFactory<T>.Value);
+        static class DefaultFactory<T> where T : ITransferable
+        {
+            internal static readonly RecordFactory<T> Value = (RecordFactory<T>)typeof(TransferStorage)
+                .GetMethod(nameof(NewValue), System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)
+                .MakeGenericMethod(typeof(T)).CreateDelegate(typeof(RecordFactory<T>));
+        }
+        static T NewValue<T>(int version) where T : new() => new T();
+        internal static RecordSchema<T> PrepareContract<T>(RecordFactory<T> factory, CanWriteVersion<T> canWrite, CompleteRead<T> afterRead, bool cached) where T : ITransferable
+        {
+            if (typeof(T).IsDefined(typeof(StorageRecordAttribute), false)) Throw.Argument("Choose either StorageRecord attributes or ITransferable: " + typeof(T));
+            if (canWrite != null) Throw.Argument("Declare writable versions inside Transfer, not with canWrite.");
+            if (factory == null)
+            {
+                if (!typeof(T).IsValueType && (typeof(T).IsAbstract || typeof(T).GetConstructor(Type.EmptyTypes) == null))
+                    Throw.Storage("Supply an explicit factory for " + typeof(T));
+                factory = DefaultFactory<T>.Value;
+            }
+            return cached ? Schema(factory) : CreateSchema(factory, afterRead);
+        }
         public static RecordSchema<T> Schema<T>(RecordFactory<T> factory) where T : ITransferable
         {
             if (factory == null) Throw.ArgumentNull(nameof(factory));
@@ -103,10 +119,7 @@ namespace DCFApixels.WhimTex.Storage
                 throw;
             }
         }
-        public static StorageRegistry RegisterTransfer<T>(this StorageRegistry registry, RecordFactory<T> factory) where T : ITransferable
-        { if (registry == null) Throw.ArgumentNull(nameof(registry)); return registry.Register(Schema(factory)); }
-        public static StorageRegistry RegisterTransfer<T>(this StorageRegistry registry) where T : ITransferable, new()
-        { if (registry == null) Throw.ArgumentNull(nameof(registry)); return registry.Register(Schema<T>()); }
+
     }
 
     internal readonly struct TransferVersion : IEquatable<TransferVersion>

@@ -1,3 +1,4 @@
+using StorageApi = DCFApixels.WhimTex.Storage.Storage;
 using System;
 using System.IO;
 using DCFApixels.WhimTex.Storage;
@@ -71,7 +72,7 @@ namespace DCFApixels.WhimTex
                 if(TypedSettings==null) throw new WhimTexDocumentException("Document settings are required.");
             }
             internal static readonly RecordSchema<DocumentRecord> Schema =
-                TransferStorage.CreateSchema<DocumentRecord>(_ => new DocumentRecord());
+                StorageApi.CreateSchema<DocumentRecord>(_ => new DocumentRecord());
         }
 
         internal sealed class LayerRecord : ITransferable, IStorageExtensible
@@ -101,7 +102,7 @@ namespace DCFApixels.WhimTex
                         case 4: rw.Items(ref Children, "children", LayerItems.Value); break;
                         case 5: case 6: case 9: break;
                         case 7: rw.Field(ref Common, "settings", Layer.StorageRecord.Schema); break;
-                        case 8: rw.Polymorphic(ref Generator, "behaviour"); break;
+                        case 8: rw.Field(ref Generator, "behaviour", StorageFieldEncoding.Polymorphic); break;
                         case 10: rw.Items(ref TypedEffects, "effects", EffectItem); break;
                         default: rw.EndWrite(); break;
                     }
@@ -110,7 +111,7 @@ namespace DCFApixels.WhimTex
                     throw new WhimTexDocumentException("A typed layer requires settings and a behaviour record.");
             }
             internal static readonly RecordSchema<LayerRecord> Schema =
-                TransferStorage.CreateSchema<LayerRecord>(_ => new LayerRecord());
+                StorageApi.CreateSchema<LayerRecord>(_ => new LayerRecord());
         }
 
         internal static byte[] EncodeRecords(DocumentRecord record) => EncodePreserving(record, null);

@@ -1,3 +1,4 @@
+using StorageApi = DCFApixels.WhimTex.Storage.Storage;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -84,8 +85,8 @@ public static class StorageAdapterTests
     }
     static StorageRegistry Registry(bool full=true,bool text=true)
     {
-        var registry = new StorageRegistry().RegisterAdapter(new PointAdapter(full)).RegisterAdapter(new BoundsAdapter()).RegisterAttributed<Owner>();
-        if(text)registry.RegisterAdapter(new TextAdapter());
+        var registry = new StorageRegistry().Register(new PointAdapter(full)).Register(new BoundsAdapter()).Register<Owner>();
+        if(text)registry.Register(new TextAdapter());
         return registry.Seal();
     }
     static Exception Fails(TestContext t,Action body,string part)
@@ -171,8 +172,8 @@ public static class StorageAdapterTests
         t.Equal(new Point(17,13),Read(n,Binary(o,oldRoot,oldAdapter.Schema),adapter.Schema).Value,"root extension survives edits");
         var kept=Read(o,Binary(n,new Owner {List=new List<Point>{new Point(1,2)}},schema),schema);kept.List=null;
         Fails(t,()=>Binary(o,kept,schema),"omitted or removed");
-        var newer=new StorageRegistry().RegisterAdapter(adapter).RegisterAttributed<Wrappers>().Seal();
-        var older=new StorageRegistry().RegisterAdapter(oldAdapter).RegisterAttributed<Wrappers>().Seal();
+        var newer=new StorageRegistry().Register(adapter).Register<Wrappers>().Seal();
+        var older=new StorageRegistry().Register(oldAdapter).Register<Wrappers>().Seal();
         var ns=new StorageSerializer(newer);var os=new StorageSerializer(older);var ws=newer.Get<Wrappers>();
         var wrapped=new Wrappers {Items=new List<AdaptedValue<Point>>{adapter.Wrap(new Point(1,21)),adapter.Wrap(new Point(2,31))}};
         var mutable=Read(os,Binary(ns,wrapped,ws),ws);mutable.Items.Reverse();
@@ -196,28 +197,28 @@ public static class StorageAdapterTests
     public sealed class PolyOwner:IStorageExtensible{
         public ExtensionData Storage { get; set; }[StorageField(0,"value")]public ForeignBase Value;}
     public static string Contracts()=>TestContext.Run("Adapter registration, migration, opaque types and diagnostics",t=>{
-        var pending=new StorageRegistry().RegisterAttributed<Owner>();
-        Fails(t,()=>pending.Seal(),"adapter.owner.point");pending.RegisterAdapter(new PointAdapter()).RegisterAdapter(new BoundsAdapter()).RegisterAdapter(new TextAdapter()).Seal();
-        Fails(t,()=>pending.RegisterAdapter(new PointAdapter()),"sealed");
-        var duplicate=new StorageRegistry().RegisterAdapter(new PointAdapter());Fails(t,()=>duplicate.RegisterAdapter(new PointAdapter()),"distinct concrete");
-        var migration=new MigratingAdapter();var s=new StorageSerializer(new StorageRegistry().RegisterAdapter(migration,"old.point").Seal());
+        var pending=new StorageRegistry().Register<Owner>();
+        Fails(t,()=>pending.Seal(),"adapter.owner.point");pending.Register(new PointAdapter()).Register(new BoundsAdapter()).Register(new TextAdapter()).Seal();
+        Fails(t,()=>pending.Register(new PointAdapter()),"sealed");
+        var duplicate=new StorageRegistry().Register(new PointAdapter());Fails(t,()=>duplicate.Register(new PointAdapter()),"distinct concrete");
+        var migration=new MigratingAdapter();var s=new StorageSerializer(new StorageRegistry().Register(migration,"old.point").Seal());
         foreach(int number in new[]{12,13}){
             var root=migration.Wrap(new Point(number));var json=Json(s,root,migration.Schema);
             t.True(json.Contains("\"recordVersion\":"+(number%2==0?"1":"2")),"minimum lossless version");
             t.Equal(number,Read(s,Binary(s,root,migration.Schema),migration.Schema).Value.X,"migration");
             t.Equal(number,ReadJson(s,json.Replace("adapter.migration","old.point"),migration.Schema).Value.X,"alias and JSON migration");
         }
-        var text=new TextAdapter();var known=new StorageRegistry().RegisterAdapter(text).RegisterAttributed<PolyOwner>().Seal();
-        var unknown=new StorageRegistry().RegisterAttributed<PolyOwner>().Seal();var k=new StorageSerializer(known);var u=new StorageSerializer(unknown);var schema=known.Get<PolyOwner>();
+        var text=new TextAdapter();var known=new StorageRegistry().Register(text).Register<PolyOwner>().Seal();
+        var unknown=new StorageRegistry().Register<PolyOwner>().Seal();var k=new StorageSerializer(known);var u=new StorageSerializer(unknown);var schema=known.Get<PolyOwner>();
         var bytes=Binary(k,new PolyOwner{Value=new ForeignText("future")},schema);var opaque=Read(u,bytes,schema);
         t.True(opaque.Value==null&&opaque.Storage.HasOpaqueTypes,"unknown adapted subtype");
         t.Equal("future",((ForeignText)Read(k,Binary(u,opaque,schema),schema).Value).Text,"opaque adapted subtype roundtrip");
         var serializer=new StorageSerializer(Registry());var rootOwner=new Owner {Point=new Point(2,3)};
-        string malformed=Json(serializer,rootOwner,AttributedStorage.Schema<Owner>()).Replace("\"x\":2","\"x\":\"bad\"");
-        var error=Fails(t,()=>ReadJson(serializer,malformed,AttributedStorage.Schema<Owner>()),"field 0");
+        string malformed=Json(serializer,rootOwner,StorageApi.Schema<Owner>()).Replace("\"x\":2","\"x\":\"bad\"");
+        var error=Fails(t,()=>ReadJson(serializer,malformed,StorageApi.Schema<Owner>()),"field 0");
         t.True(error.ToString().Contains("adapter.owner")&&error.ToString().Contains("adapter.point"),"complete adapter error path");
-        var valid=Binary(serializer,rootOwner,AttributedStorage.Schema<Owner>());
-        Fails(t,()=>Read(serializer,valid.Take(valid.Length-1).ToArray(),AttributedStorage.Schema<Owner>()),"");
-        t.Equal(2,Read(serializer,valid,AttributedStorage.Schema<Owner>()).Point.X,"reuse after failure");
+        var valid=Binary(serializer,rootOwner,StorageApi.Schema<Owner>());
+        Fails(t,()=>Read(serializer,valid.Take(valid.Length-1).ToArray(),StorageApi.Schema<Owner>()),"");
+        t.Equal(2,Read(serializer,valid,StorageApi.Schema<Owner>()).Point.X,"reuse after failure");
     });
 }

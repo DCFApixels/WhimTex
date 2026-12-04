@@ -51,7 +51,7 @@ public static class StoragePositionTests
             { case 0: rw.JsonField(ref Inline, "inline"); break; default: rw.EndWrite(); break; }
         }
     }
-    static StorageSerializer Session() => new StorageSerializer(new StorageRegistry().RegisterTransfer<Item>().Seal());
+    static StorageSerializer Session() => new StorageSerializer(new StorageRegistry().Register<Item>().Seal());
     static byte[] Binary<T>(StorageSerializer s, T value)
     { using var output = new MemoryStream(); s.WriteBinary(output, ref value); return output.ToArray(); }
     static string Json<T>(StorageSerializer s, T value)
@@ -192,8 +192,8 @@ public static class StoragePositionTests
 
     public static string Embedded() => TestContext.Run("Embedded JSON retains its own error coordinates", t =>
     {
-        var raw = new StorageSerializer(new StorageRegistry().RegisterTransfer<RawEnvelope>().Seal());
-        var nested = new StorageSerializer(new StorageRegistry().RegisterTransfer<Envelope>().RegisterTransfer<Item>().Seal());
+        var raw = new StorageSerializer(new StorageRegistry().Register<RawEnvelope>().Seal());
+        var nested = new StorageSerializer(new StorageRegistry().Register<Envelope>().Register<Item>().Seal());
         var normal = Session();
         string good = Json(normal, new Item { Number = 17 });
         foreach (string bad in new[] { "{\n?", good + "\n?", good.Replace("17", "\"bad\"") })

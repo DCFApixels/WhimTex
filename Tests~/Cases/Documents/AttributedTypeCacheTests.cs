@@ -1,3 +1,4 @@
+using StorageApi = DCFApixels.WhimTex.Storage.Storage;
 using System;
 using System.IO;
 using System.Reflection;
@@ -15,7 +16,7 @@ public static class AttributedTypeCacheTests
         readonly ICache bridge;
         internal Cache()
         {
-            var type = typeof(AttributedStorage).GetNestedType("ContractCache", BindingFlags.NonPublic);
+            var type = typeof(Storage).Assembly.GetType("DCFApixels.WhimTex.Storage.AttributedStorage", true).GetNestedType("ContractCache", BindingFlags.NonPublic);
             var value = Activator.CreateInstance(type, true);
             bridge = (ICache)Activator.CreateInstance(typeof(CacheBridge<>).MakeGenericType(ContractType), value, type);
         }
@@ -44,8 +45,8 @@ public static class AttributedTypeCacheTests
         public bool TryGet(Type key, out object value) { bool found = find(key, out var typed); value = typed; return found; }
         public object Get(Type key, Func<Type, object> factory) => get(key, item => (T)factory(item));
     }
-    static readonly Type ContractType = typeof(AttributedStorage).GetNestedType("Contract", BindingFlags.NonPublic);
-    static readonly Type ValueContractType = typeof(AttributedStorage).GetNestedType("Contract`1", BindingFlags.NonPublic).MakeGenericType(typeof(PayloadRecord));
+    static readonly Type ContractType = typeof(Storage).Assembly.GetType("DCFApixels.WhimTex.Storage.AttributedStorage", true).GetNestedType("Contract", BindingFlags.NonPublic);
+    static readonly Type ValueContractType = typeof(Storage).Assembly.GetType("DCFApixels.WhimTex.Storage.AttributedStorage", true).GetNestedType("Contract`1", BindingFlags.NonPublic).MakeGenericType(typeof(PayloadRecord));
     static readonly FieldInfo RecordField = ContractType.GetField("Record", BindingFlags.Instance | BindingFlags.NonPublic);
     static readonly FieldInfo TransferField = ValueContractType.GetField("Transfer", BindingFlags.Instance | BindingFlags.NonPublic);
     sealed class CollisionType : TypeDelegator
@@ -172,7 +173,7 @@ public static class AttributedTypeCacheTests
     static void AttributeContracts(TestContext t)
     {
         var schemas = new RecordSchema<Valid>[8];
-        Parallel.For(0, schemas.Length, i => schemas[i] = AttributedStorage.Schema<Valid>());
+        Parallel.For(0, schemas.Length, i => schemas[i] = StorageApi.Schema<Valid>());
         foreach (var schema in schemas) t.True(ReferenceEquals(schemas[0], schema), "parallel attribute preparation shares schema");
         var registry = new StorageRegistry().Register(schemas[0]).Seal();
         Parallel.For(0, 8, i =>
@@ -186,10 +187,10 @@ public static class AttributedTypeCacheTests
         });
         t.True(true, "parallel independent binary and JSON sessions");
         var errors = new Exception[8];
-        Parallel.For(0, errors.Length, i => { try { AttributedStorage.Schema<Invalid>(); } catch (Exception e) { errors[i] = e; } });
+        Parallel.For(0, errors.Length, i => { try { StorageApi.Schema<Invalid>(); } catch (Exception e) { errors[i] = e; } });
         t.True(errors[0] is ArgumentException && errors[0].Message.Contains("Duplicate"), "original validation exception type/message");
         foreach (var error in errors) t.True(ReferenceEquals(errors[0], error), "failed contract caches original exception without Lazy");
-        t.True(ReferenceEquals(schemas[0], AttributedStorage.Schema<Valid>()), "failure does not poison valid contracts");
+        t.True(ReferenceEquals(schemas[0], StorageApi.Schema<Valid>()), "failure does not poison valid contracts");
     }
 
     sealed class ValueCache
@@ -197,7 +198,7 @@ public static class AttributedTypeCacheTests
         internal readonly Func<Type, StorageFieldEncoding, bool, Func<Type, StorageFieldEncoding, bool, Delegate>, Delegate> Get;
         internal ValueCache()
         {
-            var type = typeof(AttributedStorage).Assembly.GetType("DCFApixels.WhimTex.Storage.StorageValueTransfer")
+            var type = typeof(Storage).Assembly.GetType("DCFApixels.WhimTex.Storage.AttributedStorage", true).Assembly.GetType("DCFApixels.WhimTex.Storage.StorageValueTransfer")
                 .GetNestedType("TransferCache", BindingFlags.NonPublic);
             var instance = Activator.CreateInstance(type, true);
             Get = (Func<Type, StorageFieldEncoding, bool, Func<Type, StorageFieldEncoding, bool, Delegate>, Delegate>)

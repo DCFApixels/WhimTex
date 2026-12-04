@@ -124,8 +124,6 @@ namespace DCFApixels.WhimTex.Storage
             if (transfer == null) Throw.ArgumentNull(nameof(transfer));
             if (!PrepareKnownName(name)) Items(ref values, transfer);
         }
-        public void Polymorphic<T>(ref T value, string name) where T : class
-        { if (!PrepareNamed<T>(name, StorageFieldEncoding.Polymorphic)) Polymorphic(ref value); }
         public void JsonField<T>(ref T value, string name, bool indent = false)
         { if (!PrepareNamed<T>(name, StorageFieldEncoding.Json)) JsonField(ref value, indent); }
         [MethodImpl(MethodImplOptions.AggressiveInlining)]

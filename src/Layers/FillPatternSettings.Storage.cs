@@ -1,3 +1,4 @@
+using StorageApi = DCFApixels.WhimTex.Storage.Storage;
 using System;
 using DCFApixels.WhimTex.Storage;
 using UnityEngine;
@@ -59,7 +60,7 @@ namespace DCFApixels.WhimTex
                 if (rw.IsReading) value = record?.Value;
             }
             internal static readonly RecordSchema<StorageRecord> Schema =
-                TransferStorage.CreateSchema<StorageRecord>(_ => new StorageRecord(CreateV1()));
+                StorageApi.CreateSchema<StorageRecord>(_ => new StorageRecord(CreateV1()));
         }
     }
 }

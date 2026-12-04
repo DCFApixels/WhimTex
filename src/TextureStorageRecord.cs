@@ -1,3 +1,4 @@
+using StorageApi = DCFApixels.WhimTex.Storage.Storage;
 using System;
 using System.IO;
 using DCFApixels.WhimTex.Storage;
@@ -220,7 +221,7 @@ namespace DCFApixels.WhimTex
         }
 
         internal static readonly RecordSchema<TextureStorageRecord> Schema =
-            TransferStorage.CreateSchema<TextureStorageRecord>(_ => new TextureStorageRecord());
+            StorageApi.CreateSchema<TextureStorageRecord>(_ => new TextureStorageRecord());
         static readonly StorageRegistry Registry = new StorageRegistry().Register(Schema).Seal();
     }
 }

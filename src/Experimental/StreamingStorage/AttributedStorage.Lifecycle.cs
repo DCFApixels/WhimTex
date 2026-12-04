@@ -4,7 +4,7 @@ using System.Reflection;
 
 namespace DCFApixels.WhimTex.Storage
 {
-    public static partial class AttributedStorage
+    internal static partial class AttributedStorage
     {
         // Discover once with the fields. IO only invokes the cached typed callback.
         static void Lifecycle<T>(out CanWriteVersion<T> canWrite, out CompleteRead<T> completed)

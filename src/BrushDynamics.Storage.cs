@@ -1,3 +1,4 @@
+using StorageApi = DCFApixels.WhimTex.Storage.Storage;
 using System;
 using System.Collections.Generic;
 using DCFApixels.WhimTex.Storage;
@@ -29,7 +30,7 @@ namespace DCFApixels.WhimTex
                 }
             }
             internal static readonly RecordSchema<StorageRecord> Schema =
-                TransferStorage.CreateSchema<StorageRecord>(_ => new StorageRecord { Data=new BrushPressureBinding {enabled=false,curve=AnimationCurve.Linear(0,0,1,1)} });
+                StorageApi.CreateSchema<StorageRecord>(_ => new StorageRecord { Data=new BrushPressureBinding {enabled=false,curve=AnimationCurve.Linear(0,0,1,1)} });
         }
     }
     internal sealed partial class BrushDynamics
@@ -143,7 +144,7 @@ namespace DCFApixels.WhimTex
                 }
             }
             internal static readonly RecordSchema<StorageRecord> Schema =
-                TransferStorage.CreateSchema<StorageRecord>(_ => new StorageRecord {Data=CreateV1(),Parameters=Array.Empty<ShaderParameter.StorageRecord>()});
+                StorageApi.CreateSchema<StorageRecord>(_ => new StorageRecord {Data=CreateV1(),Parameters=Array.Empty<ShaderParameter.StorageRecord>()});
         }
     }
 }

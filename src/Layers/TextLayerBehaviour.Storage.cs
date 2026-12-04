@@ -1,3 +1,4 @@
+using StorageApi = DCFApixels.WhimTex.Storage.Storage;
 using DCFApixels.WhimTex.Storage;
 using UnityEngine;
 
@@ -107,7 +108,7 @@ namespace DCFApixels.WhimTex
                 if (rw.IsReading) value = new Rect(components.x, components.y, components.z, components.w);
             }
             internal static readonly RecordSchema<StorageRecord> Schema =
-                TransferStorage.CreateSchema<StorageRecord>(_ => new StorageRecord(CreateV1()));
+                StorageApi.CreateSchema<StorageRecord>(_ => new StorageRecord(CreateV1()));
         }
         sealed class SpacingRecord : ITransferable, IStorageExtensible
         {
@@ -137,7 +138,7 @@ namespace DCFApixels.WhimTex
                 if (!Value.IsValid) throw new WhimTexDocumentException("Text spacing must be -1..10 em per field.");
             }
             static readonly RecordSchema<SpacingRecord> Schema =
-                TransferStorage.CreateSchema<SpacingRecord>(_ => new SpacingRecord());
+                StorageApi.CreateSchema<SpacingRecord>(_ => new SpacingRecord());
         }
     }
 }

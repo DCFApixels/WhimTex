@@ -1,3 +1,4 @@
+using StorageApi = DCFApixels.WhimTex.Storage.Storage;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -18,11 +19,11 @@ public static class AttributedStorageTests
         public int Secret => secret;
     }
     [StorageRecord("auto.point")]
-    public struct Point : ITransferable, IStorageExtensible
+    public struct Point : IStorageExtensible
     {
         public ExtensionData Storage { get; set; }
         [StorageField(0,"position")] public Vector3 Position;
-        public void Transfer(ReadWriter rw) => AttributedStorage.Transfer(rw, ref this);
+
     }
     public abstract class Effect : IStorageExtensible {
         public ExtensionData Storage { get; set; } }
@@ -60,14 +61,14 @@ public static class AttributedStorageTests
             case 3:rw.Field(ref Flags, "flags");break;case 4:rw.Field(ref Color, "color");break;case 5:rw.Field(ref Packed, "packed");break;
             case 6:rw.Items(ref List,(ReadWriter r,ref Vector2 x)=>r.Item(ref x));break;
             case 7:rw.Items(ref Nested,(ReadWriter r,ref long[] x)=>r.Items(ref x,(ReadWriter s,ref long n)=>s.Item(ref n)));break;
-            case 8:rw.Polymorphic(ref Effect);break;case 9:rw.Field(ref Point, "point");break;case 10:rw.JsonField(ref Json);break;
+            case 8:rw.Field(ref Effect, "effect", StorageFieldEncoding.Polymorphic);break;case 9:rw.Field(ref Point, "point");break;case 10:rw.JsonField(ref Json);break;
             case 11:break;case 12:rw.Items(ref Points,(ReadWriter r,ref Point x)=>r.Item(ref x));break;
             case 13:rw.Items(ref NullList,(ReadWriter r,ref int x)=>r.Item(ref x));break;default:rw.EndWrite();break;}}
     }
     static readonly string[] Keys={"private","number","text","flags","color","packed","list","nested","effect","point","json",null,"points","nullList"};
     static RecordSchema<Manual> ManualSchema()=>StorageContractTestAccess.Schema<Manual>("auto.payload",_=>new Manual(),new[]{Layout(1,1,
         Keys.Select((x,i)=>new{x,i}).Where(x=>x.x!=null).Select(x=>Key(x.i,x.x)).ToArray())});
-    static StorageRegistry Registry()=>new StorageRegistry().RegisterAttributed<Point>().RegisterAttributed<Blur>().RegisterAttributed<Payload>();
+    static StorageRegistry Registry()=>new StorageRegistry().Register<Point>().Register<Blur>().Register<Payload>();
     static void Fails(TestContext t,Action body,string label)
     {try{body();}catch(Exception e) when(e is ArgumentException || e is StorageException || e is InvalidOperationException || e is TypeInitializationException){t.True(true,label);return;}t.True(false,label);}
 
@@ -109,9 +110,9 @@ public static class AttributedStorageTests
     public sealed class NoCtor : IStorageExtensible {
         public ExtensionData Storage { get; set; } [StorageField(0,"n")] public int Number; public NoCtor(int n){Number=n;} }
     public static string Compatibility()=>TestContext.Run("Attributed versions, migrations and opaque preservation",t=>{
-        var schema=AttributedStorage.CreateSchema<New>(canWrite:(in New x,int version)=>version>=2 || x.Extra=="default",
+        var schema=StorageApi.CreateSchema<New>(canWrite:(in New x,int version)=>version>=2 || x.Extra=="default",
             afterRead:(ref New x,int version)=>{x.MigrationSeen=version;if(version==1)x.Renamed+=10;});
-        var oldRegistry=new StorageRegistry().RegisterAttributed<Old>().Seal();var old=new StorageSerializer(oldRegistry);
+        var oldRegistry=new StorageRegistry().Register<Old>().Seal();var old=new StorageSerializer(oldRegistry);
         var current=new StorageSerializer(new StorageRegistry().Register(schema).Seal());
         var source=new New{Renamed=7,Extra="future data"};var oldSchema=oldRegistry.Get<Old>();
         foreach(bool binary in new[]{true,false}){
@@ -123,9 +124,9 @@ public static class AttributedStorageTests
         }
         var v1=new New{Renamed=4};var compact=Binary(current,v1,schema);t.True(Json(current,v1,schema).Contains("\"recordVersion\":1"),"minimal certified version");
         var migrated=Read(current,compact,schema);t.Equal(14,migrated.Renamed,"after-read migration");t.Equal("default",migrated.Extra,"absent field default");
-        var factorySchema=AttributedStorage.CreateSchema<NoCtor>(version=>new NoCtor(18));var factorySession=new StorageSerializer(new StorageRegistry().Register(factorySchema).Seal());
+        var factorySchema=StorageApi.CreateSchema<NoCtor>(version=>new NoCtor(18));var factorySession=new StorageSerializer(new StorageRegistry().Register(factorySchema).Seal());
         t.Equal(21,Read(factorySession,Binary(factorySession,new NoCtor(21),factorySchema),factorySchema).Number,"explicit factory");
-        var newerRegistry=Registry().RegisterAttributed<Future>().Seal();var olderRegistry=Registry().Seal();var newer=new StorageSerializer(newerRegistry);var older=new StorageSerializer(olderRegistry);
+        var newerRegistry=Registry().Register<Future>().Seal();var olderRegistry=Registry().Seal();var newer=new StorageSerializer(newerRegistry);var older=new StorageSerializer(olderRegistry);
         var payload=new Payload{Effect=new Future()};var opaque=Read(older,Binary(newer,payload,newerRegistry.Get<Payload>()),olderRegistry.Get<Payload>());
         t.True(opaque.Effect==null && opaque.Storage.HasOpaqueTypes,"unknown subtype retained in parent");
         var recovered=Read(newer,Binary(older,opaque,olderRegistry.Get<Payload>()),newerRegistry.Get<Payload>());
@@ -185,22 +186,22 @@ public static class AttributedStorageTests
     }
     static void SchemaPreparation(TestContext t)
     {
-        SchemaFailure(t,()=>AttributedStorage.Schema<InvalidIdentity>(),"A durable type ID and version key are required.");
-        SchemaFailure(t,()=>AttributedStorage.Schema<InvalidVersionKey>(),"A durable type ID and version key are required.");
-        SchemaFailure(t,()=>AttributedStorage.Schema<InvalidVersions>(),"Duplicate version.");
+        SchemaFailure(t,()=>StorageApi.Schema<InvalidIdentity>(),"A durable type ID and version key are required.");
+        SchemaFailure(t,()=>StorageApi.Schema<InvalidVersionKey>(),"A durable type ID and version key are required.");
+        SchemaFailure(t,()=>StorageApi.Schema<InvalidVersions>(),"Duplicate version.");
         var layouts=new[]{Layout(3,2,Key(0,"number")),Layout(1,1,Key(0,"number")),Layout(2,1,Key(0,"number"))};
         int factories=0;
-        var first=AttributedStorage.CreateSchema<SchemaOptions>(_=>{factories++;return new SchemaOptions{Marker=100};},
+        var first=StorageApi.CreateSchema<SchemaOptions>(_=>{factories++;return new SchemaOptions{Marker=100};},
             (in SchemaOptions x,int v)=>true,(ref SchemaOptions x,int v)=>x.Marker+=v);
-        var second=AttributedStorage.CreateSchema<SchemaOptions>(_=>{factories++;return new SchemaOptions{Marker=200};},
+        var second=StorageApi.CreateSchema<SchemaOptions>(_=>{factories++;return new SchemaOptions{Marker=200};},
             (in SchemaOptions x,int v)=>v>=2,(ref SchemaOptions x,int v)=>x.Marker+=10*v);
-        var normal=AttributedStorage.Schema<SchemaOptions>();
+        var normal=StorageApi.Schema<SchemaOptions>();
         var manual=StorageContractTestAccess.Schema<SchemaOptions>("auto.схема",_=>new SchemaOptions(),layouts,versionKey:"layout");
         t.Equal(3,(int)layouts[0].GetType().GetProperty("Version").GetValue(layouts[0]),"schema leaves caller array order intact");
         layouts[0]=layouts[1]=layouts[2]=null;
         t.Equal(0,factories,"preparation never invokes factories");
         t.Equal(3,normal.CurrentVersion,"unordered versions sorted");
-        t.True(ReferenceEquals(normal,AttributedStorage.Schema<SchemaOptions>()),"default schema cached");
+        t.True(ReferenceEquals(normal,StorageApi.Schema<SchemaOptions>()),"default schema cached");
         int index=0;
         foreach(var schema in new[]{first,second,normal,manual})
         {
@@ -223,16 +224,16 @@ public static class AttributedStorageTests
     }
     public static string Validation()=>TestContext.Run("Attribute validation and normal safety limits",t=>{
         SchemaPreparation(t);
-        Fails(t,()=>AttributedStorage.Schema<Duplicate>(),"duplicate inherited ID");Fails(t,()=>AttributedStorage.Schema<DuplicateName>(),"duplicate JSON key");
-        Fails(t,()=>AttributedStorage.Schema<StaticField>(),"static rejected");Fails(t,()=>AttributedStorage.Schema<ReadonlyField>(),"readonly rejected");
-        Fails(t,()=>new StorageRegistry().RegisterAttributed<DictionaryField>().Seal(),"external type without adapter rejected");Fails(t,()=>AttributedStorage.Schema<Interval>(),"interval rejected");
-        Fails(t,()=>AttributedStorage.Schema<Absent>(),"unreachable field rejected");Fails(t,()=>AttributedStorage.Schema<Versions>(),"duplicate versions");
-        Fails(t,()=>AttributedStorage.Schema<Missing>(),"record identity required");Fails(t,()=>AttributedStorage.Schema<JsonAbstract>(),"abstract JSON rejected");
-        Fails(t,()=>AttributedStorage.Schema<PolyStruct>(),"struct polymorphism rejected");Fails(t,()=>AttributedStorage.Schema<NoCtor>(),"factory required");
-        var recoveredFactory=AttributedStorage.CreateSchema<NoCtor>(_=>new NoCtor(8));
+        Fails(t,()=>StorageApi.Schema<Duplicate>(),"duplicate inherited ID");Fails(t,()=>StorageApi.Schema<DuplicateName>(),"duplicate JSON key");
+        Fails(t,()=>StorageApi.Schema<StaticField>(),"static rejected");Fails(t,()=>StorageApi.Schema<ReadonlyField>(),"readonly rejected");
+        Fails(t,()=>new StorageRegistry().Register<DictionaryField>().Seal(),"external type without adapter rejected");Fails(t,()=>StorageApi.Schema<Interval>(),"interval rejected");
+        Fails(t,()=>StorageApi.Schema<Absent>(),"unreachable field rejected");Fails(t,()=>StorageApi.Schema<Versions>(),"duplicate versions");
+        Fails(t,()=>StorageApi.Schema<Missing>(),"record identity required");Fails(t,()=>StorageApi.Schema<JsonAbstract>(),"abstract JSON rejected");
+        Fails(t,()=>StorageApi.Schema<PolyStruct>(),"struct polymorphism rejected");Fails(t,()=>StorageApi.Schema<NoCtor>(),"factory required");
+        var recoveredFactory=StorageApi.CreateSchema<NoCtor>(_=>new NoCtor(8));
         var recoveredSession=new StorageSerializer(new StorageRegistry().Register(recoveredFactory).Seal());
         t.Equal(6,Read(recoveredSession,Binary(recoveredSession,new NoCtor(6),recoveredFactory),recoveredFactory).Number,"custom factory works after default factory failure");
-        var registry=Registry().RegisterAttributed<Holder>().RegisterAttributed<Concrete>().RegisterAttributed<Loop>().Seal();var s=new StorageSerializer(registry);
+        var registry=Registry().Register<Holder>().Register<Concrete>().Register<Loop>().Seal();var s=new StorageSerializer(registry);
         Fails(t,()=>Binary(s,new Holder{A=new Derived()},registry.Get<Holder>()),"no silent subtype slicing");
         var schema=registry.Get<Payload>();var json=Json(s,new Payload(),schema);
         Fails(t,()=>s.ReadJson(new StringReader(json.Replace("\"private\":19","\"private\":19,\"private\":20")),schema),"duplicate wire field rejected");

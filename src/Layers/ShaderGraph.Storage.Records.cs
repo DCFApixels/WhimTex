@@ -1,3 +1,4 @@
+using StorageApi = DCFApixels.WhimTex.Storage.Storage;
 using System;
 using System.Collections.Generic;
 using DCFApixels.WhimTex.Storage;
@@ -60,7 +61,7 @@ namespace DCFApixels.WhimTex
                 }
             }
             internal static readonly RecordSchema<GraphRecord> Schema =
-                TransferStorage.CreateSchema<GraphRecord>(_ => new GraphRecord(CreateV1()));
+                StorageApi.CreateSchema<GraphRecord>(_ => new GraphRecord(CreateV1()));
         }
 
         internal sealed class NodeRecord : ITransferable, IStorageExtensible
@@ -207,7 +208,7 @@ namespace DCFApixels.WhimTex
                 if (rw.IsReading) ApplyNodeDefaultsV1(Value, present);
             }
             internal static readonly RecordSchema<NodeRecord> Schema =
-                TransferStorage.CreateSchema<NodeRecord>(_ => new NodeRecord(CreateV1()));
+                StorageApi.CreateSchema<NodeRecord>(_ => new NodeRecord(CreateV1()));
         }
 
         internal sealed class DropdownOptionRecord : ITransferable, IStorageExtensible
@@ -228,7 +229,7 @@ namespace DCFApixels.WhimTex
                 }
             }
             static readonly RecordSchema<DropdownOptionRecord> Schema =
-                TransferStorage.CreateSchema<DropdownOptionRecord>(_ => new DropdownOptionRecord(new() { id = null, name = null }));
+                StorageApi.CreateSchema<DropdownOptionRecord>(_ => new DropdownOptionRecord(new() { id = null, name = null }));
         }
 
         internal sealed class DropdownSelectionRecord : ITransferable, IStorageExtensible
@@ -249,7 +250,7 @@ namespace DCFApixels.WhimTex
                 }
             }
             static readonly RecordSchema<DropdownSelectionRecord> Schema =
-                TransferStorage.CreateSchema<DropdownSelectionRecord>(_ => new DropdownSelectionRecord(new()));
+                StorageApi.CreateSchema<DropdownSelectionRecord>(_ => new DropdownSelectionRecord(new()));
         }
 
         internal sealed class InputRecord : ITransferable, IStorageExtensible
@@ -286,7 +287,7 @@ namespace DCFApixels.WhimTex
                 }
             }
             internal static readonly RecordSchema<InputRecord> Schema =
-                TransferStorage.CreateSchema<InputRecord>(_ => new InputRecord(CreateV1()));
+                StorageApi.CreateSchema<InputRecord>(_ => new InputRecord(CreateV1()));
         }
 
         internal sealed class EdgeRecord : ITransferable, IStorageExtensible
@@ -320,7 +321,7 @@ namespace DCFApixels.WhimTex
                 }
             }
             internal static readonly RecordSchema<EdgeRecord> Schema =
-                TransferStorage.CreateSchema<EdgeRecord>(_ => new EdgeRecord(CreateV1()));
+                StorageApi.CreateSchema<EdgeRecord>(_ => new EdgeRecord(CreateV1()));
         }
 
         internal sealed class NoteRecord : ITransferable, IStorageExtensible
@@ -362,7 +363,7 @@ namespace DCFApixels.WhimTex
                 }
             }
             internal static readonly RecordSchema<NoteRecord> Schema =
-                TransferStorage.CreateSchema<NoteRecord>(_ => new NoteRecord(CreateV1()));
+                StorageApi.CreateSchema<NoteRecord>(_ => new NoteRecord(CreateV1()));
         }
 
         internal sealed class GroupRecord : ITransferable, IStorageExtensible
@@ -396,7 +397,7 @@ namespace DCFApixels.WhimTex
                 }
             }
             internal static readonly RecordSchema<GroupRecord> Schema =
-                TransferStorage.CreateSchema<GroupRecord>(_ => new GroupRecord(CreateV1()));
+                StorageApi.CreateSchema<GroupRecord>(_ => new GroupRecord(CreateV1()));
         }
 
         internal sealed class LayoutRecord : ITransferable, IStorageExtensible
@@ -439,7 +440,7 @@ namespace DCFApixels.WhimTex
                 }
             }
             internal static readonly RecordSchema<LayoutRecord> Schema =
-                TransferStorage.CreateSchema<LayoutRecord>(_ => new LayoutRecord(CreateV1()));
+                StorageApi.CreateSchema<LayoutRecord>(_ => new LayoutRecord(CreateV1()));
         }
 
         internal sealed class SwitchCaseRecord : ITransferable, IStorageExtensible
@@ -471,7 +472,7 @@ namespace DCFApixels.WhimTex
                 }
             }
             internal static readonly RecordSchema<SwitchCaseRecord> Schema =
-                TransferStorage.CreateSchema<SwitchCaseRecord>(_ => new SwitchCaseRecord(CreateV1()));
+                StorageApi.CreateSchema<SwitchCaseRecord>(_ => new SwitchCaseRecord(CreateV1()));
         }
 
         internal sealed class InterfaceRecord : ITransferable, IStorageExtensible
@@ -507,7 +508,7 @@ namespace DCFApixels.WhimTex
                 }
             }
             internal static readonly RecordSchema<InterfaceRecord> Schema =
-                TransferStorage.CreateSchema<InterfaceRecord>(_ => new InterfaceRecord(CreateV1()));
+                StorageApi.CreateSchema<InterfaceRecord>(_ => new InterfaceRecord(CreateV1()));
         }
 
         internal sealed class FunctionPortRecord : ITransferable, IStorageExtensible
@@ -555,7 +556,7 @@ namespace DCFApixels.WhimTex
                 }
             }
             internal static readonly RecordSchema<FunctionPortRecord> Schema =
-                TransferStorage.CreateSchema<FunctionPortRecord>(_ => new FunctionPortRecord(CreateV1()));
+                StorageApi.CreateSchema<FunctionPortRecord>(_ => new FunctionPortRecord(CreateV1()));
         }
 
         internal sealed class ConditionRecord : ITransferable, IStorageExtensible
@@ -587,7 +588,7 @@ namespace DCFApixels.WhimTex
                 }
             }
             internal static readonly RecordSchema<ConditionRecord> Schema =
-                TransferStorage.CreateSchema<ConditionRecord>(_ => new ConditionRecord(CreateV1()));
+                StorageApi.CreateSchema<ConditionRecord>(_ => new ConditionRecord(CreateV1()));
         }
 
         internal sealed class FunctionRecord : ITransferable, IStorageExtensible
@@ -657,7 +658,7 @@ namespace DCFApixels.WhimTex
                 }
             }
             internal static readonly RecordSchema<FunctionRecord> Schema =
-                TransferStorage.CreateSchema<FunctionRecord>(_ => new FunctionRecord(CreateV1()));
+                StorageApi.CreateSchema<FunctionRecord>(_ => new FunctionRecord(CreateV1()));
         }
 
         internal sealed class SourceRecord : ITransferable, IStorageExtensible
@@ -691,7 +692,7 @@ namespace DCFApixels.WhimTex
                 }
             }
             internal static readonly RecordSchema<SourceRecord> Schema =
-                TransferStorage.CreateSchema<SourceRecord>(_ => new SourceRecord(CreateV1()));
+                StorageApi.CreateSchema<SourceRecord>(_ => new SourceRecord(CreateV1()));
         }
 
         internal sealed class IncludeRecord : ITransferable, IStorageExtensible
@@ -721,7 +722,7 @@ namespace DCFApixels.WhimTex
                 }
             }
             internal static readonly RecordSchema<IncludeRecord> Schema =
-                TransferStorage.CreateSchema<IncludeRecord>(_ => new IncludeRecord(CreateV1()));
+                StorageApi.CreateSchema<IncludeRecord>(_ => new IncludeRecord(CreateV1()));
         }
 
         internal sealed class SubGraphRecord : ITransferable, IStorageExtensible
@@ -769,7 +770,7 @@ namespace DCFApixels.WhimTex
                 }
             }
             internal static readonly RecordSchema<SubGraphRecord> Schema =
-                TransferStorage.CreateSchema<SubGraphRecord>(_ => new SubGraphRecord(CreateV1()));
+                StorageApi.CreateSchema<SubGraphRecord>(_ => new SubGraphRecord(CreateV1()));
         }
 
     }

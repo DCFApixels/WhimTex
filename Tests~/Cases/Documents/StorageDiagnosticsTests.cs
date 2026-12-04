@@ -1,3 +1,4 @@
+using StorageApi = DCFApixels.WhimTex.Storage.Storage;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -49,26 +50,26 @@ public static class StorageDiagnosticsTests
     }
     static void Missing<T>(TestContext t, string key, int id)
     {
-        var schema = AttributedStorage.Schema<T>();
+        var schema = StorageApi.Schema<T>();
         var registry = new StorageRegistry().Register(schema);
         Failure(t, () => registry.Seal(), "Unregistered concrete record", schema.TypeId + "." + key, "FieldID " + id);
         // A failed seal must neither freeze nor poison the reusable cached schema.
-        registry.RegisterAttributed<Leaf>().Seal();
+        registry.Register<Leaf>().Seal();
         t.True(ReferenceEquals(registry, registry.Seal()), "idempotent seal");
     }
     public static string Contracts() => TestContext.Run("Early generated-contract dependencies", t =>
     {
         Missing<Direct>(t, "child", 2); Missing<Lists>(t, "children", 3);
         Missing<Json>(t, "inline", 4); Missing<Versions>(t, "old", 0);
-        var cycle = new StorageRegistry().RegisterAttributed<CycleA>().RegisterAttributed<CycleB>().Seal();
+        var cycle = new StorageRegistry().Register<CycleA>().Register<CycleB>().Seal();
         t.True(cycle.Get<CycleA>() != null, "recursive contracts do not recurse during sealing");
-        var poly = new StorageRegistry().RegisterAttributed<Poly>().Seal();
+        var poly = new StorageRegistry().Register<Poly>().Seal();
         t.True(poly.Get<Poly>() != null, "no known polymorphic subtype is legal");
         int factories = 0;
-        var explicitSchema = AttributedStorage.CreateSchema<Direct>(_ => { factories++; return new Direct(); });
-        new StorageRegistry().Register(explicitSchema).RegisterAttributed<Leaf>().Seal();
+        var explicitSchema = StorageApi.CreateSchema<Direct>(_ => { factories++; return new Direct(); });
+        new StorageRegistry().Register(explicitSchema).Register<Leaf>().Seal();
         t.Equal(0, factories, "validation does not execute factories");
-        var oldRegistry = new StorageRegistry().RegisterAttributed<Direct>();
+        var oldRegistry = new StorageRegistry().Register<Direct>();
         Failure(t, () => oldRegistry.Seal(), "path.direct.child");
         t.True(poly.Get<Poly>() != null, "failure in another registry does not affect sealed registry");
     });
@@ -113,7 +114,7 @@ public static class StorageDiagnosticsTests
         StorageContractTestAccess.Schema<Manual>("path.manual", factory ?? (_ => new Manual()),
             new[] { Layout(1, 1, Key(0, "number")) });
     static StorageRegistry Registry(RecordFactory<Manual> factory = null) => new StorageRegistry()
-        .RegisterAttributed<Root>().RegisterAttributed<Branch>().Register(ManualSchema(factory)).Seal();
+        .Register<Root>().Register<Branch>().Register(ManualSchema(factory)).Seal();
     static Branch NewBranch() => new Branch { Children = new[] { Array.Empty<Manual>(), new[] { new Manual() } } };
     static Root NewRoot() => new Root { Layers = new List<Branch> { null, NewBranch() } };
     static byte[] Binary(StorageSerializer session, Root root, RecordSchema<Root> schema)

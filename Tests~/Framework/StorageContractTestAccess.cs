@@ -30,8 +30,8 @@ namespace WhimTex.Tests
             CanWriteVersion<T> canWrite = null, CompleteRead<T> afterRead = null, string versionKey = "recordVersion")
         {
             var transfer = typeof(ITransferable).IsAssignableFrom(typeof(T))
-                ? (TransferItem<T>)typeof(TransferStorage).GetMethod("TransferValue", BindingFlags.Static | BindingFlags.NonPublic).MakeGenericMethod(typeof(T)).CreateDelegate(typeof(TransferItem<T>))
-                : AttributedStorage.Transfer<T>;
+                ? (TransferItem<T>)ContractType("TransferStorage").GetMethod("TransferValue", BindingFlags.Static | BindingFlags.NonPublic).MakeGenericMethod(typeof(T)).CreateDelegate(typeof(TransferItem<T>))
+                : (TransferItem<T>)ContractType("AttributedStorage").GetMethod("Transfer", BindingFlags.Static | BindingFlags.NonPublic).MakeGenericMethod(typeof(T)).CreateDelegate(typeof(TransferItem<T>));
             return (RecordSchema<T>)Create(typeof(RecordSchema<T>),
                 Create(ContractType("RecordSchema+Definition"), typeId, versionKey, Typed("RecordLayout", versions)), factory, canWrite, afterRead, transfer);
         }

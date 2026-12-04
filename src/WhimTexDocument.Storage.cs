@@ -1,3 +1,4 @@
+using StorageApi = DCFApixels.WhimTex.Storage.Storage;
 using System;
 using System.Collections.Generic;
 using DCFApixels.WhimTex.Storage;
@@ -91,7 +92,7 @@ namespace DCFApixels.WhimTex
                     }
                 }
                 static readonly RecordSchema<NameRecord> Schema =
-                    TransferStorage.CreateSchema<NameRecord>(_=>new NameRecord {Data=new LayerNameCounter {prefix=null,next=1} });
+                    StorageApi.CreateSchema<NameRecord>(_=>new NameRecord {Data=new LayerNameCounter {prefix=null,next=1} });
             }
             sealed class ReceiptRecord : ITransferable, IStorageExtensible
             {
@@ -118,7 +119,7 @@ namespace DCFApixels.WhimTex
                     }
                 }
                 static readonly RecordSchema<ReceiptRecord> Schema =
-                    TransferStorage.CreateSchema<ReceiptRecord>(_=>new ReceiptRecord {Data=new WhimTexAgentReceipt {workId=null,requestId=null,requestHash=null,resultJson=null,createdUtcTicks=0} });
+                    StorageApi.CreateSchema<ReceiptRecord>(_=>new ReceiptRecord {Data=new WhimTexAgentReceipt {workId=null,requestId=null,requestHash=null,resultJson=null,createdUtcTicks=0} });
             }
             internal sealed class LightRecord : ITransferable, IStorageExtensible
             {
@@ -155,13 +156,13 @@ namespace DCFApixels.WhimTex
                     if(rw.IsReading && !directionRead && Data.EmitsAlongDirection)Data.direction=Vector3.back;
                 }
                 static readonly RecordSchema<LightRecord> Schema =
-                    TransferStorage.CreateSchema<LightRecord>(_=>new LightRecord(new WhimTexLight {
+                    StorageApi.CreateSchema<LightRecord>(_=>new LightRecord(new WhimTexLight {
                     id=null,name="Light",enabled=true,type=WhimTexLightType.Directional,color=Color.white,intensity=1,
                     position=new Vector3(256,256,256),direction=new Vector3(-.5f,.5f,1),range=1024,falloff=2,angle=60,
                     softness=.25f,areaShape=WhimTexAreaLightShape.Rectangle,size=new Vector2(256,256),rotation=0,cookie=null }));
             }
             internal static readonly RecordSchema<SettingsRecord> Schema =
-                TransferStorage.CreateSchema<SettingsRecord>(_ => new SettingsRecord());
+                StorageApi.CreateSchema<SettingsRecord>(_ => new SettingsRecord());
         }
     }
 }

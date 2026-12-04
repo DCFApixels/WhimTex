@@ -18,21 +18,30 @@ namespace DCFApixels.WhimTex.Storage
         static StorageRegistry shared;
         internal static int ActiveStreams => Math.Max(0, Volatile.Read(ref active));
 
-        public static void RegisterRecord<T>(RecordSchema<T> schema, params string[] aliases)
+        public static RecordSchema<T> Schema<T>(RecordFactory<T> factory = null)
+            => Preparation<T>.Run(factory, null, null, true);
+        public static RecordSchema<T> CreateSchema<T>(RecordFactory<T> factory = null, CanWriteVersion<T> canWrite = null, CompleteRead<T> afterRead = null)
+            => Preparation<T>.Run(factory, canWrite, afterRead, false);
+        delegate RecordSchema<T> PrepareSchema<T>(RecordFactory<T> factory, CanWriteVersion<T> canWrite, CompleteRead<T> afterRead, bool cached);
+        static class Preparation<T>
+        {
+            internal static readonly PrepareSchema<T> Run = typeof(ITransferable).IsAssignableFrom(typeof(T))
+                ? (PrepareSchema<T>)typeof(TransferStorage).GetMethod(nameof(TransferStorage.PrepareContract), System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)
+                    .MakeGenericMethod(typeof(T)).CreateDelegate(typeof(PrepareSchema<T>))
+                : PrepareAttributed<T>;
+        }
+        static RecordSchema<T> PrepareAttributed<T>(RecordFactory<T> factory, CanWriteVersion<T> canWrite, CompleteRead<T> afterRead, bool cached)
+            => cached ? AttributedStorage.Schema(factory) : AttributedStorage.CreateSchema(factory, canWrite, afterRead);
+        public static void Register<T>(RecordSchema<T> schema, params string[] aliases)
         { lock (Gate) { BeginRegistration(); try { Shared.RegisterShared(schema, aliases); } finally { EndRegistration(); } } }
-        public static void RegisterTransfer<T>() where T : ITransferable, new() => RegisterRecord(TransferStorage.Schema<T>());
-        public static void RegisterTransfer<T>(RecordFactory<T> factory) where T : ITransferable => RegisterRecord(TransferStorage.Schema(factory));
-        public static void RegisterAttributed<T>(RecordFactory<T> factory = null)
-        { lock (Gate) { Shared.RegisterAttributed(factory); } }
-        public static void RegisterAdapter<T>(StorageAdapter<T> adapter, params string[] aliases)
+        public static void Register<T>(RecordFactory<T> factory = null) => Register(Schema(factory));
+        public static void Register<T>(StorageAdapter<T> adapter, params string[] aliases)
         { lock (Gate) { BeginRegistration(); try { Shared.RegisterSharedAdapter(adapter, aliases); } finally { EndRegistration(); } } }
-        public static StorageSerializer CreateSerializer(StorageLimits limits = null)
-        { lock (Gate) { return new StorageSerializer(Shared.Seal(), limits); } }
-        public static StorageSerializer CreateSerializer(UnknownDataHandling unknownData, StorageLimits limits = null)
-        { lock (Gate) { return new StorageSerializer(Shared.Seal(), unknownData, limits); } }
+        public static StorageSerializer CreateSerializer(StorageLimits limits = null, UnknownDataHandling unknownData = UnknownDataHandling.Error)
+        { lock (Gate) { return new StorageSerializer(Shared.Seal(), limits, unknownData); } }
         static StorageRegistry Shared => shared ?? (shared = new StorageRegistry(true));
 
-        public static void RegisterValueAdapter<T>(StorageLayout layout, TransferItem<T> transfer, bool replace = false)
+        public static void Register<T>(StorageLayout layout, TransferItem<T> transfer, bool replace = false)
         {
             if (layout == null) Throw.ArgumentNull(nameof(layout));
             if (transfer == null) Throw.ArgumentNull(nameof(transfer));

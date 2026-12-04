@@ -1,3 +1,4 @@
+using StorageApi = DCFApixels.WhimTex.Storage.Storage;
 using System;
 using DCFApixels.WhimTex.Storage;
 using UnityEngine;
@@ -76,9 +77,9 @@ namespace DCFApixels.WhimTex
                     }
             }
             internal static readonly RecordSchema<Key> Schema =
-                TransferStorage.CreateSchema<Key>(_ => default);
+                StorageApi.CreateSchema<Key>(_ => default);
         }
         static readonly RecordSchema<CurveStorageRecord> Schema =
-            TransferStorage.CreateSchema<CurveStorageRecord>(_ => new CurveStorageRecord());
+            StorageApi.CreateSchema<CurveStorageRecord>(_ => new CurveStorageRecord());
     }
 }

@@ -7,7 +7,7 @@ using System.Threading;
 
 namespace DCFApixels.WhimTex.Storage
 {
-    public static partial class AttributedStorage
+    internal static partial class AttributedStorage
     {
         // Concrete contracts avoid first-use preparation of a separate generic cache in Mono.
         // Append-only type cache. Readers never lock; a writer publishes complete immutable entries.

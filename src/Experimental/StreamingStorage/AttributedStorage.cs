@@ -9,33 +9,22 @@ using System.Threading;
 namespace DCFApixels.WhimTex.Storage
 {
     /// <summary>Attribute contracts compiled once to typed transfers over the ordinary ReadWriter.</summary>
-    public static partial class AttributedStorage
+    internal static partial class AttributedStorage
     {
         static readonly ContractCache Contracts = new ContractCache();
         static readonly Func<Type, Contract> BuildContract = Build;
         // Accessed only by Build, under the table's writer lock. No failure map on successful lookups.
         static Dictionary<Type, ExceptionDispatchInfo> failedContracts;
 
-        public static RecordSchema<T> Schema<T>() => Get<T>().DefaultSchema;
+        public static RecordSchema<T> Schema<T>(RecordFactory<T> factory = null) => Get<T>().Schema(factory);
 
         /// <summary>Explicit factories and migration hooks retain the normal RecordSchema semantics.</summary>
         public static RecordSchema<T> CreateSchema<T>(RecordFactory<T> factory = null,
             CanWriteVersion<T> canWrite = null, CompleteRead<T> afterRead = null)
             => Get<T>().CreateSchema(factory, canWrite, afterRead);
 
-        public static StorageRegistry RegisterAttributed<T>(this StorageRegistry registry,
-            RecordFactory<T> factory = null, CanWriteVersion<T> canWrite = null,
-            CompleteRead<T> afterRead = null)
-        {
-            if (registry == null) Throw.ArgumentNull(nameof(registry));
-            var contract = Get<T>();
-            var schema = factory == null && canWrite == null && afterRead == null
-                ? contract.DefaultSchema : contract.CreateSchema(factory, canWrite, afterRead);
-            return registry.Register(schema, contract.Record.Aliases);
-        }
-
         /// <summary>Invoke the prepared attribute field transfer explicitly.</summary>
-        public static void Transfer<T>(ReadWriter rw, ref T value)
+        internal static void Transfer<T>(ReadWriter rw, ref T value)
         {
             if (rw == null) Throw.ArgumentNull(nameof(rw));
             Get<T>().Transfer(rw, ref value);
@@ -94,13 +83,25 @@ namespace DCFApixels.WhimTex.Storage
             readonly CompleteRead<T> completeRead;
             readonly UnknownDataHandling unknownData;
             readonly Lazy<RecordFactory<T>> factory;
-            readonly Lazy<RecordSchema<T>> schema;
-            internal RecordSchema<T> DefaultSchema => schema.Value;
+            RecordSchema<T> schema;
+            internal RecordSchema<T> Schema(RecordFactory<T> create)
+            {
+                create ??= factory.Value;
+                var cached = Volatile.Read(ref schema);
+                if (cached == null) lock (this)
+                {
+                    cached = schema;
+                    if (cached == null) { cached = CreateSchema(create, null, null); Volatile.Write(ref schema, cached); }
+                }
+                if (!cached.Factory.Equals(create)) Throw.InvalidOperation("A cached attribute contract already uses a different factory. Use CreateSchema for an independent contract.");
+                return cached;
+            }
             public Contract()
             {
                 var type = typeof(T);
                 Record = type.GetCustomAttribute<StorageRecordAttribute>(false);
                 if (Record == null) Throw.Argument("Missing StorageRecord on " + type);
+                if (Record.Aliases == null) Throw.ArgumentNull(nameof(Record.Aliases));
                 unknownData = type.GetCustomAttribute<StorageUnknownDataAttribute>(false)?.Handling ?? UnknownDataHandling.Inherit;
                 var fields = DescribeFields(type);
                 var versions = new List<StorageVersionAttribute>(type.GetCustomAttributes<StorageVersionAttribute>(false));
@@ -122,11 +123,10 @@ namespace DCFApixels.WhimTex.Storage
                 Transfer = CompileTransfer<T>(fields);
                 dependencies = DescribeDependencies(fields);
                 factory = new Lazy<RecordFactory<T>>(CreateFactory<T>);
-                schema = new Lazy<RecordSchema<T>>(() => CreateSchema(null, null, null));
             }
             internal RecordSchema<T> CreateSchema(RecordFactory<T> create, CanWriteVersion<T> canWrite, CompleteRead<T> afterRead)
                 => new RecordSchema<T>(definition, create ?? factory.Value, canWrite ?? canWriteVersion, afterRead ?? completeRead, Transfer)
-                    { Dependencies = dependencies, UnknownDataPolicy = unknownData };
+                    { Dependencies = dependencies, UnknownDataPolicy = unknownData, Aliases = Record.Aliases };
         }
 
         sealed class FieldDescription

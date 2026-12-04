@@ -1,3 +1,4 @@
+using StorageApi = DCFApixels.WhimTex.Storage.Storage;
 using DCFApixels.WhimTex.Storage;
 
 namespace DCFApixels.WhimTex
@@ -28,7 +29,7 @@ namespace DCFApixels.WhimTex
                 if(Program==null) throw new WhimTexDocumentException("Shader layer requires a typed program.");
             }
             internal static readonly RecordSchema<StorageRecord> Schema =
-                TransferStorage.CreateSchema<StorageRecord>(_ => new StorageRecord());
+                StorageApi.CreateSchema<StorageRecord>(_ => new StorageRecord());
         }
     }
 }

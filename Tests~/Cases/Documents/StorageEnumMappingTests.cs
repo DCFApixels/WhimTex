@@ -1,3 +1,4 @@
+using StorageApi = DCFApixels.WhimTex.Storage.Storage;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -34,7 +35,7 @@ public static class StorageEnumMappingTests
 
     static T Round<T>(TestContext t,T value,bool json)
     {
-        var schema=AttributedStorage.Schema<Owner<T>>();var s=new StorageSerializer(new StorageRegistry().Seal());
+        var schema=StorageApi.Schema<Owner<T>>();var s=new StorageSerializer(new StorageRegistry().Seal());
         var owner=new Owner<T>{Value=value};
         var read=json?s.ReadJson(new StringReader(Json(s,owner,schema)),schema):s.ReadBinary(new MemoryStream(Binary(s,owner,schema)),schema);
         t.True(read!=null,"collection roundtrip "+typeof(T));return read.Value;
@@ -42,8 +43,8 @@ public static class StorageEnumMappingTests
     public static string Run()=>TestContext.Run("Stable enum IDs, keys, Flags and collection dispatch",t=>
     {
         var s=new StorageSerializer(new StorageRegistry().Seal());
-        var old=AttributedStorage.Schema<Owner<OldMode>>();var modern=AttributedStorage.Schema<Owner<NewMode>>();
-        var manual=TransferStorage.Schema<Manual<NewMode>>();
+        var old=StorageApi.Schema<Owner<OldMode>>();var modern=StorageApi.Schema<Owner<NewMode>>();
+        var manual=StorageApi.Schema<Manual<NewMode>>();
         foreach(var pair in new[]{new[]{OldMode.Fast,OldMode.Quality}})
         foreach(var original in pair)
         {
@@ -55,7 +56,7 @@ public static class StorageEnumMappingTests
             t.Equal(Convert.ToBase64String(bytes),Convert.ToBase64String(Binary(s,new Manual<NewMode>{Value=expected},manual)),"manual same bytes");
         }
         // Prepare a numeric handler first, then register a mapping. Cached collection/attribute delegates must observe it.
-        var ext=AttributedStorage.Schema<Owner<External[]>>();var before=new Owner<External[]>{Value=new[]{External.Best}};
+        var ext=StorageApi.Schema<Owner<External[]>>();var before=new Owner<External[]>{Value=new[]{External.Best}};
         _=Binary(s,before,ext);
         Registration.RegisterEnum(StorageEnumJson.Key,false,true,new EnumValue<External>(External.Quick,0,"fast"),new EnumValue<External>(External.Best,1,"quality"));
         t.True(Json(s,before,ext).Contains("quality"),"late registration reaches cached collection");
@@ -79,14 +80,14 @@ public static class StorageEnumMappingTests
             using(var list=new NativeList<NewMode>(Allocator.Persistent))
             {list.Add(NewMode.Quick);var copy=Round(t,list,json);try{t.Equal(NewMode.Quick,copy[0],"native enum list");}finally{if(copy.IsCreated)copy.Dispose();}}
         }
-        var bitSchema=AttributedStorage.Schema<Owner<Bits>>();
+        var bitSchema=StorageApi.Schema<Owner<Bits>>();
         Fails(t,()=>s.ReadJson(new StringReader(Json(s,new Owner<Bits>{Value=Bits.Read},bitSchema).Replace("\"read\"","\"missing\"")),bitSchema),"Unknown");
         Fails(t,()=>Binary(s,new Owner<Bits>{Value=(Bits)1},bitSchema),"Unmapped");
-        Fails(t,()=>AttributedStorage.Schema<Owner<Invalid>>(),"Duplicate");
+        Fails(t,()=>StorageApi.Schema<Owner<Invalid>>(),"Duplicate");
         Fails(t,()=>Registration.RegisterEnum(new EnumValue<External>(External.Quick,0,"x"),new EnumValue<External>(External.Best,0,"y")),"Duplicate");
         Registration.RegisterEnum(StorageEnumJson.Id,false,true,new EnumValue<External>(External.Quick,0,"fast"),new EnumValue<External>(External.Best,1,"quality"));
         t.True(!Json(s,before,ext).Contains("quality"),"replacement reaches cached handlers and numeric JSON");
-        var extScalar=AttributedStorage.Schema<Owner<External>>();
+        var extScalar=StorageApi.Schema<Owner<External>>();
         Fails(t,()=>s.ReadJson(new StringReader(Json(s,new Owner<External>{Value=External.Best},extScalar).Replace("\"value\":1","\"value\":99")),extScalar),"Unknown enum");
     });
 }

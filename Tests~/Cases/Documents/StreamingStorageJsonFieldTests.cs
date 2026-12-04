@@ -34,7 +34,7 @@ public static class StreamingStorageJsonFieldTests
         public Point Point=new Point {Number=long.MaxValue};
         public void Transfer(ReadWriter rw) { while(rw.Next())switch(rw.FieldID){
             case 0:rw.Field(ref Text, "text");break;case 1:rw.Field(ref Number, "number");break;case 2:rw.Field(ref Color, "color");break;
-            case 3:rw.Polymorphic(ref Effect);break;case 4:rw.Field(ref Point, "point");break;default:rw.EndWrite();break;} }
+            case 3:rw.Field(ref Effect, "effect", StorageFieldEncoding.Polymorphic);break;case 4:rw.Field(ref Point, "point");break;default:rw.EndWrite();break;} }
     }
     static readonly RecordSchema<Payload> PayloadSchema=Schema("mixed.payload",_=>new Payload(),Key(0,"text"),Key(1,"number"),Key(2,"color"),Key(3,"effect"),Key(4,"point"));
     public sealed class Envelope:ITransferable, IStorageExtensible {

@@ -1248,6 +1248,13 @@ All notable changes to WhimTex are documented in this file.
 
 ### Changed
 
+- Streaming storage unifies contract preparation under Storage.Schema/CreateSchema
+  and registration under Register. Preparation backends and Polymorphic helpers are
+  internal; named Field encoding retains polymorphism. Serializer options use one
+  constructor/factory, and DiscardField accepts either an ID or name. Cached versus
+  independent contracts, explicit-schema IO, collections, wire format and validation
+  are preserved.
+
 - Streaming storage uses one collection-handler selection instead of duplicate
   recognition and a separate factory dictionary. Unused preparation helpers were
   removed; API, binary encoding, validation and exception handling are unchanged.

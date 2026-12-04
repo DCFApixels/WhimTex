@@ -32,10 +32,10 @@ configuration or a guarantee of lower first-call latency; see the
 
 ### Transfer-defined records
 
-`TransferStorage.Schema<T>()` prepares and caches a manual contract. Supply a
-public parameterless constructor, or use `RegisterTransfer(factory)` for fixed
-constructor defaults. `TransferStorage.Schema(factory)` caches that contract;
-`CreateSchema(factory, afterRead)` creates an independent prepared contract when needed.
+`Storage.Schema<T>()` selects attributes or ITransferable and caches the contract. Supply a
+public parameterless constructor, or use `Register(factory)` for fixed
+constructor defaults. `Storage.Schema(factory)` caches that contract;
+`CreateSchema(factory, afterRead: handler)` creates an independent prepared contract when needed.
 Field calls require the frozen JSON name as well as the FieldID.
 
 ```csharp
@@ -57,7 +57,7 @@ public sealed class BlurSettings : ITransferable
         if (rw.IsReading && rw.Version == 1) Quality = 4;
     }
 }
-var registry = new StorageRegistry().RegisterTransfer<BlurSettings>().Seal();
+var registry = new StorageRegistry().Register<BlurSettings>().Seal();
 var serializer = new StorageSerializer(registry);
 var value = new BlurSettings();
 serializer.WriteBinary(stream, ref value);
@@ -69,8 +69,19 @@ Preparation executes Transfer on factory-owned instances: one declaration pass
 metadata without changing values. `IsPreparing` is true, `IsReading` is false;
 do not perform external actions or mutate data in that stage. Do not branch field
 declarations on instance values. Named fields accept `StorageFieldEncoding.Json`
-and `Polymorphic`; default encoding resolves collections and abstract types.
+and `StorageFieldEncoding.Polymorphic`; default encoding resolves collections and abstract types.
 JSON needs this preparation before it can map incoming names to FieldID.
+Registration uses `Storage.Register` or `registry.Register`: a type/factory,
+prepared schema, or record adapter. Global value handlers use
+`Storage.Register<T>(layout, transfer, replace)`; RegisterEnum remains explicit.
+`Schema(factory)` fixes one cached factory per type; a different factory is rejected.
+`CreateSchema(factory, canWrite, afterRead)` is independent. Manual contracts declare
+writable versions in Transfer; their canWrite callback is rejected. A type cannot
+declare both StorageRecord and ITransferable. AttributedStorage/TransferStorage
+are internal preparation backends. Field, Item, Items, JsonField and explicit-schema
+IO remain distinct. Serializer construction and CreateSerializer each have one
+signature: limits first, optional unknownData: Error last.
+
 `RecordSchema<T>` is a prepared contract returned by Schema/CreateSchema; its
 constructors and the FieldKey/RecordLayout tables are internal. Prepared schemas
 remain valid arguments to registration, IO and field APIs.
@@ -178,7 +189,7 @@ sealed class BlurData : ITransferable
         }
     }
 }
-var serializer = new StorageSerializer(new StorageRegistry().RegisterTransfer<BlurData>().Seal());
+var serializer = new StorageSerializer(new StorageRegistry().Register<BlurData>().Seal());
 var value = new BlurData { Radius = 5 };
 serializer.WriteBinary(stream, ref value);
 // WriteJson(textWriter, ref value, indent: true) uses the same contract.
@@ -195,7 +206,7 @@ with `Storage?.Clone()` when making independently editable copies; immutable
 encoded payloads may share storage.
 
 For explicit lossy reads, construct `new StorageSerializer(registry,
-unknownData: UnknownDataHandling.Ignore)` or `Storage.CreateSerializer(UnknownDataHandling.Ignore)`.
+unknownData: UnknownDataHandling.Ignore)` or `Storage.CreateSerializer(unknownData: UnknownDataHandling.Ignore)`.
 `Error` is the default; existing constructor/factory overloads retain it.
 `[StorageUnknownData(UnknownDataHandling.Ignore)]` sets a concrete class/struct's
 policy (manual or attributed), or Transfer calls `rw.UnknownData(handling)` once
@@ -237,7 +248,7 @@ optional-default overloads omit equal values only during writing. The owner must
 keep those defaults fixed for the corresponding layout version.
 
 Concrete nested classes/structs use `rw.Field(ref value, "value", schema)` or a registered
-schema with `rw.Field(ref value, "value")`. `rw.Polymorphic(ref abstractValue, "value")` writes a
+schema with `rw.Field(ref value, "value")`. `rw.Field(ref abstractValue, "value", StorageFieldEncoding.Polymorphic)` writes a
 registered stable type ID; a reader uses the registered factory and verifies
 assignability before invoking the same transfer contract. Null is a separate tag.
 Aliases are read-only; known types are saved with their canonical ID. Registries
@@ -385,7 +396,7 @@ created. Struct adapter snapshots retain their existing object dispatch. See the
 or receive field attributes. The adapter uses the same `Transfer`, record layouts,
 wire kinds, limits, error paths and version-selection rules as manual records.
 Registration is explicit, either on a `StorageRegistry` or through the shared
-`Storage.RegisterAdapter` API described below.
+`Storage.Register` API described below.
 
 ```csharp
 sealed class BoundsAdapter : StorageAdapter<UnityEngine.Bounds>
@@ -406,7 +417,7 @@ sealed class BoundsAdapter : StorageAdapter<UnityEngine.Bounds>
 }
 
 var adapter = new BoundsAdapter();
-var registry = new StorageRegistry().RegisterAdapter(adapter).Seal();
+var registry = new StorageRegistry().Register(adapter).Seal();
 var serializer = new StorageSerializer(registry);
 var root = adapter.Wrap(bounds);
 serializer.WriteBinary(stream, ref root);
@@ -446,7 +457,7 @@ against detectable moves/changes, and omission fails instead of discarding data.
 Do not use this positional state to edit/reorder elements indistinguishable to
 an older contract. Use `List<AdaptedValue<T>>` when elements must carry their own
 unknown fields through edits or reordering. This also works for root values.
-`DiscardField(id)` / `DiscardJsonField(name)` explicitly discard retained adapter
+`DiscardField(id)` / `DiscardField(name)` explicitly discard retained adapter
 states for the corresponding owner field. Unknown payloads cannot change encoding.
 No global object-identity cache is used; understood fields need no extension state.
 
@@ -473,7 +484,7 @@ sealed class Settings
     [StorageField(2, "weights")] public List<float> Weights;
 }
 
-var registry = new StorageRegistry().RegisterAttributed<Settings>().Seal();
+var registry = new StorageRegistry().Register<Settings>().Seal();
 var serializer = new StorageSerializer(registry);
 var schema = registry.Get<Settings>();
 var settings = new Settings();
@@ -481,7 +492,7 @@ serializer.WriteBinary(stream, ref settings, schema);
 // The same schema also works with WriteJson, ReadBinary and ReadJson.
 ```
 
-`AttributedStorage.Schema<T>()` returns the cached default schema.
+`Storage.Schema<T>()` returns the cached default schema.
 The shared attribute-contract cache is an append-only type-key table adapted from
 [MessagePack for C#](https://github.com/MessagePack-CSharp/MessagePack-CSharp).
 Its private `ContractCache` stores `Contract` directly, avoiding a separate generic
@@ -516,15 +527,14 @@ existing validation and fallback behavior.
 
 `CreateSchema<T>(factory, canWrite, afterRead)` creates a schema with the existing
 explicit factory, minimum-lossless-version and migration delegates. The same
-optional arguments are available on `RegisterAttributed<T>()`. Registries do not
+callbacks are passed through `Register(Storage.CreateSchema<T>(...))`. Registries do not
 scan assemblies, implicitly register dependencies or instantiate types named by
 input. Register nested types and permitted polymorphic implementations explicitly.
 `StorageRecord.Aliases` accepts the same read-only stable aliases as manual schemas.
 
 The registry invokes the prepared typed attribute handler directly, including for
 structs and classes with an application-defined base. `IStorageExtensible` is
-optional and follows the same unknown-data rules as manual records. The explicit
-`AttributedStorage.Transfer(rw, ref value)` helper remains available when needed.
+optional and follows the same unknown-data rules as manual records. The attribute transfer implementation is internal.
 Fields declared as `object`, an interface or an abstract type default to registered
 polymorphic values; input never instantiates an arbitrary CLR type.
 
@@ -550,7 +560,7 @@ sealed class Versioned : IStorageExtensible
     }
 }
 
-var registry = new StorageRegistry().RegisterAttributed<Versioned>().Seal();
+var registry = new StorageRegistry().Register<Versioned>().Seal();
 ```
 
 Lifecycle methods are discovered once with the field contract and bound to typed
@@ -577,7 +587,7 @@ integer type. Packed byte/int/float arrays retain their existing encoding. Other
 arrays, jagged/rectangular arrays and all collections listed above use Sequence
 with cached typed item delegates. Unsupported types fail when building the contract.
 
-Concrete nested records use `Field`; abstract/interface records use `Polymorphic`.
+Concrete nested records use `Field`; abstract/interface records select polymorphism automatically.
 Set `Encoding = StorageFieldEncoding.Polymorphic` for a concrete base field that
 may hold derived values. Otherwise a derived value is rejected rather than sliced.
 `Encoding = StorageFieldEncoding.Json` selects the explicit `JsonField` API for a
@@ -695,7 +705,7 @@ System.Numerics.Vector4 already use it without color-space or normalization chan
 A third-party type can use the same ID and exact bytes:
 
 ```csharp
-Storage.RegisterValueAdapter<MyVector4>(StorageLayouts.Float4,
+Storage.Register<MyVector4>(StorageLayouts.Float4,
     (ReadWriter rw, ref MyVector4 v) => rw.Components(ref v.X, ref v.Y, ref v.Z, ref v.W));
 ```
 
@@ -730,7 +740,7 @@ conversion errors; they cannot prove semantics for every value or detect two
 mutually inverse component permutations. The adapter author still defines X/Y/Z/W
 meaning and must test it. Probe allocations occur at registration, not per field.
 
-`Storage.RegisterValueAdapter(..., replace: true)` can replace built-in handling;
+`Storage.Register(..., replace: true)` can replace built-in handling;
 `UnregisterValueAdapter<T>()` restores the default. Registration, replacement and
 removal are allowed only when no read/write operation or probe is active.
 The restriction covers both binary and JSON sessions, including explicit registries.
@@ -757,7 +767,7 @@ their generated transfers. Cached dispatch still consults current registrations;
 replacement/unregistration does not leave captured old value handlers behind.
 Failed contract construction keeps the existing diagnostic and exception path.
 
-`Storage.RegisterRecord(schema)`, `Storage.RegisterAdapter(adapter)` and
+`Storage.Register(schema)`, `Storage.Register(adapter)` and
 `Storage.CreateSerializer()` provide a shared, extensible registry. Existing
 `StorageRegistry` constructors/sealing APIs remain available for source compatibility.
 Optional Mathematics support needs only a typed adapter in code that already

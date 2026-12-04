@@ -24,7 +24,7 @@ public static class StorageMathematicsLayoutTests
     static void Transfer(ReadWriter rw,ref float4 v)=>rw.Components(ref v.x,ref v.y,ref v.z,ref v.w);
     public static string Run()=>TestContext.Run("Optional Mathematics adapter shares one Float4 representation",t=>
     {
-        Registration.RegisterValueAdapter<float4>(StorageLayouts.Float4,Transfer);
+        Registration.Register<float4>(StorageLayouts.Float4,Transfer);
         try
         {
             var s=new StorageSerializer(new StorageRegistry().Seal());

@@ -1,3 +1,4 @@
+using StorageApi = DCFApixels.WhimTex.Storage.Storage;
 using System;
 using System.Collections.Generic;
 using DCFApixels.WhimTex.Storage;
@@ -139,7 +140,7 @@ namespace DCFApixels.WhimTex
                 }
             }
             static readonly RecordSchema<ContainerRecord> Schema =
-                TransferStorage.CreateSchema<ContainerRecord>(_ => default);
+                StorageApi.CreateSchema<ContainerRecord>(_ => default);
         }
         struct ConditionRecord : ITransferable, IStorageExtensible
         {
@@ -175,9 +176,9 @@ namespace DCFApixels.WhimTex
                 }
             }
             static readonly RecordSchema<ConditionRecord> Schema =
-                TransferStorage.CreateSchema<ConditionRecord>(_ => default);
+                StorageApi.CreateSchema<ConditionRecord>(_ => default);
         }
         static readonly RecordSchema<ShaderControlRecord> Schema =
-            TransferStorage.CreateSchema<ShaderControlRecord>(_ => new ShaderControlRecord(CreateV1()));
+            StorageApi.CreateSchema<ShaderControlRecord>(_ => new ShaderControlRecord(CreateV1()));
     }
 }

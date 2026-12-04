@@ -68,7 +68,7 @@ public static class StorageNativeReuseTests
     }
     public static string Reuse() => TestContext.Run("Native ownership and independent results", t =>
     {
-        var registry = new StorageRegistry().RegisterTransfer<Owned>().RegisterTransfer<Many>().Seal();
+        var registry = new StorageRegistry().Register<Owned>().Register<Many>().Seal();
         var s = new StorageSerializer(registry); var a = Make(false); var b = Make(true);
         try
         {
@@ -120,14 +120,14 @@ public static class StorageNativeReuseTests
     });
     public static string Handlers() => TestContext.Run("Native fast path respects custom handlers and overrides", t =>
     {
-        var s = new StorageSerializer(new StorageRegistry().RegisterTransfer<Owned>().RegisterTransfer<Custom>().Seal());
+        var s = new StorageSerializer(new StorageRegistry().Register<Owned>().Register<Custom>().Seal());
         var value = Make(false);
         try
         {
             var expected = Bytes(s, value); int calls = 0;
             try
             {
-                DCFApixels.WhimTex.Storage.Storage.RegisterValueAdapter<int>(StorageLayouts.Int32, (ReadWriter rw, ref int item) =>
+                DCFApixels.WhimTex.Storage.Storage.Register<int>(StorageLayouts.Int32, (ReadWriter rw, ref int item) =>
                 { calls++; Span<int> data = stackalloc int[1] { item }; rw.Components(data); if (rw.IsReading) item = data[0]; }, true);
                 calls = 0; t.Equal(Convert.ToBase64String(expected), Convert.ToBase64String(Bytes(s, value)), "override keeps bytes");
                 t.Equal(2, calls, "native writer uses live override"); calls = 0;

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace DCFApixels.WhimTex.Storage
 {
-    public static partial class AttributedStorage
+    internal static partial class AttributedStorage
     {
         static RecordDependency[] DescribeDependencies(List<FieldDescription> fields)
         {

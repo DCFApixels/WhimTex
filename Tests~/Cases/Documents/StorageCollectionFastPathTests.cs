@@ -142,7 +142,7 @@ public static class StorageCollectionFastPathTests
         int calls = 0;
         try
         {
-            DCFApixels.WhimTex.Storage.Storage.RegisterValueAdapter<float>(StorageLayouts.Float32, (ReadWriter rw, ref float v) =>
+            DCFApixels.WhimTex.Storage.Storage.Register<float>(StorageLayouts.Float32, (ReadWriter rw, ref float v) =>
             { calls++; Span<float> data = stackalloc float[1] { v }; rw.Components(data); if (rw.IsReading) v = data[0]; }, true);
             calls = 0; Same(t, original, Binary(s, value, schema), "override preserves sequence bytes");
             t.Equal(3, calls, "cached numeric write calls override for every element");

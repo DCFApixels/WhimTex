@@ -68,8 +68,8 @@ public static class StorageBoxingTests
     {
         var adapter = new NullableAdapter();
         var plain = new PointAdapter();
-        var s = new StorageSerializer(new StorageRegistry().RegisterAdapter(adapter).RegisterAdapter(plain)
-            .RegisterTransfer<Map>().RegisterTransfer<PlainMap>().Seal());
+        var s = new StorageSerializer(new StorageRegistry().Register(adapter).Register(plain)
+            .Register<Map>().Register<PlainMap>().Seal());
         var value = adapter.Wrap(new Point { X = 37 });
         using var output = new MemoryStream(1024);
         s.WriteBinary(output, ref value);

@@ -1,3 +1,4 @@
+using StorageApi = DCFApixels.WhimTex.Storage.Storage;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -50,7 +51,7 @@ public static class StorageCollectionOverrideTests
     static void Check<T>(TestContext t,Func<int,T> create,Func<T,int> read)
     {
         string label=typeof(T).ToString();
-        var schema=AttributedStorage.Schema<Owner<T>>();
+        var schema=StorageApi.Schema<Owner<T>>();
         var explicitSchema=StorageContractTestAccess.Schema<Explicit<T>>(schema.TypeId,_=>new Explicit<T>(),
             new[]{Layout(1,1,Key(0,"value"))});
         var s=new StorageSerializer(new StorageRegistry().Register(schema).Seal());
@@ -67,7 +68,7 @@ public static class StorageCollectionOverrideTests
         };
         try
         {
-            Registration.RegisterValueAdapter(StorageLayouts.Int32,transfer);
+            Registration.Register(StorageLayouts.Int32,transfer);
             calls=0;
             byte[] overridden=Binary(s,original,schema);
             t.Equal(1,calls,label+" cached attribute write invokes override once");
@@ -89,7 +90,7 @@ public static class StorageCollectionOverrideTests
             try { t.Equal(19,read(jsonItems),label+" explicit JSON read"); }
             finally { if(jsonItems is IDisposable disposable)disposable.Dispose(); }
             t.Equal(0,calls,label+" explicit reads also bypass override");
-            Registration.RegisterValueAdapter<T>(StorageLayouts.Int32,(ReadWriter rw,ref T value)=>{replacementCalls++;transfer(rw,ref value);},true);
+            Registration.Register<T>(StorageLayouts.Int32,(ReadWriter rw,ref T value)=>{replacementCalls++;transfer(rw,ref value);},true);
             calls=0;replacementCalls=0;
             Same(t,overridden,Binary(s,original,schema),label+" replacement keeps representation");
             t.Equal(1,replacementCalls,label+" cached handler sees replacement");
@@ -112,13 +113,13 @@ public static class StorageCollectionOverrideTests
     }
     static void Encodings(TestContext t)
     {
-        var schema=AttributedStorage.Schema<Encoded>();
-        var s=new StorageSerializer(new StorageRegistry().Register(schema).RegisterAttributed<Leaf>().Seal());
+        var schema=StorageApi.Schema<Encoded>();
+        var s=new StorageSerializer(new StorageRegistry().Register(schema).Register<Leaf>().Seal());
         var value=new Encoded{Json=new List<Leaf>{new Leaf{Number=23}},Polymorphic=new List<Leaf>{new Leaf{Number=41}}};
         byte[] binary=Binary(s,value,schema);string json=Json(s,value,schema);int calls=0;
         try
         {
-            Registration.RegisterValueAdapter<List<Leaf>>(StorageLayouts.Int32,(ReadWriter rw,ref List<Leaf> v)=>
+            Registration.Register<List<Leaf>>(StorageLayouts.Int32,(ReadWriter rw,ref List<Leaf> v)=>
             {calls++;int n=rw.IsReading?0:v[0].Number;rw.Scalar(ref n);if(rw.IsReading)v=new List<Leaf>{new Leaf{Number=n}};});
             calls=0;
             Same(t,binary,Binary(s,value,schema),"special element encoding bypasses collection override in binary");

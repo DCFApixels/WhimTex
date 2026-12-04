@@ -71,7 +71,7 @@ public static class StreamingStorageTests
             {
                 case 0: rw.Field(ref Title, "title"); break;
                 case 1: rw.Field(ref Nested, "nested"); break;
-                case 2: rw.Polymorphic(ref Effect); break;
+                case 2: rw.Field(ref Effect, "effect", StorageFieldEncoding.Polymorphic); break;
                 case 3: rw.Field(ref Samples, "samples"); break;
                 case 4: rw.Field(ref Blob, "blob"); break;
                 case 5: rw.Field(ref Names, "names"); break;

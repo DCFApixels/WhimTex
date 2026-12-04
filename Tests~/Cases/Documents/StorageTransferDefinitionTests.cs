@@ -1,3 +1,4 @@
+using StorageApi = DCFApixels.WhimTex.Storage.Storage;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -157,7 +158,7 @@ public static class StorageTransferDefinitionTests
             rw.Record("test.named-explicit");
             while (rw.Next()) switch (rw.FieldID)
             {
-                case 0: rw.Field(ref Child, "child", TransferStorage.Schema<Blur>()); break;
+                case 0: rw.Field(ref Child, "child", StorageApi.Schema<Blur>()); break;
                 default: rw.EndWrite(); break;
             }
         }
@@ -183,7 +184,7 @@ public static class StorageTransferDefinitionTests
             var wrongRead=StorageContractTestAccess.Schema<NamedProbe>(schema.TypeId,_=>new NamedProbe{Key="wrong"},new[]{Layout(1,Key(0,"value"))});
             Fails(t,()=>Read(s,bytes,wrongRead,json),"Field key");
             t.Equal(7,Read(s,bytes,schema,json).Value,"session recovers after field validation failures");
-            var explicitSchema=TransferStorage.Schema<ExplicitOwner>();
+            var explicitSchema=StorageApi.Schema<ExplicitOwner>();
             var explicitSerializer=new StorageSerializer(new StorageRegistry().Register(explicitSchema).Seal());
             t.Equal(5f,Read(explicitSerializer,Write(explicitSerializer,new ExplicitOwner(),explicitSchema,json),explicitSchema,json).Child.Radius,"explicit child schema needs no registration");
         }
@@ -191,13 +192,13 @@ public static class StorageTransferDefinitionTests
     public static string Run() => TestContext.Run("Transfer-defined contracts, versions and preservation", t =>
     {
         NamedApi(t);
-        var schema = TransferStorage.Schema<Blur>();
-        t.True(ReferenceEquals(schema,TransferStorage.Schema<Blur>()),"cached schema");
-        var attributes = AttributedStorage.CreateSchema<AttributeBlur>(canWrite:(in AttributeBlur v,int version)=>version==2||v.Quality==4);
+        var schema = StorageApi.Schema<Blur>();
+        t.True(ReferenceEquals(schema,StorageApi.Schema<Blur>()),"cached schema");
+        var attributes = StorageApi.CreateSchema<AttributeBlur>(canWrite:(in AttributeBlur v,int version)=>version==2||v.Quality==4);
         var oldSchema = StorageContractTestAccess.Schema<Old>(schema.TypeId,_=>new Old(),new[]{Layout(1,Key(0,"radius"))},versionKey:"behaviourVersion");
-        var future = TransferStorage.Schema<Future>();
-        var layer = TransferStorage.Schema<Layer>();
-        var envelope = TransferStorage.Schema<Envelope>();
+        var future = StorageApi.Schema<Future>();
+        var layer = StorageApi.Schema<Layer>();
+        var envelope = StorageApi.Schema<Envelope>();
         var registry = new StorageRegistry().Register(schema).Register(layer).Register(envelope).Seal();
         var s = new StorageSerializer(registry);
         foreach(bool json in new[]{false,true})
@@ -227,21 +228,21 @@ public static class StorageTransferDefinitionTests
             t.True(empty.Child==null&&empty.Embedded==null,"null fields");
             var onlyEnvelope=new StorageSerializer(new StorageRegistry().Register(envelope).Register(schema).Seal());
             t.True(onlyEnvelope!=null,"registered dependencies");
-            var noVersion=TransferStorage.Schema<NoVersion>();
+            var noVersion=StorageApi.Schema<NoVersion>();
             Fails(t,()=>Write(s,new NoVersion(),noVersion,json),"No lossless writer");
             // A preserved v1 extension must not be silently moved into a semantically different v2.
             var extended=Read(s,newer,schema,json);extended.Quality=8;
             Fails(t,()=>Write(s,extended,schema,json),"unknown fields");
         }
-        Fails(t,()=>TransferStorage.Schema<Duplicate>(),"Duplicate");
+        Fails(t,()=>StorageApi.Schema<Duplicate>(),"Duplicate");
         Fails(t,()=>new StorageRegistry().Register(layer).Seal(),"effects");
-        Fails(t,()=>TransferStorage.Schema<BadField>(),"pointer");
-        Fails(t,()=>TransferStorage.CreateSchema<Blur>(_=>null),"null");
-        var recursive=TransferStorage.Schema<Recursive>();
+        Fails(t,()=>StorageApi.Schema<BadField>(),"pointer");
+        Fails(t,()=>StorageApi.CreateSchema<Blur>(_=>null),"null");
+        var recursive=StorageApi.Schema<Recursive>();
         var recursiveSerializer=new StorageSerializer(new StorageRegistry().Register(recursive).Seal());
         t.True(Read(recursiveSerializer,Write(recursiveSerializer,new Recursive{Child=new Recursive()},recursive,false),recursive,false).Child!=null,"recursive dependency without instantiating nested values during preparation");
         var cached=new RecordSchema<Blur>[8];
-        System.Threading.Tasks.Parallel.For(0,cached.Length,i=>cached[i]=TransferStorage.Schema<Blur>());
+        System.Threading.Tasks.Parallel.For(0,cached.Length,i=>cached[i]=StorageApi.Schema<Blur>());
         foreach(var entry in cached)t.True(ReferenceEquals(entry,schema),"published contract reused concurrently");
         var futureLayout=StorageContractTestAccess.Schema<Old>(schema.TypeId,_=>new Old(),new[]{Layout(3,1,Key(0,"radius"))},versionKey:"behaviourVersion");
         foreach(bool json in new[]{false,true})Fails(t,()=>Read(s,Write(s,new Old(),futureLayout,json),schema,json),"version");

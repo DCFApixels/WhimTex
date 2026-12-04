@@ -29,9 +29,7 @@ namespace DCFApixels.WhimTex.Storage
         }
         /// <summary>Only set by a successful read; includes unknown data at every nesting level.</summary>
         public StorageReadReport? LastReadReport { get; private set; }
-        public StorageSerializer(StorageRegistry registry, StorageLimits limits = null)
-            : this(registry, limits, false) { }
-        public StorageSerializer(StorageRegistry registry, UnknownDataHandling unknownData, StorageLimits limits = null)
+        public StorageSerializer(StorageRegistry registry, StorageLimits limits = null, UnknownDataHandling unknownData = UnknownDataHandling.Error)
             : this(registry, limits, false, unknownData) { }
         internal StorageSerializer(StorageRegistry registry, StorageLimits limits, bool registrationProbe, UnknownDataHandling unknownData = UnknownDataHandling.Error)
         {

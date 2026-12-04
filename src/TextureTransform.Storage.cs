@@ -1,3 +1,4 @@
+using StorageApi = DCFApixels.WhimTex.Storage.Storage;
 using System;
 using System.Collections.Generic;
 using DCFApixels.WhimTex.Storage;
@@ -48,7 +49,7 @@ namespace DCFApixels.WhimTex
                     }
             }
             internal static readonly RecordSchema<StorageRecord> Schema =
-                TransferStorage.CreateSchema<StorageRecord>(_ => new StorageRecord { Value = new TextureTransform
+                StorageApi.CreateSchema<StorageRecord>(_ => new StorageRecord { Value = new TextureTransform
                     { pivot = new Double2(.5, .5), scale = new Double2(1, 1), tiling = TransformTilingMode.Source } });
         }
     }

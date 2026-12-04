@@ -228,16 +228,18 @@ namespace DCFApixels.WhimTex.Storage
         internal readonly bool IsShared;
         public StorageRegistry() { }
         internal StorageRegistry(bool shared) { IsShared = shared; }
+        public StorageRegistry Register<T>(RecordFactory<T> factory = null)
+            => Register(Storage.Schema(factory));
         public StorageRegistry Register<T>(RecordSchema<T> schema, params string[] aliases)
         {
-            if (IsShared) { Storage.RegisterRecord(schema, aliases); return this; }
+            if (IsShared) { Storage.Register(schema, aliases); return this; }
             return RegisterSchema(schema, aliases);
         }
         internal void RegisterShared<T>(RecordSchema<T> schema, string[] aliases)
         { RegisterSchema(schema, aliases); sealedRegistry = false; }
-        public StorageRegistry RegisterAdapter<T>(StorageAdapter<T> adapter, params string[] aliases)
+        public StorageRegistry Register<T>(StorageAdapter<T> adapter, params string[] aliases)
         {
-            if (IsShared) { Storage.RegisterAdapter(adapter, aliases); return this; }
+            if (IsShared) { Storage.Register(adapter, aliases); return this; }
             return RegisterAdapterCore(adapter, aliases);
         }
         internal void RegisterSharedAdapter<T>(StorageAdapter<T> adapter, string[] aliases)
@@ -350,7 +352,7 @@ namespace DCFApixels.WhimTex.Storage
         /// <summary>Explicit, potentially destructive operation; use only after deciding to replace unknown data.</summary>
         public void DiscardField(int fieldId)
         { Fields.RemoveAll(x => x.Id == fieldId); Adapters?.RemoveAll(x => x.FieldId == fieldId); }
-        public void DiscardJsonField(string name)
+        public void DiscardField(string name)
         { Fields.RemoveAll(x => x.Name == name); Adapters?.RemoveAll(x => x.FieldName == name); }
         /// <summary>Bytes/tokens are immutable; independent owners get their own field collection.</summary>
         public ExtensionData Clone()

@@ -36,21 +36,21 @@ public static class StorageConcurrencyTests
 
     public static string Run()=>TestContext.Run("Atomic storage admission and registration exclusion",t=>
     {
-        Registration.RegisterValueAdapter<Four>(StorageLayouts.Float4,Transfer);
+        Registration.Register<Four>(StorageLayouts.Float4,Transfer);
         try
         {
             WaitingOperations(t,false);
             WaitingOperations(t,true);
             // An ordinary serializer created by a user callback cannot borrow the internal probe exemption.
             int rejected=0;
-            Registration.RegisterValueAdapter<Four>(StorageLayouts.Float4,(ReadWriter rw,ref Four v)=>
+            Registration.Register<Four>(StorageLayouts.Float4,(ReadWriter rw,ref Four v)=>
             {
                 try{Roundtrip(false);}
                 catch(InvalidOperationException e) when(e.Message.Contains("registration")){Interlocked.Increment(ref rejected);}
                 Transfer(rw,ref v);
             },true);
             t.True(rejected>0,"reentrant public IO rejected rather than deadlocking");
-            Registration.RegisterValueAdapter<Four>(StorageLayouts.Float4,Transfer,true);
+            Registration.Register<Four>(StorageLayouts.Float4,Transfer,true);
             t.Equal(0,StorageContractTestAccess.ActiveStreams,"probe exceptions leave no active operation");
             ParallelOperations(t);
             var s=Serializer();var value=Example;
@@ -71,7 +71,7 @@ public static class StorageConcurrencyTests
         int blocked=0;Exception registrationError=null;Task binary=null,json=null;
         var registration=Task.Run(()=>
         {
-            try{Registration.RegisterValueAdapter<Four>(StorageLayouts.Float4,(ReadWriter rw,ref Four v)=>
+            try{Registration.Register<Four>(StorageLayouts.Float4,(ReadWriter rw,ref Four v)=>
             {
                 if(Interlocked.Exchange(ref blocked,1)==0){entered.Set();if(!release.Wait(5000))throw new TimeoutException("probe release");}
                 if(fail)throw new InvalidOperationException("controlled probe failure");
@@ -111,7 +111,7 @@ public static class StorageConcurrencyTests
             start.Wait();
             for(int i=0;i<32;i++)
             {
-                try{Registration.RegisterValueAdapter<Four>(StorageLayouts.Float4,Transfer,true);accepted++;}
+                try{Registration.Register<Four>(StorageLayouts.Float4,Transfer,true);accepted++;}
                 catch(InvalidOperationException e) when(e.Message.Contains("while a stream")){refused++;}
                 Thread.Yield();
             }
