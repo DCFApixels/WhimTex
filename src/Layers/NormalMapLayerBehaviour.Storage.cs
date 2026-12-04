@@ -44,7 +44,7 @@ namespace DCFApixels.WhimTex
             public override void Transfer(ReadWriter rw)
             {
                 rw.Record("whimtex.normalmap", "behaviourVersion");
-                rw.DefineVersion(1, 1);
+                rw.DefineVersion(1);
                 while (rw.Next()) switch (rw.FieldID)
                 {
                     case 0: OwnerStorage.Enum(rw, ref Data.mode, "mode"); break;

@@ -28,7 +28,7 @@ namespace DCFApixels.WhimTex
             public override void Transfer(ReadWriter rw)
             {
                 rw.Record("whimtex.morphgroup", "behaviourVersion");
-                rw.DefineVersion(2, 2);
+                rw.DefineVersion(2);
                 while (rw.Next()) switch (rw.FieldID)
                 {
                     case 0: OwnerStorage.Enum(rw, ref Data.mode, "mode"); break;

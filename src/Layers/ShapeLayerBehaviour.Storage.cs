@@ -57,7 +57,7 @@ namespace DCFApixels.WhimTex
             public override void Transfer(ReadWriter rw)
             {
                 rw.Record("whimtex.shape", "behaviourVersion");
-                rw.DefineVersion(2, 2);
+                rw.DefineVersion(2);
                 bool rectanglePresent = false, polygonPresent = false;
                 while (rw.Next()) switch (rw.FieldID)
                 {

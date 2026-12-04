@@ -85,8 +85,7 @@ namespace DCFApixels.WhimTex.Storage
         readonly Dictionary<int, string> names;
         readonly Dictionary<string, int> ids;
         readonly string[] denseNames;
-        internal bool StrictVersion;
-        public RecordLayout(int version, params FieldKey[] fields) : this(version, version, fields) { StrictVersion = true; }
+        public RecordLayout(int version, params FieldKey[] fields) : this(version, version, fields) { }
         public RecordLayout(int version, int minimumReaderVersion, params FieldKey[] fields)
         {
             if (fields == null) Throw.ArgumentNull(nameof(fields));
@@ -165,14 +164,17 @@ namespace DCFApixels.WhimTex.Storage
         }
         internal RecordLayout ForRead(int version, int minimum)
         {
-            if (version < 1 || minimum < 1 || minimum > version || !AcceptsVersion(version, minimum))
+            var layout = FindLayout(version);
+            if (version < 1 || minimum < 1 || minimum > version || layout == null)
                 Throw.Storage("Unsupported reader version for " + TypeId + ": " + version + "/" + minimum);
-            foreach (var layout in layouts) if (layout.Version == version) return layout;
-            if (version > CurrentVersion) return layouts[layouts.Length - 1];
-            return Throw.Storage<RecordLayout>("No reader for " + TypeId + " version " + version);
+            return layout;
         }
-        internal bool AcceptsVersion(int version, int minimum) => minimum <= CurrentVersion &&
-            (!layouts[layouts.Length - 1].StrictVersion || version <= CurrentVersion);
+        internal bool AcceptsVersion(int version, int minimum) => minimum > 0 && minimum <= version && FindLayout(version) != null;
+        RecordLayout FindLayout(int version)
+        {
+            foreach (var layout in layouts) if (layout.Version == version) return layout;
+            return null;
+        }
         static void AccessExtensions<T>(ref T value, ref ExtensionData data, bool reading) where T : IStorageExtensible
         { if (reading) value.Extensions = data; else data = value.Extensions; }
         internal abstract object ReadObject(ReadWriter rw, RecordHeader header);

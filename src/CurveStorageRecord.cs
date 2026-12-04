@@ -35,7 +35,7 @@ namespace DCFApixels.WhimTex
         public void Transfer(ReadWriter rw)
         {
             rw.Record("whimtex.curve", "recordVersion");
-            rw.DefineVersion(1, 1);
+            rw.DefineVersion(1);
             while (rw.Next())
                 switch (rw.FieldID)
                 {
@@ -62,7 +62,7 @@ namespace DCFApixels.WhimTex
             public void Transfer(ReadWriter rw)
             {
                 rw.Record("whimtex.curve-key", "recordVersion");
-                rw.DefineVersion(1, 1);
+                rw.DefineVersion(1);
                 while (rw.Next())
                     switch (rw.FieldID)
                     {

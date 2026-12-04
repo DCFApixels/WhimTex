@@ -159,7 +159,7 @@ public static class StreamingStorageTests
         { while(rw.Next()) switch(rw.FieldID) { case 0: rw.Field(ref Before, "before"); break; case 1: rw.Field(ref Extra, "extra"); break; case 2: rw.Field(ref After, "after"); break; default: rw.EndWrite(); break; } }
     }
     static readonly RecordSchema<Old> OldSchema = StorageContractTestAccess.Schema<Old>("test.compatible",v=>new Old(),new[]{Layout(1,1,Key(0,"before"),Key(2,"after"))});
-    static readonly RecordSchema<New> NewSchema = StorageContractTestAccess.Schema<New>("test.compatible",v=>new New(),new[]{Layout(2,1,Key(0,"before"),Key(1,"extra"),Key(2,"after"))});
+    static readonly RecordSchema<New> NewSchema = StorageContractTestAccess.Schema<New>("test.compatible",v=>new New(),new[]{Layout(1,1,Key(0,"before"),Key(1,"extra"),Key(2,"after"))});
     public static string RunCompatibility() => TestContext.Run("Forward compatibility, unknown fields and subtypes",c=>
     {
         var serializer = new StorageSerializer(Registry());

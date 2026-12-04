@@ -39,7 +39,7 @@ namespace DCFApixels.WhimTex
             public void Transfer(ReadWriter rw)
             {
                 rw.Record("whimtex.comments", "recordVersion");
-                rw.DefineVersion(1, 1);
+                rw.DefineVersion(1);
                 while(rw.Next()) switch(rw.FieldID) {
                     case 0: LayerDataStorage.List(rw, ref Values, ThreadRecord.Item, "threads"); break;
                     default: rw.EndWrite(); break;
@@ -66,7 +66,7 @@ namespace DCFApixels.WhimTex
             public void Transfer(ReadWriter rw)
             {
                 rw.Record("whimtex.comment", "recordVersion");
-                rw.DefineVersion(1, 1);
+                rw.DefineVersion(1);
                 while(rw.Next()) switch(rw.FieldID)
                 {
                     case 0: rw.Field(ref Data.id, "id"); break;
@@ -100,7 +100,7 @@ namespace DCFApixels.WhimTex
             public void Transfer(ReadWriter rw)
             {
                 rw.Record("whimtex.comment-message", "recordVersion");
-                rw.DefineVersion(1, 1);
+                rw.DefineVersion(1);
                 while(rw.Next()) switch(rw.FieldID)
                 {
                     case 0: rw.Field(ref Data.id, "id"); break;
@@ -135,7 +135,7 @@ namespace DCFApixels.WhimTex
             public void Transfer(ReadWriter rw)
             {
                 rw.Record("whimtex.comment-attachment", "recordVersion");
-                rw.DefineVersion(1, 1);
+                rw.DefineVersion(1);
                 while(rw.Next()) switch(rw.FieldID)
                 {
                     case 0: rw.Field(ref Data.layerId, "layerId"); break;
@@ -165,7 +165,7 @@ namespace DCFApixels.WhimTex
             public void Transfer(ReadWriter rw)
             {
                 rw.Record("whimtex.comment-mask", "recordVersion");
-                rw.DefineVersion(1, 1);
+                rw.DefineVersion(1);
                 while(rw.Next()) switch(rw.FieldID)
                 {
                     case 0: rw.Field(ref Data.version, "version"); break;

@@ -158,7 +158,7 @@ namespace DCFApixels.WhimTex.Storage
             internal JsonValueAdapter(StorageValueHandler<T> handler) { this.handler = handler; typeId = "storage.value." + handler.Layout.Id; }
             public override void Transfer(ReadWriter rw, ref T value)
             {
-                rw.Record(typeId); rw.DefineVersion(1, 1);
+                rw.Record(typeId); rw.DefineVersion(1);
                 while (rw.Next()) switch (rw.FieldID)
                 {
                     case 0: if (!rw.PrepareCustomField("value")) rw.TransferValue(ref value, handler); break;

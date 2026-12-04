@@ -20,7 +20,7 @@ namespace DCFApixels.WhimTex
             public void Transfer(ReadWriter rw)
             {
                 rw.Record("whimtex.fx", "layerVersion");
-                rw.DefineVersion(4, 4);
+                rw.DefineVersion(4);
                 while(rw.Next()) switch(rw.FieldID)
                 {
                     case 0: rw.Field(ref Id, "id"); break;

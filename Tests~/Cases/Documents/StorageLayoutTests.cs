@@ -74,7 +74,7 @@ public static class StorageLayoutTests
         {while(rw.Next())switch(rw.FieldID){case 0:rw.Raw(Destination.AsSpan());break;default:rw.EndWrite();break;}}
     }
     static RecordSchema<Future> FutureSchema(bool full) => StorageContractTestAccess.Schema<Future>("test.layout-future",v=>new Future{Include=full},
-        new[]{Layout(full?2:1,1,full?new[]{Key(0,"number"),Key(1,"extra")}:new[]{Key(0,"number")})});
+        new[]{Layout(1,1,full?new[]{Key(0,"number"),Key(1,"extra")}:new[]{Key(0,"number")})});
     static readonly RecordSchema<RawOwner> RawSchema = StorageContractTestAccess.Schema<RawOwner>("test.layout-raw",v=>new RawOwner(),new[]{Layout(1,1,Key(0,"raw"))});
     static void Equal(TestContext t,Four a,Four b,string name)
     {t.Equal(BitConverter.SingleToInt32Bits(a.X),BitConverter.SingleToInt32Bits(b.X),name+" X");t.Equal(BitConverter.SingleToInt32Bits(a.Y),BitConverter.SingleToInt32Bits(b.Y),name+" Y");t.Equal(BitConverter.SingleToInt32Bits(a.Z),BitConverter.SingleToInt32Bits(b.Z),name+" Z");t.Equal(BitConverter.SingleToInt32Bits(a.W),BitConverter.SingleToInt32Bits(b.W),name+" W");}
@@ -130,7 +130,7 @@ public static class StorageLayoutTests
             string json=Json(s,source,newer);t.True(json.Contains("\"$layout\":70001"),"explicit JSON layout ID");
             using(var text=new StringReader(json)){old=s.ReadJson(text,older);}
             using(var text=new StringReader(Json(s,old,older))){restored=s.ReadJson(text,newer);Equal(t,Example,restored.Extra,"unknown JSON");}
-            var migrated=StorageContractTestAccess.Schema<Future>("test.layout-future",v=>new Future{Include=true},new[]{Layout(2,1,Key(0,"number"),Key(1,"extra"))},
+            var migrated=StorageContractTestAccess.Schema<Future>("test.layout-future",v=>new Future{Include=true},new[]{Layout(1,1,Key(0,"number"),Key(1,"extra")),Layout(2,2,Key(0,"number"),Key(1,"extra"))},
                 afterRead:(ref Future v,int version)=>v.Number+=1);
             restored=Read(s,bytes,migrated);t.Equal(18f,restored.Number,"migration callback");Equal(t,Example,restored.Extra,"migration value");
             for(int n=bytes.Length-17;n<bytes.Length;n++){var cut=new byte[n];System.Array.Copy(bytes,cut,n);Fails(t,()=>Read(s,cut,older),"Truncated");}

@@ -96,13 +96,20 @@ public static class AttributedStorageTests
     [StorageRecord("auto.evolving")]
     public sealed class Old : IStorageExtensible {
         public ExtensionData Extensions { get; set; } [StorageField(0,"value")] public int Value; }
-    [StorageRecord("auto.evolving")][StorageVersion(1,1)][StorageVersion(2,1)]
+    [StorageRecord("auto.evolving")][StorageVersion(1)]
     public sealed class New : IStorageExtensible
     {
         public ExtensionData Extensions { get; set; }
         [StorageField(0,"value")] public int Renamed;
-        [StorageField(2,"extra",SinceVersion=2)] public string Extra="default";
+        [StorageField(2,"extra")] public string Extra="default";
         public int MigrationSeen;
+    }
+    [StorageRecord("auto.evolving")][StorageVersion(1),StorageVersion(2)]
+    public sealed class Migrating : IStorageExtensible
+    {
+        public ExtensionData Extensions { get; set; }
+        [StorageField(0,"value")] public int Number;
+        [StorageField(2,"extra",SinceVersion=2)] public string Extra="default";
     }
     [StorageRecord("auto.future")]
     public sealed class Future : Effect { [StorageField(0,"token")] public string Token="keep"; }
@@ -110,8 +117,7 @@ public static class AttributedStorageTests
     public sealed class NoCtor : IStorageExtensible {
         public ExtensionData Extensions { get; set; } [StorageField(0,"n")] public int Number; public NoCtor(int n){Number=n;} }
     public static string Compatibility()=>TestContext.Run("Attributed versions, migrations and opaque preservation",t=>{
-        var schema=StorageApi.CreateSchema<New>(canWrite:(in New x,int version)=>version>=2 || x.Extra=="default",
-            afterRead:(ref New x,int version)=>{x.MigrationSeen=version;if(version==1)x.Renamed+=10;});
+        var schema=StorageApi.CreateSchema<New>(afterRead:(ref New x,int version)=>x.MigrationSeen=version);
         var oldRegistry=new StorageRegistry().Register<Old>();var old=new StorageSerializer(oldRegistry);
         var current=new StorageSerializer(new StorageRegistry().Register(schema));
         var source=new New{Renamed=7,Extra="future data"};var oldSchema=oldRegistry.Get<Old>();
@@ -120,10 +126,13 @@ public static class AttributedStorageTests
             t.Equal(7,downgraded.Value,"old known field");t.Equal(1,downgraded.Extensions.UnknownFieldCount,"unknown future field");
             downgraded.Value=8;
             var restored=binary?Read(current,Binary(old,downgraded,oldSchema),schema):current.ReadJson(new StringReader(Json(old,downgraded,oldSchema)),schema);
-            t.Equal(8,restored.Renamed,"known edit survives");t.Equal("future data",restored.Extra,"unknown field survives");t.Equal(2,restored.MigrationSeen,"compatible version restored");
+            t.Equal(8,restored.Renamed,"known edit survives");t.Equal("future data",restored.Extra,"unknown field survives");t.Equal(1,restored.MigrationSeen,"compatible addition retains version");
         }
-        var v1=new New{Renamed=4};var compact=Binary(current,v1,schema);t.True(Json(current,v1,schema).Contains("\"recordVersion\":1"),"minimal certified version");
-        var migrated=Read(current,compact,schema);t.Equal(14,migrated.Renamed,"after-read migration");t.Equal("default",migrated.Extra,"absent field default");
+        var migration=StorageApi.CreateSchema<Migrating>(canWrite:(in Migrating x,int version)=>version==2 || x.Extra=="default",
+            afterRead:(ref Migrating x,int version)=>{if(version==1)x.Number+=10;});
+        var migrating=new StorageSerializer(new StorageRegistry().Register(migration));
+        var v1=new Migrating{Number=4};var compact=Binary(migrating,v1,migration);t.True(Json(migrating,v1,migration).Contains("\"recordVersion\":1"),"minimal certified version");
+        var migrated=Read(migrating,compact,migration);t.Equal(14,migrated.Number,"after-read migration");t.Equal("default",migrated.Extra,"absent field default");
         var factorySchema=StorageApi.CreateSchema<NoCtor>(version=>new NoCtor(18));var factorySession=new StorageSerializer(new StorageRegistry().Register(factorySchema));
         t.Equal(21,Read(factorySession,Binary(factorySession,new NoCtor(21),factorySchema),factorySchema).Number,"explicit factory");
         var newerRegistry=Registry().Register<Future>();var olderRegistry=Registry();var newer=new StorageSerializer(newerRegistry);var older=new StorageSerializer(olderRegistry);
@@ -146,7 +155,7 @@ public static class AttributedStorageTests
         public ExtensionData Extensions { get; set; } [StorageField(0,"x",SinceVersion=3,UntilVersion=2)] public int A; }
     [StorageRecord("bad.absent")] public sealed class Absent : IStorageExtensible {
         public ExtensionData Extensions { get; set; } [StorageField(0,"x",SinceVersion=2)] public int A; }
-    [StorageRecord("bad.versions")][StorageVersion(1,1)][StorageVersion(1,1)] public sealed class Versions : IStorageExtensible {
+    [StorageRecord("bad.versions")][StorageVersion(1)][StorageVersion(1)] public sealed class Versions : IStorageExtensible {
         public ExtensionData Extensions { get; set; } }
     public sealed class Missing : IStorageExtensible {
         public ExtensionData Extensions { get; set; } }
@@ -166,10 +175,10 @@ public static class AttributedStorageTests
         public ExtensionData Extensions { get; set; } [StorageField(0,"x",Encoding=StorageFieldEncoding.Json)] public Effect A; }
     [StorageRecord("bad.key",VersionKey="$bad")] public sealed class InvalidVersionKey : IStorageExtensible {
         public ExtensionData Extensions { get; set; } [StorageField(0,"x",Encoding=StorageFieldEncoding.Json)] public Effect A; }
-    [StorageRecord("bad.early-versions")][StorageVersion(1,1)][StorageVersion(1,1)]
+    [StorageRecord("bad.early-versions")][StorageVersion(1)][StorageVersion(1)]
     public sealed class InvalidVersions : IStorageExtensible {
         public ExtensionData Extensions { get; set; } [StorageField(0,"x",Encoding=StorageFieldEncoding.Json)] public Effect A; }
-    [StorageRecord("auto.схема",VersionKey="layout")][StorageVersion(3,2)][StorageVersion(1,1)][StorageVersion(2,1)]
+    [StorageRecord("auto.схема",VersionKey="layout")][StorageVersion(3)][StorageVersion(1)][StorageVersion(2)]
     public sealed class SchemaOptions : IStorageExtensible
     {
         public ExtensionData Extensions { get; set; }
@@ -189,7 +198,7 @@ public static class AttributedStorageTests
         SchemaFailure(t,()=>StorageApi.Schema<InvalidIdentity>(),"A durable type ID and version key are required.");
         SchemaFailure(t,()=>StorageApi.Schema<InvalidVersionKey>(),"A durable type ID and version key are required.");
         SchemaFailure(t,()=>StorageApi.Schema<InvalidVersions>(),"Duplicate version.");
-        var layouts=new[]{Layout(3,2,Key(0,"number")),Layout(1,1,Key(0,"number")),Layout(2,1,Key(0,"number"))};
+        var layouts=new[]{Layout(3,3,Key(0,"number")),Layout(1,1,Key(0,"number")),Layout(2,2,Key(0,"number"))};
         int factories=0;
         var first=StorageApi.CreateSchema<SchemaOptions>(_=>{factories++;return new SchemaOptions{Marker=100};},
             (in SchemaOptions x,int v)=>true,(ref SchemaOptions x,int v)=>x.Marker+=v);

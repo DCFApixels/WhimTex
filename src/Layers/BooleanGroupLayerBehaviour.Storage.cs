@@ -23,7 +23,7 @@ namespace DCFApixels.WhimTex
             public override void Transfer(ReadWriter rw)
             {
                 rw.Record("whimtex.booleangroup", "behaviourVersion");
-                rw.DefineVersion(1, 1);
+                rw.DefineVersion(1);
                 while (rw.Next()) switch (rw.FieldID)
                 {
                     case 0: LayerDataStorage.VectorShapeRecord.TransferValue(rw, ref Data.style, "style"); break;

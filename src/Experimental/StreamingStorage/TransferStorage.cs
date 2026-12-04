@@ -70,7 +70,7 @@ namespace DCFApixels.WhimTex.Storage
                 Throw.Storage("Conflicting unregistered-type policies in attribute and Transfer: " + discovery.TypeId);
             var versions = discovery.Versions;
             int declared = versions.Count;
-            if (declared == 0) versions.Add(new TransferVersion(1, 1, true));
+            if (declared == 0) versions.Add(1);
             var layouts = new RecordLayout[versions.Count];
             var dependencies = new List<RecordDependency>();
             // One layout already validates unique fields. Cross-version identity needs maps only for multiple layouts.
@@ -78,7 +78,7 @@ namespace DCFApixels.WhimTex.Storage
             var ids = versions.Count > 1 ? new Dictionary<string, int>(StringComparer.Ordinal) : null;
             for (int i = 0; i < versions.Count; i++)
             {
-                var part = new TransferPreparation(versions[i].Version);
+                var part = new TransferPreparation(versions[i]);
                 Prepare(factory, part);
                 if (part.TypeId != discovery.TypeId || part.VersionKey != discovery.VersionKey || part.Versions.Count != declared ||
                     part.UnknownDataDeclared != discovery.UnknownDataDeclared || part.UnknownData != discovery.UnknownData ||
@@ -99,7 +99,7 @@ namespace DCFApixels.WhimTex.Storage
                         Throw.Storage("Field IDs and JSON keys must retain their identity across versions: " + discovery.TypeId + "." + key.Name);
                     names[key.Id] = key.Name; ids[key.Name] = key.Id;
                 }
-                layouts[i] = new RecordLayout(versions[i].Version, versions[i].Minimum, part.Fields.ToArray()) { StrictVersion = versions[i].Strict };
+                layouts[i] = new RecordLayout(versions[i], part.Fields.ToArray());
                 dependencies.AddRange(part.Dependencies);
             }
             return new RecordSchema<T>(new RecordSchema.Definition(discovery.TypeId, discovery.VersionKey, layouts), factory, null, afterRead, TransferValue<T>)
@@ -131,18 +131,10 @@ namespace DCFApixels.WhimTex.Storage
 
     }
 
-    internal readonly struct TransferVersion : IEquatable<TransferVersion>
-    {
-        internal readonly int Version, Minimum;
-        internal readonly bool Strict;
-        internal TransferVersion(int version, int minimum, bool strict) { Version = version; Minimum = minimum; Strict = strict; }
-        public bool Equals(TransferVersion other) => Version == other.Version && Minimum == other.Minimum && Strict == other.Strict;
-    }
-
     internal sealed class TransferPreparation
     {
         internal readonly int Version;
-        internal readonly List<TransferVersion> Versions = new List<TransferVersion>();
+        internal readonly List<int> Versions = new List<int>();
         internal readonly List<string> Aliases = new List<string>();
         internal readonly List<FieldKey> Fields = new List<FieldKey>();
         readonly HashSet<string> fieldNames = new HashSet<string>(StringComparer.Ordinal);

@@ -17,7 +17,7 @@ namespace DCFApixels.WhimTex
             public override void Transfer(ReadWriter rw)
             {
                 rw.Record("whimtex.group", "behaviourVersion");
-                rw.DefineVersion(1, 1);
+                rw.DefineVersion(1);
                 while (rw.Next()) switch (rw.FieldID)
                 {
                     case 0: Data.TransferRecoveryId(rw, "recoveryId"); break;

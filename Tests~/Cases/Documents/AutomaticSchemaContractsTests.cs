@@ -73,7 +73,7 @@ public static class AutomaticSchemaContractsTests
         public void Transfer(ReadWriter rw)
         {
             rw.Record("automatic.factory"); rw.Alias("automatic.factory.old");
-            rw.DefineVersion(1, 1, Quality == 4); rw.DefineVersion(2, 2);
+            rw.DefineVersion(1, Quality == 4); rw.DefineVersion(2);
             while (rw.Next()) switch (rw.FieldID)
             {
                 case 0: rw.Field(ref Number, "number"); break;
@@ -167,14 +167,14 @@ public static class AutomaticSchemaContractsTests
         [StorageAfterRead] void Finish(int version) { ReadVersion = version; Derived = number * 2; }
     }
     [StorageRecord("automatic.lifecycle")]
-    [StorageVersion(1, 1), StorageVersion(2, 2)]
+    [StorageVersion(1), StorageVersion(2)]
     public sealed class InheritedOwner : Inherited
     {
         [StorageField(1, "quality", SinceVersion = 2)] public int Quality = 4;
         protected override bool NeedsVersionTwo => Quality != 4;
     }
     [StorageRecord("automatic.lifecycle.struct")]
-    [StorageVersion(1, 1), StorageVersion(2, 2)]
+    [StorageVersion(1), StorageVersion(2)]
     public struct StructOwner : IStorageExtensible
     {
         public ExtensionData Extensions { get; set; }
@@ -186,7 +186,7 @@ public static class AutomaticSchemaContractsTests
 
     }
     [StorageRecord("automatic.preserved")]
-    [StorageVersion(1, 1)]
+    [StorageVersion(1)]
     public sealed class LifecycleOlder : IStorageExtensible
     {
         public ExtensionData Extensions { get; set; }
@@ -201,7 +201,7 @@ public static class AutomaticSchemaContractsTests
         public byte[] Extra = { 0, 7, 255 };
         public void Transfer(ReadWriter rw)
         {
-            rw.Record("automatic.preserved"); rw.DefineVersion(2, 1);
+            rw.Record("automatic.preserved"); rw.DefineVersion(1);
             while (rw.Next()) switch (rw.FieldID)
             {
                 case 0: rw.Field(ref Number, "number"); break;
@@ -216,7 +216,7 @@ public static class AutomaticSchemaContractsTests
         public int Number;
         public void Transfer(ReadWriter rw)
         {
-            rw.Record("automatic.preserved"); rw.DefineVersion(1, 1);
+            rw.Record("automatic.preserved"); rw.DefineVersion(1);
             while (rw.Next()) switch (rw.FieldID)
             { case 0: rw.Field(ref Number, "number"); break; default: rw.EndWrite(); break; }
         }
@@ -257,7 +257,7 @@ public static class AutomaticSchemaContractsTests
             var restored = Read<PreservedFuture>(future, Write(older, old, json), json);
             t.Equal(19, restored.Number, "Known edit survives new-old-new"); Same(t, new byte[] { 0, 7, 255 }, restored.Extra, "Unknown bytes survive lifecycle hook");
             var transferCopy = Read<TransferOlder>(transferOlder, bytesFuture, json);
-            t.True(transferCopy.Extensions != null && !transferCopy.Extensions.IsFullyUnderstood, "Two-number DefineVersion retains forward-reader policy");
+            t.True(transferCopy.Extensions != null && !transferCopy.Extensions.IsFullyUnderstood, "One-number DefineVersion preserves compatible optional fields");
             transferCopy.Number = 27;
             restored = Read<PreservedFuture>(future, Write(transferOlder, transferCopy, json), json);
             t.Equal(27, restored.Number, "Transfer old reader retains known edit");
@@ -287,7 +287,7 @@ public static class AutomaticSchemaContractsTests
             if (rw.IsPreparing) Preparations++;
             rw.Record(identity); rw.Alias("automatic.foreign.old");
             int number = value?.Number ?? 17, quality = value?.Quality ?? 4;
-            rw.DefineVersion(1, 1, quality == 4); rw.DefineVersion(2, 2);
+            rw.DefineVersion(1, quality == 4); rw.DefineVersion(2);
             while (rw.Next()) switch (rw.FieldID)
             {
                 case 0: rw.Field(ref number, "number"); break;
@@ -410,7 +410,7 @@ public static class AutomaticSchemaContractsTests
     {
         public ExtensionData Extensions { get; set; }
         public void Transfer(ReadWriter rw)
-        { rw.Record("automatic.bad-versions"); rw.DefineVersion(1, 2); while (rw.Next()) rw.EndWrite(); }
+        { rw.Record("automatic.bad-versions"); rw.DefineVersion(0); while (rw.Next()) rw.EndWrite(); }
     }
     public sealed class NullConverter : ITransferable, IStorageExtensible
     {
@@ -616,7 +616,7 @@ public static class AutomaticSchemaContractsTests
         [StorageField(2, "list")] public List<object> List;
         [StorageField(3, "map")] public Dictionary<string, object> Map;
     }
-    [StorageRecord("plain.leaf"), StorageVersion(2, 1)]
+    [StorageRecord("plain.leaf"), StorageVersion(2)]
     public class FutureMetadata { [StorageField(0, "number")] public float Number; }
     [StorageRecord("plain.leaf"), StorageVersion(2)]
     public sealed class RequiredMetadata : FutureMetadata { }
@@ -673,8 +673,8 @@ public static class AutomaticSchemaContractsTests
             var wrong = Explicit(new WrongNumber(), StorageApi.Schema<WrongNumber>(), json);
             Fails(t, () => Read<PlainLeaf>(ignore, wrong, json));
             var metadata = Explicit(new FutureMetadata { Number = 9 }, StorageApi.Schema<FutureMetadata>(), json);
-            t.Equal(9f, Read<PlainLeaf>(ignore, metadata, json).Number, "optional future metadata can be dropped");
-            t.Equal(1, ignore.LastReadReport.Value.FutureRecords, "future metadata still reported");
+            Fails(t, () => Read<PlainLeaf>(ignore, metadata, json), "reader version");
+            t.True(ignore.LastReadReport == null, "Ignore cannot downgrade an unsupported record version");
             Fails(t, () => Read<PlainLeaf>(ignore, Explicit(new RequiredMetadata(), StorageApi.Schema<RequiredMetadata>(), json), json), "reader version");
             t.Equal(7f, Read<PlainLeaf>(ignore, bytes, json).Number, "policy and session survive rejected data");
 

@@ -20,7 +20,7 @@ namespace DCFApixels.WhimTex
             public override void Transfer(ReadWriter rw)
             {
                 rw.Record("whimtex.color", "behaviourVersion");
-                rw.DefineVersion(1, 1);
+                rw.DefineVersion(1);
                 while (rw.Next())
                     switch (rw.FieldID)
                     {

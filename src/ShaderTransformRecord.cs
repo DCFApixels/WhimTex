@@ -21,7 +21,7 @@ namespace DCFApixels.WhimTex
         public void Transfer(ReadWriter rw)
         {
             rw.Record("whimtex.shader-transform", "recordVersion");
-            rw.DefineVersion(1, 1);
+            rw.DefineVersion(1);
             while(rw.Next()) switch(rw.FieldID)
             {
                 case 0: OwnerStorage.Field(rw, ref Value.position.x, "position_x"); break;

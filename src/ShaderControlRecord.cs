@@ -67,7 +67,7 @@ namespace DCFApixels.WhimTex
         public void Transfer(ReadWriter rw)
         {
             rw.Record("whimtex.shader-control", "recordVersion");
-            rw.DefineVersion(1, 1);
+            rw.DefineVersion(1);
             while(rw.Next()) switch(rw.FieldID)
             {
                 case 0: rw.Field(ref Value.tooltip, "tooltip"); break;
@@ -129,7 +129,7 @@ namespace DCFApixels.WhimTex
             public void Transfer(ReadWriter rw)
             {
                 rw.Record("whimtex.shader-layout-container", "recordVersion");
-                rw.DefineVersion(1, 1);
+                rw.DefineVersion(1);
                 while(rw.Next()) switch(rw.FieldID)
                 {
                     case 0: OwnerStorage.Enum(rw, ref Value.kind, "kind"); break;
@@ -166,7 +166,7 @@ namespace DCFApixels.WhimTex
             public void Transfer(ReadWriter rw)
             {
                 rw.Record("whimtex.shader-enable-condition", "recordVersion");
-                rw.DefineVersion(1, 1);
+                rw.DefineVersion(1);
                 while(rw.Next()) switch(rw.FieldID)
                 {
                     case 0: rw.Field(ref Value.parameter, "parameter"); break;

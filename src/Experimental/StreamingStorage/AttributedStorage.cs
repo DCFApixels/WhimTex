@@ -107,14 +107,14 @@ namespace DCFApixels.WhimTex.Storage
                 unregisteredTypes = type.GetCustomAttribute<StorageUnregisteredTypesAttribute>(false)?.Handling ?? UnregisteredTypeHandling.Inherit;
                 var fields = DescribeFields(type);
                 var versions = new List<StorageVersionAttribute>(type.GetCustomAttributes<StorageVersionAttribute>(false));
-                if (versions.Count == 0) versions.Add(new StorageVersionAttribute(1, 1));
+                if (versions.Count == 0) versions.Add(new StorageVersionAttribute(1));
                 var layouts = new RecordLayout[versions.Count];
                 for (int i = 0; i < versions.Count; i++)
                 {
                     var keys = new List<FieldKey>();
                     foreach (var field in fields)
                         if (field.InVersion(versions[i].Version)) keys.Add(new FieldKey(field.Attribute.Id, field.Attribute.Name));
-                    layouts[i] = new RecordLayout(versions[i].Version, versions[i].MinimumReaderVersion, keys.ToArray()) { StrictVersion = versions[i].StrictVersion };
+                    layouts[i] = new RecordLayout(versions[i].Version, keys.ToArray());
                 }
                 foreach (var field in fields)
                     if (!versions.Exists(version => field.InVersion(version.Version)))

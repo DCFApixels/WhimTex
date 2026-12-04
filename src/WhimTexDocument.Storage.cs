@@ -50,7 +50,7 @@ namespace DCFApixels.WhimTex
             public void Transfer(ReadWriter rw)
             {
                 rw.Record("whimtex.document-settings", "recordVersion");
-                rw.DefineVersion(2, 2);
+                rw.DefineVersion(2);
                 while(rw.Next()) switch(rw.FieldID) {
                     case 0: OwnerStorage.Enum(rw, ref OutputFilter, "outputFilter"); break;
                     case 1: OwnerStorage.Enum(rw, ref OutputPrecision, "outputPrecision"); break;
@@ -84,7 +84,7 @@ namespace DCFApixels.WhimTex
                 public void Transfer(ReadWriter rw)
                 {
                     rw.Record("whimtex.layer-name-counter", "recordVersion");
-                    rw.DefineVersion(1, 1);
+                    rw.DefineVersion(1);
                     while(rw.Next()) switch(rw.FieldID) {
                         case 0: rw.Field(ref Data.prefix, "prefix"); break;
                         case 1: rw.Field(ref Data.next, "next"); break;
@@ -108,7 +108,7 @@ namespace DCFApixels.WhimTex
                 public void Transfer(ReadWriter rw)
                 {
                     rw.Record("whimtex.agent-receipt", "recordVersion");
-                    rw.DefineVersion(1, 1);
+                    rw.DefineVersion(1);
                     while(rw.Next()) switch(rw.FieldID) {
                         case 0: rw.Field(ref Data.workId, "workId"); break;
                         case 1: rw.Field(ref Data.requestId, "requestId"); break;
@@ -131,7 +131,7 @@ namespace DCFApixels.WhimTex
                 public void Transfer(ReadWriter rw)
                 {
                     rw.Record("whimtex.light", "recordVersion");
-                    rw.DefineVersion(1, 1);
+                    rw.DefineVersion(1);
                     bool directionRead=false;
                     while(rw.Next()) switch(rw.FieldID) {
                         case 0: rw.Field(ref Data.id, "id"); break;

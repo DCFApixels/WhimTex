@@ -57,7 +57,7 @@ namespace DCFApixels.WhimTex
             public void Transfer(ReadWriter rw)
             {
                 rw.Record("whimtex.shader-program", "recordVersion");
-                rw.DefineVersion(2, 2);
+                rw.DefineVersion(2);
                 while(rw.Next()) switch(rw.FieldID)
                 {
                     case 0: OwnerStorage.Enum(rw, ref Mode, "mode"); break;

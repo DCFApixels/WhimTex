@@ -147,15 +147,11 @@ public static partial class DocumentVersioningTests
         using(var c=new WhimTexDocumentContainer())t.Equal(expected.Count+2,PreservedMarkers(RasterWrite(copy,c)).Count,"Redo duplication");
         Throws<WhimTexDocumentException>(t,()=>WhimTexDocumentJson.Write(old),"Lossy authoring export requires opt-in");
         t.True(WhimTexDocumentJson.Write(old,new WhimTexJsonWriteOptions {AllowDataLoss=true}).Json.Length>0,"Explicit authoring export");
-        // A compatible future header survives even without new fields at that level.
+        // Retained fields cannot relabel a concrete document as an unsupported version.
         using var futureResources=new WhimTexDocumentContainer();
         var future=(IStorageExtensible)Storage("ReadRecords",RasterWrite(source,futureResources));
         future.Extensions=FutureField("future-version");RasterSet(future.Extensions,"SourceVersion",4);RasterSet(future.Extensions,"MinimumReader",3);
-        using(var c=new WhimTexDocumentContainer()) {
-            var f=owned.Track(RasterRead((byte[])Storage("EncodeRecords",future),c));
-            var probe=new FutureVisitor();var round=(IStorageExtensible)FutureRead(RasterWrite(f,c),StorageAdapter,future.GetType(),probe);
-            t.Equal(4,(int)RasterGet(round.Extensions,"SourceVersion"),"Preserved future version");
-        }
+        Throws<StorageException>(t,()=>Storage("EncodeRecords",future),"Unsupported document version cannot be reinterpreted");
         string folder="Assets/WhimTexPreservationTest_"+Guid.NewGuid().ToString("N");
         AssetDatabase.CreateFolder("Assets",Path.GetFileName(folder));string path=folder+"/roundtrip.tiff";
         try {

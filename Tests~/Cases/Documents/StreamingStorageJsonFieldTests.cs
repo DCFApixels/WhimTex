@@ -112,13 +112,13 @@ public static class StreamingStorageJsonFieldTests
     });
     public sealed class Versioned:ITransferable, IStorageExtensible {
         public ExtensionData Extensions { get; set; }
-        public int Value;public string Extra;public int ReadVersion;
-        public void Transfer(ReadWriter rw){ReadVersion=rw.Version;while(rw.Next())switch(rw.FieldID){case 0:rw.Field(ref Value, "value");break;case 1:if(rw.Version>=2)rw.Field(ref Extra, "extra");else rw.EndWrite();break;default:rw.EndWrite();break;}}
+        public int Value;public string Extra;public int ReadVersion;public bool IncludeExtra=true;
+        public void Transfer(ReadWriter rw){ReadVersion=rw.Version;while(rw.Next())switch(rw.FieldID){case 0:rw.Field(ref Value, "value");break;case 1:if(IncludeExtra)rw.Field(ref Extra, "extra");else rw.EndWrite();break;default:rw.EndWrite();break;}}
     }
-    static readonly RecordSchema<Versioned> OldVersion=Schema("mixed.versioned",_=>new Versioned(),Key(0,"value"));
+    static readonly RecordSchema<Versioned> OldVersion=Schema("mixed.versioned",_=>new Versioned{IncludeExtra=false},Key(0,"value"));
     static readonly RecordSchema<Versioned> NewVersion=StorageContractTestAccess.Schema<Versioned>("mixed.versioned",_=>new Versioned(),
-        new[]{Layout(1,1,Key(0,"value")),Layout(2,1,Key(0,"value"),Key(1,"extra"))},
-        canWrite:(in Versioned v,int version)=>version>=2||v.Extra==null,afterRead:(ref Versioned v,int version)=>{if(version==1)v.Extra="migrated";});
+        new[]{Layout(1,1,Key(0,"value"),Key(1,"extra"))},
+        afterRead:(ref Versioned v,int version)=>{if(v.Extra==null)v.Extra="migrated";});
     public sealed class VersionEnvelope:ITransferable, IStorageExtensible {
         public ExtensionData Extensions { get; set; }
         public Versioned Body;public RecordSchema<Versioned> NestedSchema;public int Tail=67;
@@ -133,11 +133,11 @@ public static class StreamingStorageJsonFieldTests
         var fresh=new VersionEnvelope{NestedSchema=NewVersion,Body=new Versioned{Value=13,Extra="future"}};
         var older=Read(serializer,Binary(serializer,fresh,newSchema),oldSchema);
         t.Equal(1,serializer.LastReadReport.Value.UnknownFields,"Inner unknown included in outer report");
-        t.Equal(1,serializer.LastReadReport.Value.FutureRecords,"Inner future version included in outer report");
+        t.Equal(0,serializer.LastReadReport.Value.FutureRecords,"Optional fields do not introduce a future version");
         t.Equal(1,older.Body.ReadVersion,"Older transfer interprets its supported layout");older.Body.Value=27;
         var recovered=Read(serializer,Binary(serializer,older,oldSchema),newSchema);
         t.Equal("future",recovered.Body.Extra,"New-old-new retains unknown JSON member");t.Equal(27,recovered.Body.Value,"Known edit preserved");t.Equal(67,recovered.Tail,"Outer suffix preserved");
-        var historic=new VersionEnvelope{NestedSchema=OldVersion,Body=new Versioned{Value=9}};
+        var historic=new VersionEnvelope{NestedSchema=OldVersion,Body=new Versioned{Value=9,IncludeExtra=false}};
         var upgraded=Read(serializer,Binary(serializer,historic,oldSchema),newSchema);
         t.Equal("migrated",upgraded.Body.Extra,"Completion migration executes inside capsule");
         var text=Json(serializer,source.Body,PayloadSchema);string extra=text.Insert(text.IndexOf("\"$fields\":{",StringComparison.Ordinal)+11,"\"unknown\":\""+new string('x',80)+"\",");

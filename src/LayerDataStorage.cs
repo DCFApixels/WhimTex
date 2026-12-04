@@ -51,7 +51,7 @@ namespace DCFApixels.WhimTex
             public void Transfer(ReadWriter rw)
             {
                 rw.Record("whimtex.freeform-point", "recordVersion");
-                rw.DefineVersion(1, 1);
+                rw.DefineVersion(1);
                 while (rw.Next()) switch (rw.FieldID)
                 {
                     case 0: OwnerStorage.Field(rw, ref Data.position, "position"); break;
@@ -85,7 +85,7 @@ namespace DCFApixels.WhimTex
             public void Transfer(ReadWriter rw)
             {
                 rw.Record("whimtex.freeform-gradient", "recordVersion");
-                rw.DefineVersion(1, 1);
+                rw.DefineVersion(1);
                 while (rw.Next()) switch (rw.FieldID)
                 {
                     case 0: OwnerStorage.Enum(rw, ref Data.colorMode, "colorMode"); break;
@@ -128,7 +128,7 @@ namespace DCFApixels.WhimTex
             public void Transfer(ReadWriter rw)
             {
                 rw.Record("whimtex.mesh-gradient", "recordVersion");
-                rw.DefineVersion(1, 1);
+                rw.DefineVersion(1);
                 while (rw.Next()) switch (rw.FieldID)
                 {
                     case 0: rw.Field(ref Data.columns, "columns"); break;
@@ -170,7 +170,7 @@ namespace DCFApixels.WhimTex
             public void Transfer(ReadWriter rw)
             {
                 rw.Record("whimtex.shape-corner", "recordVersion");
-                rw.DefineVersion(1, 1);
+                rw.DefineVersion(1);
                 while (rw.Next()) switch (rw.FieldID)
                 {
                     case 0: OwnerStorage.Enum(rw, ref Data.style, "style"); break;
@@ -233,7 +233,7 @@ namespace DCFApixels.WhimTex
             public void Transfer(ReadWriter rw)
             {
                 rw.Record("whimtex.vector-style", "recordVersion");
-                rw.DefineVersion(1, 1);
+                rw.DefineVersion(1);
                 while (rw.Next()) switch (rw.FieldID)
                 {
                     case 0: rw.Field(ref Data.id, "id"); break;
@@ -293,7 +293,7 @@ namespace DCFApixels.WhimTex
             public void Transfer(ReadWriter rw)
             {
                 rw.Record("whimtex.vector-contour", "recordVersion");
-                rw.DefineVersion(1, 1);
+                rw.DefineVersion(1);
                 while (rw.Next()) switch (rw.FieldID)
                 {
                     case 0: rw.Field(ref Data.id, "id"); break;
@@ -330,7 +330,7 @@ namespace DCFApixels.WhimTex
             public void Transfer(ReadWriter rw)
             {
                 rw.Record("whimtex.vector-point", "recordVersion");
-                rw.DefineVersion(1, 1);
+                rw.DefineVersion(1);
                 while (rw.Next()) switch (rw.FieldID)
                 {
                     case 0: rw.Field(ref Data.id, "id"); break;
@@ -372,7 +372,7 @@ namespace DCFApixels.WhimTex
             public void Transfer(ReadWriter rw)
             {
                 rw.Record("whimtex.morph-transition", "recordVersion");
-                rw.DefineVersion(2, 2);
+                rw.DefineVersion(2);
                 while (rw.Next()) switch (rw.FieldID)
                 {
                     case 0: rw.Field(ref Data.fromId, "fromId"); break;
@@ -429,7 +429,7 @@ namespace DCFApixels.WhimTex
             public void Transfer(ReadWriter rw)
             {
                 rw.Record("whimtex.morph-segment", "recordVersion");
-                rw.DefineVersion(2, 2);
+                rw.DefineVersion(2);
                 while (rw.Next()) switch (rw.FieldID)
                 {
                     case 0: OwnerStorage.Field(rw, ref Data.fromStart, "fromStart"); break;
@@ -479,7 +479,7 @@ namespace DCFApixels.WhimTex
             public void Transfer(ReadWriter rw)
             {
                 rw.Record("whimtex.morph-anchor", "recordVersion");
-                rw.DefineVersion(1, 1);
+                rw.DefineVersion(1);
                 while (rw.Next()) switch (rw.FieldID)
                 {
                     case 0: OwnerStorage.Field(rw, ref Data.from, "from"); break;
@@ -517,7 +517,7 @@ namespace DCFApixels.WhimTex
             public void Transfer(ReadWriter rw)
             {
                 rw.Record("whimtex.morph-correction", "recordVersion");
-                rw.DefineVersion(1, 1);
+                rw.DefineVersion(1);
                 while (rw.Next()) switch (rw.FieldID)
                 {
                     case 0: OwnerStorage.Enum(rw, ref Data.mode, "mode"); break;
@@ -553,7 +553,7 @@ namespace DCFApixels.WhimTex
             public void Transfer(ReadWriter rw)
             {
                 rw.Record("whimtex.morph-node", "recordVersion");
-                rw.DefineVersion(1, 1);
+                rw.DefineVersion(1);
                 while (rw.Next()) switch (rw.FieldID)
                 {
                     case 0: OwnerStorage.Field(rw, ref Data.from, "from"); break;
@@ -593,7 +593,7 @@ namespace DCFApixels.WhimTex
             public void Transfer(ReadWriter rw)
             {
                 rw.Record("whimtex.morph-path", "recordVersion");
-                rw.DefineVersion(2, 2);
+                rw.DefineVersion(2);
                 while (rw.Next()) switch (rw.FieldID)
                 {
                     case 0: break;
@@ -637,7 +637,7 @@ namespace DCFApixels.WhimTex
             public void Transfer(ReadWriter rw)
             {
                 rw.Record("whimtex.morph-knot", "recordVersion");
-                rw.DefineVersion(1, 1);
+                rw.DefineVersion(1);
                 while (rw.Next()) switch (rw.FieldID)
                 {
                     case 0: OwnerStorage.Field(rw, ref Data.position, "position"); break;

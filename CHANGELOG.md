@@ -6,6 +6,12 @@ All notable changes to WhimTex are documented in this file.
 
 ### Removed
 
+- Streaming storage removes the public minimum-reader version parameter. Transfer,
+  attributes and adapters accept only declared versions, including implicit version 1.
+  Compatible optional fields retain their version; structural changes use explicit
+  migrations and the oldest lossless writer. Unsupported polymorphic records can
+  remain opaque. Binary headers, field encoding and unknown-field preservation stay intact.
+
 - Streaming storage hides the explicit Seal step and unnamed JsonField overloads;
   serializer construction validates and closes registries before IO. Extension data
   is exposed as IStorageExtensible.Extensions. Removed unused lookup/default-value
@@ -55,7 +61,7 @@ All notable changes to WhimTex are documented in this file.
   Transfer fields and version declarations. Compatible additions retain their
   version; owners choose the oldest lossless write and migrate structural changes.
   New version declarations need only one version number; prepared schemas
-  and two-number declarations remain supported, and the binary layout is unchanged.
+  remain usable, and the binary layout is unchanged.
 - Stable enum IDs and JSON keys can be declared with attributes or registered
   explicitly for external enums, including Flags, nullable values and collections.
   Unknown values and ambiguous mappings fail with diagnostics; unconfigured enums

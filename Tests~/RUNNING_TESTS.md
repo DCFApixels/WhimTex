@@ -1,5 +1,36 @@
 # Running WhimTex tests
 
+## Unified storage versions — 2026-12-04
+
+Unity 6000.7.0a6 / Editor Mono: **49 streaming scenarios / 71,025 assertions**
+passed in one final profile. The standalone library passed **52 / 71,037** with
+separate runtime/consumer AssemblyBuilder compilations, NUnit dispatcher, three
+examples, six README snippets and negative dependency controls.
+
+Implicit v1, explicit Transfer versions, attributes and external adapters now share
+exact version lookup. Checks cover unsupported future versions and gaps (v1/v3
+must reject v2), including legacy 2/1 headers and Ignore policy; normal v1 bytes
+match across all declaration paths. Same-version optional fields survive edits,
+cloning and new-old-new roundtrips. Unsupported polymorphic versions remain opaque
+and are restored by a reader that supports them. Existing lossless version selection,
+structural migrations, binary oracles, corruption/IO limits and native cleanup pass.
+
+The first profile passed 48/49: a new assertion incorrectly required retained
+unknown fields to keep their ordering relative to known fields. The final check
+compares the fully restored canonical encoding instead, without weakening value
+or version preservation. No production fix was needed for this ordering.
+
+The document follow-up passed eight scenarios: registry, upgrades, exports, JSON,
+minimum version selection, comments and two large-collection cases. It used no
+asset-creating scenarios. The asset-based preservation scenario was updated to
+reject relabeling a concrete document as an unsupported version; it was not run.
+No player/AOT build or new performance measurement was performed.
+Runtime C# lines: **5,136 → 5,112** (tests and documentation excluded).
+
+Reports: `Temp/WhimTex/test-runs/version-rules-final.json`,
+`Temp/WhimTex/test-runs/version-rules-documents.json`, and
+`Temp/WhimSerialize/Isolation/report-c130e499eb7346e7abed603359204cd2.json`.
+
 ## Storage API cleanup — 2026-12-04
 
 Unity 6000.7.0a6 / Editor Mono passed all **49 streaming-layouts scenarios /

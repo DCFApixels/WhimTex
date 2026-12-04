@@ -2,6 +2,7 @@ using StorageApi = DCFApixels.WhimTex.Storage.Storage;
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using DCFApixels.WhimTex.Storage;
 using WhimTex.Tests;
 using static WhimTex.Tests.StorageContractTestAccess;
@@ -189,9 +190,111 @@ public static class StorageTransferDefinitionTests
             t.Equal(5f,Read(explicitSerializer,Write(explicitSerializer,new ExplicitOwner(),explicitSchema,json),explicitSchema,json).Child.Radius,"explicit child schema needs no registration");
         }
     }
+    public sealed class VersionProbe : ITransferable, IStorageExtensible
+    {
+        public ExtensionData Extensions { get; set; }
+        public int Number = 7;
+        public int[] Versions = Array.Empty<int>();
+        public void Transfer(ReadWriter rw)
+        {
+            rw.Record("rules.version");
+            foreach (int version in Versions) rw.DefineVersion(version, canWrite: version == Versions[Versions.Length - 1]);
+            while (rw.Next()) switch (rw.FieldID)
+            { case 0: rw.Field(ref Number, "number"); break; default: rw.EndWrite(); break; }
+        }
+    }
+    [StorageRecord("rules.version")]
+    public class AttributeVersionProbe : IStorageExtensible
+    {
+        public ExtensionData Extensions { get; set; }
+        [StorageField(0, "number")] public int Number = 7;
+    }
+    [StorageRecord("rules.version"), StorageVersion(1), StorageVersion(3)]
+    public sealed class AttributeVersionGap : AttributeVersionProbe { }
+    public sealed class VersionAdapter : StorageAdapter<AttributeVersionProbe>
+    {
+        readonly int[] versions;
+        public VersionAdapter(params int[] versions) { this.versions = versions; }
+        public override AttributeVersionProbe Create(int version) => new AttributeVersionProbe();
+        public override void Transfer(ReadWriter rw, ref AttributeVersionProbe value)
+        {
+            rw.Record("rules.version");
+            foreach (int version in versions) rw.DefineVersion(version);
+            int number = value?.Number ?? 7;
+            while (rw.Next()) switch (rw.FieldID)
+            { case 0: rw.Field(ref number, "number"); break; default: rw.EndWrite(); break; }
+            if (rw.IsReading) value.Number = number;
+        }
+    }
+    [StorageRecord("rules.envelope")]
+    public sealed class VersionEnvelope : IStorageExtensible
+    {
+        public ExtensionData Extensions { get; set; }
+        [StorageField(0, "child")] public object Child;
+        [StorageField(1, "tail")] public int Tail = 19;
+    }
+    static void VersionRules(TestContext t)
+    {
+        var definitions = typeof(ReadWriter).GetMethods().Where(m => m.Name == "DefineVersion").ToArray();
+        t.True(definitions.Length == 1 && definitions[0].GetParameters()[1].ParameterType == typeof(bool), "one version API, no numeric minimum overload");
+        t.True(typeof(StorageVersionAttribute).GetConstructors().Length == 1 && typeof(StorageVersionAttribute).GetProperty("MinimumReaderVersion") == null, "attribute exposes one version only");
+        var implicitVersion = StorageApi.Schema<VersionProbe>();
+        var explicitVersion = StorageApi.CreateSchema<VersionProbe>(_ => new VersionProbe { Versions = new[] { 1 } });
+        var gap = StorageApi.CreateSchema<VersionProbe>(_ => new VersionProbe { Versions = new[] { 1, 3 } });
+        var v2 = StorageApi.CreateSchema<VersionProbe>(_ => new VersionProbe { Versions = new[] { 2 } });
+        var attributes = StorageApi.Schema<AttributeVersionProbe>();
+        var attributeGap = StorageApi.Schema<AttributeVersionGap>();
+        var adapter = new VersionAdapter();
+        var adapterGap = new VersionAdapter(1, 3);
+        var s = new StorageSerializer(new StorageRegistry());
+        var ignore = new StorageSerializer(new StorageRegistry(), unknownData: UnknownDataHandling.Ignore);
+        // An independent historical writer can still produce 2/1 headers; readers must not treat them as v1.
+        var historical = StorageContractTestAccess.Schema<Old>("rules.version", _ => new Old(), new[] { Layout(2, 1, Key(0, "radius")) });
+        foreach (bool json in new[] { false, true })
+        {
+            var one = Write(s, new VersionProbe(), implicitVersion, json);
+            Same(t, one, Write(s, new VersionProbe { Versions = new[] { 1 } }, explicitVersion, json), "implicit and explicit v1 wire identity");
+            Same(t, one, Write(s, new AttributeVersionProbe(), attributes, json), "Transfer and attribute wire identity");
+            Same(t, one, Write(s, adapter.Wrap(new AttributeVersionProbe()), adapter.Schema, json), "adapter wire identity");
+            t.Equal(7, Read(s, one, gap, json).Number, "explicit old manual reader retained");
+            t.Equal(7, Read(s, one, attributeGap, json).Number, "explicit old attribute reader retained");
+            t.Equal(7, Read(s, one, adapterGap.Schema, json).Value.Number, "explicit old adapter reader retained");
+            var two = Write(s, new VersionProbe { Versions = new[] { 2 } }, v2, json);
+            var three = Write(s, new VersionProbe { Versions = new[] { 1, 3 } }, gap, json);
+            var oldHeader = Write(s, new Old(), historical, json);
+            foreach (var reader in new[] { s, ignore }) foreach (var bytes in new[] { two, three, oldHeader })
+            {
+                Fails(t, () => Read(reader, bytes, implicitVersion, json), "reader version");
+                Fails(t, () => Read(reader, bytes, explicitVersion, json), "reader version");
+                Fails(t, () => Read(reader, bytes, attributes, json), "reader version");
+                Fails(t, () => Read(reader, bytes, adapter.Schema, json), "reader version");
+                t.True(reader.LastReadReport == null, "unsupported version is not a successful read");
+            }
+            Fails(t, () => Read(s, two, gap, json), "reader version");
+            Fails(t, () => Read(s, two, attributeGap, json), "reader version");
+            Fails(t, () => Read(s, two, adapterGap.Schema, json), "reader version");
+            t.Equal(7, Read(s, one, implicitVersion, json).Number, "session usable after version rejection");
+
+            var envelope = StorageApi.Schema<VersionEnvelope>();
+            var current = new StorageSerializer(new StorageRegistry().Register(envelope).Register(v2));
+            var older = new StorageSerializer(new StorageRegistry().Register(envelope).Register(implicitVersion));
+            var data = Write(current, new VersionEnvelope { Child = new VersionProbe { Number = 42, Versions = new[] { 2 } } }, envelope, json);
+            var opaque = Read(older, data, envelope, json);
+            t.True(opaque.Child == null && opaque.Extensions.HasOpaqueTypes, "unsupported polymorphic version retained without interpretation");
+            t.Equal(1, older.LastReadReport.Value.FutureRecords, "opaque future record reported");
+            var replayed = Read(current, Write(older, opaque, envelope, json), envelope, json);
+            // Unknown fields may move after known fields; compare the restored canonical encoding.
+            Same(t, data, Write(current, replayed, envelope, json), "unsupported version and every value pass through unchanged");
+            opaque.Extensions = opaque.Extensions.Clone(); opaque.Tail = 25;
+            var back = Read(current, Write(older, opaque, envelope, json), envelope, json);
+            t.Equal(42, ((VersionProbe)back.Child).Number, "new-old-new restores unsupported subtype");
+            t.Equal(25, back.Tail, "parent edit survives opaque preservation");
+        }
+    }
     public static string Run() => TestContext.Run("Transfer-defined contracts, versions and preservation", t =>
     {
         NamedApi(t);
+        VersionRules(t);
         var schema = StorageApi.Schema<Blur>();
         t.True(ReferenceEquals(schema,StorageApi.Schema<Blur>()),"cached schema");
         var attributes = StorageApi.CreateSchema<AttributeBlur>(canWrite:(in AttributeBlur v,int version)=>version==2||v.Quality==4);

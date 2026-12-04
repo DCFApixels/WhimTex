@@ -12,16 +12,12 @@ namespace DCFApixels.WhimTex.Storage
         public StorageRecordAttribute(string typeId) { TypeId = typeId; }
     }
 
-    /// <summary>Declare each supported layout. Without this attribute the sole layout is 1/1.</summary>
+    /// <summary>Declare each supported version. Compatible optional fields retain their version; the default is 1.</summary>
     [AttributeUsage(AttributeTargets.Class | AttributeTargets.Struct, AllowMultiple = true, Inherited = false)]
     public sealed class StorageVersionAttribute : Attribute
     {
         public int Version { get; }
-        public int MinimumReaderVersion { get; }
-        internal bool StrictVersion;
-        public StorageVersionAttribute(int version) : this(version, version) { StrictVersion = true; }
-        public StorageVersionAttribute(int version, int minimumReaderVersion)
-        { Version = version; MinimumReaderVersion = minimumReaderVersion; }
+        public StorageVersionAttribute(int version) { Version = version; }
     }
 
     public enum StorageFieldEncoding { Default, Polymorphic, Json }

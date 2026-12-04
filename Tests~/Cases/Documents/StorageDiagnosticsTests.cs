@@ -21,7 +21,7 @@ public static class StorageDiagnosticsTests
     [StorageRecord("path.json")]
     public sealed class Json : IStorageExtensible {
         public ExtensionData Extensions { get; set; } [StorageField(4, "inline", Encoding = StorageFieldEncoding.Json)] public Leaf Inline; }
-    [StorageRecord("path.versions")][StorageVersion(1, 1)][StorageVersion(2, 2)]
+    [StorageRecord("path.versions")][StorageVersion(1)][StorageVersion(2)]
     public sealed class Versions : IStorageExtensible {
         public ExtensionData Extensions { get; set; } [StorageField(0, "old", UntilVersion = 1)] public Leaf Old; }
     public abstract class Abstract : IStorageExtensible {

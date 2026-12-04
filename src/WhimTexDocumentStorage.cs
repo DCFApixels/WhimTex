@@ -55,7 +55,7 @@ namespace DCFApixels.WhimTex
             public void Transfer(ReadWriter rw)
             {
                 rw.Record("whimtex.document", "documentVersion");
-                rw.DefineVersion(CurrentVersion, CurrentVersion);
+                rw.DefineVersion(CurrentVersion);
                 while (rw.Next())
                     switch (rw.FieldID)
                     {
@@ -91,7 +91,7 @@ namespace DCFApixels.WhimTex
             public void Transfer(ReadWriter rw)
             {
                 rw.Record("whimtex.layer", "layerVersion");
-                rw.DefineVersion(4, 4);
+                rw.DefineVersion(4);
                 while (rw.Next())
                     switch (rw.FieldID)
                     {

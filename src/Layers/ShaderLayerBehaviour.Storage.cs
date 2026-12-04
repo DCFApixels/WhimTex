@@ -14,7 +14,7 @@ namespace DCFApixels.WhimTex
             public override void Transfer(ReadWriter rw)
             {
                 rw.Record("whimtex.shader", "behaviourVersion");
-                rw.DefineVersion(2, 2);
+                rw.DefineVersion(2);
                 while(rw.Next()) switch(rw.FieldID)
                 {
                     case 0: rw.Field(ref Program, "program",ShaderProgram.StorageRecord.Schema); break;

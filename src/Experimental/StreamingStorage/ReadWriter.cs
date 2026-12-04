@@ -58,7 +58,7 @@ namespace DCFApixels.WhimTex.Storage
         public bool IsPreparing => preparation != null;
         public int FieldID => preparation != null ? preparation.FieldId : Current.Id;
         public int Version => preparation != null ? preparation.Version : Current.Version;
-        /// <summary>May exceed Version when reading a forward-compatible optional extension.</summary>
+        /// <summary>The version stored in the current record header.</summary>
         public int StoredVersion => Current.StoredVersion;
         public bool IsFullyUnderstood => Current.Extensions == null || Current.Extensions.IsFullyUnderstood;
         ref Frame Current
@@ -213,7 +213,6 @@ namespace DCFApixels.WhimTex.Storage
                     Current.Layout = layout; Current.Version = layout.Version;
                     T value = schema.Factory(layout.Version);
                     if (!typeof(T).IsValueType && value is null) Throw.Storage("Record factory returned null.");
-                    Current.Extensions = header.Version > schema.CurrentVersion ? FutureRecord(header) : null;
                     if (Observer != null) Current.Visit = Visit(value, schema);
                     schema.Transfer(this, ref value);
                     if (schema.TransferDefined && (!Current.RecordDeclared || Current.DefinedVersions != schema.DeclaredVersions ||
@@ -235,12 +234,6 @@ namespace DCFApixels.WhimTex.Storage
                 finally { Pop(); }
             }
             catch { RollbackNativeReads(checkpoint); throw; }
-        }
-        [MethodImpl(MethodImplOptions.NoInlining)]
-        ExtensionData FutureRecord(RecordHeader header)
-        {
-            futureRecords++;
-            return new ExtensionData { SourceVersion = header.Version, MinimumReader = header.MinimumReader };
         }
         void CheckHeader(RecordSchema schema, RecordHeader header, bool allowTypeReference)
         {
@@ -387,6 +380,7 @@ namespace DCFApixels.WhimTex.Storage
             if (found == null || !found.AcceptsVersion(header.Version, header.MinimumReader))
             {
                 if (found != null && CanDiscardUnknown()) found.ForRead(header.Version, header.MinimumReader);
+                if (found != null && header.Version > found.CurrentVersion) futureRecords++;
                 AddUnknown(wire.Capture(Current.Id, Current.Name, WireKind.Record, depth, header)); value = null; return;
             }
             if (!typeof(T).IsAssignableFrom(found.Adapter?.ValueType ?? found.RuntimeType)) Throw.Storage("Registered type is not assignable to " + typeof(T));

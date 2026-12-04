@@ -96,14 +96,18 @@ retain their source version or reject an incompatible edit; canWrite cannot drop
 unknown data. Structural migration belongs in Transfer after a successful read,
 or in the existing afterRead callback. Factories initialize absent-field defaults.
 
-`rw.DefineVersion(version)` and `[StorageVersion(version)]` omit the separate
-reader threshold and reject unsupported newer versions. The existing header slot
-is retained and written equal to version; WTRW 2 and JSON envelope layouts do not
-change. Explicit two-number overloads retain their earlier compatibility policy.
+`rw.DefineVersion(version, canWrite: true)` and `[StorageVersion(version)]` are
+the only version declarations. A reader accepts only explicitly supported versions,
+including the implicit version 1; gaps are not filled automatically. The existing
+minimum-reader header slot is retained and written equal to version; WTRW 2 and
+JSON envelope layouts do not change. There is no public reader-threshold parameter.
 Compatible optional additions keep the version and a new permanent FieldID.
 Changes of meaning/type/required structure require a new version. Changing a CLR
 field name does not change its frozen JSON key or ID. No independent version is
 required for CLR refactoring that leaves the storage contract unchanged.
+Unknown-data Ignore never permits interpreting an unsupported record version.
+An unsupported polymorphic record may be retained as opaque extension data without
+constructing its value. `FutureRecords` reports such retained newer records.
 
 ### Required field names
 
@@ -586,13 +590,13 @@ optional and follows the same unknown-data rules as manual records. The attribut
 Fields declared as `object`, an interface or an abstract type default to registered
 polymorphic values; input never instantiates an arbitrary CLR type.
 
-The default layout is version 1, minimum reader 1. To evolve a contract, declare
+The default layout is version 1. To evolve a contract, declare
 each supported version explicitly:
 
 ```csharp
 [StorageRecord("example.versioned")]
-[StorageVersion(1, 1)]
-[StorageVersion(2, 1)]
+[StorageVersion(1)]
+[StorageVersion(2)]
 sealed class Versioned : IStorageExtensible
 {
     public ExtensionData Extensions { get; set; }

@@ -84,7 +84,7 @@ namespace DCFApixels.WhimTex
             public override void Transfer(ReadWriter rw)
             {
                 rw.Record("whimtex.drawing", "behaviourVersion");
-                rw.DefineVersion(1, 1);
+                rw.DefineVersion(1);
                 while(rw.Next())switch(rw.FieldID)
                 {
                     case 0: rw.Field(ref Pixels, "pixels",TextureStorageRecord.Schema);break;
@@ -136,7 +136,7 @@ namespace DCFApixels.WhimTex
             public void Transfer(ReadWriter rw)
             {
                 rw.Record("whimtex.drawing-tile", "recordVersion");
-                rw.DefineVersion(1, 1);
+                rw.DefineVersion(1);
                 while(rw.Next())switch(rw.FieldID)
                 {
                     case 0: rw.Field(ref Key, "key");break;
@@ -162,7 +162,7 @@ namespace DCFApixels.WhimTex
         public void Transfer(ReadWriter rw)
         {
             rw.Record("whimtex.projective-matrix", "recordVersion");
-            rw.DefineVersion(1, 1);
+            rw.DefineVersion(1);
             while(rw.Next())switch(rw.FieldID)
             {
                 case 0: OwnerStorage.Field(rw, ref Data.m00, "m00");break;

@@ -21,7 +21,7 @@ namespace DCFApixels.WhimTex
             public void Transfer(ReadWriter rw)
             {
                 rw.Record("whimtex.brush-pressure", "recordVersion");
-                rw.DefineVersion(1, 1);
+                rw.DefineVersion(1);
                 while(rw.Next())switch(rw.FieldID)
                 {
                     case 0: rw.Field(ref Data.enabled, "enabled");break;
@@ -107,7 +107,7 @@ namespace DCFApixels.WhimTex
             public void Transfer(ReadWriter rw)
             {
                 rw.Record("whimtex.brush-dynamics", "recordVersion");
-                rw.DefineVersion(2, 2);
+                rw.DefineVersion(2);
                 while(rw.Next())switch(rw.FieldID)
                 {
                     case 0: OwnerStorage.Field(rw, ref Data.opacity, "opacity");break;

@@ -24,30 +24,22 @@ namespace DCFApixels.WhimTex.Storage
             preparation.TypeId = typeId; preparation.VersionKey = versionKey;
         }
         public void DefineVersion(int version, bool canWrite = true)
-            => DefineVersionCore(version, version, true, canWrite);
-        /// <summary>Explicit forward-reader policy, matching the two-number RecordLayout contract.</summary>
-        public void DefineVersion(int version, int minimumReaderVersion, bool canWrite = true)
-            => DefineVersionCore(version, minimumReaderVersion, false, canWrite);
-        void DefineVersionCore(int version, int minimum, bool strict, bool canWrite)
         {
-            if (preparation != null) { PrepareVersion(version, minimum, strict); return; }
+            if (preparation != null) { PrepareVersion(version); return; }
             ref var frame = ref Current;
             if (!frame.RecordDeclared || frame.Id >= 0 || frame.DefinedVersions >= frame.Schema.layouts.Length ||
-                !MatchesVersion(frame.Schema.layouts[frame.DefinedVersions], version, minimum, strict))
+                frame.Schema.layouts[frame.DefinedVersions].Version != version)
                 Throw.Storage("Version declaration differs from the prepared contract.");
             if (frame.HeaderPending && canWrite && frame.ChosenLayout == null) frame.ChosenLayout = frame.Schema.layouts[frame.DefinedVersions];
             frame.DefinedVersions++;
         }
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        static bool MatchesVersion(RecordLayout layout, int version, int minimum, bool strict)
-            => layout.Version == version && layout.MinimumReaderVersion == minimum && layout.StrictVersion == strict;
         [MethodImpl(MethodImplOptions.NoInlining)]
-        void PrepareVersion(int version, int minimum, bool strict)
+        void PrepareVersion(int version)
         {
             var versions = preparation.Versions;
-            if (preparation.TypeId == null || preparation.Visited || version < 1 || minimum < 1 || minimum > version || versions.Count > 0 && version <= versions[versions.Count - 1].Version)
+            if (preparation.TypeId == null || preparation.Visited || version < 1 || versions.Count > 0 && version <= versions[versions.Count - 1])
                 Throw.Storage("Declare unique increasing versions after Record and before Next.");
-            versions.Add(new TransferVersion(version, minimum, strict));
+            versions.Add(version);
         }
         /// <summary>Register a former durable type ID. Alias declarations precede Next.</summary>
         public void Alias(string typeId)

@@ -22,7 +22,7 @@ namespace DCFApixels.WhimTex
         public void Transfer(ReadWriter rw)
         {
             rw.Record("whimtex.texture", "recordVersion");
-            rw.DefineVersion(1, 1);
+            rw.DefineVersion(1);
             while(rw.Next()) switch(rw.FieldID)
             {
                 case 0: OwnerStorage.Enum(rw, ref Kind, "kind"); break;
