@@ -10,7 +10,7 @@ public static class StorageTransferDefinitionTests
 {
     public sealed class Blur : ITransferable, IStorageExtensible
     {
-        public ExtensionData Storage { get; set; }
+        public ExtensionData Extensions { get; set; }
         public float Radius = 5;
         public int Quality = 4;
         public void Transfer(ReadWriter rw)
@@ -30,20 +30,20 @@ public static class StorageTransferDefinitionTests
     [StorageVersion(1), StorageVersion(2)]
     public sealed class AttributeBlur : IStorageExtensible
     {
-        public ExtensionData Storage { get; set; }
+        public ExtensionData Extensions { get; set; }
         [StorageField(0, "radius")] public float Radius = 5;
         [StorageField(1, "quality", SinceVersion = 2)] public int Quality = 4;
     }
     public sealed class Old : ITransferable, IStorageExtensible
     {
-        public ExtensionData Storage { get; set; }
+        public ExtensionData Extensions { get; set; }
         public float Radius;
         public void Transfer(ReadWriter rw)
         { while (rw.Next()) switch (rw.FieldID) { case 0: rw.Field(ref Radius, "radius"); break; default: rw.EndWrite(); break; } }
     }
     public sealed class Future : ITransferable, IStorageExtensible
     {
-        public ExtensionData Storage { get; set; }
+        public ExtensionData Extensions { get; set; }
         public float Radius;
         public byte[] Extra = { 1, 2, 255 };
         public void Transfer(ReadWriter rw)
@@ -55,12 +55,12 @@ public static class StorageTransferDefinitionTests
     }
     public sealed class Layer : ITransferable, IStorageExtensible
     {
-        public ExtensionData Storage { get; set; }
+        public ExtensionData Extensions { get; set; }
         public List<Blur> Effects = new List<Blur>();
         public void Transfer(ReadWriter rw)
         {
             rw.Record("test.transfer.layer", "layerVersion");
-            bool old = Effects != null && Effects.Count == 1 && Effects[0] != null && Effects[0].Quality == 4 && Effects[0].Storage == null;
+            bool old = Effects != null && Effects.Count == 1 && Effects[0] != null && Effects[0].Quality == 4 && Effects[0].Extensions == null;
             rw.DefineVersion(1, old); rw.DefineVersion(2);
             float radius = old ? Effects[0].Radius : 5;
             while (rw.Next()) switch (rw.FieldID)
@@ -74,7 +74,7 @@ public static class StorageTransferDefinitionTests
     }
     public sealed class Envelope : ITransferable, IStorageExtensible
     {
-        public ExtensionData Storage { get; set; }
+        public ExtensionData Extensions { get; set; }
         public object Child;
         public Blur Embedded;
         public void Transfer(ReadWriter rw)
@@ -90,33 +90,33 @@ public static class StorageTransferDefinitionTests
     }
     public sealed class Duplicate : ITransferable, IStorageExtensible
     {
-        public ExtensionData Storage { get; set; }
+        public ExtensionData Extensions { get; set; }
         int first, second;
         public void Transfer(ReadWriter rw)
         { rw.Record("test.invalid"); while (rw.Next()) switch(rw.FieldID) { case 0: rw.Field(ref first,"same"); break; case 1: rw.Field(ref second,"same"); break; default:rw.EndWrite();break; } }
     }
     public sealed class NoVersion : ITransferable, IStorageExtensible
     {
-        public ExtensionData Storage { get; set; }
+        public ExtensionData Extensions { get; set; }
         int value;
         public void Transfer(ReadWriter rw)
         { rw.Record("test.no-writer"); rw.DefineVersion(1,false); while(rw.Next()) switch(rw.FieldID) { case 0:rw.Field(ref value,"value");break;default:rw.EndWrite();break;} }
     }
     public sealed class BadField : ITransferable, IStorageExtensible
     {
-        public ExtensionData Storage { get; set; }
+        public ExtensionData Extensions { get; set; }
         IntPtr value;
         public void Transfer(ReadWriter rw)
         { rw.Record("test.bad-field");while(rw.Next())switch(rw.FieldID){case 0:rw.Field(ref value,"pointer");break;default:rw.EndWrite();break;} }
     }
     public sealed class Recursive : ITransferable, IStorageExtensible
     {
-        public ExtensionData Storage { get; set; }
+        public ExtensionData Extensions { get; set; }
         public Recursive Child;
         public void Transfer(ReadWriter rw)
         {rw.Record("test.recursive-definition");while(rw.Next())switch(rw.FieldID){case 0:rw.Field(ref Child,"child");break;default:rw.EndWrite();break;}}
     }
-    static StorageSerializer Serializer(params RecordSchema[] unused) => new StorageSerializer(new StorageRegistry().Seal());
+    static StorageSerializer Serializer(params RecordSchema[] unused) => new StorageSerializer(new StorageRegistry());
     static byte[] Write<T>(StorageSerializer s, T value, RecordSchema<T> schema, bool json)
         => json ? System.Text.Encoding.UTF8.GetBytes(Json(s, value, schema)) : Binary(s, value, schema);
     static T Read<T>(StorageSerializer s, byte[] bytes, RecordSchema<T> schema, bool json)
@@ -132,7 +132,7 @@ public static class StorageTransferDefinitionTests
 
     public sealed class NamedProbe : ITransferable, IStorageExtensible
     {
-        public ExtensionData Storage { get; set; }
+        public ExtensionData Extensions { get; set; }
         public string Key = "value";
         public int Value = 7;
         public bool ItemInstead, DefaultInstead;
@@ -151,7 +151,7 @@ public static class StorageTransferDefinitionTests
     }
     public sealed class ExplicitOwner : ITransferable, IStorageExtensible
     {
-        public ExtensionData Storage { get; set; }
+        public ExtensionData Extensions { get; set; }
         public Blur Child = new Blur();
         public void Transfer(ReadWriter rw)
         {
@@ -172,7 +172,7 @@ public static class StorageTransferDefinitionTests
             t.True(args.Length>=2 && args[1].ParameterType==typeof(string) && args[1].Name=="name" && !args[1].IsOptional,"every public Field requires a name: "+method);
         }
         var schema=StorageContractTestAccess.Schema<NamedProbe>("test.named-probe",_=>new NamedProbe(),new[]{Layout(1,Key(0,"value"))});
-        var s=new StorageSerializer(new StorageRegistry().Seal());
+        var s=new StorageSerializer(new StorageRegistry());
         foreach(bool json in new[]{false,true})
         {
             var source=new NamedProbe();var bytes=Write(s,source,schema,json);
@@ -185,7 +185,7 @@ public static class StorageTransferDefinitionTests
             Fails(t,()=>Read(s,bytes,wrongRead,json),"Field key");
             t.Equal(7,Read(s,bytes,schema,json).Value,"session recovers after field validation failures");
             var explicitSchema=StorageApi.Schema<ExplicitOwner>();
-            var explicitSerializer=new StorageSerializer(new StorageRegistry().Register(explicitSchema).Seal());
+            var explicitSerializer=new StorageSerializer(new StorageRegistry().Register(explicitSchema));
             t.Equal(5f,Read(explicitSerializer,Write(explicitSerializer,new ExplicitOwner(),explicitSchema,json),explicitSchema,json).Child.Radius,"explicit child schema needs no registration");
         }
     }
@@ -199,7 +199,7 @@ public static class StorageTransferDefinitionTests
         var future = StorageApi.Schema<Future>();
         var layer = StorageApi.Schema<Layer>();
         var envelope = StorageApi.Schema<Envelope>();
-        var registry = new StorageRegistry().Register(schema).Register(layer).Register(envelope).Seal();
+        var registry = new StorageRegistry().Register(schema).Register(layer).Register(envelope);
         var s = new StorageSerializer(registry);
         foreach(bool json in new[]{false,true})
         {
@@ -226,7 +226,7 @@ public static class StorageTransferDefinitionTests
             t.Equal(6,((Blur)box.Child).Quality,"polymorphic record"); t.Equal(19f,box.Embedded.Radius,"embedded JSON");
             var empty=Read(s,Write(s,new Envelope(),envelope,json),envelope,json);
             t.True(empty.Child==null&&empty.Embedded==null,"null fields");
-            var onlyEnvelope=new StorageSerializer(new StorageRegistry().Register(envelope).Register(schema).Seal());
+            var onlyEnvelope=new StorageSerializer(new StorageRegistry().Register(envelope).Register(schema));
             t.True(onlyEnvelope!=null,"registered dependencies");
             var noVersion=StorageApi.Schema<NoVersion>();
             Fails(t,()=>Write(s,new NoVersion(),noVersion,json),"No lossless writer");
@@ -235,11 +235,11 @@ public static class StorageTransferDefinitionTests
             Fails(t,()=>Write(s,extended,schema,json),"unknown fields");
         }
         Fails(t,()=>StorageApi.Schema<Duplicate>(),"Duplicate");
-        Fails(t,()=>new StorageRegistry().Register(layer).Seal(),"effects");
+        Fails(t,()=>new StorageSerializer(new StorageRegistry().Register(layer)),"effects");
         Fails(t,()=>StorageApi.Schema<BadField>(),"pointer");
         Fails(t,()=>StorageApi.CreateSchema<Blur>(_=>null),"null");
         var recursive=StorageApi.Schema<Recursive>();
-        var recursiveSerializer=new StorageSerializer(new StorageRegistry().Register(recursive).Seal());
+        var recursiveSerializer=new StorageSerializer(new StorageRegistry().Register(recursive));
         t.True(Read(recursiveSerializer,Write(recursiveSerializer,new Recursive{Child=new Recursive()},recursive,false),recursive,false).Child!=null,"recursive dependency without instantiating nested values during preparation");
         var cached=new RecordSchema<Blur>[8];
         System.Threading.Tasks.Parallel.For(0,cached.Length,i=>cached[i]=StorageApi.Schema<Blur>());

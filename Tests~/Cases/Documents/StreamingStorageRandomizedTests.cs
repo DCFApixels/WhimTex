@@ -47,7 +47,7 @@ public static class StreamingStorageRandomizedTests
     [StorageRecord("random.packet")]
     public sealed class Packet : IStorageExtensible
     {
-        public ExtensionData Storage { get; set; }
+        public ExtensionData Extensions { get; set; }
         [StorageField(0, "text")] public string Text;
         [StorageField(1, "tint")] public Vector4 Tint;
         [StorageField(2, "samples")] public float[] Samples;
@@ -55,7 +55,7 @@ public static class StreamingStorageRandomizedTests
     }
     public sealed class Versioned : ITransferable, IStorageExtensible
     {
-        public ExtensionData Storage { get; set; }
+        public ExtensionData Extensions { get; set; }
         public float X, Y;
         public int ReadVersion;
         public void Transfer(ReadWriter rw)
@@ -74,7 +74,7 @@ public static class StreamingStorageRandomizedTests
     }
     public sealed class Tree : ITransferable, IStorageExtensible
     {
-        public ExtensionData Storage { get; set; }
+        public ExtensionData Extensions { get; set; }
         public int Id;
         public Tree[] Children;
         public Packet Extra;
@@ -99,7 +99,7 @@ public static class StreamingStorageRandomizedTests
     // An older owner knows only two fields, including the same recursive child contract.
     public sealed class OldTree : ITransferable, IStorageExtensible
     {
-        public ExtensionData Storage { get; set; }
+        public ExtensionData Extensions { get; set; }
         public int Id;
         public OldTree[] Children;
         public void Transfer(ReadWriter rw)
@@ -114,7 +114,7 @@ public static class StreamingStorageRandomizedTests
         }
     }
     static StorageSerializer Session() => new StorageSerializer(new StorageRegistry().Register<Tree>()
-        .Register<Versioned>().Register<Packet>().Seal(), Limits());
+        .Register<Versioned>().Register<Packet>(), Limits());
     static Versioned MakeVersion(Rng r) => new Versioned { X = r.Number(), Y = r.Pick(2) == 0 ? 0 : r.Number() };
     static Tree Make(Rng r, int depth)
     {
@@ -165,7 +165,7 @@ public static class StreamingStorageRandomizedTests
     }
     public static string Roundtrips() => TestContext.Run("Seeded trees, migrations and new-old-new preservation", t =>
     {
-        var s = Session(); var old = new StorageSerializer(new StorageRegistry().Register<OldTree>().Seal(), Limits());
+        var s = Session(); var old = new StorageSerializer(new StorageRegistry().Register<OldTree>(), Limits());
         for (uint i = 0; i < 64; i++) foreach (bool json in new[] { false, true }) Case(Seed + i, "roundtrip json=" + json, () =>
         {
             var source = Make(new Rng(Seed + i), 3); byte[] data = Write(s, source, json);
@@ -310,7 +310,7 @@ public static class StreamingStorageRandomizedTests
 
     public sealed class NativeRecord : ITransferable, IStorageExtensible
     {
-        public ExtensionData Storage { get; set; }
+        public ExtensionData Extensions { get; set; }
         public NativeArray<int> Array;
         public NativeList<int> List;
         public NativeRecord Child;
@@ -356,7 +356,7 @@ public static class StreamingStorageRandomizedTests
         var handle = NativeArrayUnsafeUtility.GetAtomicSafetyHandle(probe);
         try { t.True(Alive(handle), "Live safety-handle positive control"); } finally { probe.Dispose(); }
         t.True(!Alive(handle), "Safety checks required for disposal assertions");
-        var s = new StorageSerializer(new StorageRegistry().Register<NativeRecord>().Seal(), Limits());
+        var s = new StorageSerializer(new StorageRegistry().Register<NativeRecord>(), Limits());
         for (uint seed = Seed; seed < Seed + 12; seed++) foreach (bool json in new[] { false, true }) Case(seed, "native json=" + json, () =>
         {
             var source = Native(new Rng(seed), 2);

@@ -12,7 +12,7 @@ namespace DCFApixels.WhimTex
     // Metadata only. Pixel and sampling blocks retain their existing container contract.
     internal sealed class TextureStorageRecord : ITransferable, IStorageExtensible
     {
-        public ExtensionData Storage { get; set; }
+        public ExtensionData Extensions { get; set; }
         internal enum SourceKind { Embedded, Asset }
         internal SourceKind Kind;
         internal string Block, Format, Guid, LocalId, AssetPath, AssetType;
@@ -222,6 +222,6 @@ namespace DCFApixels.WhimTex
 
         internal static readonly RecordSchema<TextureStorageRecord> Schema =
             StorageApi.CreateSchema<TextureStorageRecord>(_ => new TextureStorageRecord());
-        static readonly StorageRegistry Registry = new StorageRegistry().Register(Schema).Seal();
+        static readonly StorageRegistry Registry = new StorageRegistry().Register(Schema);
     }
 }

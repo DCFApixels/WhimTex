@@ -112,7 +112,7 @@ namespace DCFApixels.WhimTex
         }
         sealed class SpacingRecord : ITransferable, IStorageExtensible
         {
-            public ExtensionData Storage { get; set; }
+            public ExtensionData Extensions { get; set; }
             TextSpacing Value;
             internal static void TransferValue(ReadWriter rw, ref TextSpacing value, string name = null)
             {

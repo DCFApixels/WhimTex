@@ -296,9 +296,10 @@ namespace DCFApixels.WhimTex.Storage
                 Throw.Storage("Invalid record version.");
             return header;
         }
-        internal override void WriteHeader(RecordSchema schema, int version, int minimum, bool type)
+        internal override void WriteHeader(RecordSchema schema, int version, int minimum, bool type, string typeReference = null)
         {
-            if (type) { Count(schema.TypeBytes.Length, Limits.MaxStringBytes); WriteVar((uint)schema.TypeBytes.Length); TransferBytes(schema.TypeBytes.AsSpan()); }
+            if (type && typeReference != null) Text(ref typeReference);
+            else if (type) { Count(schema.TypeBytes.Length, Limits.MaxStringBytes); WriteVar((uint)schema.TypeBytes.Length); TransferBytes(schema.TypeBytes.AsSpan()); }
             else WriteVar(0);
             WriteVar((uint)version); WriteVar((uint)minimum);
         }

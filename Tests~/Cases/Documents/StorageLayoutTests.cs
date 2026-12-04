@@ -28,7 +28,7 @@ public static class StorageLayoutTests
     [StorageRecord("test.layout-owner")]
     public sealed class Owner : IStorageExtensible
     {
-        public ExtensionData Storage { get; set; }
+        public ExtensionData Extensions { get; set; }
         [StorageField(0,"value")] public Four Value;
         [StorageField(1,"array")] public Four[] Array;
         [StorageField(2,"map")] public Dictionary<string,Four> Map;
@@ -40,35 +40,35 @@ public static class StorageLayoutTests
     }
     public sealed class RawOwner : ITransferable, IStorageExtensible
     {
-        public ExtensionData Storage { get; set; }
+        public ExtensionData Extensions { get; set; }
         public Bits Value;
         public void Transfer(ReadWriter rw)
         { while(rw.Next())switch(rw.FieldID){case 0:rw.Raw(ref Value);break;default:rw.EndWrite();break;} }
     }
     public sealed class Future : ITransferable, IStorageExtensible
     {
-        public ExtensionData Storage { get; set; }
+        public ExtensionData Extensions { get; set; }
         public float Number;public Four Extra; public bool Include=true;
         public void Transfer(ReadWriter rw)
         {while(rw.Next())switch(rw.FieldID){case 0:rw.Field(ref Number, "number");break;case 1:if(Include)rw.Field(ref Extra, "extra");break;default:rw.EndWrite();break;} }
     }
     public sealed class SharedChild : ITransferable, IStorageExtensible
     {
-        public ExtensionData Storage { get; set; }
+        public ExtensionData Extensions { get; set; }
         public int Number;
         public void Transfer(ReadWriter rw)
         {while(rw.Next())switch(rw.FieldID){case 0:rw.Field(ref Number, "number");break;default:rw.EndWrite();break;}}
     }
     public sealed class SharedParent : ITransferable, IStorageExtensible
     {
-        public ExtensionData Storage { get; set; }
+        public ExtensionData Extensions { get; set; }
         public SharedChild Child;
         public void Transfer(ReadWriter rw)
         {while(rw.Next())switch(rw.FieldID){case 0:rw.Field(ref Child, "child");break;default:rw.EndWrite();break;}}
     }
     public sealed class SpanOwner : ITransferable, IStorageExtensible
     {
-        public ExtensionData Storage { get; set; }
+        public ExtensionData Extensions { get; set; }
         public static byte[] Destination;
         public void Transfer(ReadWriter rw)
         {while(rw.Next())switch(rw.FieldID){case 0:rw.Raw(Destination.AsSpan());break;default:rw.EndWrite();break;}}
@@ -88,7 +88,7 @@ public static class StorageLayoutTests
         Registration.Register<Choice>(new StorageLayout(70004,StorageLayouts.Int32),ChoiceTransfer,true);
         try
         {
-            var registry=new StorageRegistry().Register<Owner>().Seal();var schema=registry.Get<Owner>();var s=new StorageSerializer(registry);
+            var registry=new StorageRegistry().Register<Owner>();var schema=registry.Get<Owner>();var s=new StorageSerializer(registry);
             var value=new Owner{Value=Example,Array=new[]{Example},Map=new Dictionary<string,Four>{{"x",Example}},Matrix=new Four[,]{{Example}},Native=new NativeArray<Four>(1,Allocator.Persistent)};
             value.Native[0]=Example;value.JsonValue=Example;value.Choice=Choice.Second;value.Choices=new[]{Choice.Second};Owner b=null,j=null;
             try
@@ -122,10 +122,10 @@ public static class StorageLayoutTests
         var layout=StorageLayout.Float32Components(70001,4);Registration.Register<Four>(layout,FourTransfer);
         try
         {
-            var s=new StorageSerializer(new StorageRegistry().Seal());var newer=FutureSchema(true);var older=FutureSchema(false);
+            var s=new StorageSerializer(new StorageRegistry());var newer=FutureSchema(true);var older=FutureSchema(false);
             var source=new Future{Number=17,Extra=Example};byte[] bytes=Binary(s,source,newer);
-            var old=Read(s,bytes,older);t.True(old.Storage!=null&&old.Storage.UnknownFieldCount==1,"unknown extended field");
-            Same(t,bytes,Binary(s,old,older),"new-old-new exact bytes");old.Storage=old.Storage.Clone();old.Number=42;
+            var old=Read(s,bytes,older);t.True(old.Extensions!=null&&old.Extensions.UnknownFieldCount==1,"unknown extended field");
+            Same(t,bytes,Binary(s,old,older),"new-old-new exact bytes");old.Extensions=old.Extensions.Clone();old.Number=42;
             var restored=Read(s,Binary(s,old,older),newer);t.Equal(42f,restored.Number,"known edit");Equal(t,Example,restored.Extra,"unknown retained");
             string json=Json(s,source,newer);t.True(json.Contains("\"$layout\":70001"),"explicit JSON layout ID");
             using(var text=new StringReader(json)){old=s.ReadJson(text,older);}
@@ -156,7 +156,7 @@ public static class StorageLayoutTests
             Fails(t,()=>Registration.Register<Four>(layout,(ReadWriter rw,ref Four v)=>{if(!rw.IsReading)v.X+=1;FourTransfer(rw,ref v);},true),"probe failed");
             Fails(t,()=>Registration.Register<Pair>(StorageLayouts.Float4,PairTransfer),"components do not match");
             Fails(t,()=>Registration.Register<Pair>(StorageLayouts.Float2,(ReadWriter rw,ref Pair v)=>{}),"did not transfer");
-            var schema=FutureSchema(true);var s=new StorageSerializer(new StorageRegistry().Seal());var value=new Future{Extra=Example};
+            var schema=FutureSchema(true);var s=new StorageSerializer(new StorageRegistry());var value=new Future{Extra=Example};
             Equal(t,Example,Read(s,Binary(s,value,schema),schema).Extra,"failed candidate was not published");
             using var entered=new ManualResetEventSlim();using var release=new ManualResetEventSlim();using var output=new BlockingStream(entered,release);
             var task=Task.Run(()=>s.WriteBinary(output,ref value,schema));

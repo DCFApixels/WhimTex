@@ -1,5 +1,31 @@
 # Running WhimTex tests
 
+## Storage API cleanup — 2026-12-04
+
+Unity 6000.7.0a6 / Editor Mono passed all **49 streaming-layouts scenarios /
+70,877 assertions**. Registry closure is automatic at serializer construction;
+public JSON fields require names, and extension owners expose Extensions.
+Coverage includes early missing-dependency failures and retry, reuse of closed
+registries, adapted-root diagnostics before IO, explicit named JSON schemas,
+independent wire oracles, migrations, unknown fields and native rollback.
+
+The separate WhimSerialize runtime and consumers passed **52 scenarios /
+70,889 assertions**, including its NUnit dispatcher, three examples and six literal
+README snippets. No Player build or UPM installation. Runtime C# line count changed
+from 5,137 to 5,136 in the source module; tests and documentation are excluded.
+No performance measurements were made for this cleanup.
+Seven WhimTex integration cases passed **1,692 assertions** across
+`storage-cleanup-documents.json` (the six passing cases) and
+`storage-cleanup-comments-current.json` (the corrected comments case).
+They cover document versions/JSON, 65,537-element nested and brush collections,
+comments/attachments, editable copies and TIFF roundtrips in memory. The comments
+test no longer expects the retired tagged reader: it corrupts current-format
+payloads and verifies strict rejection of unknown fields. No Unity assets created;
+this set does not claim native Undo/Redo or disk save/reopen coverage.
+
+Reports: `Temp/WhimTex/test-runs/storage-cleanup-final.json` and
+`Temp/WhimSerialize/Isolation/report-33b3355ae4e542ff8bd7b3314bd38436.json`.
+
 ## Collection preparation simplification
 
 On 2026-12-03 Unity 6000.7.0a6 passed all **48 `streaming-layouts` scenarios /

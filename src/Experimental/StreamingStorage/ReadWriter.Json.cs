@@ -7,18 +7,25 @@ namespace DCFApixels.WhimTex.Storage
     public sealed partial class ReadWriter
     {
         /// <summary>Transfers a record as a JSON document inside a String field in either outer encoding.</summary>
-        public void JsonField<T>(ref T value, bool indent = false)
+        internal void JsonField<T>(ref T value, bool indent = false)
         {
             var handler = ValueCache<T>.Handler;
             if (handler != null) { AdaptedField(ref value, handler.JsonAdapter, true, indent); return; }
-            registry.Value<T>().Field(this, ref value, true, indent);
+            ResolveValue<T>().Field(this, ref value, true, indent);
         }
 
         /// <summary>
         /// Explicit JSON storage for this field; does not change ordinary Field encoding.
         /// Uses the same registry, record scopes, migrations and aggregate unknown-data limits.
         /// </summary>
-        public void JsonField<T>(ref T value, RecordSchema<T> schema, bool indent = false)
+        public void JsonField<T>(ref T value, string name, RecordSchema<T> schema, bool indent = false)
+        {
+            if (schema == null) Throw.ArgumentNull(nameof(schema));
+            if (PrepareNamed<T>(name, StorageFieldEncoding.Json, explicitHandler: true))
+            { if (schema.Dependencies != null) preparation.Dependencies.AddRange(schema.Dependencies); return; }
+            JsonField(ref value, schema, indent);
+        }
+        internal void JsonField<T>(ref T value, RecordSchema<T> schema, bool indent = false)
         {
             if (schema == null) Throw.ArgumentNull(nameof(schema));
             if (IsReading && typeof(T).IsValueType && Current.Kind == WireKind.Null)
@@ -65,7 +72,7 @@ namespace DCFApixels.WhimTex.Storage
                     }
                     else
                     {
-                        WriteRecord(ref value, schema, true);
+                        WriteRecord(ref value, schema, true, ResolveRegistered(schema.RuntimeType) == null && AllowsUnregistered(schema) ? ClrName(schema) : null);
                         json.EndFile();
                     }
                 }

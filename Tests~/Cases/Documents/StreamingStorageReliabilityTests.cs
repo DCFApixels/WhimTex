@@ -10,7 +10,7 @@ public static class StreamingStorageReliabilityTests
 {
     public sealed class Data : ITransferable, IStorageExtensible
     {
-        public ExtensionData Storage { get; set; }
+        public ExtensionData Extensions { get; set; }
         public bool Known;
         public int Number;
         public byte[] Blob;
@@ -33,7 +33,7 @@ public static class StreamingStorageReliabilityTests
     static RecordSchema<Data> Schema(bool known, RecordFactory<Data> factory=null, string id="t") =>
         StorageContractTestAccess.Schema<Data>(id,factory??(v=>new Data{Known=known}),new[]{Layout(1,1,
             known?new[]{Key(0,"number"),Key(1,"blob"),Key(2,"floats"),Key(3,"ints")}:Array.Empty<object>())});
-    static StorageSerializer Session(StorageLimits limits=null)=>new StorageSerializer(new StorageRegistry().Seal(),limits);
+    static StorageSerializer Session(StorageLimits limits=null)=>new StorageSerializer(new StorageRegistry(),limits);
     static void Var(BinaryWriter w,uint value) { while(value>=128){w.Write((byte)(value|128));value>>=7;}w.Write((byte)value); }
     static void Tag(BinaryWriter w,int id,int kind)=>Var(w,((uint)id+1)<<5|(uint)kind);
     static byte[] FileBytes(Action<BinaryWriter> fields)
@@ -58,7 +58,7 @@ public static class StreamingStorageReliabilityTests
     }
     public sealed class Envelope : ITransferable, IStorageExtensible
     {
-        public ExtensionData Storage { get; set; }
+        public ExtensionData Extensions { get; set; }
         public Data Data;
         public Envelope Next;
         public void Transfer(ReadWriter rw)
@@ -147,7 +147,7 @@ public static class StreamingStorageReliabilityTests
             c.True(Failure(()=>StorageContractTestAccess.Schema<Data>("t",v=>new Data(),new object[]{null})) is ArgumentException,"null layout rejected at construction");
             var schema=Schema(false);var registry=new StorageRegistry();
             c.True(Failure(()=>registry.Register(schema,(string[])null)) is ArgumentException,"null aliases rejected explicitly");
-            registry.Register(schema).Seal();c.True(ReferenceEquals(schema,registry.Get<Data>()),"failed registration atomic");
+            registry.Register(schema);c.True(ReferenceEquals(schema,registry.Get<Data>()),"failed registration atomic");
             c.True(Failure(()=>Layout(1,1,Activator.CreateInstance(StorageContractTestAccess.ContractType("FieldKey")))) is ArgumentException,"default key rejected");
         });
         Case("Relocated retained data",()=>
@@ -159,14 +159,14 @@ public static class StreamingStorageReliabilityTests
             var outer=new Envelope{Data=value};
             Reject(c,()=>{using var w=new MemoryStream();session.WriteBinary(w,ref outer,EnvelopeSchema);},"moving opaque record deeper must honor depth");
             var larger=Session(new StorageLimits(maxDepth:3));using(var w=new MemoryStream())
-            {larger.WriteBinary(w,ref outer,EnvelopeSchema);w.Position=0;c.Equal(1,larger.ReadBinary(w,EnvelopeSchema).Data.Storage.UnknownFieldCount,"valid moved binary retains data");}
+            {larger.WriteBinary(w,ref outer,EnvelopeSchema);w.Position=0;c.Equal(1,larger.ReadBinary(w,EnvelopeSchema).Data.Extensions.UnknownFieldCount,"valid moved binary retains data");}
 
             string nested=new string('[',12)+"1"+new string(']',12);
             using(var r=new StringReader(Json("\"extra\":"+nested)))value=session.ReadJson(r,UnknownSchema);
             outer.Data=value;
             c.True(Failure(()=>{using var w=new StringWriter();session.WriteJson(w,ref outer,EnvelopeSchema);})!=null,"moving opaque JSON deeper must honor depth");
             using(var w=new StringWriter())
-            {larger.WriteJson(w,ref outer,EnvelopeSchema);using var r=new StringReader(w.ToString());c.Equal(1,larger.ReadJson(r,EnvelopeSchema).Data.Storage.UnknownFieldCount,"valid moved JSON retains data");}
+            {larger.WriteJson(w,ref outer,EnvelopeSchema);using var r=new StringReader(w.ToString());c.Equal(1,larger.ReadJson(r,EnvelopeSchema).Data.Extensions.UnknownFieldCount,"valid moved JSON retains data");}
         });
         Case("Deep scopes and cycles",()=>
         {

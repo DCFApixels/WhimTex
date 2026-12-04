@@ -14,7 +14,7 @@ namespace DCFApixels.WhimTex.Storage
         internal abstract void BeginFile();
         internal abstract void EndFile();
         internal abstract RecordHeader ReadHeader(RecordSchema expected = null);
-        internal abstract void WriteHeader(RecordSchema schema, int version, int minimum, bool type);
+        internal abstract void WriteHeader(RecordSchema schema, int version, int minimum, bool type, string typeReference = null);
         internal abstract bool NextField(out int id, out string name, out WireKind kind);
         internal abstract void WriteField(int id, string name, WireKind kind);
         internal abstract void EndRecord();

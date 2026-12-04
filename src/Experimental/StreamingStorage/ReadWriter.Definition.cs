@@ -20,7 +20,7 @@ namespace DCFApixels.WhimTex.Storage
         void PrepareRecord(string typeId, string versionKey)
         {
             if (preparation.Visited || preparation.TypeId != null) Throw.Storage("Record must be declared once before Next.");
-            if (string.IsNullOrWhiteSpace(typeId) || string.IsNullOrWhiteSpace(versionKey) || versionKey[0] == '$') Throw.Argument("Invalid record identity.");
+            if (string.IsNullOrWhiteSpace(typeId) || RuntimeTypeReference.IsClr(typeId) || string.IsNullOrWhiteSpace(versionKey) || versionKey[0] == '$') Throw.Argument("Invalid record identity.");
             preparation.TypeId = typeId; preparation.VersionKey = versionKey;
         }
         public void DefineVersion(int version, bool canWrite = true)
@@ -55,7 +55,7 @@ namespace DCFApixels.WhimTex.Storage
             if (preparation != null)
             {
                 if (preparation.TypeId == null || preparation.Visited || string.IsNullOrWhiteSpace(typeId) ||
-                    typeId == preparation.TypeId || preparation.Aliases.Contains(typeId))
+                    RuntimeTypeReference.IsClr(typeId) || typeId == preparation.TypeId || preparation.Aliases.Contains(typeId))
                     Throw.Storage("Invalid, duplicate or late type alias.");
                 preparation.Aliases.Add(typeId); return;
             }
@@ -85,7 +85,7 @@ namespace DCFApixels.WhimTex.Storage
         {
             ref var frame = ref Current;
             var schema = frame.Schema;
-            if (!frame.RecordDeclared || frame.DefinedVersions != schema.DeclaredVersions || frame.DefinedAliases != schema.Aliases.Length || frame.UnknownDataDeclared != schema.UnknownDataDeclared)
+            if (!frame.RecordDeclared || frame.DefinedVersions != schema.DeclaredVersions || frame.DefinedAliases != schema.Aliases.Length || frame.UnknownDataDeclared != schema.UnknownDataDeclared || frame.UnregisteredTypesDeclared != schema.UnregisteredTypesDeclared || frame.DefinedKnownTypes != schema.KnownTypes.Length)
                 Throw.Storage("Missing prepared record/version declarations.");
             var layout = schema.DeclaredVersions == 0 ? schema.layouts[0] : frame.ChosenLayout;
             if (layout == null) Throw.Storage("No lossless writer for " + schema.TypeId);

@@ -65,6 +65,9 @@ namespace DCFApixels.WhimTex.Storage
             var policy = (StorageUnknownDataAttribute)Attribute.GetCustomAttribute(typeof(T), typeof(StorageUnknownDataAttribute), false);
             if (policy != null && discovery.UnknownDataDeclared && policy.Handling != discovery.UnknownData)
                 Throw.Storage("Conflicting unknown-data policies in attribute and Transfer: " + discovery.TypeId);
+            var unregistered = (StorageUnregisteredTypesAttribute)Attribute.GetCustomAttribute(typeof(T), typeof(StorageUnregisteredTypesAttribute), false);
+            if (unregistered != null && discovery.UnregisteredTypesDeclared && unregistered.Handling != discovery.UnregisteredTypes)
+                Throw.Storage("Conflicting unregistered-type policies in attribute and Transfer: " + discovery.TypeId);
             var versions = discovery.Versions;
             int declared = versions.Count;
             if (declared == 0) versions.Add(new TransferVersion(1, 1, true));
@@ -78,11 +81,15 @@ namespace DCFApixels.WhimTex.Storage
                 var part = new TransferPreparation(versions[i].Version);
                 Prepare(factory, part);
                 if (part.TypeId != discovery.TypeId || part.VersionKey != discovery.VersionKey || part.Versions.Count != declared ||
-                    part.UnknownDataDeclared != discovery.UnknownDataDeclared || part.UnknownData != discovery.UnknownData)
+                    part.UnknownDataDeclared != discovery.UnknownDataDeclared || part.UnknownData != discovery.UnknownData ||
+                    part.UnregisteredTypesDeclared != discovery.UnregisteredTypesDeclared || part.UnregisteredTypes != discovery.UnregisteredTypes ||
+                    part.KnownTypes.Count != discovery.KnownTypes.Count)
                     Throw.Storage("Record declarations must not depend on record values or the selected version.");
                 for (int v = 0; v < declared; v++)
                     if (!part.Versions[v].Equals(versions[v])) Throw.Storage("Version declarations changed during preparation.");
                 if (part.Aliases.Count != discovery.Aliases.Count) Throw.Storage("Type aliases changed during preparation.");
+                for (int k = 0; k < part.KnownTypes.Count; k++)
+                    if (part.KnownTypes[k] != discovery.KnownTypes[k]) Throw.Storage("KnownType declarations changed during preparation.");
                 for (int a = 0; a < part.Aliases.Count; a++)
                     if (part.Aliases[a] != discovery.Aliases[a]) Throw.Storage("Type aliases changed during preparation.");
                 if (names != null) foreach (var key in part.Fields)
@@ -97,7 +104,9 @@ namespace DCFApixels.WhimTex.Storage
             }
             return new RecordSchema<T>(new RecordSchema.Definition(discovery.TypeId, discovery.VersionKey, layouts), factory, null, afterRead, TransferValue<T>)
             { TransferDefined = true, DeclaredVersions = declared, Dependencies = dependencies.ToArray(), Aliases = discovery.Aliases.ToArray(),
-                UnknownDataDeclared = discovery.UnknownDataDeclared, UnknownDataPolicy = policy?.Handling ?? discovery.UnknownData };
+                UnknownDataDeclared = discovery.UnknownDataDeclared, UnknownDataPolicy = policy?.Handling ?? discovery.UnknownData,
+                KnownTypes = discovery.KnownTypes.ToArray(), UnregisteredTypesDeclared = discovery.UnregisteredTypesDeclared,
+                UnregisteredTypesPolicy = unregistered?.Handling ?? discovery.UnregisteredTypes };
         }
         internal static void TransferValue<T>(ReadWriter rw, ref T value) where T : ITransferable => value.Transfer(rw);
         static void Prepare<T>(RecordFactory<T> factory, TransferPreparation part) where T : ITransferable
@@ -140,7 +149,9 @@ namespace DCFApixels.WhimTex.Storage
         internal readonly List<RecordDependency> Dependencies = new List<RecordDependency>();
         internal string TypeId, VersionKey, FieldName;
         internal int FieldId = -1;
-        internal bool Ended, Visited, Consumed, UnknownDataDeclared;
+        internal bool Ended, Visited, Consumed, UnknownDataDeclared, UnregisteredTypesDeclared;
+        internal readonly List<Type> KnownTypes = new List<Type>();
+        internal UnregisteredTypeHandling UnregisteredTypes = UnregisteredTypeHandling.Inherit;
         internal UnknownDataHandling UnknownData = UnknownDataHandling.Inherit;
         internal TransferPreparation(int version) { Version = version; }
         internal bool Next()

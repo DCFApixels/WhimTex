@@ -39,11 +39,11 @@ namespace DCFApixels.WhimTex
             .Register(PendingLayerBehaviour.StorageRecord.Schema)
             .Register(DrawingLayerBehaviour.StorageRecord.Schema)
             .Register(FileLayerBehaviour.StorageRecord.Schema)
-            .Register(TextLayerBehaviour.StorageRecord.Schema).Seal();
+            .Register(TextLayerBehaviour.StorageRecord.Schema);
 
         internal sealed class DocumentRecord : ITransferable, IStorageExtensible
         {
-            public ExtensionData Storage { get; set; }
+            public ExtensionData Extensions { get; set; }
             internal int Width = 512, Height = 512;
             internal float PixelScale = 1;
             internal string WriteMode = "FullOptimized";
@@ -77,7 +77,7 @@ namespace DCFApixels.WhimTex
 
         internal sealed class LayerRecord : ITransferable, IStorageExtensible
         {
-            public ExtensionData Storage { get; set; }
+            public ExtensionData Extensions { get; set; }
             internal string Id, Name = "New Layer";
             internal bool Enabled = true, ClippingMask;
             internal LayerRecord[] Children;

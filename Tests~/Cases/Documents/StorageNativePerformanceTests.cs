@@ -16,7 +16,7 @@ public static class StorageNativePerformanceTests
     public struct Box<T> : ITransferable, IStorageExtensible
     {
         public T Value;
-        public ExtensionData Storage { get; set; }
+        public ExtensionData Extensions { get; set; }
         public void Transfer(ReadWriter rw)
         {
             rw.Record("bench.box");
@@ -28,7 +28,7 @@ public static class StorageNativePerformanceTests
     {
         public NativeArray<int> Array;
         public NativeList<float> List;
-        public ExtensionData Storage { get; set; }
+        public ExtensionData Extensions { get; set; }
         public void Transfer(ReadWriter rw)
         {
             rw.Record("bench.native");
@@ -85,7 +85,7 @@ public static class StorageNativePerformanceTests
         using var stream = new MemoryStream(32768);
         try
         {
-            meter.Measure(t, report, "cold.prepare", () => registry = new StorageRegistry().Register<Both>().Seal(), 1, true);
+            meter.Measure(t, report, "cold.prepare", () => registry = new StorageRegistry().Register<Both>(), 1, true);
             meter.Measure(t, report, "cold.session", () => serializer = new StorageSerializer(registry), 1, true);
             meter.Measure(t, report, "cold.write", () => serializer.WriteBinary(stream, ref source), 1, true);
             stream.Position = 0;
@@ -98,15 +98,15 @@ public static class StorageNativePerformanceTests
                 var writable = array;
                 for (int i = 0; i < count; i++) { writable[i] = i * 17 - 3; list.Add(i * .25f - 2); }
                 Benchmark(t, meter, report, "array" + count, new Box<NativeArray<int>> { Value = array },
-                    new StorageRegistry().Register<Box<NativeArray<int>>>().Seal(), v => v.Value.Dispose());
+                    new StorageRegistry().Register<Box<NativeArray<int>>>(), v => v.Value.Dispose());
                 Benchmark(t, meter, report, "list" + count, new Box<NativeList<float>> { Value = list },
-                    new StorageRegistry().Register<Box<NativeList<float>>>().Seal(), v => v.Value.Dispose());
+                    new StorageRegistry().Register<Box<NativeList<float>>>(), v => v.Value.Dispose());
             }
             Benchmark(t, meter, report, "adapter", new Box<Point> { Value = new Point { X = 5, Y = 9 } },
-                new StorageRegistry().Register(new PointAdapter()).Register<Box<Point>>().Seal(), null);
+                new StorageRegistry().Register(new PointAdapter()).Register<Box<Point>>(), null);
             var dictionary = new Dictionary<int, int>(); for (int i = 0; i < 64; i++) dictionary.Add(i, i * 17);
             Benchmark(t, meter, report, "dictionary64", new Box<Dictionary<int, int>> { Value = dictionary },
-                new StorageRegistry().Register<Box<Dictionary<int, int>>>().Seal(), null);
+                new StorageRegistry().Register<Box<Dictionary<int, int>>>(), null);
         }
         finally { source.Dispose(); if (restored.Array.IsCreated || restored.List.IsCreated) restored.Dispose(); }
         Directory.CreateDirectory("Temp/WhimTex/NativeStorage");

@@ -9,7 +9,7 @@ namespace DCFApixels.WhimTex
     {
         internal sealed class StorageRecord : ITransferable, IStorageExtensible
         {
-            public ExtensionData Storage { get; set; }
+            public ExtensionData Extensions { get; set; }
             internal ShaderProgramMode Mode;
             internal ShaderGraphStorage.GraphRecord DraftGraphRecord, WorkingGraphRecord;
             internal string DraftCodeBlock, WorkingCodeBlock, PresetId;

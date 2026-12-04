@@ -38,6 +38,18 @@ namespace DCFApixels.WhimTex.Storage
         }
     }
 
+    /// <summary>Override runtime type-name fallback for this record and its descendants.</summary>
+    [AttributeUsage(AttributeTargets.Class | AttributeTargets.Struct, Inherited = false)]
+    public sealed class StorageUnregisteredTypesAttribute : Attribute
+    {
+        public UnregisteredTypeHandling Handling { get; }
+        public StorageUnregisteredTypesAttribute(UnregisteredTypeHandling handling)
+        {
+            if ((uint)handling > (uint)UnregisteredTypeHandling.Inherit) Throw.ArgumentOutOfRange(nameof(handling));
+            Handling = handling;
+        }
+    }
+
     /// <summary>Instance bool Method(int version): certify a lossless representation of the owner.</summary>
     [AttributeUsage(AttributeTargets.Method, Inherited = false)]
     public sealed class StorageCanWriteVersionAttribute : Attribute { }

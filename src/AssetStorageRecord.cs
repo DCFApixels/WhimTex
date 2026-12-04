@@ -8,7 +8,7 @@ namespace DCFApixels.WhimTex
     // Durable asset identity; resolution and missing-reference ownership stay in the document reader.
     internal sealed class AssetStorageRecord : ITransferable, IStorageExtensible
     {
-        public ExtensionData Storage { get; set; }
+        public ExtensionData Extensions { get; set; }
         internal string Guid = "", Path = "", LocalId = "0", Type = "";
         internal static readonly RecordSchema<AssetStorageRecord> Schema = StorageApi.CreateSchema<AssetStorageRecord>(_ => new AssetStorageRecord());
         internal static AssetStorageRecord Capture(JToken token)

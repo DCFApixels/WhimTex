@@ -130,7 +130,7 @@ namespace DCFApixels.WhimTex
         }
         internal sealed class TileRecord : ITransferable, IStorageExtensible
         {
-            public ExtensionData Storage { get; set; }
+            public ExtensionData Extensions { get; set; }
             internal Vector2Int Key;
             internal TextureStorageRecord Texture;
             public void Transfer(ReadWriter rw)
@@ -150,7 +150,7 @@ namespace DCFApixels.WhimTex
     }
     internal sealed class ProjectiveStorageRecord : ITransferable, IStorageExtensible
     {
-        public ExtensionData Storage { get; set; }
+        public ExtensionData Extensions { get; set; }
         internal ProjectiveMatrix Data;
         internal static void TransferValue(ReadWriter rw,ref ProjectiveMatrix value, string name = null)
         {

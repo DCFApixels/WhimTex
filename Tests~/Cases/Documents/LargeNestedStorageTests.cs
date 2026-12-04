@@ -18,7 +18,7 @@ public static partial class DocumentVersioningTests
         var schema=type.GetProperty("Schema",BindingFlags.Static|BindingFlags.NonPublic)?.GetValue(null)
             ?? type.GetField("Schema",BindingFlags.Static|BindingFlags.NonPublic)?.GetValue(null)
             ?? throw new MissingMemberException(type.FullName,"Schema");
-        var codec=new StorageSerializer(new StorageRegistry().Seal(),new StorageLimits(maxItems:65536,maxBytes:64*1024*1024,maxDepth:256));
+        var codec=new StorageSerializer(new StorageRegistry(),new StorageLimits(maxItems:65536,maxBytes:64*1024*1024,maxDepth:256));
         using var stream=new MemoryStream();
         Invoke(Array.Find(typeof(StorageSerializer).GetMethods(),m=>m.Name=="WriteBinary"&&m.GetParameters().Length==3).MakeGenericMethod(type),codec,stream,record,schema);
         stream.Position=0;var loaded=Invoke(Array.Find(typeof(StorageSerializer).GetMethods(),m=>m.Name=="ReadBinary"&&m.GetParameters().Length==2).MakeGenericMethod(type),codec,stream,schema);

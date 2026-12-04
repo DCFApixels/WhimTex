@@ -55,7 +55,7 @@ namespace DCFApixels.WhimTex
 
     internal abstract class LayerBehaviourRecord : ITransferable, IStorageExtensible
     {
-        public ExtensionData Storage { get; set; }
+        public ExtensionData Extensions { get; set; }
         public abstract void Transfer(ReadWriter rw);
         internal abstract LayerBehaviour Value { get; }
     }

@@ -12,7 +12,7 @@ public static class StorageCollectionTests
 {
     public sealed class Box<T> : ITransferable, IStorageExtensible
     {
-        public ExtensionData Storage { get; set; }
+        public ExtensionData Extensions { get; set; }
         public T Value;
         public int Tail = 7;
         public TransferItem<T> Handler;
@@ -37,7 +37,7 @@ public static class StorageCollectionTests
             Schema = StorageContractTestAccess.Schema<Box<T>>("collections.box", _ => Last = new Box<T>
                 { Value = initial == null ? default : initial(), Handler = handler },
                 new[] { Layout(1, 1, Key(0, "value"), Key(1, "tail")) }, afterRead: after);
-            Serializer = new StorageSerializer(new StorageRegistry().Register(Schema).Register<Leaf>().Seal(), limits);
+            Serializer = new StorageSerializer(new StorageRegistry().Register(Schema).Register<Leaf>(), limits);
         }
         public string Json(T value, TransferItem<T> handler = null) => ToJson(Serializer, new Box<T> { Value=value, Handler=handler }, Schema);
         public byte[] Binary(T value, TransferItem<T> handler = null) => ToBinary(Serializer, new Box<T> { Value=value, Handler=handler }, Schema);
@@ -62,11 +62,11 @@ public static class StorageCollectionTests
 
     [StorageRecord("collections.leaf")]
     public sealed class Leaf : IStorageExtensible {
-        public ExtensionData Storage { get; set; } [StorageField(0,"number")] public int Number; }
+        public ExtensionData Extensions { get; set; } [StorageField(0,"number")] public int Number; }
     [StorageRecord("collections.attributes")]
     public sealed class Attributes : IStorageExtensible
     {
-        public ExtensionData Storage { get; set; }
+        public ExtensionData Extensions { get; set; }
         [StorageField(0,"map")] public Dictionary<string,List<Leaf[,]>> Map;
         [StorageField(1,"set")] public HashSet<string> Set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         [StorageField(2,"queue")] public Queue<Vector3> Queue;
@@ -168,7 +168,7 @@ public static class StorageCollectionTests
     // Two existing sequence items: a packed shape and a typed flat array.
     public sealed class RectWire : ITransferable, IStorageExtensible
     {
-        public ExtensionData Storage { get; set; }
+        public ExtensionData Extensions { get; set; }
         public int[] Shape; public int[] Flat;
         public void Transfer(ReadWriter rw)
         {
@@ -188,7 +188,7 @@ public static class StorageCollectionTests
     {
         var two=new Fixture<int[,]>(); var three=new Fixture<string[,,]>(); var four=new Fixture<int[,,,]>();
         var data=new int[,]{{1,2,3},{4,5,6}};
-        var rs=RectSchema(); var session=new StorageSerializer(new StorageRegistry().Register(rs).Seal());
+        var rs=RectSchema(); var session=new StorageSerializer(new StorageRegistry().Register(rs));
         EqualItems(t,ToBinary(session,new RectWire{Shape=new[]{2,3},Flat=new[]{1,2,3,4,5,6}},rs),two.Binary(data),"rectangular bytes match existing wire");
         foreach(bool binary in new[]{true,false})
         {
@@ -266,7 +266,7 @@ public static class StorageCollectionTests
             var restored=group.Read(group.Binary(new Dictionary<int,NativeArray<int>>{{2,source}}));
             try { t.Equal(4,restored[2][2],"nested native handler"); } finally { foreach(var a in restored.Values)a.Dispose(); }
         }
-        var registry=new StorageRegistry().Register<Attributes>().Register<Leaf>().Seal();
+        var registry=new StorageRegistry().Register<Attributes>().Register<Leaf>();
         var s=new StorageSerializer(registry);var schema=registry.Get<Attributes>();
         var sourceAttributes=new Attributes{Map=new Dictionary<string,List<Leaf[,]>>{{"x",new List<Leaf[,]>{new Leaf[,]{{new Leaf{Number=29}}}}}},
             Set=new HashSet<string>{"Word"},Queue=new Queue<Vector3>(new[]{Vector3.up}),Stack=new Stack<int>(new[]{1,2}),
@@ -287,8 +287,8 @@ public static class StorageCollectionTests
             }
         }
         finally{sourceAttributes.Array.Dispose();sourceAttributes.List.Dispose();}
-        Fails(t,()=>new StorageRegistry().Register<Attributes>().Seal(),"deep missing dependency","map");
-        var embeddedRegistry=new StorageRegistry().Register<Embedded>().Register<NativeRecord>().Seal();
+        Fails(t,()=>new StorageSerializer(new StorageRegistry().Register<Attributes>()),"deep missing dependency","map");
+        var embeddedRegistry=new StorageRegistry().Register<Embedded>().Register<NativeRecord>();
         var embeddedSession=new StorageSerializer(embeddedRegistry);var embeddedSchema=embeddedRegistry.Get<Embedded>();
         NativeRecord.Last=null;
         var embedded=new Embedded{Data=new NativeRecord{Data=new NativeArray<int>(new[]{21},Allocator.Persistent)}};
@@ -303,7 +303,7 @@ public static class StorageCollectionTests
     [StorageRecord("collections.native")]
     public sealed class NativeRecord : IStorageExtensible
     {
-        public ExtensionData Storage { get; set; }
+        public ExtensionData Extensions { get; set; }
         public static NativeRecord Last;
         public NativeRecord(){Last=this;}
         [StorageField(0,"data")]public NativeArray<int> Data;
@@ -311,7 +311,7 @@ public static class StorageCollectionTests
     [StorageRecord("collections.embedded")]
     public sealed class Embedded : IStorageExtensible
     {
-        public ExtensionData Storage { get; set; }
+        public ExtensionData Extensions { get; set; }
         [StorageField(0,"data",Encoding=StorageFieldEncoding.Json)] public NativeRecord Data;
         [StorageField(1,"tail")] public int Tail=7;
     }

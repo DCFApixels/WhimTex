@@ -6,6 +6,13 @@ All notable changes to WhimTex are documented in this file.
 
 ### Removed
 
+- Streaming storage hides the explicit Seal step and unnamed JsonField overloads;
+  serializer construction validates and closes registries before IO. Extension data
+  is exposed as IStorageExtensible.Extensions. Removed unused lookup/default-value
+  helpers and a repeated root-handler lookup. Invalid adapted-root calls now report
+  StorageException with adapter.Wrap guidance. Binary encoding, migrations and
+  unknown-data preservation are unchanged.
+
 - Streaming storage no longer requires StorageObject or AttributedStorageObject.
   Attribute contracts work on ordinary classes and structs; ITransferable only
   declares Transfer. Optional IStorageExtensible owns unknown data, and reads
@@ -19,6 +26,11 @@ All notable changes to WhimTex are documented in this file.
   validation are preserved; independent test oracles use a test-only helper.
 
 ### Added
+
+- Streaming storage adds KnownType declarations and an inherited unregistered-type
+  policy. Opt-in AssemblyQualifiedName references resolve loaded compatible records;
+  missing types retain existing unknown-data behavior. Registered IDs and WTRW 2
+  encoding remain unchanged; `$clr:` is reserved for runtime type references.
 
 - Streaming storage supports Error/Ignore defaults and per-record Inherit/Ignore/Error
   policies through StorageUnknownData or Transfer. Policies flow through nested records,

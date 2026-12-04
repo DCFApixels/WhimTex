@@ -14,14 +14,14 @@ public static class AttributedStoragePerformanceTests
     [StorageRecord("measure.attributes")]
     public sealed class Auto : IStorageExtensible
     {
-        public ExtensionData Storage { get; set; }
+        public ExtensionData Extensions { get; set; }
         [StorageField(0,"a")] public float A=1.25f;
         [StorageField(1,"b")] public int B=42;
         [StorageField(2,"c")] public ulong C=1234567;
     }
     public sealed class Manual : ITransferable, IStorageExtensible
     {
-        public ExtensionData Storage { get; set; }
+        public ExtensionData Extensions { get; set; }
         public float A=1.25f;public int B=42;public ulong C=1234567;
         public void Transfer(ReadWriter rw){while(rw.Next())switch(rw.FieldID){case 0:rw.Field(ref A, "a");break;case 1:rw.Field(ref B, "b");break;case 2:rw.Field(ref C, "c");break;default:rw.EndWrite();break;}}
     }
@@ -58,7 +58,7 @@ public static class AttributedStoragePerformanceTests
         bool calibrated=calibration.bytes>=12352 && meter.Events==2;
         RecordSchema<Auto> schema=null;
         var preparation=Measure(meter,()=>schema=StorageApi.Schema<Auto>(),1);
-        var registry=new StorageRegistry().Register(schema).Seal();var serializer=new StorageSerializer(registry);
+        var registry=new StorageRegistry().Register(schema);var serializer=new StorageSerializer(registry);
         var value=new Auto();using var stream=new MemoryStream(4096);
         var first=Measure(meter,()=>serializer.WriteBinary(stream,ref value,schema),1);var bytes=stream.ToArray();
         var manualSchema=StorageContractTestAccess.Schema<Manual>("measure.attributes",_=>new Manual(),new[]{Layout(1,1,Key(0,"a"),Key(1,"b"),Key(2,"c"))});

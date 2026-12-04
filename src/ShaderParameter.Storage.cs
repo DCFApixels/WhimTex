@@ -10,7 +10,7 @@ namespace DCFApixels.WhimTex
     {
         internal sealed class StorageRecord : ITransferable, IStorageExtensible
         {
-            public ExtensionData Storage { get; set; }
+            public ExtensionData Extensions { get; set; }
             internal ShaderParameter Value;
             internal TextureStorageRecord Texture;
             internal AssetStorageRecord TextureArray, Texture3D;

@@ -13,7 +13,7 @@ public static class StorageMathematicsLayoutTests
     public struct Value<T>:ITransferable, IStorageExtensible
     {
         public T Data;
-        public ExtensionData Storage{get;set;}
+        public ExtensionData Extensions{get;set;}
         public void Transfer(ReadWriter rw){while(rw.Next())switch(rw.FieldID){case 0:rw.Field(ref Data, "value");break;default:rw.EndWrite();break;}}
     }
     static RecordSchema<Value<T>> Schema<T>()=>StorageContractTestAccess.Schema<Value<T>>("test.float4-interchange",v=>default,new[]{Layout(1,1,Key(0,"value"))});
@@ -27,7 +27,7 @@ public static class StorageMathematicsLayoutTests
         Registration.Register<float4>(StorageLayouts.Float4,Transfer);
         try
         {
-            var s=new StorageSerializer(new StorageRegistry().Seal());
+            var s=new StorageSerializer(new StorageRegistry());
             var value=new float4(-1,.125f,BitConverter.Int32BitsToSingle(0x7fc01234),BitConverter.Int32BitsToSingle(unchecked((int)0x80000000)));
             byte[] bytes=Write(s,value);
             Color color=Read<Color>(s,bytes);Vector4 unity=Read<Vector4>(s,bytes);System.Numerics.Vector4 numeric=Read<System.Numerics.Vector4>(s,bytes);

@@ -101,11 +101,11 @@ namespace DCFApixels.WhimTex.Storage
                 else Throw.Storage("Duplicate or unsupported record metadata: " + key);
             }
         }
-        internal override void WriteHeader(RecordSchema schema, int version, int minimum, bool type)
+        internal override void WriteHeader(RecordSchema schema, int version, int minimum, bool type, string typeReference = null)
         {
             writeDepth += 2;
             writer.WriteStartObject();
-            if (type) { WriteProperty("$type"); Count(schema.TypeBytes.Length, Limits.MaxStringBytes); writer.WriteValue(schema.TypeId); }
+            if (type) { WriteProperty("$type"); Count(typeReference == null ? schema.TypeBytes.Length : System.Text.Encoding.UTF8.GetByteCount(typeReference), Limits.MaxStringBytes); writer.WriteValue(typeReference ?? schema.TypeId); }
             WriteProperty(schema.VersionKey); writer.WriteValue(version);
             WriteProperty("$minimumReaderVersion"); writer.WriteValue(minimum);
             WriteProperty("$fields"); writer.WriteStartObject();

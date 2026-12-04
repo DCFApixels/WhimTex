@@ -22,19 +22,19 @@ public static class StreamingStorageColdStartTests
 
     public struct Empty : ITransferable, IStorageExtensible
     {
-        public ExtensionData Storage { get; set; }
+        public ExtensionData Extensions { get; set; }
         public void Transfer(ReadWriter rw) { while (rw.Next()) rw.EndWrite(); }
     }
     public struct Scalar : ITransferable, IStorageExtensible
     {
-        public ExtensionData Storage { get; set; }
+        public ExtensionData Extensions { get; set; }
         public float Number;
         public void Transfer(ReadWriter rw)
         { while (rw.Next()) switch (rw.FieldID) { case 0: rw.Field(ref Number, "field0"); break; default: rw.EndWrite(); break; } }
     }
     public struct Numbers : ITransferable, IStorageExtensible
     {
-        public ExtensionData Storage { get; set; }
+        public ExtensionData Extensions { get; set; }
         public float Number; public int Signed; public ulong Wide;
         public Color Color; public Vector3Int Integer; public Matrix4x4 Matrix;
         public void Transfer(ReadWriter rw)
@@ -80,7 +80,7 @@ public static class StreamingStorageColdStartTests
         meter.Begin(); meter.End("calibrate", report);
         report.Clear(); meter.Begin(); meter.End("empty-measurement", report);
         meter.Begin(); var schema = Schema<T>(fields);
-        var registry = new StorageRegistry().Register(schema).Seal();
+        var registry = new StorageRegistry().Register(schema);
         meter.End("schema-and-registry", report);
         meter.Begin(); var serializer = new StorageSerializer(registry);
         meter.End("first-constructor", report);
@@ -124,7 +124,7 @@ public static class StreamingStorageColdStartTests
             c.Equal(0, meter.Events, "reused numeric reads allocate zero");
         }
         meter.Begin();
-        for (int i = 0; i < 200; i++) GC.KeepAlive(new StorageRegistry().Register(Schema<T>(fields)).Seal());
+        for (int i = 0; i < 200; i++) GC.KeepAlive(new StorageRegistry().Register(Schema<T>(fields)));
         meter.End("200-schema-registries", report);
         output.Dispose();
         report.AppendLine("payloadBytes="+expected.Length+" unity="+Application.unityVersion);
@@ -141,7 +141,7 @@ public static class StreamingStorageColdStartTests
         using var input = new MemoryStream(expected,false);
         using var meter = new Meter();var report=new StringBuilder();
         meter.Begin();meter.End("calibrate",report);report.Clear();
-        meter.Begin();var schema=Schema<Numbers>(6);var registry=new StorageRegistry().Register(schema).Seal();
+        meter.Begin();var schema=Schema<Numbers>(6);var registry=new StorageRegistry().Register(schema);
         meter.End("schema-and-registry",report);
         meter.Begin();var serializer=new StorageSerializer(registry);meter.End("first-constructor",report);
         meter.Begin();var restored=serializer.ReadBinary(input,schema);meter.End("first-read-no-write",report);

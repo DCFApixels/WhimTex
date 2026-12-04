@@ -18,7 +18,7 @@ public static partial class DocumentVersioningTests
         ?? throw new MissingMemberException(type.FullName, "Schema"));
     sealed class ExtensionProbe : ITransferable, IStorageExtensible
     {
-        public ExtensionData Storage { get; set; }
+        public ExtensionData Extensions { get; set; }
         internal string Text;
         internal bool Future;
         public void Transfer(ReadWriter rw)
@@ -35,22 +35,22 @@ public static partial class DocumentVersioningTests
     }
     static ExtensionData FutureField(string text)
     {
-        var writer=new StorageSerializer(new StorageRegistry().Register(ExtensionProbe.New).Seal());
+        var writer=new StorageSerializer(new StorageRegistry().Register(ExtensionProbe.New));
         var value=new ExtensionProbe {Text=text,Future=true};using var stream=new MemoryStream();
         writer.WriteBinary(stream,ref value,ExtensionProbe.New);stream.Position=0;
-        var result=new StorageSerializer(new StorageRegistry().Register(ExtensionProbe.Old).Seal()).ReadBinary(stream,ExtensionProbe.Old).Storage;
+        var result=new StorageSerializer(new StorageRegistry().Register(ExtensionProbe.Old)).ReadBinary(stream,ExtensionProbe.Old).Extensions;
         RasterSet(result,"SourceVersion",0);RasterSet(result,"MinimumReader",0);return result;
     }
     static string FutureValue(IStorageExtensible record)
     {
-        if(record.Storage==null)return null;
-        var value=new ExtensionProbe {Storage=record.Storage.Clone()};
+        if(record.Extensions==null)return null;
+        var value=new ExtensionProbe {Extensions =record.Extensions.Clone()};
         // Probe the field independently of the enclosing record's version header.
-        RasterSet(value.Storage,"SourceVersion",0);RasterSet(value.Storage,"MinimumReader",0);
+        RasterSet(value.Extensions,"SourceVersion",0);RasterSet(value.Extensions,"MinimumReader",0);
         using var stream=new MemoryStream();
-        new StorageSerializer(new StorageRegistry().Register(ExtensionProbe.Old).Seal()).WriteBinary(stream,ref value,ExtensionProbe.Old);
+        new StorageSerializer(new StorageRegistry().Register(ExtensionProbe.Old)).WriteBinary(stream,ref value,ExtensionProbe.Old);
         stream.Position=0;
-        return new StorageSerializer(new StorageRegistry().Register(ExtensionProbe.New).Seal()).ReadBinary(stream,ExtensionProbe.New).Text;
+        return new StorageSerializer(new StorageRegistry().Register(ExtensionProbe.New)).ReadBinary(stream,ExtensionProbe.New).Text;
     }
     sealed class FutureVisitor
     {
@@ -61,8 +61,8 @@ public static partial class DocumentVersioningTests
         {
             var record=(IStorageExtensible)RasterGet(visit,"Record");
             var schema=(RecordSchema)RasterGet(visit,"Schema");
-            if(writing && Types.Contains(schema.TypeId))record.Storage=FutureField(schema.TypeId+":"+index++);
-            if(!writing && record.Storage!=null)Found.Add(FutureValue(record));
+            if(writing && Types.Contains(schema.TypeId))record.Extensions=FutureField(schema.TypeId+":"+index++);
+            if(!writing && record.Extensions!=null)Found.Add(FutureValue(record));
         }
         internal void Attach(StorageSerializer serializer)
         {
@@ -150,11 +150,11 @@ public static partial class DocumentVersioningTests
         // A compatible future header survives even without new fields at that level.
         using var futureResources=new WhimTexDocumentContainer();
         var future=(IStorageExtensible)Storage("ReadRecords",RasterWrite(source,futureResources));
-        future.Storage=FutureField("future-version");RasterSet(future.Storage,"SourceVersion",4);RasterSet(future.Storage,"MinimumReader",3);
+        future.Extensions=FutureField("future-version");RasterSet(future.Extensions,"SourceVersion",4);RasterSet(future.Extensions,"MinimumReader",3);
         using(var c=new WhimTexDocumentContainer()) {
             var f=owned.Track(RasterRead((byte[])Storage("EncodeRecords",future),c));
             var probe=new FutureVisitor();var round=(IStorageExtensible)FutureRead(RasterWrite(f,c),StorageAdapter,future.GetType(),probe);
-            t.Equal(4,(int)RasterGet(round.Storage,"SourceVersion"),"Preserved future version");
+            t.Equal(4,(int)RasterGet(round.Extensions,"SourceVersion"),"Preserved future version");
         }
         string folder="Assets/WhimTexPreservationTest_"+Guid.NewGuid().ToString("N");
         AssetDatabase.CreateFolder("Assets",Path.GetFileName(folder));string path=folder+"/roundtrip.tiff";

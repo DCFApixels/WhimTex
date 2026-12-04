@@ -57,7 +57,7 @@ public sealed class BlurSettings : ITransferable
         if (rw.IsReading && rw.Version == 1) Quality = 4;
     }
 }
-var registry = new StorageRegistry().Register<BlurSettings>().Seal();
+var registry = new StorageRegistry().Register<BlurSettings>();
 var serializer = new StorageSerializer(registry);
 var value = new BlurSettings();
 serializer.WriteBinary(stream, ref value);
@@ -189,7 +189,7 @@ sealed class BlurData : ITransferable
         }
     }
 }
-var serializer = new StorageSerializer(new StorageRegistry().Register<BlurData>().Seal());
+var serializer = new StorageSerializer(new StorageRegistry().Register<BlurData>());
 var value = new BlurData { Radius = 5 };
 serializer.WriteBinary(stream, ref value);
 // WriteJson(textWriter, ref value, indent: true) uses the same contract.
@@ -198,7 +198,7 @@ serializer.WriteBinary(stream, ref value);
 
 `ITransferable` contains only `Transfer(ReadWriter)`. No serializer base class is
 required. To retain unknown data, implement `IStorageExtensible` separately with
-`public ExtensionData Storage { get; set; }`, on either a class or a struct.
+`public ExtensionData Extensions { get; set; }`, on either a class or a struct.
 Without it, fully understood records work; unknown fields, opaque values or future
 record metadata cause an explicit read error by default.
 No extension object is created for fully understood input. Clone retained state
@@ -251,11 +251,59 @@ Concrete nested classes/structs use `rw.Field(ref value, "value", schema)` or a 
 schema with `rw.Field(ref value, "value")`. `rw.Field(ref abstractValue, "value", StorageFieldEncoding.Polymorphic)` writes a
 registered stable type ID; a reader uses the registered factory and verifies
 assignability before invoking the same transfer contract. Null is a separate tag.
-Aliases are read-only; known types are saved with their canonical ID. Registries
-are explicitly populated and sealed, with duplicate/ambiguous registration refused.
-No input can name or instantiate an arbitrary CLR type.
+Aliases are read-only; registered types are saved with their canonical ID.
+Registries reject duplicate/ambiguous identities and are frozen when a StorageSerializer is constructed.
 
-`Seal()` validates concrete nested dependencies of registered attribute-generated
+### Known implementations and optional CLR-name fallback
+
+Declare `rw.KnownType<BlurEffect>()` after Record and before Next. Serializer construction registers
+the declared implementations and follows their concrete dependencies and further
+KnownType declarations. Repeated declarations are rejected; cyclic type graphs
+are supported. Existing explicit schemas/factories/adapters take precedence.
+The declarations are checked against preparation during IO, without registering
+anything in the shared registry while a stream is active.
+
+The default `UnregisteredTypeHandling.Error` requires registration. Enable fallback
+with `Storage.CreateSerializer(unregisteredTypes: UnregisteredTypeHandling.AssemblyQualifiedName)`
+or the same optional argument of StorageSerializer. Local overrides use
+`rw.UnregisteredTypes(UnregisteredTypeHandling.Error)` or
+`[StorageUnregisteredTypes(UnregisteredTypeHandling.Error)]`. Inherit is the default
+for a contract; Error/AssemblyQualifiedName are the root serializer choices.
+The rule follows records, collection elements and embedded JSON; an inner rule
+can override it. Transfer and attribute rules on the same type must agree.
+
+Registered implementations always retain their durable ID. An unregistered
+polymorphic implementation uses `$clr:` plus AssemblyQualifiedName in the existing
+type string. These are distinct identities; durable IDs and aliases cannot start
+with `$clr:`. WTRW 2 framing, tags and registered-record bytes do not change.
+Concrete nested fields can be handled from their declared types under the enabled
+policy; their ordinary headers still omit the type string. Missing concrete
+dependencies of explicitly registered records still fail serializer construction: declare/register
+them, or declare a KnownType whose dependencies include them.
+
+An unregistered generic root requires enabling fallback on the serializer itself;
+its attributes/Transfer cannot grant permission before the root is prepared.
+With that permission, WriteBinary/WriteJson and ReadBinary<T>/ReadJson<T> can
+prepare the root automatically. The overloads accepting an explicit schema still
+write its durable root identity.
+
+Reading names only resolves already-loaded assemblies. It checks assignability
+before preparing the contract or invoking its factory. The resolved type must be
+a supported concrete non-Unity record; attributes and Transfer still define its
+fields, defaults and migrations. Types needing custom factories/adapters should
+be registered explicitly. Successful resolutions are cached in the serializer;
+missing assemblies/types are not cached. No assembly scan of all record types or
+automatic assembly loading is performed.
+
+An unresolved allowed name in a polymorphic field follows the independent unknown
+data rules: preserve through IStorageExtensible, reject, or ignore. Preserved opaque
+bytes can be copied without resolving/executing their type, even when fallback is
+disabled on the writer. The format cannot translate them between Binary and JSON.
+AQN includes CLR and assembly identity: renames or assembly-version changes can
+make such data unresolved. Use KnownType/stable IDs for durable files.
+
+
+The StorageSerializer constructor validates concrete nested dependencies of registered attribute-generated
 schemas, including collection elements, embedded JSON and historical layouts.
 Missing registrations identify the owner, frozen field key and FieldID before any
 stream is written. A failed seal leaves the registry editable. Recursive type
@@ -309,7 +357,7 @@ The existing `Field` overloads for float, int and string arrays remain unchanged
 `Dictionary<TKey,TValue>`, `HashSet<T>`, `Queue<T>`, `Stack<T>`, `NativeArray<T>` and
 `NativeList<T>`. It also handles zero-based rectangular arrays of arbitrary CLR
 rank, jagged arrays and nested combinations. Elements can be supported primitives,
-enums or registered records. Attribute fields use the same resolver; registry Seal
+enums or registered records. Attribute fields use the same resolver; serializer construction
 checks concrete record dependencies through keys, values and nested collections.
 Existing overloads with explicit `TransferItem<T>` delegates are still available.
 
@@ -417,7 +465,7 @@ sealed class BoundsAdapter : StorageAdapter<UnityEngine.Bounds>
 }
 
 var adapter = new BoundsAdapter();
-var registry = new StorageRegistry().Register(adapter).Seal();
+var registry = new StorageRegistry().Register(adapter);
 var serializer = new StorageSerializer(registry);
 var root = adapter.Wrap(bounds);
 serializer.WriteBinary(stream, ref root);
@@ -433,7 +481,7 @@ For a root, `ReadBinary<AdaptedValue<T>>(stream)` returns a container with
 adds no wire record or tag. A default-initialized wrapper cannot be written; use
 `adapter.Wrap(value)` or the returned read result.
 
-Inside a record, ordinary `rw.Field(ref value, "value")`, `rw.JsonField(ref value)`, automatic
+Inside a record, ordinary `rw.Field(ref value, "value")`, `rw.JsonField(ref value, "value")`, automatic
 `rw.Items(ref collection)` and `[StorageField]` resolve the registered adapter.
 The explicit `rw.Field(ref value, "value", adapter)` overload also exists. Supported nested,
 rectangular, dictionary, set, queue, stack and native collections share this path.
@@ -484,7 +532,7 @@ sealed class Settings
     [StorageField(2, "weights")] public List<float> Weights;
 }
 
-var registry = new StorageRegistry().Register<Settings>().Seal();
+var registry = new StorageRegistry().Register<Settings>();
 var serializer = new StorageSerializer(registry);
 var schema = registry.Get<Settings>();
 var settings = new Settings();
@@ -547,7 +595,7 @@ each supported version explicitly:
 [StorageVersion(2, 1)]
 sealed class Versioned : IStorageExtensible
 {
-    public ExtensionData Storage { get; set; }
+    public ExtensionData Extensions { get; set; }
     [StorageField(0, "value")] public float Value;
     [StorageField(2, "detail", SinceVersion = 2)] public float Detail = 1;
     [StorageCanWriteVersion]
@@ -560,7 +608,7 @@ sealed class Versioned : IStorageExtensible
     }
 }
 
-var registry = new StorageRegistry().Register<Versioned>().Seal();
+var registry = new StorageRegistry().Register<Versioned>();
 ```
 
 Lifecycle methods are discovered once with the field contract and bound to typed
@@ -631,7 +679,7 @@ while (rw.Next())
     switch (rw.FieldID)
     {
         case 0: rw.Field(ref count, "count"); break;
-        case 1: rw.JsonField(ref settings, Settings.Schema); break;
+        case 1: rw.JsonField(ref settings, "settings", Settings.Schema); break;
         case 2: rw.Field(ref enabled, "enabled"); break;
         default: rw.EndWrite(); break;
     }
@@ -639,9 +687,10 @@ while (rw.Next())
 ```
 
 `Settings` uses its prepared attribute contract. A registered schema
-can be inferred with `rw.JsonField(ref settings)`. Pass `indent: true` when needed.
-Read and write use the same call; it also works inside an `Items` delegate and
-supports concrete classes, structs and polymorphic fields inside the record.
+can be inferred with `rw.JsonField(ref settings, "settings")`. Pass `indent: true` when needed.
+Read and write use the same call. In an `Items` callback, use
+`rw.Item(ref value, StorageFieldEncoding.Json)`. Both paths support concrete
+classes, structs and polymorphic fields inside the record.
 
 The binary layout is the existing **String** kind: UTF-8 byte length followed by
 the complete normal serializer JSON envelope (`$storage`, `$root`, type and version

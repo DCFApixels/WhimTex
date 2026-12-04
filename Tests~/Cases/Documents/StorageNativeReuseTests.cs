@@ -12,7 +12,7 @@ public static class StorageNativeReuseTests
     {
         public NativeArray<int> A, C;
         public NativeList<float> B;
-        public ExtensionData Storage { get; set; }
+        public ExtensionData Extensions { get; set; }
         public void Transfer(ReadWriter rw)
         {
             rw.Record("native.reuse");
@@ -23,7 +23,7 @@ public static class StorageNativeReuseTests
     }
     public sealed class Many : ITransferable, IStorageExtensible, IDisposable
     {
-        public ExtensionData Storage { get; set; }
+        public ExtensionData Extensions { get; set; }
         public static Many Last;
         public NativeArray<int>[] Values;
         public Many() { Last = this; }
@@ -38,7 +38,7 @@ public static class StorageNativeReuseTests
     public struct Custom : ITransferable, IStorageExtensible
     {
         public NativeArray<int> Array;
-        public ExtensionData Storage { get; set; }
+        public ExtensionData Extensions { get; set; }
         public static int Mode;
         public static readonly TransferItem<int> Element = (ReadWriter rw, ref int value) =>
         {
@@ -68,7 +68,7 @@ public static class StorageNativeReuseTests
     }
     public static string Reuse() => TestContext.Run("Native ownership and independent results", t =>
     {
-        var registry = new StorageRegistry().Register<Owned>().Register<Many>().Seal();
+        var registry = new StorageRegistry().Register<Owned>().Register<Many>();
         var s = new StorageSerializer(registry); var a = Make(false); var b = Make(true);
         try
         {
@@ -120,7 +120,7 @@ public static class StorageNativeReuseTests
     });
     public static string Handlers() => TestContext.Run("Native fast path respects custom handlers and overrides", t =>
     {
-        var s = new StorageSerializer(new StorageRegistry().Register<Owned>().Register<Custom>().Seal());
+        var s = new StorageSerializer(new StorageRegistry().Register<Owned>().Register<Custom>());
         var value = Make(false);
         try
         {

@@ -13,14 +13,14 @@ public static class StorageConcurrencyTests
     public struct Value : ITransferable, IStorageExtensible
     {
         public Four A;
-        public ExtensionData Storage { get; set; }
+        public ExtensionData Extensions { get; set; }
         public void Transfer(ReadWriter rw)
         { while(rw.Next())switch(rw.FieldID){case 0:rw.Field(ref A, "value");break;default:rw.EndWrite();break;} }
     }
     static void Transfer(ReadWriter rw,ref Four v)=>rw.Components(ref v.X,ref v.Y,ref v.Z,ref v.W);
     static readonly RecordSchema<Value> Schema = StorageContractTestAccess.Schema<Value>("test.storage-gate",v=>default,
         new[]{Layout(1,1,Key(0,"value"))});
-    static StorageSerializer Serializer()=>new StorageSerializer(new StorageRegistry().Seal());
+    static StorageSerializer Serializer()=>new StorageSerializer(new StorageRegistry());
     static Value Example => new Value{A=new Four{X=1,Y=-2,Z=.125f,W=4}};
     static void Roundtrip(bool json)
     {

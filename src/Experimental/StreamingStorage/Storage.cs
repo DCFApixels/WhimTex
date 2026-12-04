@@ -37,8 +37,8 @@ namespace DCFApixels.WhimTex.Storage
         public static void Register<T>(RecordFactory<T> factory = null) => Register(Schema(factory));
         public static void Register<T>(StorageAdapter<T> adapter, params string[] aliases)
         { lock (Gate) { BeginRegistration(); try { Shared.RegisterSharedAdapter(adapter, aliases); } finally { EndRegistration(); } } }
-        public static StorageSerializer CreateSerializer(StorageLimits limits = null, UnknownDataHandling unknownData = UnknownDataHandling.Error)
-        { lock (Gate) { return new StorageSerializer(Shared.Seal(), limits, unknownData); } }
+        public static StorageSerializer CreateSerializer(StorageLimits limits = null, UnknownDataHandling unknownData = UnknownDataHandling.Error, UnregisteredTypeHandling unregisteredTypes = UnregisteredTypeHandling.Error)
+        { lock (Gate) { return new StorageSerializer(Shared, limits, unknownData, unregisteredTypes); } }
         static StorageRegistry Shared => shared ?? (shared = new StorageRegistry(true));
 
         public static void Register<T>(StorageLayout layout, TransferItem<T> transfer, bool replace = false)

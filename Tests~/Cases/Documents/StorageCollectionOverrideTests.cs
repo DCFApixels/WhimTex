@@ -14,10 +14,10 @@ public static class StorageCollectionOverrideTests
     [StorageRecord("test.collection-override")]
     public sealed class Owner<T> : IStorageExtensible
     {
-        public ExtensionData Storage { get; set; } [StorageField(0,"value")] public T Value; }
+        public ExtensionData Extensions { get; set; } [StorageField(0,"value")] public T Value; }
     public sealed class Explicit<T> : ITransferable, IStorageExtensible
     {
-        public ExtensionData Storage { get; set; }
+        public ExtensionData Extensions { get; set; }
         public T Value;
         public void Transfer(ReadWriter rw)
         { while(rw.Next()) switch(rw.FieldID) { case 0: rw.Items(ref Value); break; default:rw.EndWrite();break; } }
@@ -54,7 +54,7 @@ public static class StorageCollectionOverrideTests
         var schema=StorageApi.Schema<Owner<T>>();
         var explicitSchema=StorageContractTestAccess.Schema<Explicit<T>>(schema.TypeId,_=>new Explicit<T>(),
             new[]{Layout(1,1,Key(0,"value"))});
-        var s=new StorageSerializer(new StorageRegistry().Register(schema).Seal());
+        var s=new StorageSerializer(new StorageRegistry().Register(schema));
         var original=new Owner<T>{Value=create(19)};var items=new Explicit<T>{Value=original.Value};
         byte[] binary=Binary(s,original,schema);string json=Json(s,original,schema);
         Same(t,binary,Binary(s,items,explicitSchema),label+" ordinary Field/Items binary");
@@ -103,18 +103,18 @@ public static class StorageCollectionOverrideTests
 
     [StorageRecord("test.collection-leaf")]
     public sealed class Leaf:IStorageExtensible {
-        public ExtensionData Storage { get; set; } [StorageField(0,"number")]public int Number; }
+        public ExtensionData Extensions { get; set; } [StorageField(0,"number")]public int Number; }
     [StorageRecord("test.collection-encodings")]
     public sealed class Encoded:IStorageExtensible
     {
-        public ExtensionData Storage { get; set; }
+        public ExtensionData Extensions { get; set; }
         [StorageField(0,"json",Encoding=StorageFieldEncoding.Json)]public List<Leaf> Json;
         [StorageField(1,"polymorphic",Encoding=StorageFieldEncoding.Polymorphic)]public List<Leaf> Polymorphic;
     }
     static void Encodings(TestContext t)
     {
         var schema=StorageApi.Schema<Encoded>();
-        var s=new StorageSerializer(new StorageRegistry().Register(schema).Register<Leaf>().Seal());
+        var s=new StorageSerializer(new StorageRegistry().Register(schema).Register<Leaf>());
         var value=new Encoded{Json=new List<Leaf>{new Leaf{Number=23}},Polymorphic=new List<Leaf>{new Leaf{Number=41}}};
         byte[] binary=Binary(s,value,schema);string json=Json(s,value,schema);int calls=0;
         try

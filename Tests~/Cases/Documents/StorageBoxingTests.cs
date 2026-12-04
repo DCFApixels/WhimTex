@@ -37,7 +37,7 @@ public static class StorageBoxingTests
     public struct Map : ITransferable, IStorageExtensible
     {
         public Dictionary<int?, int> Values;
-        public ExtensionData Storage { get; set; }
+        public ExtensionData Extensions { get; set; }
         public static bool NullKey;
         static readonly TransferItem<int?> Key = (ReadWriter rw, ref int? value) =>
         { rw.Item(ref value); if (rw.IsReading && NullKey) value = null; };
@@ -54,7 +54,7 @@ public static class StorageBoxingTests
     public struct PlainMap : ITransferable, IStorageExtensible
     {
         public Dictionary<int, int> Values;
-        public ExtensionData Storage { get; set; }
+        public ExtensionData Extensions { get; set; }
         public void Transfer(ReadWriter rw)
         {
             rw.Record("boxing.plain.map");
@@ -69,7 +69,7 @@ public static class StorageBoxingTests
         var adapter = new NullableAdapter();
         var plain = new PointAdapter();
         var s = new StorageSerializer(new StorageRegistry().Register(adapter).Register(plain)
-            .Register<Map>().Register<PlainMap>().Seal());
+            .Register<Map>().Register<PlainMap>());
         var value = adapter.Wrap(new Point { X = 37 });
         using var output = new MemoryStream(1024);
         s.WriteBinary(output, ref value);

@@ -9,7 +9,7 @@ namespace DCFApixels.WhimTex
     {
         internal sealed class StorageRecord : ITransferable, IStorageExtensible
         {
-            public ExtensionData Storage { get; set; }
+            public ExtensionData Extensions { get; set; }
             internal FillPatternSettings Value;
             internal StorageRecord(FillPatternSettings value) { Value = value; }
             // Frozen defaults for layout 1, independent of future UI defaults.

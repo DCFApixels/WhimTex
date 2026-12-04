@@ -14,7 +14,7 @@ public static class StorageDispatchTests
     {
         public T Value;
         public TransferItem<T> Direct;
-        public ExtensionData Storage { get; set; }
+        public ExtensionData Extensions { get; set; }
         public void Transfer(ReadWriter rw)
         {
             while (rw.Next()) switch (rw.FieldID)
@@ -29,7 +29,7 @@ public static class StorageDispatchTests
     {
         [StorageField(0, "value")] public float Value;
         [StorageField(1, "items")] public List<float> Items;
-        public ExtensionData Storage { get; set; }
+        public ExtensionData Extensions { get; set; }
 
     }
     public static string Run() => TestContext.Run("Cached dispatch keeps wire bytes and replaceable handlers", t =>
@@ -77,7 +77,7 @@ public static class StorageDispatchTests
     {
         var schema = StorageContractTestAccess.Schema<Box<T>>("test.dispatch.value", _ => default,
             new[] { Layout(1, 1, Key(0, "value")) });
-        var s = new StorageSerializer(new StorageRegistry().Seal());
+        var s = new StorageSerializer(new StorageRegistry());
         var generic = new Box<T> { Value = value }; var explicitValue = new Box<T> { Value = value, Direct = direct };
         var bytes = Binary(s, explicitValue, schema);
         Same(t, bytes, Binary(s, generic, schema), typeof(T) + " binary generic/direct");
@@ -92,7 +92,7 @@ public static class StorageDispatchTests
     { Span<float> data = stackalloc float[1] { value }; rw.Components(data); if (rw.IsReading) value = data[0]; }
     static void Overrides(TestContext t)
     {
-        var schema = StorageApi.Schema<Cached>(); var s = new StorageSerializer(new StorageRegistry().Register(schema).Seal());
+        var schema = StorageApi.Schema<Cached>(); var s = new StorageSerializer(new StorageRegistry().Register(schema));
         var value = new Cached { Value = -3, Items = new List<float> { 1, 2 } };
         var before = Binary(s, value, schema); var json = Json(s, value, schema);
         int first = 0, second = 0;

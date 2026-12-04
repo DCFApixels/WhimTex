@@ -13,7 +13,7 @@ public static class StorageCollectionFastPathTests
     {
         public T[] Values;
         public TransferItem<T> Explicit;
-        public ExtensionData Storage { get; set; }
+        public ExtensionData Extensions { get; set; }
         public void Transfer(ReadWriter rw)
         {
             while (rw.Next()) switch (rw.FieldID)
@@ -31,7 +31,7 @@ public static class StorageCollectionFastPathTests
         public Matrix4x4 Matrix;
         public long Signed;
         public double Double;
-        public ExtensionData Storage { get; set; }
+        public ExtensionData Extensions { get; set; }
         public void Transfer(ReadWriter rw)
         {
             while (rw.Next()) switch (rw.FieldID)
@@ -70,7 +70,7 @@ public static class StorageCollectionFastPathTests
     });
     static void Numeric<T>(TestContext t, T[] values, TransferItem<T> explicitTransfer)
     {
-        var schema = Schema<Items<T>>(); var s = new StorageSerializer(new StorageRegistry().Seal());
+        var schema = Schema<Items<T>>(); var s = new StorageSerializer(new StorageRegistry());
         var automatic = new Items<T> { Values = values };
         var explicitValue = new Items<T> { Values = values, Explicit = explicitTransfer };
         var expected = Binary(s, explicitValue, schema);
@@ -95,7 +95,7 @@ public static class StorageCollectionFastPathTests
     }
     static void InvalidItems(TestContext t)
     {
-        var schema = Schema<Items<bool>>(); var registry = new StorageRegistry().Seal(); var s = new StorageSerializer(registry);
+        var schema = Schema<Items<bool>>(); var registry = new StorageRegistry(); var s = new StorageSerializer(registry);
         var value = new Items<bool> { Values = new[] { true, false } }; var good = Binary(s, value, schema);
         // Last three bytes are the second Bool tag, its payload and the record terminator.
         var malformed = (byte[])good.Clone(); malformed[malformed.Length - 2] = 2;
@@ -117,7 +117,7 @@ public static class StorageCollectionFastPathTests
     }
     static void ComponentBlocks(TestContext t)
     {
-        var schema = Schema<Blocks>(6); var registry = new StorageRegistry().Seal(); var s = new StorageSerializer(registry);
+        var schema = Schema<Blocks>(6); var registry = new StorageRegistry(); var s = new StorageSerializer(registry);
         var value = new Blocks { Vector = new Vector4(new Bits { U = 0x7fc12345 }.F, new Bits { U = 0x80000000 }.F, -17.25f, float.PositiveInfinity),
             Integer = new Vector3Int(int.MinValue, -1, int.MaxValue), Signed = long.MinValue, Double = double.Epsilon };
         for (int i = 0; i < 16; i++) value.Matrix[i / 4, i % 4] = i * .125f - 1;
@@ -137,7 +137,7 @@ public static class StorageCollectionFastPathTests
     }
     static void OverrideItems(TestContext t)
     {
-        var schema = Schema<Items<float>>(); var s = new StorageSerializer(new StorageRegistry().Seal());
+        var schema = Schema<Items<float>>(); var s = new StorageSerializer(new StorageRegistry());
         var value = new Items<float> { Values = new[] { 1f, -2f, 3f } }; var original = Binary(s, value, schema);
         int calls = 0;
         try

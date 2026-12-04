@@ -10,7 +10,7 @@ namespace DCFApixels.WhimTex
     {
         internal sealed class StorageRecord : ITransferable, IStorageExtensible
         {
-            public ExtensionData Storage { get; set; }
+            public ExtensionData Extensions { get; set; }
             internal BrushPressureBinding Data;
             internal static void TransferValue(ReadWriter rw,ref BrushPressureBinding data, string name = null)
             {
@@ -37,7 +37,7 @@ namespace DCFApixels.WhimTex
     {
         internal sealed class StorageRecord : ITransferable, IStorageExtensible
         {
-            public ExtensionData Storage { get; set; }
+            public ExtensionData Extensions { get; set; }
             internal BrushDynamics Data;
             internal TextureStorageRecord Tip;
             internal ShaderParameter.StorageRecord[] Parameters;

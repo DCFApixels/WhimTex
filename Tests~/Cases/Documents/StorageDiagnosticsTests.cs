@@ -11,34 +11,34 @@ public static class StorageDiagnosticsTests
 {
     [StorageRecord("path.leaf")]
     public sealed class Leaf : IStorageExtensible {
-        public ExtensionData Storage { get; set; } [StorageField(0, "number")] public int Number = 42; }
+        public ExtensionData Extensions { get; set; } [StorageField(0, "number")] public int Number = 42; }
     [StorageRecord("path.direct")]
     public sealed class Direct : IStorageExtensible {
-        public ExtensionData Storage { get; set; } [StorageField(2, "child")] public Leaf Child; }
+        public ExtensionData Extensions { get; set; } [StorageField(2, "child")] public Leaf Child; }
     [StorageRecord("path.list")]
     public sealed class Lists : IStorageExtensible {
-        public ExtensionData Storage { get; set; } [StorageField(3, "children")] public List<Leaf[]> Children; }
+        public ExtensionData Extensions { get; set; } [StorageField(3, "children")] public List<Leaf[]> Children; }
     [StorageRecord("path.json")]
     public sealed class Json : IStorageExtensible {
-        public ExtensionData Storage { get; set; } [StorageField(4, "inline", Encoding = StorageFieldEncoding.Json)] public Leaf Inline; }
+        public ExtensionData Extensions { get; set; } [StorageField(4, "inline", Encoding = StorageFieldEncoding.Json)] public Leaf Inline; }
     [StorageRecord("path.versions")][StorageVersion(1, 1)][StorageVersion(2, 2)]
     public sealed class Versions : IStorageExtensible {
-        public ExtensionData Storage { get; set; } [StorageField(0, "old", UntilVersion = 1)] public Leaf Old; }
+        public ExtensionData Extensions { get; set; } [StorageField(0, "old", UntilVersion = 1)] public Leaf Old; }
     public abstract class Abstract : IStorageExtensible {
-        public ExtensionData Storage { get; set; } }
+        public ExtensionData Extensions { get; set; } }
     [StorageRecord("path.poly")]
     public sealed class Poly : IStorageExtensible
     {
-        public ExtensionData Storage { get; set; }
+        public ExtensionData Extensions { get; set; }
         [StorageField(0, "abstract")] public Abstract Abstract;
         [StorageField(1, "concrete", Encoding = StorageFieldEncoding.Polymorphic)] public Leaf Concrete;
     }
     [StorageRecord("path.cycle-a")]
     public sealed class CycleA : IStorageExtensible {
-        public ExtensionData Storage { get; set; } [StorageField(0, "next")] public CycleB Next; }
+        public ExtensionData Extensions { get; set; } [StorageField(0, "next")] public CycleB Next; }
     [StorageRecord("path.cycle-b")]
     public sealed class CycleB : IStorageExtensible {
-        public ExtensionData Storage { get; set; } [StorageField(0, "next")] public CycleA Next; }
+        public ExtensionData Extensions { get; set; } [StorageField(0, "next")] public CycleA Next; }
 
     static Exception Failure(TestContext t, Action body, params string[] parts)
     {
@@ -52,32 +52,35 @@ public static class StorageDiagnosticsTests
     {
         var schema = StorageApi.Schema<T>();
         var registry = new StorageRegistry().Register(schema);
-        Failure(t, () => registry.Seal(), "Unregistered concrete record", schema.TypeId + "." + key, "FieldID " + id);
-        // A failed seal must neither freeze nor poison the reusable cached schema.
-        registry.Register<Leaf>().Seal();
-        t.True(ReferenceEquals(registry, registry.Seal()), "idempotent seal");
+        Failure(t, () => new StorageSerializer(registry), "Unregistered concrete record", schema.TypeId + "." + key, "FieldID " + id);
+        // Failed construction must neither freeze nor poison the reusable cached schema.
+        registry.Register<Leaf>();
+        _ = new StorageSerializer(registry); _ = new StorageSerializer(registry);
+        t.True(ReferenceEquals(schema, registry.Get<T>()), "retry and reuse preserve the cached schema");
     }
     public static string Contracts() => TestContext.Run("Early generated-contract dependencies", t =>
     {
         Missing<Direct>(t, "child", 2); Missing<Lists>(t, "children", 3);
         Missing<Json>(t, "inline", 4); Missing<Versions>(t, "old", 0);
-        var cycle = new StorageRegistry().Register<CycleA>().Register<CycleB>().Seal();
+        var cycle = new StorageRegistry().Register<CycleA>().Register<CycleB>();
+        _ = new StorageSerializer(cycle);
         t.True(cycle.Get<CycleA>() != null, "recursive contracts do not recurse during sealing");
-        var poly = new StorageRegistry().Register<Poly>().Seal();
+        var poly = new StorageRegistry().Register<Poly>();
+        _ = new StorageSerializer(poly);
         t.True(poly.Get<Poly>() != null, "no known polymorphic subtype is legal");
         int factories = 0;
         var explicitSchema = StorageApi.CreateSchema<Direct>(_ => { factories++; return new Direct(); });
-        new StorageRegistry().Register(explicitSchema).Register<Leaf>().Seal();
+        _ = new StorageSerializer(new StorageRegistry().Register(explicitSchema).Register<Leaf>());
         t.Equal(0, factories, "validation does not execute factories");
         var oldRegistry = new StorageRegistry().Register<Direct>();
-        Failure(t, () => oldRegistry.Seal(), "path.direct.child");
+        Failure(t, () => new StorageSerializer(oldRegistry), "path.direct.child");
         t.True(poly.Get<Poly>() != null, "failure in another registry does not affect sealed registry");
     });
 
     [StorageRecord("path.root")]
     public sealed class Root : IStorageExtensible
     {
-        public ExtensionData Storage { get; set; }
+        public ExtensionData Extensions { get; set; }
         [StorageField(0, "layers")] public List<Branch> Layers;
         [StorageField(1, "inline", Encoding = StorageFieldEncoding.Json)] public Branch Inline;
         [StorageField(2, "polymorphic")] public object Polymorphic;
@@ -86,12 +89,12 @@ public static class StorageDiagnosticsTests
     [StorageRecord("path.branch")]
     public sealed class Branch : IStorageExtensible
     {
-        public ExtensionData Storage { get; set; }
+        public ExtensionData Extensions { get; set; }
         [StorageField(0, "children")] public Manual[][] Children;
     }
     public sealed class Manual : ITransferable, IStorageExtensible
     {
-        public ExtensionData Storage { get; set; }
+        public ExtensionData Extensions { get; set; }
         public int Number = 42;
         public static int Mode;
         public static readonly InvalidOperationException CallerError = new InvalidOperationException("caller failure");
@@ -114,7 +117,7 @@ public static class StorageDiagnosticsTests
         StorageContractTestAccess.Schema<Manual>("path.manual", factory ?? (_ => new Manual()),
             new[] { Layout(1, 1, Key(0, "number")) });
     static StorageRegistry Registry(RecordFactory<Manual> factory = null) => new StorageRegistry()
-        .Register<Root>().Register<Branch>().Register(ManualSchema(factory)).Seal();
+        .Register<Root>().Register<Branch>().Register(ManualSchema(factory));
     static Branch NewBranch() => new Branch { Children = new[] { Array.Empty<Manual>(), new[] { new Manual() } } };
     static Root NewRoot() => new Root { Layers = new List<Branch> { null, NewBranch() } };
     static byte[] Binary(StorageSerializer session, Root root, RecordSchema<Root> schema)

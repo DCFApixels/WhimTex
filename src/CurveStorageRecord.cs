@@ -7,7 +7,7 @@ namespace DCFApixels.WhimTex
 {
     internal sealed class CurveStorageRecord : ITransferable, IStorageExtensible
     {
-        public ExtensionData Storage { get; set; }
+        public ExtensionData Extensions { get; set; }
         WrapMode before, after;
         Key[] keys = Array.Empty<Key>();
         static readonly TransferItem<Key> Item = (ReadWriter rw, ref Key key) => rw.Value(ref key, Key.Schema);
@@ -51,7 +51,7 @@ namespace DCFApixels.WhimTex
         {
             float time, value, inTangent, outTangent, inWeight, outWeight;
             WeightedMode mode;
-            public ExtensionData Storage { get; set; }
+            public ExtensionData Extensions { get; set; }
             internal Key(Keyframe frame)
             {
                 this = default;

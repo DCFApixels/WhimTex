@@ -10,7 +10,7 @@ namespace DCFApixels.WhimTex
     {
         internal sealed class SettingsRecord : ITransferable, IStorageExtensible
         {
-            public ExtensionData Storage { get; set; }
+            public ExtensionData Extensions { get; set; }
             internal FilterMode OutputFilter=FilterMode.Bilinear;
             internal WhimTexOutputPrecision OutputPrecision=WhimTexOutputPrecision.Auto;
             internal bool OutputSrgb=true;
@@ -72,7 +72,7 @@ namespace DCFApixels.WhimTex
             }
             sealed class NameRecord : ITransferable, IStorageExtensible
             {
-                public ExtensionData Storage { get; set; }
+                public ExtensionData Extensions { get; set; }
                 LayerNameCounter Data;
                 internal static readonly TransferItem<LayerNameCounter> Item= (ReadWriter rw, ref LayerNameCounter value) => TransferValue(rw, ref value);
                 static void TransferValue(ReadWriter rw,ref LayerNameCounter value, string name = null)
@@ -96,7 +96,7 @@ namespace DCFApixels.WhimTex
             }
             sealed class ReceiptRecord : ITransferable, IStorageExtensible
             {
-                public ExtensionData Storage { get; set; }
+                public ExtensionData Extensions { get; set; }
                 WhimTexAgentReceipt Data;
                 internal static readonly TransferItem<WhimTexAgentReceipt> Item= (ReadWriter rw, ref WhimTexAgentReceipt value) => TransferValue(rw, ref value);
                 static void TransferValue(ReadWriter rw,ref WhimTexAgentReceipt value, string name = null)
@@ -123,7 +123,7 @@ namespace DCFApixels.WhimTex
             }
             internal sealed class LightRecord : ITransferable, IStorageExtensible
             {
-                public ExtensionData Storage { get; set; }
+                public ExtensionData Extensions { get; set; }
                 internal WhimTexLight Data;
                 internal TextureStorageRecord Cookie;
                 internal LightRecord(WhimTexLight data) {Data=data;}

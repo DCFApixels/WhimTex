@@ -19,7 +19,7 @@ public static class StreamingStorageTests
         new[] { Layout(1, 1, Key(0,"number"), Key(1,"signed"), Key(2,"wide"), Key(3,"color"), Key(4,"integer"), Key(5,"matrix")) }, versionKey:"layerVersion");
     public struct Numbers : ITransferable, IStorageExtensible
     {
-        public ExtensionData Storage { get; set; }
+        public ExtensionData Extensions { get; set; }
         public float Number; public int Signed; public ulong Wide; public Color Color; public Vector3Int Integer; public Matrix4x4 Matrix;
         public void Transfer(ReadWriter rw)
         {
@@ -36,7 +36,7 @@ public static class StreamingStorageTests
         }
     }
     public abstract class Effect : ITransferable, IStorageExtensible {
-        public ExtensionData Storage { get; set; }
+        public ExtensionData Extensions { get; set; }
         public abstract void Transfer(ReadWriter rw); }
     public sealed class Blur : Effect
     {
@@ -54,7 +54,7 @@ public static class StreamingStorageTests
     static readonly RecordSchema<FutureEffect> FutureSchema = StorageContractTestAccess.Schema<FutureEffect>("test.future", v => new FutureEffect(), new[] { Layout(1,1,Key(0,"data")) }, versionKey:"behaviourVersion");
     public sealed class Document : ITransferable, IStorageExtensible
     {
-        public ExtensionData Storage { get; set; }
+        public ExtensionData Extensions { get; set; }
         public string Title = "default";
         public Numbers Nested;
         public Effect Effect;
@@ -89,7 +89,7 @@ public static class StreamingStorageTests
     {
         var registry = new StorageRegistry().Register(NumbersSchema, "old.numbers").Register(DocumentSchema).Register(BlurSchema, "old.blur");
         if (future) registry.Register(FutureSchema);
-        return registry.Seal();
+        return registry;
     }
     static Numbers SampleNumbers() => new Numbers { Number = -123.625f, Signed = int.MinValue, Wide = ulong.MaxValue,
         Color = new Color(-2,3,0.25f,0.33333334f), Integer = new Vector3Int(int.MaxValue, int.MinValue, 17),
@@ -143,7 +143,7 @@ public static class StreamingStorageTests
 
     public sealed class Old : ITransferable, IStorageExtensible
     {
-        public ExtensionData Storage { get; set; }
+        public ExtensionData Extensions { get; set; }
         public int Before=11, After=22;
         public void Transfer(ReadWriter rw)
         {
@@ -153,7 +153,7 @@ public static class StreamingStorageTests
     }
     public sealed class New : ITransferable, IStorageExtensible
     {
-        public ExtensionData Storage { get; set; }
+        public ExtensionData Extensions { get; set; }
         public int Before=11, After=22; public Document Extra=Sample();
         public void Transfer(ReadWriter rw)
         { while(rw.Next()) switch(rw.FieldID) { case 0: rw.Field(ref Before, "before"); break; case 1: rw.Field(ref Extra, "extra"); break; case 2: rw.Field(ref After, "after"); break; default: rw.EndWrite(); break; } }
@@ -167,7 +167,7 @@ public static class StreamingStorageTests
         {
             var newer=new New();
             Old old=binary?Read(serializer,Binary(serializer,newer,NewSchema),OldSchema):ReadJson(serializer,Json(serializer,newer,NewSchema),OldSchema);
-            c.Equal(22,old.After,"unknown field does not terminate reading"); c.Equal(1,old.Storage.UnknownFieldCount,"retained unknown record");
+            c.Equal(22,old.After,"unknown field does not terminate reading"); c.Equal(1,old.Extensions.UnknownFieldCount,"retained unknown record");
             old.Before=57; old.After=91;
             New result=binary?Read(serializer,Binary(serializer,old,OldSchema),NewSchema):ReadJson(serializer,Json(serializer,old,OldSchema),NewSchema);
             c.Equal(57,result.Before,"edit preserved"); c.Equal(91,result.After,"later edit preserved"); Same(c,newer.Extra,result.Extra);
@@ -178,14 +178,14 @@ public static class StreamingStorageTests
         foreach(bool binary in new[]{true,false})
         {
             Document old=binary?Read(oldSerializer,Binary(serializer,doc,DocumentSchema),DocumentSchema):ReadJson(oldSerializer,Json(serializer,doc,DocumentSchema),DocumentSchema);
-            c.True(old.Effect==null && old.Storage.HasOpaqueTypes,"unknown subtype is opaque, not instantiated"); old.Title="edited";
+            c.True(old.Effect==null && old.Extensions.HasOpaqueTypes,"unknown subtype is opaque, not instantiated"); old.Title="edited";
             c.Equal(1,oldSerializer.LastReadReport.Value.OpaqueTypes,"global opaque type report");
             var recovered=binary?Read(serializer,Binary(oldSerializer,old,DocumentSchema),DocumentSchema):ReadJson(serializer,Json(oldSerializer,old,DocumentSchema),DocumentSchema);
             c.Equal("edited",recovered.Title,"known parent edit"); c.Equal(((FutureEffect)doc.Effect).Data,((FutureEffect)recovered.Effect).Data,"opaque subtype recovered");
             old.Effect=new Blur { Radius=4 };
             var replaced=binary?Read(serializer,Binary(oldSerializer,old,DocumentSchema),DocumentSchema):ReadJson(serializer,Json(oldSerializer,old,DocumentSchema),DocumentSchema);
             c.Equal(4f,((Blur)replaced.Effect).Radius,"explicit replacement supersedes opaque field");
-            old.Effect=null; old.Storage.DiscardField(2);
+            old.Effect=null; old.Extensions.DiscardField(2);
             var cleared=binary?Read(serializer,Binary(oldSerializer,old,DocumentSchema),DocumentSchema):ReadJson(serializer,Json(oldSerializer,old,DocumentSchema),DocumentSchema);
             c.True(cleared.Effect==null,"explicit deletion of opaque field");
         }
@@ -199,7 +199,7 @@ public static class StreamingStorageTests
 
     public sealed class Evolving : ITransferable, IStorageExtensible
     {
-        public ExtensionData Storage { get; set; }
+        public ExtensionData Extensions { get; set; }
         public float X=3,Y=3;
         public void Transfer(ReadWriter rw)
         {
@@ -218,7 +218,7 @@ public static class StreamingStorageTests
         (in Evolving value,int version)=>version==2||value.X==value.Y);
     public sealed class TreeNode : ITransferable, IStorageExtensible
     {
-        public ExtensionData Storage { get; set; }
+        public ExtensionData Extensions { get; set; }
         public int Id; public TreeNode[] Children;
         static readonly TransferItem<TreeNode> Item=(ReadWriter rw,ref TreeNode node)=>rw.Item(ref node);
         public void Transfer(ReadWriter rw)
@@ -227,7 +227,7 @@ public static class StreamingStorageTests
     static readonly RecordSchema<TreeNode> TreeSchema=StorageContractTestAccess.Schema<TreeNode>("test.tree-node",v=>new TreeNode(),new[]{Layout(1,1,Key(0,"id"),Key(1,"children"))});
     public sealed class Hierarchy : ITransferable, IStorageExtensible
     {
-        public ExtensionData Storage { get; set; }
+        public ExtensionData Extensions { get; set; }
         public int[] Ids, Parents;
         static readonly TransferItem<TreeNode> TreeItem=(ReadWriter rw,ref TreeNode node)=>rw.Item(ref node);
         public void Transfer(ReadWriter rw)
@@ -279,7 +279,7 @@ public static class StreamingStorageTests
         Fails(c,()=>new StorageRegistry().Register(BlurSchema).Register(FutureSchema,"test.blur"),"duplicate alias");
         Fails(c,()=>Layout(1,1,Key(0,"a"),Key(0,"b")),"duplicate ID");
         Fails(c,()=>Layout(1,1,Key(0,"a"),Key(1,"a")),"duplicate JSON key");
-        var treeSerializer=new StorageSerializer(new StorageRegistry().Register(TreeSchema).Seal());
+        var treeSerializer=new StorageSerializer(new StorageRegistry().Register(TreeSchema));
         string tree="{\"$storage\":1,\"$root\":{\"$type\":\"test.hierarchy\",\"documentVersion\":1,\"$minimumReaderVersion\":1,\"$fields\":{\"roots\":{\"$count\":1,\"$items\":[{\"recordVersion\":1,\"$minimumReaderVersion\":1,\"$fields\":{\"id\":101,\"children\":{\"$count\":1,\"$items\":[{\"recordVersion\":1,\"$minimumReaderVersion\":1,\"$fields\":{\"id\":202,\"children\":null}}]}}}]}}}}";
         var hierarchy=ReadJson(treeSerializer,tree,HierarchySchema);
         c.Equal(101,hierarchy.Ids[0],"tree migration preserves root identity"); c.Equal(101,hierarchy.Parents[1],"tree migration restores parent link");
@@ -306,7 +306,7 @@ public static class StreamingStorageTests
                 c.Equal(argument.ParamName,((ArgumentException)actual).ParamName,"argument name preserved");
         }
         SameFailure(()=>new StorageSerializer(null),new ArgumentNullException("registry"));
-        SameFailure(()=>new StorageSerializer(new StorageRegistry()),new InvalidOperationException("Seal the registry before use."));
+        _ = new StorageSerializer(new StorageRegistry()); // Empty registries also close automatically.
         SameFailure(()=>Key(-1,"invalid"),new ArgumentOutOfRangeException("id"));
         SameFailure(()=>Key(0,"$reserved"),new ArgumentException("Invalid field key."));
         SameFailure(()=>serializer.ReadBinary(null,NumbersSchema),new ArgumentNullException("target"));
@@ -338,17 +338,17 @@ public static class StreamingStorageTests
 
     public struct ColorRecord : ITransferable, IStorageExtensible
     {
-        public ExtensionData Storage{get;set;} public Color Value;
+        public ExtensionData Extensions{get;set;} public Color Value;
         public void Transfer(ReadWriter rw){while(rw.Next())switch(rw.FieldID){case 0:rw.Field(ref Value, "value");break;default:rw.EndWrite();break;}}
     }
     public struct VectorRecord : ITransferable, IStorageExtensible
     {
-        public ExtensionData Storage{get;set;} public System.Numerics.Vector4 Value;
+        public ExtensionData Extensions{get;set;} public System.Numerics.Vector4 Value;
         public void Transfer(ReadWriter rw){while(rw.Next())switch(rw.FieldID){case 0:rw.Field(ref Value, "value");break;default:rw.EndWrite();break;}}
     }
     public struct LayoutProbe : ITransferable, IStorageExtensible
     {
-        public ExtensionData Storage { get; set; }
+        public ExtensionData Extensions { get; set; }
         public int Last, A, B, C, D, E;
         public void Transfer(ReadWriter rw)
         {
@@ -432,7 +432,7 @@ public static class StreamingStorageTests
                 var restored=binary?Read(serializer,Binary(serializer,probe,schema),schema):ReadJson(serializer,Json(serializer,probe,schema),schema);
                 c.Equal(probe.A,restored.A,"layout field0");c.Equal(probe.B,restored.B,"layout field63");
                 c.Equal(probe.C,restored.C,"layout field64");c.Equal(probe.D,restored.D,"layout field4095");
-                c.Equal(probe.E,restored.E,"layout field4096");c.True(restored.Storage==null,"all fields understood");
+                c.Equal(probe.E,restored.E,"layout field4096");c.True(restored.Extensions==null,"all fields understood");
             }
             Fails(c,()=>Layout(1,1,Key(last,"a"),Key(last,"b")),"duplicate dense/sparse ID");
             Fails(c,()=>Layout(1,1,Key(0,"a"),Key(last,"a")),"duplicate dense/sparse JSON name");
@@ -457,7 +457,7 @@ public static class StreamingStorageTests
         Fails(c,()=>registry.Register(colorSchema," "),"blank alias");
         registry.Register(colorSchema,"old");
         c.True(ReferenceEquals(colorSchema,registry.Get<ColorRecord>()),"failed alias registrations leave registry unchanged");
-        registry.Seal();
+        _ = new StorageSerializer(registry);
         bool sealedRejected=false;
         try { registry.Register(NumbersSchema); }
         catch(InvalidOperationException error) { sealedRejected=error.Message=="Registry is sealed."; }
@@ -466,30 +466,30 @@ public static class StreamingStorageTests
 
     public struct PackedSamples : ITransferable, IStorageExtensible
     {
-        public ExtensionData Storage{get;set;} public float[] Values;
+        public ExtensionData Extensions{get;set;} public float[] Values;
         public void Transfer(ReadWriter rw){while(rw.Next())switch(rw.FieldID){case 0:rw.Field(ref Values, "values");break;default:rw.EndWrite();break;}}
     }
     public struct GenericSamples : ITransferable, IStorageExtensible
     {
-        public ExtensionData Storage{get;set;} public float[] Values;
+        public ExtensionData Extensions{get;set;} public float[] Values;
         static readonly TransferItem<float> Item=(ReadWriter rw,ref float value)=>rw.Item(ref value);
         public void Transfer(ReadWriter rw){while(rw.Next())switch(rw.FieldID){case 0:rw.Items(ref Values,Item);break;default:rw.EndWrite();break;}}
     }
 
     public struct IntSamples : ITransferable, IStorageExtensible
     {
-        public ExtensionData Storage{get;set;} public int[] Values;
+        public ExtensionData Extensions{get;set;} public int[] Values;
         public void Transfer(ReadWriter rw){while(rw.Next())switch(rw.FieldID){case 0:rw.Field(ref Values, "values");break;default:rw.EndWrite();break;}}
     }
     public struct TextSample : ITransferable, IStorageExtensible
     {
-        public ExtensionData Storage{get;set;} public string Value;
+        public ExtensionData Extensions{get;set;} public string Value;
         public void Transfer(ReadWriter rw){while(rw.Next())switch(rw.FieldID){case 0:rw.Field(ref Value, "value");break;default:rw.EndWrite();break;}}
     }
 
     public struct UnknownSample : ITransferable, IStorageExtensible
     {
-        public ExtensionData Storage { get; set; }
+        public ExtensionData Extensions { get; set; }
         public void Transfer(ReadWriter rw) { while (rw.Next()) rw.EndWrite(); }
     }
 
@@ -669,7 +669,7 @@ public static class StreamingStorageTests
     static string MeasureUnknown(string name,byte[] encoded,int count,TestContext c)
     {
         var schema=StorageContractTestAccess.Schema<UnknownSample>("test.unknown.bench",v=>default,new[]{Layout(1,1)});
-        var registry=new StorageRegistry().Seal();using var input=new MemoryStream(encoded,false);
+        var registry=new StorageRegistry();using var input=new MemoryStream(encoded,false);
         using var output=new MemoryStream(encoded.Length+16);using var meter=new AllocationMeter();var watch=new Stopwatch();
         meter.Start();watch.Start();var session=new StorageSerializer(registry);var value=session.ReadBinary(input,schema);
         watch.Stop();var first=meter.Stop();double firstMs=watch.Elapsed.TotalMilliseconds;

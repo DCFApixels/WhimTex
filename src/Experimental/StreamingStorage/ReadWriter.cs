@@ -9,6 +9,7 @@ namespace DCFApixels.WhimTex.Storage
     {
         readonly StorageRegistry registry;
         readonly bool defaultIgnoreUnknownData;
+        readonly bool defaultAllowUnregisteredTypes;
         StorageWire wire;
         RecordSchema rootSchema;
         Exception diagnosedException;
@@ -34,14 +35,18 @@ namespace DCFApixels.WhimTex.Storage
             internal int Index;
             internal StorageRecordVisit Visit;
             internal HashSet<AdapterExtension> AdapterWrites;
-            internal int DefinedVersions, DefinedAliases;
+            internal int DefinedVersions, DefinedAliases, DefinedKnownTypes;
+            internal string TypeReference;
+            internal StorageRegistry KnownScope;
+            internal bool AllowUnregisteredTypes, UnregisteredTypesDeclared;
             internal RecordLayout ChosenLayout;
             internal bool HeaderPending, IncludeType, RecordDeclared, UnknownDataDeclared, IgnoreUnknownData;
         }
-        internal ReadWriter(StorageRegistry registry, TransferPreparation preparation = null, bool ignoreUnknownData = false)
+        internal ReadWriter(StorageRegistry registry, TransferPreparation preparation = null, bool ignoreUnknownData = false, bool allowUnregisteredTypes = false)
         {
             this.registry = registry;
             defaultIgnoreUnknownData = ignoreUnknownData;
+            defaultAllowUnregisteredTypes = allowUnregisteredTypes;
             this.preparation = preparation;
             // Preparation walks declarations only; it never opens IO record scopes.
             frames = preparation == null ? new Frame[8] : Array.Empty<Frame>();
@@ -65,10 +70,12 @@ namespace DCFApixels.WhimTex.Storage
             if (depth >= wire.Limits.MaxDepth) Throw.Storage("Storage nesting limit exceeded.");
             if (depth == frames.Length) Array.Resize(ref frames, Math.Min(frames.Length * 2, wire.Limits.MaxDepth));
             bool ignore = depth == 0 ? defaultIgnoreUnknownData : Current.IgnoreUnknownData;
+            bool allowTypes = AllowsUnregistered(schema);
+            var knownScope = schema != null && schema.KnownTypes.Length != 0 && registry.Find(schema.RuntimeType) != schema ? KnownScope(schema) : null;
             if (schema != null && schema.UnknownDataPolicy != UnknownDataHandling.Inherit)
                 ignore = schema.UnknownDataPolicy == UnknownDataHandling.Ignore;
             frames[depth++] = new Frame { Layout = layout, Schema = schema, Version = layout != null ? layout.Version : version, StoredVersion = version,
-                Minimum = minimum, Extensions = extensions, Id = -1, Item = item, IgnoreUnknownData = ignore };
+                Minimum = minimum, Extensions = extensions, Id = -1, Item = item, IgnoreUnknownData = ignore, AllowUnregisteredTypes = allowTypes, KnownScope = knownScope };
         }
         void Pop() { frames[--depth] = default; }
         static bool Seen(ref Frame frame, int id)
@@ -197,10 +204,11 @@ namespace DCFApixels.WhimTex.Storage
             int checkpoint = nativeReads?.Count ?? 0;
             try
             {
+                bool allowTypeReference = AllowsUnregistered(depth == 0 ? schema : null);
                 Push(null, header.Version, header.MinimumReader, null, schema: schema);
                 try
                 {
-                    CheckHeader(schema, header);
+                    CheckHeader(schema, header, allowTypeReference);
                     var layout = schema.ForRead(header.Version, header.MinimumReader);
                     Current.Layout = layout; Current.Version = layout.Version;
                     T value = schema.Factory(layout.Version);
@@ -209,7 +217,8 @@ namespace DCFApixels.WhimTex.Storage
                     if (Observer != null) Current.Visit = Visit(value, schema);
                     schema.Transfer(this, ref value);
                     if (schema.TransferDefined && (!Current.RecordDeclared || Current.DefinedVersions != schema.DeclaredVersions ||
-                        Current.DefinedAliases != schema.Aliases.Length || Current.UnknownDataDeclared != schema.UnknownDataDeclared))
+                        Current.DefinedAliases != schema.Aliases.Length || Current.UnknownDataDeclared != schema.UnknownDataDeclared ||
+                        Current.UnregisteredTypesDeclared != schema.UnregisteredTypesDeclared || Current.DefinedKnownTypes != schema.KnownTypes.Length))
                         Throw.Storage("Missing prepared record/version/alias declarations.");
                     // A consumer may exit early; still consume/preserve the rest of this scope.
                     while (Next()) { }
@@ -233,16 +242,22 @@ namespace DCFApixels.WhimTex.Storage
             futureRecords++;
             return new ExtensionData { SourceVersion = header.Version, MinimumReader = header.MinimumReader };
         }
-        void CheckHeader(RecordSchema schema, RecordHeader header)
+        void CheckHeader(RecordSchema schema, RecordHeader header, bool allowTypeReference)
         {
-            if (!string.IsNullOrEmpty(header.TypeId) && header.TypeId != schema.TypeId && registry.Resolve(header.TypeId) != schema)
+            if (RuntimeTypeReference.IsClr(header.TypeId))
+            {
+                if (!allowTypeReference) Throw.Storage("AssemblyQualifiedName references are disabled.");
+                if (header.TypeId != ClrName(schema)) Throw.Storage("Wrong CLR record type: " + header.TypeId);
+            }
+            else if (!string.IsNullOrEmpty(header.TypeId) && header.TypeId != schema.TypeId && ResolveStable(header.TypeId) != schema)
                 Throw.Storage("Wrong record type: " + header.TypeId);
             if (header.VersionKey != null && header.VersionKey != schema.VersionKey)
                 Throw.Storage("Wrong version key: " + header.VersionKey);
         }
-        internal void WriteRecord<T>(ref T value, RecordSchema<T> schema, bool type)
+        internal void WriteRecord<T>(ref T value, RecordSchema<T> schema, bool type, string typeReference = null)
         {
             Push(null, 0, 0, null, schema: schema);
+            Current.TypeReference = typeReference;
             try
             {
                 if (!typeof(T).IsValueType && value is null) Throw.Storage("Root or concrete record is null.");
@@ -286,7 +301,7 @@ namespace DCFApixels.WhimTex.Storage
             if (ext != null) PrepareExtensions(schema, ext, ref layout, ref version, ref minimum);
             Current.Layout = layout; Current.Version = layout.Version; Current.StoredVersion = version;
             Current.Minimum = minimum; Current.Extensions = ext;
-            wire.WriteHeader(schema, version, minimum, type);
+            wire.WriteHeader(schema, version, minimum, type, Current.TypeReference);
         }
         [MethodImpl(MethodImplOptions.NoInlining)]
         void PrepareExtensions(RecordSchema schema, ExtensionData ext, ref RecordLayout layout, ref int version, ref int minimum)
@@ -323,10 +338,6 @@ namespace DCFApixels.WhimTex.Storage
         { if (Storage.TryTransfer(this, ref value)) return; if (Null(value == null)) { if (IsReading) value = null; return; } Begin(WireKind.String); wire.Text(ref value); }
         internal void Value(ref byte[] value)
         { if (Storage.TryTransfer(this, ref value)) return; if (Null(value == null)) { if (IsReading) value = null; return; } Begin(WireKind.Bytes); wire.Bytes(ref value); }
-        internal void Value(ref float value, float defaultValue)
-        { if (IsReading || BitConverter.SingleToInt32Bits(value) != BitConverter.SingleToInt32Bits(defaultValue)) Value(ref value); }
-        internal void Value(ref int value, int defaultValue) { if (IsReading || value != defaultValue) Value(ref value); }
-        internal void Value(ref bool value, bool defaultValue) { if (IsReading || value != defaultValue) Value(ref value); }
 
         internal void Value<T>(ref T value)
         {
@@ -335,7 +346,7 @@ namespace DCFApixels.WhimTex.Storage
             if (enumTransfer != null) { enumTransfer(this, ref value); return; }
             var builtin = GenericValueDefault<T>.Transfer;
             if (builtin != null) { builtin(this, ref value); return; }
-            registry.Value<T>().Field(this, ref value, false, false);
+            ResolveValue<T>().Field(this, ref value, false, false);
         }
         internal void Value<T>(ref T value, RecordSchema<T> schema)
         {
@@ -359,14 +370,20 @@ namespace DCFApixels.WhimTex.Storage
             Begin(WireKind.Record);
             if (!IsReading)
             {
-                var schema = registry.ValueSchema(value.GetType());
+                var schema = ResolveRegistered(value.GetType());
+                string typeReference = null;
+                if (schema == null)
+                {
+                    RequireUnregistered(); schema = RuntimeSchema(value.GetType()); typeReference = ClrName(schema);
+                }
                 if (schema.Adapter != null) schema.Adapter.Write(this, value);
-                else schema.WriteObject(this, value);
+                else schema.WriteObject(this, value, typeReference);
                 return;
             }
             var header = wire.ReadHeader();
             if (string.IsNullOrEmpty(header.TypeId)) Throw.Storage("Polymorphic record requires a type ID.");
-            var found = registry.Resolve(header.TypeId);
+            var found = RuntimeTypeReference.IsClr(header.TypeId)
+                ? ResolveClr(header.TypeId, typeof(T)) : ResolveStable(header.TypeId);
             if (found == null || !found.AcceptsVersion(header.Version, header.MinimumReader))
             {
                 if (found != null && CanDiscardUnknown()) found.ForRead(header.Version, header.MinimumReader);

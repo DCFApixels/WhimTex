@@ -8,7 +8,7 @@ namespace DCFApixels.WhimTex
 {
     internal sealed class ShaderTransformRecord : ITransferable, IStorageExtensible
     {
-        public ExtensionData Storage { get; set; }
+        public ExtensionData Extensions { get; set; }
         ShaderTransform Value;
         internal static void TransferValue(ReadWriter rw, ref ShaderTransform value, string name = null)
         {

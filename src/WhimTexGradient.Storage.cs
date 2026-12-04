@@ -9,7 +9,7 @@ namespace DCFApixels.WhimTex
     {
         internal sealed class StorageRecord : ITransferable, IStorageExtensible
         {
-            public ExtensionData Storage { get; set; }
+            public ExtensionData Extensions { get; set; }
             internal WhimTexGradient Value;
             internal StorageRecord(WhimTexGradient value) { Value = value; }
             internal static WhimTexGradient CreatePatternV1()
@@ -74,7 +74,7 @@ namespace DCFApixels.WhimTex
         struct ColorRecord : ITransferable, IStorageExtensible
         {
             internal ColorStop Value;
-            public ExtensionData Storage { get; set; }
+            public ExtensionData Extensions { get; set; }
             static readonly TransferItem<ColorRecord> Item = (ReadWriter rw, ref ColorRecord value) => rw.Value(ref value, Schema);
             internal static void TransferArray(ReadWriter rw, ref ColorStop[] values, string name = null)
             {
@@ -113,7 +113,7 @@ namespace DCFApixels.WhimTex
         struct AlphaRecord : ITransferable, IStorageExtensible
         {
             internal AlphaStop Value;
-            public ExtensionData Storage { get; set; }
+            public ExtensionData Extensions { get; set; }
             static readonly TransferItem<AlphaRecord> Item = (ReadWriter rw, ref AlphaRecord value) => rw.Value(ref value, Schema);
             internal static void TransferArray(ReadWriter rw, ref AlphaStop[] values, string name = null)
             {
@@ -152,7 +152,7 @@ namespace DCFApixels.WhimTex
         struct KeyRecord : ITransferable, IStorageExtensible
         {
             internal WhimTexGradientCurveKey Value;
-            public ExtensionData Storage { get; set; }
+            public ExtensionData Extensions { get; set; }
             static readonly TransferItem<KeyRecord> Item = (ReadWriter rw, ref KeyRecord value) => rw.Value(ref value, Schema);
             internal static void TransferArray(ReadWriter rw, ref WhimTexGradientCurveKey[] values, string name = null)
             {

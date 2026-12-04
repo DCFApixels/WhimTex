@@ -18,10 +18,10 @@ public static class StorageEnumMappingTests
     public enum Invalid { [StorageEnumValue(0,"same")] One, [StorageEnumValue(1,"same")] Two }
     [StorageRecord("test.enum")]
     public sealed class Owner<T> : IStorageExtensible {
-        public ExtensionData Storage { get; set; } [StorageField(0,"value")] public T Value; }
+        public ExtensionData Extensions { get; set; } [StorageField(0,"value")] public T Value; }
     public sealed class Manual<T> : ITransferable, IStorageExtensible
     {
-        public ExtensionData Storage { get; set; }
+        public ExtensionData Extensions { get; set; }
         public T Value;
         public void Transfer(ReadWriter rw) { rw.Record("test.enum");while(rw.Next())switch(rw.FieldID){case 0:rw.Field(ref Value,"value");break;default:rw.EndWrite();break;} }
     }
@@ -35,14 +35,14 @@ public static class StorageEnumMappingTests
 
     static T Round<T>(TestContext t,T value,bool json)
     {
-        var schema=StorageApi.Schema<Owner<T>>();var s=new StorageSerializer(new StorageRegistry().Seal());
+        var schema=StorageApi.Schema<Owner<T>>();var s=new StorageSerializer(new StorageRegistry());
         var owner=new Owner<T>{Value=value};
         var read=json?s.ReadJson(new StringReader(Json(s,owner,schema)),schema):s.ReadBinary(new MemoryStream(Binary(s,owner,schema)),schema);
         t.True(read!=null,"collection roundtrip "+typeof(T));return read.Value;
     }
     public static string Run()=>TestContext.Run("Stable enum IDs, keys, Flags and collection dispatch",t=>
     {
-        var s=new StorageSerializer(new StorageRegistry().Seal());
+        var s=new StorageSerializer(new StorageRegistry());
         var old=StorageApi.Schema<Owner<OldMode>>();var modern=StorageApi.Schema<Owner<NewMode>>();
         var manual=StorageApi.Schema<Manual<NewMode>>();
         foreach(var pair in new[]{new[]{OldMode.Fast,OldMode.Quality}})

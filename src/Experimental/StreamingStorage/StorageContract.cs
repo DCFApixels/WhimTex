@@ -13,12 +13,13 @@ namespace DCFApixels.WhimTex.Storage
     /// <summary>Retain unknown data when reading, editing and copying a record.</summary>
     public interface IStorageExtensible
     {
-        ExtensionData Storage { get; set; }
+        ExtensionData Extensions { get; set; }
     }
 
     public enum RWStage { Read, Write, Prepare }
     public enum StorageFormat { Binary, Json }
     public enum UnknownDataHandling { Error, Ignore, Inherit }
+    public enum UnregisteredTypeHandling { Error, AssemblyQualifiedName, Inherit }
     public readonly struct StorageReadReport
     {
         public int UnknownFields { get; }
@@ -120,12 +121,15 @@ namespace DCFApixels.WhimTex.Storage
         public Type RuntimeType { get; }
         public int CurrentVersion => layouts[layouts.Length - 1].Version;
         internal readonly byte[] TypeBytes;
+        internal string ClrTypeId;
         internal readonly RecordLayout[] layouts;
         // Only generated contracts can declare dependencies without executing user Transfer code.
         internal RecordDependency[] Dependencies;
         internal StorageAdapter Adapter;
         internal bool TransferDefined;
-        internal bool Extensible, UnknownDataDeclared;
+        internal bool Extensible, UnknownDataDeclared, UnregisteredTypesDeclared;
+        internal UnregisteredTypeHandling UnregisteredTypesPolicy = UnregisteredTypeHandling.Inherit;
+        internal Type[] KnownTypes = Array.Empty<Type>();
         internal UnknownDataHandling UnknownDataPolicy = UnknownDataHandling.Inherit;
         internal int DeclaredVersions;
         internal string[] Aliases = Array.Empty<string>();
@@ -142,7 +146,7 @@ namespace DCFApixels.WhimTex.Storage
             internal readonly RecordLayout[] Layouts;
             internal Definition(string typeId, string versionKey, RecordLayout[] versions)
             {
-                if (string.IsNullOrWhiteSpace(typeId) || string.IsNullOrWhiteSpace(versionKey) || versionKey[0] == '$')
+                if (string.IsNullOrWhiteSpace(typeId) || RuntimeTypeReference.IsClr(typeId) || string.IsNullOrWhiteSpace(versionKey) || versionKey[0] == '$')
                     Throw.Argument("A durable type ID and version key are required.");
                 if (versions == null || versions.Length == 0) Throw.Argument("No versions.");
                 foreach (var layout in versions) if (layout == null) Throw.Argument("Null record layout.");
@@ -170,9 +174,9 @@ namespace DCFApixels.WhimTex.Storage
         internal bool AcceptsVersion(int version, int minimum) => minimum <= CurrentVersion &&
             (!layouts[layouts.Length - 1].StrictVersion || version <= CurrentVersion);
         static void AccessExtensions<T>(ref T value, ref ExtensionData data, bool reading) where T : IStorageExtensible
-        { if (reading) value.Storage = data; else data = value.Storage; }
+        { if (reading) value.Extensions = data; else data = value.Extensions; }
         internal abstract object ReadObject(ReadWriter rw, RecordHeader header);
-        internal abstract void WriteObject(ReadWriter rw, object value);
+        internal abstract void WriteObject(ReadWriter rw, object value, string typeReference = null);
     }
 
     public sealed class RecordSchema<T> : RecordSchema, IStorageValue<T>
@@ -211,12 +215,12 @@ namespace DCFApixels.WhimTex.Storage
             return Throw.Storage<RecordLayout>("No lossless writer for " + TypeId);
         }
         internal override object ReadObject(ReadWriter rw, RecordHeader header) => rw.ReadRecord(this, header);
-        internal override void WriteObject(ReadWriter rw, object value) { var typed = (T)value; rw.WriteRecord(ref typed, this, true); }
+        internal override void WriteObject(ReadWriter rw, object value, string typeReference = null) { var typed = (T)value; rw.WriteRecord(ref typed, this, true, typeReference); }
         void IStorageValue<T>.Field(ReadWriter rw, ref T value, bool json, bool indent)
         { if (json) rw.JsonField(ref value, this, indent); else rw.Value(ref value, this); }
     }
 
-    /// <summary>Explicit factories only. Seal once, then share across independent serializer sessions.</summary>
+    /// <summary>Registration closes when a serializer is created; share across independent sessions afterwards.</summary>
     public sealed class StorageRegistry
     {
         readonly Dictionary<string, RecordSchema> ids = new Dictionary<string, RecordSchema>(StringComparer.Ordinal);
@@ -226,7 +230,9 @@ namespace DCFApixels.WhimTex.Storage
         internal bool IsSealed => sealedRegistry;
         object[] handlers = Array.Empty<object>();
         internal readonly bool IsShared;
+        readonly StorageRegistry parent;
         public StorageRegistry() { }
+        internal StorageRegistry(StorageRegistry parent) { this.parent = parent; }
         internal StorageRegistry(bool shared) { IsShared = shared; }
         public StorageRegistry Register<T>(RecordFactory<T> factory = null)
             => Register(Storage.Schema(factory));
@@ -261,7 +267,7 @@ namespace DCFApixels.WhimTex.Storage
         StorageRegistry RegisterSchema(RecordSchema schema, string[] aliases)
         {
             if (sealedRegistry && !IsShared) Throw.InvalidOperation("Registry is sealed.");
-            if (schema == null || types.ContainsKey(schema.RuntimeType) || ids.ContainsKey(schema.TypeId))
+            if (schema == null || types.ContainsKey(schema.RuntimeType) || ids.ContainsKey(schema.TypeId) || parent?.Resolve(schema.TypeId) != null)
                 Throw.Argument("Duplicate or null registration.");
             if (aliases == null) Throw.ArgumentNull(nameof(aliases));
             if (schema.Aliases.Length != 0)
@@ -285,41 +291,78 @@ namespace DCFApixels.WhimTex.Storage
         {
             var unique = new HashSet<string>(StringComparer.Ordinal) { typeId };
             foreach (string alias in aliases)
-                if (string.IsNullOrWhiteSpace(alias) || ids.ContainsKey(alias) || !unique.Add(alias))
+                if (string.IsNullOrWhiteSpace(alias) || RuntimeTypeReference.IsClr(alias) || ids.ContainsKey(alias) || parent?.Resolve(alias) != null || !unique.Add(alias))
                     Throw.Argument("Duplicate type alias.");
         }
-        public StorageRegistry Seal()
+        internal StorageRegistry Seal()
         {
             if (sealedRegistry) return this;
+            List<RecordSchema> known = null;
+            foreach (var schema in types.Values)
+                if (schema.KnownTypes.Length != 0) (known ??= new List<RecordSchema>()).Add(schema);
+            if (known != null) AddKnownTypes(known);
             foreach (var entry in types)
             {
                 var schema = entry.Value;
                 if (schema.Dependencies != null)
                     foreach (var dependency in schema.Dependencies)
-                        if (!types.ContainsKey(dependency.Type) && !adapters.ContainsKey(dependency.Type) && !Storage.HasValue(dependency.Type))
+                        if (!types.ContainsKey(dependency.Type) && !adapters.ContainsKey(dependency.Type) && parent?.FindValue(dependency.Type) == null && !Storage.HasValue(dependency.Type))
                             Throw.Storage("Unregistered concrete record " + dependency.Type + " at " + schema.TypeId +
-                                "." + dependency.Name + " (FieldID " + dependency.Id + "). Register nested records before Seal().");
+                                "." + dependency.Name + " (FieldID " + dependency.Id + "). Register nested records before creating a serializer.");
             }
             sealedRegistry = true;
             return this;
         }
-        internal void RequireSealed() { if (!sealedRegistry) Throw.InvalidOperation("Seal the registry before use."); }
+        internal void AddKnownTypes(List<RecordSchema> owners)
+        {
+            // Prepare only declarations reachable from the roots. Register before traversing cycles.
+            int roots = owners.Count;
+            var visited = new HashSet<Type>();
+            for (int i = 0; i < owners.Count; i++)
+            {
+                foreach (var type in owners[i].KnownTypes) AddKnown(type, owners, visited);
+                if (i >= roots && owners[i].Dependencies != null) foreach (var dependency in owners[i].Dependencies)
+                    if (!Storage.HasValue(dependency.Type)) AddKnown(dependency.Type, owners, visited);
+            }
+        }
+        void AddKnown(Type type, List<RecordSchema> owners, HashSet<Type> visited)
+        {
+            if (!visited.Add(type) || adapters.ContainsKey(type) || parent?.FindValue(type) != null) return;
+            if (!types.TryGetValue(type, out var schema))
+            {
+                schema = RuntimeTypeReference.Prepare(type);
+                RegisterSchema(schema, Array.Empty<string>());
+            }
+            owners.Add(schema);
+        }
+        internal void ValidateParent()
+        {
+            if (parent == null || !parent.IsShared) return;
+            foreach (var entry in ids)
+            {
+                var existing = parent.Resolve(entry.Key);
+                if (existing != null && existing.RuntimeType != entry.Value.RuntimeType)
+                    Throw.Storage("Conflicting scoped type ID after shared registration: " + entry.Key);
+            }
+        }
+        internal bool TryValue<T>(out IStorageValue<T> value)
+        {
+            int slot = StorageTypeSlot<T>.Id;
+            value = (uint)slot < (uint)handlers.Length ? handlers[slot] as IStorageValue<T> : null;
+            return value != null;
+        }
+        internal RecordSchema Find(Type type) => types.TryGetValue(type, out var schema) ? schema : null;
+        internal RecordSchema FindValue(Type type) => adapters.TryGetValue(type, out var adapter) ? adapter.RecordSchema : Find(type);
         internal RecordSchema Resolve(string id) => ids.TryGetValue(id, out var schema) ? schema : null;
-        internal RecordSchema Get(Type type) => types.TryGetValue(type, out var schema) ? schema : Throw.Storage<RecordSchema>("Unregistered type: " + type);
         void Bind(Type type, object handler)
         {
             int slot = StorageTypeSlots.Get(type);
             if (slot >= handlers.Length) Array.Resize(ref handlers, Math.Max(slot + 1, Math.Max(8, handlers.Length * 2)));
             handlers[slot] = handler;
         }
-        internal IStorageValue<T> Value<T>()
-        {
-            int slot = StorageTypeSlot<T>.Id;
-            if ((uint)slot < (uint)handlers.Length && handlers[slot] is IStorageValue<T> found) return found;
-            return Throw.Storage<IStorageValue<T>>("Unregistered type: " + typeof(T));
-        }
-        internal RecordSchema ValueSchema(Type type) => adapters.TryGetValue(type, out var adapter) ? adapter.RecordSchema : Get(type);
-        public RecordSchema<T> Get<T>() => (RecordSchema<T>)Value<T>();
+        internal static RecordSchema<T> RequireRecord<T>(IStorageValue<T> value) => value as RecordSchema<T> ??
+            Throw.Storage<RecordSchema<T>>("Adapted root requires adapter.Wrap(value) and its AdaptedValue<T> schema: " + typeof(T));
+        public RecordSchema<T> Get<T>() => TryValue<T>(out var value) ? RequireRecord(value) : Throw.Storage<RecordSchema<T>>("Unregistered type: " + typeof(T));
     }
 
     internal readonly struct RecordDependency

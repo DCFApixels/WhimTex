@@ -8,7 +8,7 @@ namespace DCFApixels.WhimTex
 {
     internal sealed class ShaderControlRecord : ITransferable, IStorageExtensible
     {
-        public ExtensionData Storage { get; set; }
+        public ExtensionData Extensions { get; set; }
         internal ShaderParameterControl Value;
         ShaderControlRecord(ShaderParameterControl value) { Value = value; }
         static ShaderParameterControl CreateV1() => new ShaderParameterControl
@@ -108,7 +108,7 @@ namespace DCFApixels.WhimTex
         struct ContainerRecord : ITransferable, IStorageExtensible
         {
             internal ShaderLayoutContainer Value;
-            public ExtensionData Storage { get; set; }
+            public ExtensionData Extensions { get; set; }
             static readonly TransferItem<ContainerRecord> Item = (ReadWriter rw, ref ContainerRecord record) => rw.Value(ref record, Schema);
             internal static void TransferValues(ReadWriter rw, ref ShaderLayoutContainer[] values, string name = null)
             {
@@ -145,7 +145,7 @@ namespace DCFApixels.WhimTex
         struct ConditionRecord : ITransferable, IStorageExtensible
         {
             internal ShaderEnableCondition Value;
-            public ExtensionData Storage { get; set; }
+            public ExtensionData Extensions { get; set; }
             static readonly TransferItem<ConditionRecord> Item = (ReadWriter rw, ref ConditionRecord record) => rw.Value(ref record, Schema);
             internal static void TransferValues(ReadWriter rw, ref ShaderEnableCondition[] values, string name = null)
             {

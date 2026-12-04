@@ -14,7 +14,7 @@ public static class StorageHotPathTests
     public struct Numbers : ITransferable, IStorageExtensible
     {
         public float A; public int B; public ulong C; public Color D; public Vector3Int E; public Matrix4x4 F;
-        public ExtensionData Storage { get; set; }
+        public ExtensionData Extensions { get; set; }
         public void Transfer(ReadWriter rw)
         {
             while (rw.Next()) switch (rw.FieldID)
@@ -32,7 +32,7 @@ public static class StorageHotPathTests
     public struct Packed : ITransferable, IStorageExtensible
     {
         public float[] Values;
-        public ExtensionData Storage { get; set; }
+        public ExtensionData Extensions { get; set; }
         public void Transfer(ReadWriter rw)
         { while (rw.Next()) switch (rw.FieldID) { case 0: rw.Field(ref Values, "field0"); break; default: rw.EndWrite(); break; } }
     }
@@ -61,7 +61,7 @@ public static class StorageHotPathTests
     static void Measure<T>(TestContext t,StringBuilder report,ProfilerRecorder allocations,string label,T value,
         RecordSchema<T> schema,int iterations,bool readAllocates)
     {
-        var serializer=new StorageSerializer(new StorageRegistry().Register(schema).Seal());
+        var serializer=new StorageSerializer(new StorageRegistry().Register(schema));
         using var output=new MemoryStream(32768); serializer.WriteBinary(output,ref value,schema);
         var expected=output.ToArray(); using var input=new MemoryStream(expected,false);
         T restored=default;

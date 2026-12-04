@@ -30,7 +30,7 @@ namespace DCFApixels.WhimTex
 
         internal sealed class FreeformGradientPointRecord : ITransferable, IStorageExtensible
         {
-            public ExtensionData Storage { get; set; }
+            public ExtensionData Extensions { get; set; }
             internal FreeformGradientPoint Data;
             internal FreeformGradientPointRecord(FreeformGradientPoint value) { Data = value; }
             internal static FreeformGradientPoint CreateV1() => new FreeformGradientPoint
@@ -66,7 +66,7 @@ namespace DCFApixels.WhimTex
 
         internal sealed class FreeformGradientRecord : ITransferable, IStorageExtensible
         {
-            public ExtensionData Storage { get; set; }
+            public ExtensionData Extensions { get; set; }
             internal FreeformGradient Data;
             internal FreeformGradientRecord(FreeformGradient value) { Data = value; }
             internal static FreeformGradient CreateV1() => new FreeformGradient
@@ -101,7 +101,7 @@ namespace DCFApixels.WhimTex
 
         internal sealed class MeshGradientRecord : ITransferable, IStorageExtensible
         {
-            public ExtensionData Storage { get; set; }
+            public ExtensionData Extensions { get; set; }
             internal MeshGradient Data;
             internal MeshGradientRecord(MeshGradient value) { Data = value; }
             internal static MeshGradient CreateV1()
@@ -150,7 +150,7 @@ namespace DCFApixels.WhimTex
 
         internal sealed class ShapeCornerRecord : ITransferable, IStorageExtensible
         {
-            public ExtensionData Storage { get; set; }
+            public ExtensionData Extensions { get; set; }
             internal ShapeLayerBehaviour.Corner Data;
             internal ShapeCornerRecord(ShapeLayerBehaviour.Corner value) { Data = value; }
             internal static ShapeLayerBehaviour.Corner CreateV1() => new ShapeLayerBehaviour.Corner
@@ -187,7 +187,7 @@ namespace DCFApixels.WhimTex
 
         internal sealed class VectorShapeRecord : ITransferable, IStorageExtensible
         {
-            public ExtensionData Storage { get; set; }
+            public ExtensionData Extensions { get; set; }
             internal VectorShape Data;
             internal VectorShapeRecord(VectorShape value) { Data = value; }
             internal static VectorShape CreateV1() => new VectorShape
@@ -273,7 +273,7 @@ namespace DCFApixels.WhimTex
 
         internal sealed class VectorContourRecord : ITransferable, IStorageExtensible
         {
-            public ExtensionData Storage { get; set; }
+            public ExtensionData Extensions { get; set; }
             internal VectorContour Data;
             internal VectorContourRecord(VectorContour value) { Data = value; }
             internal static VectorContour CreateV1() => new VectorContour
@@ -308,7 +308,7 @@ namespace DCFApixels.WhimTex
 
         internal sealed class VectorPointRecord : ITransferable, IStorageExtensible
         {
-            public ExtensionData Storage { get; set; }
+            public ExtensionData Extensions { get; set; }
             internal VectorPoint Data;
             internal VectorPointRecord(VectorPoint value) { Data = value; }
             internal static VectorPoint CreateV1() => new VectorPoint
@@ -347,7 +347,7 @@ namespace DCFApixels.WhimTex
 
         internal sealed class MorphTransitionRecord : ITransferable, IStorageExtensible
         {
-            public ExtensionData Storage { get; set; }
+            public ExtensionData Extensions { get; set; }
             internal MorphTransition Data;
             internal MorphTransitionRecord(MorphTransition value) { Data = value; }
             internal static MorphTransition CreateV1() => new MorphTransition
@@ -396,7 +396,7 @@ namespace DCFApixels.WhimTex
 
         internal sealed class MorphSegmentRecord : ITransferable, IStorageExtensible
         {
-            public ExtensionData Storage { get; set; }
+            public ExtensionData Extensions { get; set; }
             internal MorphSegment Data;
             internal MorphSegmentRecord(MorphSegment value) { Data = value; }
             internal static MorphSegment CreateV1() => new MorphSegment
@@ -458,7 +458,7 @@ namespace DCFApixels.WhimTex
 
         internal sealed class MorphAnchorRecord : ITransferable, IStorageExtensible
         {
-            public ExtensionData Storage { get; set; }
+            public ExtensionData Extensions { get; set; }
             internal MorphAnchor Data;
             internal MorphAnchorRecord(MorphAnchor value) { Data = value; }
             internal static MorphAnchor CreateV1() => new MorphAnchor
@@ -495,7 +495,7 @@ namespace DCFApixels.WhimTex
 
         internal sealed class MorphGuideCorrectionRecord : ITransferable, IStorageExtensible
         {
-            public ExtensionData Storage { get; set; }
+            public ExtensionData Extensions { get; set; }
             internal MorphGuideCorrection Data;
             internal MorphGuideCorrectionRecord(MorphGuideCorrection value) { Data = value; }
             internal static MorphGuideCorrection CreateV1() => new MorphGuideCorrection
@@ -533,7 +533,7 @@ namespace DCFApixels.WhimTex
 
         internal sealed class MorphGuideNodeRecord : ITransferable, IStorageExtensible
         {
-            public ExtensionData Storage { get; set; }
+            public ExtensionData Extensions { get; set; }
             internal MorphGuideNode Data;
             internal MorphGuideNodeRecord(MorphGuideNode value) { Data = value; }
             internal static MorphGuideNode CreateV1() => new MorphGuideNode
@@ -568,7 +568,7 @@ namespace DCFApixels.WhimTex
 
         internal sealed class MorphGuidePathRecord : ITransferable, IStorageExtensible
         {
-            public ExtensionData Storage { get; set; }
+            public ExtensionData Extensions { get; set; }
             internal MorphGuidePath Data;
             internal MorphGuidePathRecord(MorphGuidePath value) { Data = value; }
             internal static MorphGuidePath CreateV1() => new MorphGuidePath
@@ -616,7 +616,7 @@ namespace DCFApixels.WhimTex
 
         internal sealed class MorphPathKnotRecord : ITransferable, IStorageExtensible
         {
-            public ExtensionData Storage { get; set; }
+            public ExtensionData Extensions { get; set; }
             internal MorphPathKnot Data;
             internal MorphPathKnotRecord(MorphPathKnot value) { Data = value; }
             internal static MorphPathKnot CreateV1() => new MorphPathKnot

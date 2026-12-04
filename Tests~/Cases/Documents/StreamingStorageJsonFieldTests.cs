@@ -12,7 +12,7 @@ public static class StreamingStorageJsonFieldTests
     static RecordSchema<T> Schema<T>(string id,RecordFactory<T> factory,params object[] fields)
         => StorageContractTestAccess.Schema<T>(id,factory,new[]{Layout(1,1,fields)});
     public abstract class Effect:ITransferable, IStorageExtensible {
-        public ExtensionData Storage { get; set; }
+        public ExtensionData Extensions { get; set; }
         public abstract void Transfer(ReadWriter rw); }
     public sealed class Blur:Effect {
         public int Radius=7;
@@ -20,13 +20,13 @@ public static class StreamingStorageJsonFieldTests
     }
     static readonly RecordSchema<Blur> BlurSchema=Schema("mixed.blur",_=>new Blur(),Key(0,"radius"));
     public struct Point:ITransferable, IStorageExtensible {
-        public ExtensionData Storage {get;set;}
+        public ExtensionData Extensions {get;set;}
         public long Number;
         public void Transfer(ReadWriter rw) { while(rw.Next())switch(rw.FieldID){case 0:rw.Field(ref Number, "number");break;default:rw.EndWrite();break;} }
     }
     static readonly RecordSchema<Point> PointSchema=Schema<Point>("mixed.point",_=>default,Key(0,"number"));
     public sealed class Payload:ITransferable, IStorageExtensible {
-        public ExtensionData Storage { get; set; }
+        public ExtensionData Extensions { get; set; }
         public string Text="雪 / Привет \"text\"\n";
         public float Number=BitConverter.Int32BitsToSingle(unchecked((int)0x80000000));
         public Color Color=new Color(2,-1,.25f,.3f);
@@ -38,42 +38,42 @@ public static class StreamingStorageJsonFieldTests
     }
     static readonly RecordSchema<Payload> PayloadSchema=Schema("mixed.payload",_=>new Payload(),Key(0,"text"),Key(1,"number"),Key(2,"color"),Key(3,"effect"),Key(4,"point"));
     public sealed class Envelope:ITransferable, IStorageExtensible {
-        public ExtensionData Storage { get; set; }
+        public ExtensionData Extensions { get; set; }
         public int Before=17,After=42;public Payload Body=new Payload();public bool Indent;
         public void Transfer(ReadWriter rw) { while(rw.Next())switch(rw.FieldID){
-            case 0:rw.Field(ref Before, "before");break;case 1:rw.JsonField(ref Body,PayloadSchema,Indent);break;
+            case 0:rw.Field(ref Before, "before");break;case 1:rw.JsonField(ref Body,"body",PayloadSchema,Indent);break;
             case 2:rw.Field(ref After, "after");break;default:rw.EndWrite();break;} }
     }
     static readonly RecordSchema<Envelope> EnvelopeSchema=Schema("mixed.envelope",_=>new Envelope(),Key(0,"before"),Key(1,"body"),Key(2,"after"));
     public sealed class Raw:ITransferable, IStorageExtensible {
-        public ExtensionData Storage { get; set; }
+        public ExtensionData Extensions { get; set; }
         public int Before=17,After=42;public string Body;
         public void Transfer(ReadWriter rw) { while(rw.Next())switch(rw.FieldID){
             case 0:rw.Field(ref Before, "before");break;case 1:rw.Field(ref Body, "body");break;case 2:rw.Field(ref After, "after");break;default:rw.EndWrite();break;} }
     }
     static readonly RecordSchema<Raw> RawSchema=Schema("mixed.envelope",_=>new Raw(),Key(0,"before"),Key(1,"body"),Key(2,"after"));
     public sealed class OldEnvelope:ITransferable, IStorageExtensible {
-        public ExtensionData Storage { get; set; }
+        public ExtensionData Extensions { get; set; }
         public int Before,After;
         public void Transfer(ReadWriter rw) { while(rw.Next())switch(rw.FieldID){
             case 0:rw.Field(ref Before, "before");break;case 1:break;case 2:rw.Field(ref After, "after");break;default:rw.EndWrite();break;} }
     }
     static readonly RecordSchema<OldEnvelope> OldEnvelopeSchema=Schema("mixed.envelope",_=>new OldEnvelope(),Key(0,"before"),Key(2,"after"));
     public sealed class Many:ITransferable, IStorageExtensible {
-        public ExtensionData Storage { get; set; }
+        public ExtensionData Extensions { get; set; }
         public Payload[] Bodies;public Point Point=new Point{Number=123};public int Tail=91;
         public void Transfer(ReadWriter rw){while(rw.Next())switch(rw.FieldID){
-            case 0:rw.Items(ref Bodies,Item);break;case 1:rw.JsonField(ref Point);break;case 2:rw.Field(ref Tail, "tail");break;default:rw.EndWrite();break;}}
-        static void Item(ReadWriter rw,ref Payload value)=>rw.JsonField(ref value);
+            case 0:rw.Items(ref Bodies,Item);break;case 1:rw.JsonField(ref Point,"point");break;case 2:rw.Field(ref Tail, "tail");break;default:rw.EndWrite();break;}}
+        static void Item(ReadWriter rw,ref Payload value)=>rw.Item(ref value, StorageFieldEncoding.Json);
     }
     static readonly RecordSchema<Many> ManySchema=Schema("mixed.many",_=>new Many(),Key(0,"bodies"),Key(1,"point"),Key(2,"tail"));
     public sealed class Recursive:ITransferable, IStorageExtensible {
-        public ExtensionData Storage { get; set; }
+        public ExtensionData Extensions { get; set; }
         public Recursive Child;
-        public void Transfer(ReadWriter rw){while(rw.Next())switch(rw.FieldID){case 0:rw.JsonField(ref Child,RecursiveSchema);break;default:rw.EndWrite();break;}}
+        public void Transfer(ReadWriter rw){while(rw.Next())switch(rw.FieldID){case 0:rw.JsonField(ref Child,"child",RecursiveSchema);break;default:rw.EndWrite();break;}}
     }
     static readonly RecordSchema<Recursive> RecursiveSchema=Schema("mixed.recursive",_=>new Recursive(),Key(0,"child"));
-    static StorageRegistry Registry()=>new StorageRegistry().Register(EnvelopeSchema).Register(PayloadSchema).Register(PointSchema).Register(BlurSchema).Register(ManySchema).Register(RecursiveSchema).Seal();
+    static StorageRegistry Registry()=>new StorageRegistry().Register(EnvelopeSchema).Register(PayloadSchema).Register(PointSchema).Register(BlurSchema).Register(ManySchema).Register(RecursiveSchema);
     static T Read<T>(StorageSerializer s,byte[] bytes,RecordSchema<T> schema)where T:ITransferable {
         using var input=new ChunkStream(bytes);return s.ReadBinary(input,schema);
     }
@@ -111,7 +111,7 @@ public static class StreamingStorageJsonFieldTests
         t.True(Read(tiny,Binary(tiny,new Envelope{Body=null},EnvelopeSchema),EnvelopeSchema).Body==null,"Null needs no nested scope");
     });
     public sealed class Versioned:ITransferable, IStorageExtensible {
-        public ExtensionData Storage { get; set; }
+        public ExtensionData Extensions { get; set; }
         public int Value;public string Extra;public int ReadVersion;
         public void Transfer(ReadWriter rw){ReadVersion=rw.Version;while(rw.Next())switch(rw.FieldID){case 0:rw.Field(ref Value, "value");break;case 1:if(rw.Version>=2)rw.Field(ref Extra, "extra");else rw.EndWrite();break;default:rw.EndWrite();break;}}
     }
@@ -120,9 +120,9 @@ public static class StreamingStorageJsonFieldTests
         new[]{Layout(1,1,Key(0,"value")),Layout(2,1,Key(0,"value"),Key(1,"extra"))},
         canWrite:(in Versioned v,int version)=>version>=2||v.Extra==null,afterRead:(ref Versioned v,int version)=>{if(version==1)v.Extra="migrated";});
     public sealed class VersionEnvelope:ITransferable, IStorageExtensible {
-        public ExtensionData Storage { get; set; }
+        public ExtensionData Extensions { get; set; }
         public Versioned Body;public RecordSchema<Versioned> NestedSchema;public int Tail=67;
-        public void Transfer(ReadWriter rw){while(rw.Next())switch(rw.FieldID){case 0:rw.JsonField(ref Body,NestedSchema);break;case 1:rw.Field(ref Tail, "tail");break;default:rw.EndWrite();break;}}
+        public void Transfer(ReadWriter rw){while(rw.Next())switch(rw.FieldID){case 0:rw.JsonField(ref Body,"body",NestedSchema);break;case 1:rw.Field(ref Tail, "tail");break;default:rw.EndWrite();break;}}
     }
     static RecordSchema<VersionEnvelope> VersionRoot(RecordSchema<Versioned> nested)=>Schema("mixed.version-root",_=>new VersionEnvelope{NestedSchema=nested},Key(0,"body"),Key(1,"tail"));
     public static string Compatibility()=>TestContext.Run("Embedded JSON migrations and forward preservation",t=>{

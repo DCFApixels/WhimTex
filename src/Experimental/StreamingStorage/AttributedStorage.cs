@@ -82,6 +82,7 @@ namespace DCFApixels.WhimTex.Storage
             readonly CanWriteVersion<T> canWriteVersion;
             readonly CompleteRead<T> completeRead;
             readonly UnknownDataHandling unknownData;
+            readonly UnregisteredTypeHandling unregisteredTypes;
             readonly Lazy<RecordFactory<T>> factory;
             RecordSchema<T> schema;
             internal RecordSchema<T> Schema(RecordFactory<T> create)
@@ -103,6 +104,7 @@ namespace DCFApixels.WhimTex.Storage
                 if (Record == null) Throw.Argument("Missing StorageRecord on " + type);
                 if (Record.Aliases == null) Throw.ArgumentNull(nameof(Record.Aliases));
                 unknownData = type.GetCustomAttribute<StorageUnknownDataAttribute>(false)?.Handling ?? UnknownDataHandling.Inherit;
+                unregisteredTypes = type.GetCustomAttribute<StorageUnregisteredTypesAttribute>(false)?.Handling ?? UnregisteredTypeHandling.Inherit;
                 var fields = DescribeFields(type);
                 var versions = new List<StorageVersionAttribute>(type.GetCustomAttributes<StorageVersionAttribute>(false));
                 if (versions.Count == 0) versions.Add(new StorageVersionAttribute(1, 1));
@@ -126,7 +128,7 @@ namespace DCFApixels.WhimTex.Storage
             }
             internal RecordSchema<T> CreateSchema(RecordFactory<T> create, CanWriteVersion<T> canWrite, CompleteRead<T> afterRead)
                 => new RecordSchema<T>(definition, create ?? factory.Value, canWrite ?? canWriteVersion, afterRead ?? completeRead, Transfer)
-                    { Dependencies = dependencies, UnknownDataPolicy = unknownData, Aliases = Record.Aliases };
+                    { Dependencies = dependencies, UnknownDataPolicy = unknownData, UnregisteredTypesPolicy = unregisteredTypes, Aliases = Record.Aliases };
         }
 
         sealed class FieldDescription

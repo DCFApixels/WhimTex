@@ -10,7 +10,7 @@ public static class StreamingStorageBlockTests
 {
     public struct Payload : ITransferable, IStorageExtensible
     {
-        public ExtensionData Storage { get; set; }
+        public ExtensionData Extensions { get; set; }
         public byte[] Prefix;
         public float[] Floats;
         public int[] Ints;
@@ -33,12 +33,12 @@ public static class StreamingStorageBlockTests
     }
     public struct Unknown : ITransferable, IStorageExtensible
     {
-        public ExtensionData Storage { get; set; }
+        public ExtensionData Extensions { get; set; }
         public void Transfer(ReadWriter rw) { while (rw.Next()) rw.EndWrite(); }
     }
     public struct Vectors : ITransferable, IStorageExtensible
     {
-        public ExtensionData Storage { get; set; }
+        public ExtensionData Extensions { get; set; }
         public Vector2 A; public Vector3 B; public Color C; public Quaternion D;
         public System.Numerics.Vector2 E; public System.Numerics.Vector3 F;
         public System.Numerics.Vector4 G; public System.Numerics.Quaternion H;
@@ -62,7 +62,7 @@ public static class StreamingStorageBlockTests
     static readonly RecordSchema<Unknown> UnknownSchema = StorageContractTestAccess.Schema<Unknown>("test.blocks", v => default,
         new[] { Layout(1, 1) });
     static readonly UTF8Encoding Utf8 = new UTF8Encoding(false, true);
-    static StorageSerializer Session(StorageLimits limits = null) => new StorageSerializer(new StorageRegistry().Seal(), limits);
+    static StorageSerializer Session(StorageLimits limits = null) => new StorageSerializer(new StorageRegistry(), limits);
     static byte[] Write(StorageSerializer session, Payload value)
     {
         using var stream = new MemoryStream();

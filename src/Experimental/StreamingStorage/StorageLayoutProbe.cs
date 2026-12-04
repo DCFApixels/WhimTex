@@ -15,7 +15,7 @@ namespace DCFApixels.WhimTex.Storage
         internal static void Verify<T>(StorageValueHandler<T> handler)
         {
             var schema = new RecordSchema<Destination<T>>(Definition, v => new Destination<T>(handler), null, null, TransferStorage.TransferValue<Destination<T>>);
-            var serializer = new StorageSerializer(new StorageRegistry().Seal(), null, registrationProbe: true);
+            var serializer = new StorageSerializer(new StorageRegistry(), null, registrationProbe: true);
             for (int sample = 0; sample < FloatBits.Length; sample++)
             {
                 var source = new Pattern(handler.Layout, sample);

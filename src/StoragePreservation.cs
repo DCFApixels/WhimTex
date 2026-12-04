@@ -54,7 +54,7 @@ namespace DCFApixels.WhimTex
             if (report.IsFullyUnderstood) return result;
             var pending = new List<StorageRecordVisit>();
             serializer.Observer = (visit, writing) => {
-                if (((IStorageExtensible)visit.Record).Storage is ExtensionData data && !data.IsFullyUnderstood) pending.Add(visit);
+                if (((IStorageExtensible)visit.Record).Extensions is ExtensionData data && !data.IsFullyUnderstood) pending.Add(visit);
             };
             try { stream.Position = 0; result = serializer.ReadBinary(stream, schema); }
             finally { serializer.Observer = null; }
@@ -62,7 +62,7 @@ namespace DCFApixels.WhimTex
             var guarded = new HashSet<string>(StringComparer.Ordinal);
             foreach (var visit in pending)
             {
-                var data = ((IStorageExtensible)visit.Record).Storage;
+                var data = ((IStorageExtensible)visit.Record).Extensions;
                 var entry = new Entry { address = Address(root, visit), type = visit.Schema.TypeId,
                     version = data.SourceVersion, minimum = data.MinimumReader };
                 foreach (var field in data.Fields)
@@ -100,7 +100,7 @@ namespace DCFApixels.WhimTex
                 if (byAddress.TryGetValue(address, out var entry))
                 {
                     if (visit.Schema.TypeId != entry.type) throw new WhimTexDocumentException("Preserved storage type changed.");
-                    ((IStorageExtensible)visit.Record).Storage = entry.Restore();
+                    ((IStorageExtensible)visit.Record).Extensions = entry.Restore();
                 }
             };
         }

@@ -17,21 +17,21 @@ public static class StorageDispatchPerformanceTests
     public struct Child : ITransferable, IStorageExtensible
     {
         public float A;
-        public ExtensionData Storage { get; set; }
+        public ExtensionData Extensions { get; set; }
         public void Transfer(ReadWriter rw)
         { while (rw.Next()) switch (rw.FieldID) { case 0: rw.Field(ref A, "value"); break; default: rw.EndWrite(); break; } }
     }
     public struct Parent : ITransferable, IStorageExtensible
     {
         public Child Child;
-        public ExtensionData Storage { get; set; }
+        public ExtensionData Extensions { get; set; }
         public void Transfer(ReadWriter rw)
         { while (rw.Next()) switch (rw.FieldID) { case 0: rw.Field(ref Child, "value"); break; default: rw.EndWrite(); break; } }
     }
     public struct Collection : ITransferable, IStorageExtensible
     {
         public List<float> Values;
-        public ExtensionData Storage { get; set; }
+        public ExtensionData Extensions { get; set; }
         public void Transfer(ReadWriter rw)
         { while (rw.Next()) switch (rw.FieldID) { case 0: rw.Items(ref Values); break; default: rw.EndWrite(); break; } }
     }
@@ -40,7 +40,7 @@ public static class StorageDispatchPerformanceTests
     {
         [StorageField(0, "number")] public float A;
         [StorageField(1, "integer")] public int B;
-        public ExtensionData Storage { get; set; }
+        public ExtensionData Extensions { get; set; }
 
     }
     static RecordSchema<T> Schema<T>(string id) =>
@@ -70,7 +70,7 @@ public static class StorageDispatchPerformanceTests
     {
         using var output = new MemoryStream(32768);
         meter.Begin(); var schema = makeSchema(); var registry = new StorageRegistry().Register(schema);
-        register(registry); registry.Seal(); meter.End(name + ".setup", report);
+        register(registry); registry; meter.End(name + ".setup", report);
         meter.Begin(); var serializer = new StorageSerializer(registry); meter.End(name + ".constructor", report);
         meter.Begin(); serializer.WriteBinary(output, ref value, schema); meter.End(name + ".first-write", report);
         byte[] expected = output.ToArray(); using var input = new MemoryStream(expected, false);

@@ -9,7 +9,7 @@ namespace DCFApixels.WhimTex
         // FX are layer-owned. This header follows layerVersion, never a separate fxVersion.
         internal sealed class StorageRecord : ITransferable, IStorageExtensible
         {
-            public ExtensionData Storage { get; set; }
+            public ExtensionData Extensions { get; set; }
             internal string Id, Name="Shader FX";
             internal bool Active=true;
             internal string[] FormerIds=Array.Empty<string>();

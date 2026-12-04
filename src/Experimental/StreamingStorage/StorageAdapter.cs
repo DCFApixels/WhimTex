@@ -76,10 +76,10 @@ namespace DCFApixels.WhimTex.Storage
     public struct AdaptedValue<T> : ITransferable, IStorageExtensible
     {
         public T Value;
-        public ExtensionData Storage { get; set; }
+        public ExtensionData Extensions { get; set; }
         readonly StorageAdapter<T> adapter;
         internal AdaptedValue(StorageAdapter<T> adapter, T value)
-        { this.adapter = adapter; Value = value; Storage = null; }
+        { this.adapter = adapter; Value = value; Extensions = null; }
         public void Transfer(ReadWriter rw)
         {
             if (adapter == null) Throw.InvalidOperation("Create an adapted root with adapter.Wrap(value).");

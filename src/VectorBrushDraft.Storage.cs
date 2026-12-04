@@ -9,7 +9,7 @@ namespace DCFApixels.WhimTex
     {
         internal sealed class StorageRecord : ITransferable, IStorageExtensible
         {
-            public ExtensionData Storage { get; set; }
+            public ExtensionData Extensions { get; set; }
             internal VectorBrushDraft Data;
             StorageRecord(VectorBrushDraft value) { Data = value; }
             // Frozen layout defaults, independent of future tool defaults.

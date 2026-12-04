@@ -20,7 +20,7 @@ namespace DCFApixels.WhimTex.Storage
             if (json)
             {
                 var record = adapter.Wrap(IsReading ? default : value);
-                if (!IsReading) record.Storage = AdapterData(adapter, ref record);
+                if (!IsReading) record.Extensions = AdapterData(adapter, ref record);
                 JsonField(ref record, adapter.Schema, indent);
                 if (IsReading) { RetainAdapter(adapter, ref record); value = record.Value; }
                 return;
@@ -39,7 +39,7 @@ namespace DCFApixels.WhimTex.Storage
         internal void WriteAdapted<T>(ref T value, StorageAdapter<T> adapter, bool type)
         {
             var record = adapter.Wrap(value);
-            record.Storage = AdapterData(adapter, ref record);
+            record.Extensions = AdapterData(adapter, ref record);
             WriteRecord(ref record, adapter.Schema, type);
         }
 
@@ -66,14 +66,14 @@ namespace DCFApixels.WhimTex.Storage
 
         void RetainAdapter<T>(StorageAdapter<T> adapter, ref AdaptedValue<T> record)
         {
-            if (record.Storage == null || record.Storage.IsFullyUnderstood) return;
+            if (record.Extensions == null || record.Extensions.IsFullyUnderstood) return;
             int owner = RecordOwner();
             ref var frame = ref frames[owner];
             if (frame.Extensions == null) frame.Extensions = new ExtensionData();
             if (frame.Extensions.Adapters == null) frame.Extensions.Adapters = new List<AdapterExtension>();
             frame.Extensions.Adapters.Add(new AdapterExtension {
                 Slot = AdapterSlot(owner), FieldId = frame.Id, FieldName = frame.Name ?? frame.Layout.Name(frame.Id),
-                TypeId = adapter.Schema.TypeId, Data = record.Storage,
+                TypeId = adapter.Schema.TypeId, Data = record.Extensions,
                 KnownValue = owner != depth - 1 ? AdapterKnownBytes(adapter, ref record) : null
             });
         }

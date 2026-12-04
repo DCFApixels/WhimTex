@@ -10,7 +10,7 @@ namespace DCFApixels.WhimTex
     {
         static readonly StorageLimits Limits = new StorageLimits(maxDepth:128,maxItems:65536,
             maxStringBytes:WhimTexDocument.MaximumCommentsBlockBytes,maxBytes:WhimTexDocument.MaximumCommentsBlockBytes);
-        static readonly StorageRegistry Registry = new StorageRegistry().Register(CommentsRecord.Schema).Seal();
+        static readonly StorageRegistry Registry = new StorageRegistry().Register(CommentsRecord.Schema);
         internal static byte[] Encode(List<WhimTexComment> values) => EncodePreserving(values, null);
         internal static byte[] EncodePreserving(List<WhimTexComment> values, StoragePreservation retained)
         {
@@ -34,7 +34,7 @@ namespace DCFApixels.WhimTex
         }
         internal sealed class CommentsRecord : ITransferable, IStorageExtensible
         {
-            public ExtensionData Storage { get; set; }
+            public ExtensionData Extensions { get; set; }
             internal List<WhimTexComment> Values=new();
             public void Transfer(ReadWriter rw)
             {
@@ -52,7 +52,7 @@ namespace DCFApixels.WhimTex
         }
         internal sealed class ThreadRecord : ITransferable, IStorageExtensible
         {
-            public ExtensionData Storage { get; set; }
+            public ExtensionData Extensions { get; set; }
             internal WhimTexComment Data;
             internal ThreadRecord(WhimTexComment value) { Data=value; }
             internal static readonly TransferItem<WhimTexComment> Item = (ReadWriter rw, ref WhimTexComment value) => TransferValue(rw, ref value);
@@ -86,7 +86,7 @@ namespace DCFApixels.WhimTex
         }
         internal sealed class MessageRecord : ITransferable, IStorageExtensible
         {
-            public ExtensionData Storage { get; set; }
+            public ExtensionData Extensions { get; set; }
             internal WhimTexCommentMessage Data;
             internal MessageRecord(WhimTexCommentMessage value) { Data=value; }
             internal static readonly TransferItem<WhimTexCommentMessage> Item = (ReadWriter rw, ref WhimTexCommentMessage value) => TransferValue(rw, ref value);
@@ -121,7 +121,7 @@ namespace DCFApixels.WhimTex
         }
         internal sealed class AttachmentRecord : ITransferable, IStorageExtensible
         {
-            public ExtensionData Storage { get; set; }
+            public ExtensionData Extensions { get; set; }
             internal WhimTexCommentAttachment Data;
             internal AttachmentRecord(WhimTexCommentAttachment value) { Data=value; }
             internal static readonly TransferItem<WhimTexCommentAttachment> Item = (ReadWriter rw, ref WhimTexCommentAttachment value) => TransferValue(rw, ref value);
@@ -151,7 +151,7 @@ namespace DCFApixels.WhimTex
         }
         internal sealed class MaskRecord : ITransferable, IStorageExtensible
         {
-            public ExtensionData Storage { get; set; }
+            public ExtensionData Extensions { get; set; }
             internal WhimTexCommentMask Data;
             internal MaskRecord(WhimTexCommentMask value) { Data=value; }
             internal static readonly TransferItem<WhimTexCommentMask> Item = (ReadWriter rw, ref WhimTexCommentMask value) => TransferValue(rw, ref value);

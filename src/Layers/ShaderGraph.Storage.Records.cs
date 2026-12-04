@@ -11,7 +11,7 @@ namespace DCFApixels.WhimTex
     {
         internal sealed class GraphRecord : ITransferable, IStorageExtensible
         {
-            public ExtensionData Storage { get; set; }
+            public ExtensionData Extensions { get; set; }
             internal ShaderGraph Value;
             internal GraphRecord(ShaderGraph value) { Value = value; }
             static ShaderGraph CreateV1() => new ShaderGraph
@@ -66,7 +66,7 @@ namespace DCFApixels.WhimTex
 
         internal sealed class NodeRecord : ITransferable, IStorageExtensible
         {
-            public ExtensionData Storage { get; set; }
+            public ExtensionData Extensions { get; set; }
             internal ShaderGraphNode Value;
             internal NodeRecord(ShaderGraphNode value) { Value = value; }
             static ShaderGraphNode CreateV1() => new ShaderGraphNode
@@ -213,7 +213,7 @@ namespace DCFApixels.WhimTex
 
         internal sealed class DropdownOptionRecord : ITransferable, IStorageExtensible
         {
-            public ExtensionData Storage { get; set; }
+            public ExtensionData Extensions { get; set; }
             internal readonly ShaderGraphDropdownOption Value;
             internal DropdownOptionRecord(ShaderGraphDropdownOption value) { Value = value; }
             internal static readonly TransferItem<DropdownOptionRecord> Item = (ReadWriter rw, ref DropdownOptionRecord value) => rw.Value(ref value, Schema);
@@ -234,7 +234,7 @@ namespace DCFApixels.WhimTex
 
         internal sealed class DropdownSelectionRecord : ITransferable, IStorageExtensible
         {
-            public ExtensionData Storage { get; set; }
+            public ExtensionData Extensions { get; set; }
             internal readonly ShaderGraphDropdownSelection Value;
             internal DropdownSelectionRecord(ShaderGraphDropdownSelection value) { Value = value; }
             internal static readonly TransferItem<DropdownSelectionRecord> Item = (ReadWriter rw, ref DropdownSelectionRecord value) => rw.Value(ref value, Schema);
@@ -255,7 +255,7 @@ namespace DCFApixels.WhimTex
 
         internal sealed class InputRecord : ITransferable, IStorageExtensible
         {
-            public ExtensionData Storage { get; set; }
+            public ExtensionData Extensions { get; set; }
             internal ShaderGraphInput Value;
             internal InputRecord(ShaderGraphInput value) { Value = value; }
             static ShaderGraphInput CreateV1() => new ShaderGraphInput
@@ -292,7 +292,7 @@ namespace DCFApixels.WhimTex
 
         internal sealed class EdgeRecord : ITransferable, IStorageExtensible
         {
-            public ExtensionData Storage { get; set; }
+            public ExtensionData Extensions { get; set; }
             internal ShaderGraphEdge Value;
             internal EdgeRecord(ShaderGraphEdge value) { Value = value; }
             static ShaderGraphEdge CreateV1() => new ShaderGraphEdge
@@ -326,7 +326,7 @@ namespace DCFApixels.WhimTex
 
         internal sealed class NoteRecord : ITransferable, IStorageExtensible
         {
-            public ExtensionData Storage { get; set; }
+            public ExtensionData Extensions { get; set; }
             internal ShaderGraphNote Value;
             internal NoteRecord(ShaderGraphNote value) { Value = value; }
             static ShaderGraphNote CreateV1() => new ShaderGraphNote
@@ -368,7 +368,7 @@ namespace DCFApixels.WhimTex
 
         internal sealed class GroupRecord : ITransferable, IStorageExtensible
         {
-            public ExtensionData Storage { get; set; }
+            public ExtensionData Extensions { get; set; }
             internal ShaderGraphGroup Value;
             internal GroupRecord(ShaderGraphGroup value) { Value = value; }
             static ShaderGraphGroup CreateV1() => new ShaderGraphGroup
@@ -402,7 +402,7 @@ namespace DCFApixels.WhimTex
 
         internal sealed class LayoutRecord : ITransferable, IStorageExtensible
         {
-            public ExtensionData Storage { get; set; }
+            public ExtensionData Extensions { get; set; }
             internal ShaderGraphParameterItem Value;
             internal LayoutRecord(ShaderGraphParameterItem value) { Value = value; }
             static ShaderGraphParameterItem CreateV1() => new ShaderGraphParameterItem
@@ -445,7 +445,7 @@ namespace DCFApixels.WhimTex
 
         internal sealed class SwitchCaseRecord : ITransferable, IStorageExtensible
         {
-            public ExtensionData Storage { get; set; }
+            public ExtensionData Extensions { get; set; }
             internal ShaderGraphSwitchCase Value;
             internal SwitchCaseRecord(ShaderGraphSwitchCase value) { Value = value; }
             static ShaderGraphSwitchCase CreateV1() => new ShaderGraphSwitchCase
@@ -477,7 +477,7 @@ namespace DCFApixels.WhimTex
 
         internal sealed class InterfaceRecord : ITransferable, IStorageExtensible
         {
-            public ExtensionData Storage { get; set; }
+            public ExtensionData Extensions { get; set; }
             internal ShaderGraphInterfacePort Value;
             internal InterfaceRecord(ShaderGraphInterfacePort value) { Value = value; }
             static ShaderGraphInterfacePort CreateV1() => new ShaderGraphInterfacePort
@@ -513,7 +513,7 @@ namespace DCFApixels.WhimTex
 
         internal sealed class FunctionPortRecord : ITransferable, IStorageExtensible
         {
-            public ExtensionData Storage { get; set; }
+            public ExtensionData Extensions { get; set; }
             internal ShaderGraphFunctionPort Value;
             internal FunctionPortRecord(ShaderGraphFunctionPort value) { Value = value; }
             static ShaderGraphFunctionPort CreateV1() => new ShaderGraphFunctionPort
@@ -561,7 +561,7 @@ namespace DCFApixels.WhimTex
 
         internal sealed class ConditionRecord : ITransferable, IStorageExtensible
         {
-            public ExtensionData Storage { get; set; }
+            public ExtensionData Extensions { get; set; }
             internal ShaderEnableCondition Value;
             internal ConditionRecord(ShaderEnableCondition value) { Value = value; }
             static ShaderEnableCondition CreateV1() => new ShaderEnableCondition
@@ -593,7 +593,7 @@ namespace DCFApixels.WhimTex
 
         internal sealed class FunctionRecord : ITransferable, IStorageExtensible
         {
-            public ExtensionData Storage { get; set; }
+            public ExtensionData Extensions { get; set; }
             internal ShaderGraphFunction Value;
             internal FunctionRecord(ShaderGraphFunction value) { Value = value; }
             static ShaderGraphFunction CreateV1() => new ShaderGraphFunction
@@ -663,7 +663,7 @@ namespace DCFApixels.WhimTex
 
         internal sealed class SourceRecord : ITransferable, IStorageExtensible
         {
-            public ExtensionData Storage { get; set; }
+            public ExtensionData Extensions { get; set; }
             internal ShaderGraphSource Value;
             internal SourceRecord(ShaderGraphSource value) { Value = value; }
             static ShaderGraphSource CreateV1() => new ShaderGraphSource
@@ -697,7 +697,7 @@ namespace DCFApixels.WhimTex
 
         internal sealed class IncludeRecord : ITransferable, IStorageExtensible
         {
-            public ExtensionData Storage { get; set; }
+            public ExtensionData Extensions { get; set; }
             internal ShaderGraphInclude Value;
             internal IncludeRecord(ShaderGraphInclude value) { Value = value; }
             static ShaderGraphInclude CreateV1() => new ShaderGraphInclude
@@ -727,7 +727,7 @@ namespace DCFApixels.WhimTex
 
         internal sealed class SubGraphRecord : ITransferable, IStorageExtensible
         {
-            public ExtensionData Storage { get; set; }
+            public ExtensionData Extensions { get; set; }
             internal ShaderGraphSubGraph Value;
             internal SubGraphRecord(ShaderGraphSubGraph value) { Value = value; }
             static ShaderGraphSubGraph CreateV1() => new ShaderGraphSubGraph

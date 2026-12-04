@@ -60,7 +60,7 @@ public static class AttributedTypeCacheTests
     [StorageRecord("test.type-cache.payload")]
     public sealed class PayloadRecord : IStorageExtensible
     {
-        public ExtensionData Storage { get; set; } [StorageField(0, "value")] public int Value = 421; }
+        public ExtensionData Extensions { get; set; } [StorageField(0, "value")] public int Value = 421; }
     static string KeyText(Type key) => key is CollisionType collision ? collision.Token : key.FullName;
     static object Create(Type key)
     {
@@ -164,18 +164,18 @@ public static class AttributedTypeCacheTests
     [StorageRecord("test.type-cache.valid")]
     public sealed class Valid : IStorageExtensible
     {
-        public ExtensionData Storage { get; set; } [StorageField(0, "value")] public int Value = 42; }
+        public ExtensionData Extensions { get; set; } [StorageField(0, "value")] public int Value = 42; }
     [StorageRecord("test.type-cache.bad")]
     public sealed class Invalid : IStorageExtensible
     {
-        public ExtensionData Storage { get; set; } [StorageField(0, "a")] public int A; [StorageField(0, "b")] public int B; }
+        public ExtensionData Extensions { get; set; } [StorageField(0, "a")] public int A; [StorageField(0, "b")] public int B; }
 
     static void AttributeContracts(TestContext t)
     {
         var schemas = new RecordSchema<Valid>[8];
         Parallel.For(0, schemas.Length, i => schemas[i] = StorageApi.Schema<Valid>());
         foreach (var schema in schemas) t.True(ReferenceEquals(schemas[0], schema), "parallel attribute preparation shares schema");
-        var registry = new StorageRegistry().Register(schemas[0]).Seal();
+        var registry = new StorageRegistry().Register(schemas[0]);
         Parallel.For(0, 8, i =>
         {
             var serializer = new StorageSerializer(registry); var value = new Valid { Value = i };

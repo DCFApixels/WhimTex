@@ -67,7 +67,7 @@ public static class StorageAdapterTests
     [StorageRecord("adapter.owner")]
     public sealed class Owner : IStorageExtensible
     {
-        public ExtensionData Storage { get; set; }
+        public ExtensionData Extensions { get; set; }
         [StorageField(0,"point")] public Point Point;
         [StorageField(1,"list")] public List<Point> List;
         [StorageField(2,"map")] public Dictionary<Point,Point> Map;
@@ -87,7 +87,7 @@ public static class StorageAdapterTests
     {
         var registry = new StorageRegistry().Register(new PointAdapter(full)).Register(new BoundsAdapter()).Register<Owner>();
         if(text)registry.Register(new TextAdapter());
-        return registry.Seal();
+        return registry;
     }
     static Exception Fails(TestContext t,Action body,string part)
     {Exception found=null;try{body();}catch(Exception e){found=e;}t.True(found!=null,"reject "+part);t.True(found.Message.Contains(part),found.ToString());return found;}
@@ -106,6 +106,21 @@ public static class StorageAdapterTests
     }
     public static string Roundtrip()=>TestContext.Run("External adapters, automatic fields and collection handlers",t=>{
         var registry=Registry();var s=new StorageSerializer(registry);var schema=registry.Get<Owner>();
+        t.True(Fails(t, () => registry.Get<Point>(), "adapter.Wrap") is StorageException, "adapted schema diagnostic");
+        var plain = new Point(3, 7);
+        using (var invalid = new MemoryStream())
+        {
+            t.True(Fails(t, () => s.WriteBinary(invalid, ref plain), "adapter.Wrap") is StorageException, "adapted binary root diagnostic");
+            t.Equal(0L, invalid.Length, "invalid root writes no bytes");
+            t.True(Fails(t, () => s.ReadBinary<Point>(invalid), "adapter.Wrap") is StorageException, "adapted binary read diagnostic");
+        }
+        using (var invalid = new StringWriter())
+        {
+            t.True(Fails(t, () => s.WriteJson(invalid, ref plain), "adapter.Wrap") is StorageException, "adapted JSON root diagnostic");
+            t.Equal("", invalid.ToString(), "invalid root writes no JSON");
+        }
+        using (var invalid = new StringReader(""))
+            t.True(Fails(t, () => s.ReadJson<Point>(invalid), "adapter.Wrap") is StorageException, "adapted JSON read diagnostic");
         var a=new Point(3,7);var b=new Point(5,9);
         var value=new Owner {Point=a,List=new List<Point>{a,b},Map=new Dictionary<Point,Point>{{a,b}},Set=new HashSet<Point>{a,b},
             Queue=new Queue<Point>(new[]{a,b}),Stack=new Stack<Point>(new[]{a,b}),Grid=new[,]{{a},{b}},
@@ -114,7 +129,7 @@ public static class StorageAdapterTests
             Bounds=new Bounds(new Vector3(1,2,3),new Vector3(4,5,6))};
         value.NativeList.Add(b);Owner binary=null,json=null;
         try {
-            binary=Read(s,Binary(s,value,schema),schema);Check(t,binary);t.True(binary.Storage==null,"no sidecar for known fields");
+            binary=Read(s,Binary(s,value,schema),schema);Check(t,binary);t.True(binary.Extensions==null,"no sidecar for known fields");
             json=ReadJson(s,Json(s,value,schema),schema);Check(t,json);
             var empty=new Owner();var restored=Read(s,Binary(s,empty,schema),schema);
             try {t.True(restored.List==null&&restored.Text==null&&restored.Poly==null,"nulls");t.True(!restored.Native.IsCreated,"uncreated native");}
@@ -126,14 +141,14 @@ public static class StorageAdapterTests
     });
     public sealed class ManualOwner:ITransferable, IStorageExtensible
     {
-        public ExtensionData Storage { get; set; }
+        public ExtensionData Extensions { get; set; }
         public Point Point;public Point[] Items;
         public static readonly RecordSchema<ManualOwner> Schema=StorageContractTestAccess.Schema<ManualOwner>("adapter.manual",_=>new ManualOwner(),new[]{Layout(1,1,Key(0,"point"),Key(1,"items"))});
         public void Transfer(ReadWriter rw){while(rw.Next())switch(rw.FieldID){case 0:rw.Field(ref Point, "point");break;case 1:rw.Items(ref Items);break;default:rw.EndWrite();break;}}
     }
     public sealed class ReferencePoint:ITransferable, IStorageExtensible
     {
-        public ExtensionData Storage { get; set; }
+        public ExtensionData Extensions { get; set; }
         public int X,Y;
         public static readonly RecordSchema<ReferencePoint> Schema=StorageContractTestAccess.Schema<ReferencePoint>("adapter.point",_=>new ReferencePoint(),new[]{Layout(2,1,Key(0,"x"),Key(1,"y"))});
         public void Transfer(ReadWriter rw){while(rw.Next())switch(rw.FieldID){case 0:rw.Field(ref X, "x");break;case 1:rw.Field(ref Y, "y");break;default:rw.EndWrite();break;}}
@@ -141,22 +156,22 @@ public static class StorageAdapterTests
     [StorageRecord("adapter.wrappers")]
     public sealed class Wrappers:IStorageExtensible
     {
-        public ExtensionData Storage { get; set; } [StorageField(0,"items")] public List<AdaptedValue<Point>> Items; }
+        public ExtensionData Extensions { get; set; } [StorageField(0,"items")] public List<AdaptedValue<Point>> Items; }
     public static string Preservation()=>TestContext.Run("Adapter wire parity and new-old-new unknown fields",t=>{
         var full=Registry();var old=Registry(false);var n=new StorageSerializer(full);var o=new StorageSerializer(old);var schema=full.Get<Owner>();
         foreach(bool json in new[]{false,true}){
             var value=new Owner {Point=new Point(3,71),List=new List<Point>{new Point(4,81),new Point(5,91)},Inline=new Point(6,101)};
             Owner downgrade=json?ReadJson(o,Json(n,value,schema),schema):Read(o,Binary(n,value,schema),schema);
-            t.True(!o.LastReadReport.Value.IsFullyUnderstood,"unknown report");t.True(!downgrade.Storage.IsFullyUnderstood,"parent retains adapter states");
+            t.True(!o.LastReadReport.Value.IsFullyUnderstood,"unknown report");t.True(!downgrade.Extensions.IsFullyUnderstood,"parent retains adapter states");
             t.Equal(0,downgrade.Point.Y,"old adapter has no field y");
             downgrade.Point=new Point(99); // Editing a stable direct field retains its extension.
-            downgrade.Storage=downgrade.Storage.Clone();
+            downgrade.Extensions=downgrade.Extensions.Clone();
             Owner restored=json?ReadJson(n,Json(o,downgrade,schema),schema):Read(n,Binary(o,downgrade,schema),schema);
             t.Equal(new Point(99,71),restored.Point,"edited known field and retained future field");
             t.Equal(81,restored.List[0].Y,"list item retained");t.Equal(101,restored.Inline.Y,"embedded JSON retained");
             downgrade.List.Reverse();
             Fails(t,()=>{if(json)Json(o,downgrade,schema);else Binary(o,downgrade,schema);},"changed or moved");
-            downgrade.Storage.DiscardField(1); // Explicit data loss, scoped to this collection.
+            downgrade.Extensions.DiscardField(1); // Explicit data loss, scoped to this collection.
             if(json)Json(o,downgrade,schema);else Binary(o,downgrade,schema);
             t.True(true,"explicit discard permits replacement");
             downgrade.Inline=default; // direct fields retain even when replaced with default
@@ -165,15 +180,15 @@ public static class StorageAdapterTests
         var adapter=new PointAdapter();var oldAdapter=new PointAdapter(false);
         var root=adapter.Wrap(new Point(8,13));
         var bytes=Binary(n,root,adapter.Schema);
-        var referenceSerializer=new StorageSerializer(new StorageRegistry().Register(ReferencePoint.Schema).Seal());
+        var referenceSerializer=new StorageSerializer(new StorageRegistry().Register(ReferencePoint.Schema));
         t.True(bytes.SequenceEqual(Binary(referenceSerializer,new ReferencePoint{X=8,Y=13},ReferencePoint.Schema)),"same binary as manual record");
         t.Equal(Json(n,root,adapter.Schema),Json(referenceSerializer,new ReferencePoint{X=8,Y=13},ReferencePoint.Schema),"same JSON as manual record");
         var oldRoot=Read(o,bytes,oldAdapter.Schema);oldRoot.Value=new Point(17);
         t.Equal(new Point(17,13),Read(n,Binary(o,oldRoot,oldAdapter.Schema),adapter.Schema).Value,"root extension survives edits");
         var kept=Read(o,Binary(n,new Owner {List=new List<Point>{new Point(1,2)}},schema),schema);kept.List=null;
         Fails(t,()=>Binary(o,kept,schema),"omitted or removed");
-        var newer=new StorageRegistry().Register(adapter).Register<Wrappers>().Seal();
-        var older=new StorageRegistry().Register(oldAdapter).Register<Wrappers>().Seal();
+        var newer=new StorageRegistry().Register(adapter).Register<Wrappers>();
+        var older=new StorageRegistry().Register(oldAdapter).Register<Wrappers>();
         var ns=new StorageSerializer(newer);var os=new StorageSerializer(older);var ws=newer.Get<Wrappers>();
         var wrapped=new Wrappers {Items=new List<AdaptedValue<Point>>{adapter.Wrap(new Point(1,21)),adapter.Wrap(new Point(2,31))}};
         var mutable=Read(os,Binary(ns,wrapped,ws),ws);mutable.Items.Reverse();
@@ -195,23 +210,24 @@ public static class StorageAdapterTests
     }
     [StorageRecord("adapter.poly")]
     public sealed class PolyOwner:IStorageExtensible{
-        public ExtensionData Storage { get; set; }[StorageField(0,"value")]public ForeignBase Value;}
+        public ExtensionData Extensions { get; set; }[StorageField(0,"value")]public ForeignBase Value;}
     public static string Contracts()=>TestContext.Run("Adapter registration, migration, opaque types and diagnostics",t=>{
         var pending=new StorageRegistry().Register<Owner>();
-        Fails(t,()=>pending.Seal(),"adapter.owner.point");pending.Register(new PointAdapter()).Register(new BoundsAdapter()).Register(new TextAdapter()).Seal();
+        Fails(t,()=>new StorageSerializer(pending),"adapter.owner.point");pending.Register(new PointAdapter()).Register(new BoundsAdapter()).Register(new TextAdapter());
+        _ = new StorageSerializer(pending);
         Fails(t,()=>pending.Register(new PointAdapter()),"sealed");
         var duplicate=new StorageRegistry().Register(new PointAdapter());Fails(t,()=>duplicate.Register(new PointAdapter()),"distinct concrete");
-        var migration=new MigratingAdapter();var s=new StorageSerializer(new StorageRegistry().Register(migration,"old.point").Seal());
+        var migration=new MigratingAdapter();var s=new StorageSerializer(new StorageRegistry().Register(migration,"old.point"));
         foreach(int number in new[]{12,13}){
             var root=migration.Wrap(new Point(number));var json=Json(s,root,migration.Schema);
             t.True(json.Contains("\"recordVersion\":"+(number%2==0?"1":"2")),"minimum lossless version");
             t.Equal(number,Read(s,Binary(s,root,migration.Schema),migration.Schema).Value.X,"migration");
             t.Equal(number,ReadJson(s,json.Replace("adapter.migration","old.point"),migration.Schema).Value.X,"alias and JSON migration");
         }
-        var text=new TextAdapter();var known=new StorageRegistry().Register(text).Register<PolyOwner>().Seal();
-        var unknown=new StorageRegistry().Register<PolyOwner>().Seal();var k=new StorageSerializer(known);var u=new StorageSerializer(unknown);var schema=known.Get<PolyOwner>();
+        var text=new TextAdapter();var known=new StorageRegistry().Register(text).Register<PolyOwner>();
+        var unknown=new StorageRegistry().Register<PolyOwner>();var k=new StorageSerializer(known);var u=new StorageSerializer(unknown);var schema=known.Get<PolyOwner>();
         var bytes=Binary(k,new PolyOwner{Value=new ForeignText("future")},schema);var opaque=Read(u,bytes,schema);
-        t.True(opaque.Value==null&&opaque.Storage.HasOpaqueTypes,"unknown adapted subtype");
+        t.True(opaque.Value==null&&opaque.Extensions.HasOpaqueTypes,"unknown adapted subtype");
         t.Equal("future",((ForeignText)Read(k,Binary(u,opaque,schema),schema).Value).Text,"opaque adapted subtype roundtrip");
         var serializer=new StorageSerializer(Registry());var rootOwner=new Owner {Point=new Point(2,3)};
         string malformed=Json(serializer,rootOwner,StorageApi.Schema<Owner>()).Replace("\"x\":2","\"x\":\"bad\"");
