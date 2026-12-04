@@ -1266,6 +1266,12 @@ All notable changes to WhimTex are documented in this file.
 
 ### Changed
 
+- Streaming storage Field uses defaultValue for float, int and bool: equal values
+  are omitted when writing, and absent fields receive the declared default before
+  migrations, even when the factory initializer differs. Ordinary absent fields
+  retain their initializer; invalid present values still fail. Named omitIfEqual
+  calls must be updated. The binary/JSON layout and writing rules are unchanged.
+
 - Streaming storage unifies contract preparation under Storage.Schema/CreateSchema
   and registration under Register. Preparation backends and Polymorphic helpers are
   internal; named Field encoding retains polymorphism. Serializer options use one

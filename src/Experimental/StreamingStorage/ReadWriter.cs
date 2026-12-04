@@ -4,7 +4,7 @@ using System.Runtime.CompilerServices;
 
 namespace DCFApixels.WhimTex.Storage
 {
-    /// <summary>One forward cursor. Next reads actual IDs; writing visits slots until EndWrite.</summary>
+    /// <summary>Next reads stored fields, then absent fields with defaults; writing visits slots until EndWrite.</summary>
     public sealed partial class ReadWriter
     {
         readonly StorageRegistry registry;
@@ -33,6 +33,8 @@ namespace DCFApixels.WhimTex.Storage
             internal HashSet<int> LargeIds;
             internal HashSet<string> JsonNames;
             internal int Index;
+            internal int DefaultIndex;
+            internal bool ReadDefaults;
             internal StorageRecordVisit Visit;
             internal HashSet<AdapterExtension> AdapterWrites;
             internal int DefinedVersions, DefinedAliases, DefinedKnownTypes;
@@ -114,13 +116,26 @@ namespace DCFApixels.WhimTex.Storage
         {
             if (frame.Active && !frame.Consumed) PreservePending();
             frame.Active = false; frame.Id = -1; frame.Name = null;
-            if (!wire.NextField(out int id, out string name, out var kind))
-            { frame.Finished = true; frame.Active = false; return false; }
+            if (frame.ReadDefaults || !wire.NextField(out int id, out string name, out var kind))
+                return NextDefault(ref frame);
             frame.Id = id; frame.Name = name; frame.Kind = kind; frame.Active = true; frame.Consumed = false;
             if (++frame.Count > wire.Limits.MaxFields) Throw.Storage("Too many fields.");
             if (wire.Format == StorageFormat.Json) frame.Id = id = JsonFieldId(ref frame, name);
             if (Seen(ref frame, id)) Throw.Storage("Duplicate field ID: " + id);
             return true;
+        }
+        bool NextDefault(ref Frame frame)
+        {
+            frame.ReadDefaults = true;
+            var fields = frame.Layout.DefaultFields;
+            while (frame.DefaultIndex < fields.Length)
+            {
+                int id = fields[frame.DefaultIndex++];
+                if (WasWritten(ref frame, id)) continue;
+                frame.Id = id; frame.Name = frame.Layout.Name(id); frame.Active = true; frame.Consumed = false;
+                return true;
+            }
+            frame.Finished = true; return false;
         }
         [MethodImpl(MethodImplOptions.NoInlining)]
         static int JsonFieldId(ref Frame frame, string name)
@@ -160,6 +175,7 @@ namespace DCFApixels.WhimTex.Storage
         void PreservePending()
         {
             ref var frame = ref Current;
+            if (frame.ReadDefaults) Throw.Storage("Transfer must apply the declared default for field " + frame.Id);
             AddUnknown(wire.Capture(frame.Id, frame.Name, frame.Kind, depth)); frame.Consumed = true;
         }
         void AddUnknown(UnknownField field)
@@ -177,6 +193,7 @@ namespace DCFApixels.WhimTex.Storage
             if (!frame.Active || frame.Consumed || frame.Finished) Throw.InvalidOperation("No pending field, or field transferred twice.");
             if (IsReading)
             {
+                if (frame.ReadDefaults) Throw.Storage("Missing defaultValue declaration for field " + frame.Id);
                 if (!wire.Matches(frame.Kind, kind)) Throw.Storage("Wrong wire type for field " + frame.Id);
             }
             else BeginWrite(ref frame, kind);

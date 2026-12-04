@@ -143,7 +143,7 @@ public static class StorageTransferDefinitionTests
             {
                 case 0:
                     if (ItemInstead) rw.Item(ref Value);
-                    else if (DefaultInstead) rw.Field(ref Value, Key, 7);
+                    else if (DefaultInstead) rw.Field(ref Value, Key, defaultValue: 7);
                     else rw.Field(ref Value, Key);
                     break;
                 default: rw.EndWrite(); break;
@@ -291,9 +291,134 @@ public static class StorageTransferDefinitionTests
             t.Equal(25, back.Tail, "parent edit survives opaque preservation");
         }
     }
+    public sealed class DefaultProbe : ITransferable, IStorageExtensible
+    {
+        public ExtensionData Extensions { get; set; }
+        public float Radius = 3, FloatDefault = 4;
+        public int Count = 3, Plain = 11, Sparse = 3, TargetVersion = 1, MigrationSaw;
+        public bool Enabled;
+        public string Broken;
+        public void Transfer(ReadWriter rw)
+        {
+            rw.Record("test.defaults"); rw.DefineVersion(1, TargetVersion == 1); rw.DefineVersion(2);
+            while (rw.Next())
+            {
+                if (rw.IsReading && Broken == "early") return;
+                switch (rw.FieldID)
+                {
+                    case 0:
+                        if (rw.IsReading && Broken == "skip") break;
+                        if (rw.IsReading && Broken == "plain") rw.Field(ref Radius, "radius");
+                        else rw.Field(ref Radius, "radius", defaultValue: FloatDefault);
+                        if (rw.IsReading && Broken == "twice") rw.Field(ref Radius, "radius", defaultValue: FloatDefault);
+                        break;
+                    case 1: rw.Field(ref Count, "count", defaultValue: rw.Version == 1 ? 4 : 8); break;
+                    case 2: rw.Field(ref Enabled, "enabled", defaultValue: true); break;
+                    case 3: rw.Field(ref Plain, "plain"); break;
+                    case 65: rw.Field(ref Sparse, "sparse", defaultValue: 17); break;
+                    default: if (rw.FieldID > 65) rw.EndWrite(); break;
+                }
+            }
+            if (rw.IsReading) MigrationSaw = Count;
+        }
+    }
+    // Independent pre-change writer: ordinary fields plus explicit omission, no default-reading metadata.
+    public sealed class DefaultOracle : ITransferable
+    {
+        public float Radius = 4;
+        public int Count = 4, Plain = 11, Sparse = 17;
+        public bool Enabled = true, All, Empty;
+        public void Transfer(ReadWriter rw)
+        {
+            while (rw.Next()) switch (rw.FieldID)
+            {
+                case 0: if (!Empty && (All || BitConverter.SingleToInt32Bits(Radius) != BitConverter.SingleToInt32Bits(4))) rw.Field(ref Radius,"radius"); break;
+                case 1: if (!Empty && (All || Count != 4)) rw.Field(ref Count,"count"); break;
+                case 2: if (!Empty && (All || !Enabled)) rw.Field(ref Enabled,"enabled"); break;
+                case 3: if (!Empty) rw.Field(ref Plain,"plain"); break;
+                case 65: if (!Empty && (All || Sparse != 17)) rw.Field(ref Sparse,"sparse"); break;
+                default: if (rw.FieldID > 65) rw.EndWrite(); break;
+            }
+        }
+    }
+    [StorageRecord("test.default-envelope")]
+    public sealed class DefaultEnvelope
+    {
+        [StorageField(0,"child")] public DefaultProbe Child;
+        [StorageField(1,"items")] public DefaultProbe[] Items;
+        [StorageField(2,"json", Encoding = StorageFieldEncoding.Json)] public DefaultProbe Embedded;
+        [StorageField(3,"tail")] public int Tail = 23;
+    }
+    public sealed class DefaultAdapter : StorageAdapter<int>
+    {
+        public override int Create(int version) => 3;
+        public override void Transfer(ReadWriter rw, ref int value)
+        {
+            rw.Record("test.default-adapter");
+            while(rw.Next()) switch(rw.FieldID) {case 0:rw.Field(ref value,"value",defaultValue:4);break;default:rw.EndWrite();break;}
+        }
+        public override void AfterRead(ref int value, int version) { if (value != 4) throw new Exception("Adapter callback missed default"); }
+    }
+    static void Defaults(TestContext t)
+    {
+        var schema = StorageApi.CreateSchema<DefaultProbe>(_ => new DefaultProbe(), afterRead: (ref DefaultProbe value, int version) =>
+            t.Equal(value.Count, value.MigrationSaw, "defaults available before inline migration and completion"));
+        var oracle = StorageContractTestAccess.Schema<DefaultOracle>(schema.TypeId, _ => new DefaultOracle(),
+            new[]{Layout(1,Key(0,"radius"),Key(1,"count"),Key(2,"enabled"),Key(3,"plain"),Key(65,"sparse"))});
+        var s = new StorageSerializer(new StorageRegistry().Register(StorageApi.Schema<DefaultProbe>()));
+        var adapter = new DefaultAdapter();
+        foreach (bool json in new[]{false,true})
+        {
+            foreach (bool present in new[]{false,true})
+            {
+                var value = new DefaultProbe { Radius=present?9:4, Count=present?9:4, Enabled=!present, Sparse=present?9:17 };
+                var bytes = Write(s,value,schema,json);
+                Same(t,bytes,Write(s,new DefaultOracle {Radius=value.Radius,Count=value.Count,Enabled=value.Enabled,Sparse=value.Sparse},oracle,json),"unchanged omission bytes");
+                var copy = Read(s,bytes,schema,json);
+                t.Equal(value.Radius,copy.Radius,"float default/present");t.Equal(value.Count,copy.Count,"int default/present");
+                t.Equal(value.Enabled,copy.Enabled,"bool default/present");t.Equal(value.Sparse,copy.Sparse,"sparse default/present");
+            }
+            var explicitDefaults = Read(s,Write(s,new DefaultOracle {All=true},oracle,json),schema,json);
+            t.Equal(4,explicitDefaults.Count,"explicit stored default accepted");
+            var emptyBytes = Write(s,new DefaultOracle {Empty=true},oracle,json);
+            var empty = Read(s,emptyBytes,schema,json);
+            t.Equal(4f,empty.Radius,"default overrides initializer 3");t.Equal(11,empty.Plain,"ordinary absent field keeps initializer");
+            var v2 = Read(s,Write(s,new DefaultProbe {TargetVersion=2,Count=8},schema,json),schema,json);
+            t.Equal(8,v2.Count,"default follows stored version");
+            foreach (string broken in new[]{"skip","plain","twice","early"})
+            {
+                var bad = StorageApi.CreateSchema<DefaultProbe>(_ => new DefaultProbe {Broken=broken});
+                Fails(t,()=>Read(s,emptyBytes,bad,json),broken=="twice"?"twice":"default");
+            }
+            foreach(int bits in new[]{unchecked((int)0x80000000),0x7fc00017})
+            {
+                float f=BitConverter.Int32BitsToSingle(bits);
+                var floats=StorageApi.CreateSchema<DefaultProbe>(_=>new DefaultProbe{FloatDefault=f});
+                t.Equal(bits,BitConverter.SingleToInt32Bits(Read(s,emptyBytes,floats,json).Radius),"default preserves float bits");
+                var data=Write(s,new DefaultProbe{Radius=f,FloatDefault=f},floats,json);
+                t.Equal(bits,BitConverter.SingleToInt32Bits(Read(s,data,floats,json).Radius),"exact float default omitted and restored");
+            }
+            var envelope=StorageApi.Schema<DefaultEnvelope>();
+            var child=new DefaultProbe{Radius=4,Count=4,Enabled=true,Sparse=17};
+            var nested=Read(s,Write(s,new DefaultEnvelope{Child=child,Items=new[]{child,child},Embedded=child},envelope,json),envelope,json);
+            t.Equal(4f,nested.Child.Radius,"nested defaults");t.Equal(4,nested.Items[1].Count,"collection defaults");
+            t.Equal(17,nested.Embedded.Sparse,"embedded JSON defaults");t.Equal(23,nested.Tail,"parent cursor intact");
+            t.Equal(4,Read(s,Write(s,adapter.Wrap(4),adapter.Schema,json),adapter.Schema,json).Value,"external adapter default");
+            // Same-version future data survives the new read-default pass.
+            empty.Extensions=ReadJson(s,DefaultJson("\"extra\":42"),schema).Extensions;
+            if (json) t.True(Json(s,empty,schema).Contains("\"extra\":42"),"unknown field retained");
+        }
+        foreach(string token in new[]{"null","\"bad\"","[]"})
+            Fails(t,()=>ReadJson(s,DefaultJson("\"radius\":"+token),schema),"radius");
+        var ordered=ReadJson(s,DefaultJson("\"sparse\":29,\"count\":13"),schema);
+        t.Equal(29,ordered.Sparse,"JSON order independent");t.Equal(13,ordered.Count,"present wins");t.True(ordered.Enabled,"remaining default");
+    }
+    static string DefaultJson(string fields) => "{\"$storage\":1,\"$root\":{\"$type\":\"test.defaults\",\"recordVersion\":1,\"$minimumReaderVersion\":1,\"$fields\":{"+fields+"}}}";
+
     public static string Run() => TestContext.Run("Transfer-defined contracts, versions and preservation", t =>
     {
         NamedApi(t);
+        Defaults(t);
         VersionRules(t);
         var schema = StorageApi.Schema<Blur>();
         t.True(ReferenceEquals(schema,StorageApi.Schema<Blur>()),"cached schema");

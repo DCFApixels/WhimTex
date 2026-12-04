@@ -1,5 +1,38 @@
 # Running WhimTex tests
 
+## defaultValue on absent fields — 2026-12-04
+
+Unity 6000.7.0a6 passed **49 scenarios / 71,110 assertions**: 48 in the full
+streaming-layouts run and the updated Transfer scenario in a focused rerun.
+The initial failure was in the new hand-authored JSON fixture (missing file/root
+metadata), corrected without changing the reader or retained wire oracles.
+Isolated WhimSerialize passed **52 / 71,122**, including separate runtime/consumer
+compilation, NUnit dispatcher, examples and README snippets.
+
+Checks cover float/int/bool defaults overriding different initializers, ordinary
+absent fields, present values, sparse IDs, JSON ordering, signed zero/NaN defaults,
+version-specific defaults before inline migrations and completion callbacks,
+nested/collection/embedded JSON records, adapters, unknown fields, malformed input
+and incorrect Transfer skips. An independent explicit-omission writer produces
+identical bytes. Existing migrations, binary oracles and reliability tests pass.
+No Player build or new performance measurement was performed.
+
+Reports: `Temp/WhimTex/test-runs/default-value-1.json`,
+`Temp/WhimTex/test-runs/default-value-focused-2.json` and
+`Temp/WhimSerialize/Isolation/report-70f0789c44524b779dfd97a2418071fb.json`.
+This behavior supersedes the omission-only argument rename below.
+
+## omitIfEqual argument — 2026-12-04
+
+Renamed only the float/int/bool Field parameter from defaultValue to omitIfEqual;
+normalized runtime diff is exactly that identifier replacement, with no line growth.
+An existing named-field test now calls omitIfEqual explicitly. Unity 6000.7.0a6
+passed four selected scenarios / 1,101 assertions (Transfer definitions, roundtrip,
+wire layouts and malformed inputs); isolated WhimSerialize passed 52 / 71,037.
+Behavior and binary/JSON encoding are unchanged; no performance claim is made.
+Reports: `Temp/WhimTex/test-runs/omit-if-equal.json` and
+`Temp/WhimSerialize/Isolation/report-b00510d1b6084fd2b43612d9eadcf439.json`.
+
 ## Unified storage versions — 2026-12-04
 
 Unity 6000.7.0a6 / Editor Mono: **49 streaming scenarios / 71,025 assertions**

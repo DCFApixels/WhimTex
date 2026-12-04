@@ -113,10 +113,10 @@ constructing its value. `FutureRecords` reports such retained newer records.
 
 Every public `Field` overload requires the frozen JSON key as its second argument:
 `rw.Field(ref Radius, "radius")`. This also applies to explicit schemas, adapters
-and optional defaults. The former unnamed overloads are removed; callers must be
+and `defaultValue`. The former unnamed overloads are removed; callers must be
 updated, but stored WTRW 2 bytes and JSON field keys do not change. ID comes from
 the current `Next` slot, not from the string. A mismatched/null name fails before
-transferring a value, including an omitted default.
+transferring a value, including one skipped by `defaultValue`.
 
 Built-in typed overloads call the existing value paths directly, without the
 generic handler delegate. Preparation records their keys without rediscovering
@@ -246,10 +246,21 @@ the final case. Arbitrarily sparse IDs are valid on the wire, but this API's
 writer enumeration is intended for compact IDs and is bounded by `MaxFields`.
 The schema maps IDs to JSON keys; it does not automatically write runtime fields.
 
-Factory defaults are applied before reading. Missing fields retain those defaults;
-explicit null remains distinct from absence and from empty strings/arrays. The
-optional-default overloads omit equal values only during writing. The owner must
-keep those defaults fixed for the corresponding layout version.
+`rw.Field(ref radius, "radius", defaultValue: 4f)` omits an equal value when writing
+and assigns 4 when the field is absent during reading, even if its initializer is 3.
+Present values win; malformed values and explicit null are not treated as absence.
+This overload exists for float, int and bool. Floats compare exact bits, including
+signed zero and NaN payloads. Without this argument, an absent field keeps its
+factory/initializer value. Keep each declared default fixed within its layout version.
+
+After stored fields, `Next()` visits absent fields that declare `defaultValue` in
+the prepared contract. Their calls assign defaults before `Next()` returns false,
+so migration code after the loop and AfterRead see the restored values. Complete
+the loop and keep these declarations consistent in Prepare/Read/Write; skipping
+a pending default fails. This applies to nested records, collections and adapters.
+Named callers must replace `omitIfEqual:` with `defaultValue:`. Writing and the
+binary/JSON layout remain unchanged; reading absent defaulted fields now assigns
+the declared default instead of relying on a matching initializer.
 
 Concrete nested classes/structs use `rw.Field(ref value, "value", schema)` or a registered
 schema with `rw.Field(ref value, "value")`. `rw.Field(ref abstractValue, "value", StorageFieldEncoding.Polymorphic)` writes a

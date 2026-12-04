@@ -99,7 +99,7 @@ namespace DCFApixels.WhimTex.Storage
                         Throw.Storage("Field IDs and JSON keys must retain their identity across versions: " + discovery.TypeId + "." + key.Name);
                     names[key.Id] = key.Name; ids[key.Name] = key.Id;
                 }
-                layouts[i] = new RecordLayout(versions[i], part.Fields.ToArray());
+                layouts[i] = new RecordLayout(versions[i], part.Fields.ToArray()) { DefaultFields = part.DefaultFields?.ToArray() ?? Array.Empty<int>() };
                 dependencies.AddRange(part.Dependencies);
             }
             return new RecordSchema<T>(new RecordSchema.Definition(discovery.TypeId, discovery.VersionKey, layouts), factory, null, afterRead, TransferValue<T>)
@@ -137,6 +137,7 @@ namespace DCFApixels.WhimTex.Storage
         internal readonly List<int> Versions = new List<int>();
         internal readonly List<string> Aliases = new List<string>();
         internal readonly List<FieldKey> Fields = new List<FieldKey>();
+        internal List<int> DefaultFields;
         readonly HashSet<string> fieldNames = new HashSet<string>(StringComparer.Ordinal);
         internal readonly List<RecordDependency> Dependencies = new List<RecordDependency>();
         internal string TypeId, VersionKey, FieldName;

@@ -104,11 +104,37 @@ namespace DCFApixels.WhimTex.Storage
         public void Field(ref string[] values, string name)
         { if (!PrepareKnownName(name)) Value(ref values); }
         public void Field(ref float value, string name, float defaultValue)
-        { if (!PrepareKnownName(name) && (IsReading || BitConverter.SingleToInt32Bits(value) != BitConverter.SingleToInt32Bits(defaultValue))) Value(ref value); }
+        {
+            if (PrepareDefault(name)) return;
+            if (Current.ReadDefaults) value = defaultValue;
+            else if (IsReading || BitConverter.SingleToInt32Bits(value) != BitConverter.SingleToInt32Bits(defaultValue)) Value(ref value);
+        }
         public void Field(ref int value, string name, int defaultValue)
-        { if (!PrepareKnownName(name) && (IsReading || value != defaultValue)) Value(ref value); }
+        {
+            if (PrepareDefault(name)) return;
+            if (Current.ReadDefaults) value = defaultValue;
+            else if (IsReading || value != defaultValue) Value(ref value);
+        }
         public void Field(ref bool value, string name, bool defaultValue)
-        { if (!PrepareKnownName(name) && (IsReading || value != defaultValue)) Value(ref value); }
+        {
+            if (PrepareDefault(name)) return;
+            if (Current.ReadDefaults) value = defaultValue;
+            else if (IsReading || value != defaultValue) Value(ref value);
+        }
+        bool PrepareDefault(string name)
+        {
+            if (PrepareKnownName(name))
+            {
+                if (preparation.DefaultFields == null) preparation.DefaultFields = new System.Collections.Generic.List<int>();
+                preparation.DefaultFields.Add(preparation.FieldId); return true;
+            }
+            if (Current.ReadDefaults)
+            {
+                if (Current.Consumed) Throw.InvalidOperation("Field transferred twice.");
+                Current.Consumed = true;
+            }
+            return false;
+        }
         public void Field<T>(ref T value, string name, RecordSchema<T> schema)
         {
             if (schema == null) Throw.ArgumentNull(nameof(schema));

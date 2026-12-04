@@ -85,6 +85,7 @@ namespace DCFApixels.WhimTex.Storage
         readonly Dictionary<int, string> names;
         readonly Dictionary<string, int> ids;
         readonly string[] denseNames;
+        internal int[] DefaultFields = Array.Empty<int>();
         public RecordLayout(int version, params FieldKey[] fields) : this(version, version, fields) { }
         public RecordLayout(int version, int minimumReaderVersion, params FieldKey[] fields)
         {
