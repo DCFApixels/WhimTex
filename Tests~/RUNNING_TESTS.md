@@ -984,7 +984,8 @@ groups/Target, clipping, thumbnails/export, render-state restoration and exact h
 Receipts in project `Temp/WhimTex/test-runs`: `brush-composite-warning-before-r2.json`,
 `brush-composite-warning-after.json` and `brush-composite-warning-regressions.json`.
 Raw baseline, source copy and manifests are in `Temp/WhimTex/brush-composite-warning`.
-The diagnostic entries are intentionally separate: run ID `brush-composite-warning-before`
+The current diagnostic checks the raster composite and alpha scan kernels. It uses
+`Temp/WhimTex/brush-composite-raster` to keep earlier captures intact. Run ID `brush-composite-warning-before`
 before a source change, then `brush-composite-warning-after` after importing the change.
 Capture refuses to overwrite its baseline; comparison authenticates the fixture,
 dependencies and pixels. Do not regenerate a baseline with the candidate to claim parity.
@@ -2596,18 +2597,21 @@ They own one detached document and temporary WhimTex window, submit all 360 poin
 near-full-canvas curve in order, and use a 60 Hz input target / 30 Hz canvas-update ceiling.
 The explicit brush snapshot is hardness 0, spacing 0.225, flow/opacity 1, no pressure;
 it does not read or overwrite saved brush preferences. Other controls use hardness 0.65,
-spacing 0.15 and flow 0.35. Half storage and production commit-compute support are unchanged.
-No stroke finalization, Undo extraction or full-size readback occurs inside the measured region.
+spacing 0.15 and flow 0.35. The trace starts with an empty tiled Drawing and records the
+GPU pool allocation per update. It checks pending Half pages and the bounds of touched tiles
+once at the end of each stroke, including runs with profiling disabled. The bounds include
+whole tiles and can extend beyond the canvas. Only the post-stroke scenarios include a commit.
 The final proof image reads only a 512px preview after timing. Every window is closed on cleanup;
 running an owned window still requires the user's permission where computer-control restrictions apply.
 
 Controls include `brush-live-8192-81-full` (simple preview window), `-ui-stamps` (input/stamps
 without preview updates), `-ui-direct` (direct document rendering), `-ui-raw` (direct segment input),
-`-ui-convert` (persistent conversion target), `-ui-copy` (plain copy instead of preview assembly),
-`-ui-unprofiled`, `-ui-warm` (15-second opening warm-up), `-ui-hidden`, `-ui-clear`, and `-ui-nouav`
-(only the owned zero-filled control surface omits UAV support). These are diagnostic isolations,
-not alternative production algorithms or visual-equivalence tests. `brush-live-state`
-only reads open-document/brush metadata. Reports, raw captures and bounded PNGs live under
+`-ui-convert` (source-size straight RGBA), `-ui-copy` (source-size premultiplied RGBA assembled
+from tiles including pending ink), `-ui-unprofiled`, `-ui-warm` (15-second opening warm-up) and
+`-ui-hidden`. The `-ui-clear` control cancels the warm-up stroke and starts again on the same
+tiled source. The `-ui-nouav` control disables compute commit for the fixture and verifies that
+its pending pages have random writes disabled. `brush-live-state` only reads open-document and
+brush metadata. Reports, raw captures and bounded PNGs live under
 `Temp/WhimTex/brush-live-trace`; an existing stopped WhimTex capture is saved before replacement.
 
 `brush-live-8192-81-ui-native` additionally uses documented native Editor profiler APIs, preserves
@@ -2882,14 +2886,22 @@ fixtures. `brush-dynamics-v2`, `brush-hlsl-v2` and `brush-write-protection` add 
 tip variants, first-stamp correction, group/Target/clipping/thumbnail/export and channel locks.
 These brush cases do not open windows, drive input or restore window focus.
 
-The separate opt-in `brush-pipeline-benchmark-smoke` and
-`brush-pipeline-benchmark` profiles compare the previous conditional-buffer route
-with the current unified route at 512 through 8192 pixels, including large brushes,
-selection, opacity, blend modes, pressure, channel locks and HDR. Read the
+### Brush performance diagnostics
+
+Start with `tiled-drawing-cycle-smoke`. Use `tiled-drawing-cycle-8k` for dabs,
+long strokes, painting outside Transform and immediate Undo. Use
+`tiled-drawing-performance` for Raster timings and `tiled-drawing-8k` for
+the Drawing and history checks. The `brush-live-8192-81-ui-viewport` and
+`brush-live-8192-2048-ui-viewport` cases trace the canvas rendering path.
+
+### Archived dense brush measurements
+
+The following October 2026 results describe the retired dense benchmark,
+including its isolated, region, compute and spike comparisons. All of its
+variants depended on the old stroke buffer. The
 [baseline provenance and measurement limits](Framework/Painting/BrushBaseline/README.md)
-before interpreting the output. They require `temp-files`, own only detached GPU
-fixtures, and write unique raw timing/memory reports under project
-`Temp/WhimTex/brush-pipeline-benchmark`.
+describe the historical inputs and reports under `Temp/WhimTex/brush-pipeline-benchmark`.
+The frozen reference shaders remain available for separate correctness tests.
 
 The initial 2026-10-17 check, before region optimization, used RTX 5060 / D3D12 / Unity 6000.7.0a6 / Linear.
 The corrected diagnostic passed eight smoke cases, two full 20-case series and
@@ -2912,13 +2924,11 @@ a native readback allocation failure; it was replaced with a real 1x1 readback R
 and its earlier reports are excluded. See the baseline README for the incident
 and the remaining limits.
 
-The subsequent region implementation limits commit scratch to 1024×1024 RGBAHalf (8 MiB)
-and copies compact padded stamp backdrops. `brush-region-benchmark-smoke` and
-`brush-region-benchmark` compare full assembly with this path; both sides share the current
-stamp renderer. See [reference provenance and methodology](Framework/Painting/BrushFullAssembly/README.md).
-`brush-isolated-smoke` checks 512-pixel canvases; `brush-isolated-current` selects separate
-8K invocations. Prefer individual IDs after the smoke test. These use synchronous calls,
-two warmups and nine timed strokes, without async carriers or Editor-frame delays.
+The subsequent region implementation limited commit scratch to 1024×1024 RGBAHalf
+(8 MiB) and copied compact padded stamp backdrops. The full-assembly and region
+comparisons shared a stamp renderer. The isolated 512px and 8K runs used two
+warmups and nine timed strokes. See the
+[reference provenance and methodology](Framework/Painting/BrushFullAssembly/README.md).
 
 The resumed 2026-10-17 synchronous series passed all eight smoke modes, eight 4K/2048
 cases, nine 8K cases (256/2048 brushes), two full-assembly reference cases and three
@@ -2944,13 +2954,10 @@ zero/tiny alpha, full-image non-square bounds, group/Target/clipping, thumbnails
 PNG roundtrip and EXR encoding. Final checks passed 857784 / 857783 assertions respectively.
 The final shader compiled without new diagnostics. No windows or user documents are used.
 
-Opt-in `brush-compute-512-128`, `brush-compute-4096-2048`, `brush-compute-8192-2048`
-and the `*-256` profiles compare **current tiled raster versus compute final commit**.
-They require `temp-files`; the 8K cases require at least 7000 MB reported graphics memory.
-Use the small profile first. Both paths share current accumulation and preview code; two
-warmups precede nine alternating whole-stroke pairs and nine separately fenced phase pairs.
-The fixture retains one extra idle control surface for allocation-free A/B switching.
-Completion uses a real 1×1 readback target, never a full-size staging readback.
+The archived raster and compute commit comparisons shared accumulation and preview
+code. Two warmups preceded nine alternating whole-stroke pairs and nine separately
+fenced phase pairs. The fixture retained one extra idle control surface for A/B
+switching. Completion used a 1×1 readback target.
 
 On RTX 5060 / D3D12 / Linear, final Normal commit medians were 0.803 → 0.595 ms at
 4K/2048 and 1.826 → 1.230 ms at 8K/2048. Whole 16-update strokes changed
@@ -2969,17 +2976,13 @@ retain all runs. Other GPUs/backends, actual unsupported hardware, Gamma mode an
 interactive input latency remain unmeasured; unsupported-path behavior is tested with
 non-UAV surfaces on the current device.
 
-### Brush spike diagnosis
+### Archived dense brush spike diagnosis
 
-`brush-trace-smoke` and opt-in `brush-trace-8k` run 32 detached strokes per case.
-Every setup, update, preview and commit records main-thread submission separately
-from the completion wait, with GC collection counts and monotonic timestamps.
-These are wall times, not GPU timestamps. Fenced traces serialize every stage;
-streamed traces fence only stroke boundaries. Neither is interactive frame pacing.
-The `brush-trace-control-*` cases isolate readback, preview, mesh updates and source
-bindings; their output is a diagnostic control, not a pixel-equivalence reference.
-`brush-trace-warm-*` retains two consecutive 32-stroke traces on the same resources.
-Only the paired controls retain an extra idle source surface.
+Each trace used 32 detached strokes. It recorded submission and completion
+wall times separately, with collection counts and monotonic timestamps. Fenced
+traces serialized every stage, while streamed traces fenced only stroke boundaries.
+The controls isolated readback, preview, mesh updates and source bindings. Warm
+runs reused the same resources for two traces.
 
 `brush-native-markers-start` / `brush-native-markers-stop` bracket a separately
 selected trace with supported public CPU recorders. They leave `Profiler.enabled`
@@ -3818,7 +3821,11 @@ process-memory counters must be labelled unavailable, not interpreted as zero me
 
 <a id="stroke-tile-pool"></a>
 
-### Stroke atlas pool, 2026-10-18
+### Stroke atlas pool, 2026-10-18 (historical)
+
+These measurements and the former 64 MiB pool description refer to the earlier
+implementation. The current `brush-tile-buffer` compares live GPU pages and
+committed pixels with a separate full-frame stamp reference.
 
 `brush-tile-buffer` compares unchanged full-target stamping with sparse accumulation using
 identical generated stamps, every pixel of a 513×517 image, weak alpha, SDR/HDR, masks,
@@ -3866,11 +3873,16 @@ source block is discarded based on alpha. These accumulation measurements exclud
 see the dense-release diagnostics below for the subsequent history changes.
 Local reports: `Temp/WhimTex/brush-tiles` and `Temp/WhimTex/test-runs`.
 
-The older `BrushPipelineBenchmark` full-assembly control includes the sparse-to-full test adapter;
-its timings must not be used as an accumulation A/B comparison. Full-target clear/replay controls
-are explicitly unsupported for sparse storage; use the paired tile-buffer cases above.
+The retired dense full-assembly control included a sparse-to-full test adapter.
+Its historical timings include that adapter. Use the paired tile-buffer cases above
+to compare accumulation.
 
 ## Dense stroke release and repeated input
+
+The four-plane history fixtures generate masked edits with an isolated Raster
+source and submit touched tiles to the dense pixel-edit journal used by retouching.
+Their end-to-end timings include this fixture work. Use `tiled-drawing-8k` for
+the production Brush and Pencil path, including full tile Undo/Redo checks.
 
 `paint-history-codec` checks byte-exact block roundtrips, arbitrary Half bit patterns,
 incompressible fallback, repeated runs, and malformed/truncated payload rejection.
@@ -3893,7 +3905,7 @@ Reports and stage captures are under `Temp/WhimTex/paint-tile-history`.
 Burst reports also include frame start/end ticks and per-page worker timestamps, compression,
 input gathering, output copying, file writes and checksum times. Worker fields are read only after
 their Tasks complete. Worker wall intervals overlap; do not sum them as UI latency. Restrict profile
-spans to `brush.history.commit` when attributing release pauses, excluding later Undo/Redo.
+spans to `pixels.history.commit` for dense journal submission, excluding input generation and Undo/Redo.
 Idle Editor cadence and Pipeline polling can lengthen the background tail; it is not disk latency.
 The current writer allowance scales up to 256 MiB on larger CPUs; GPU staging and the two-page
 readback limit remain unchanged. One completed FIFO head can additionally overlap the next read;
@@ -3932,32 +3944,16 @@ regressions passed, covering weak alpha, hidden RGB, mask, HDR, TIFF and actual 
 
 ## Undo block-size comparison
 
-`paint-undo-block-size-correctness` compares fresh 64/128/256px histories against the 256px
-capture control on 518px SDR/HDR fixtures. It verifies every stored and Half byte through
-three Undo/Redo revisions, low flow, eraser, fractional/zero selection, hidden RGB, partial
-edge blocks, empty payloads and Half reconstruction. Each fixture has one fixed layout;
-old in-memory/disk blocks are neither converted nor mixed into the experiment.
+`paint-undo-block-size-correctness` checks 256px tiles on 518px Standard and HDR
+fixtures. It verifies stored and Half bytes through three Undo/Redo revisions,
+low flow, eraser, partial edges, fractional and zero selection, hidden RGB and
+reconstruction. Even a fully masked edit records one block per touched source
+tile. The last row and column each cover six pixels, with no padding in the journal.
 
-`paint-undo-block-512-64-skip-thin` preflights the asynchronous benchmark. The eight opt-in
-`paint-undo-block-8192-{256-all,256-skip,128-skip,64-skip}-{thin,wide}` cases compare two
-32px curved strokes or two 2048px serpentine strokes over most of a detached 8K canvas.
-The queue drains between strokes: these are not saturation or interactive FPS tests.
-Run serially with `temp-files,user-state`; no windows, OS input or user documents are used.
-GPU paint tiles stay 256px, transfer pages stay at most 1024px, and `paintSurface` stays Half.
-Only owned diagnostic layers select smaller history blocks; the UI default stays 256px.
-
-The `skip` cases omit a block only when both its Half before/after bytes and its straight
-stored before/after bytes match. Portable Burst compares raw words, retaining hidden RGB,
-signed zero and Half bit patterns. When Burst is enabled the test asserts it actually ran;
-a managed fallback cannot silently count as a Burst measurement. No alpha-only shortcut is used.
-
-Reports under `Temp/WhimTex/undo-block-size` separate release submission, background tail,
-comparison, extraction/CPU patching, worker compression/write and Undo/Redo. Compression
-includes stream writes; sums of concurrent worker times are not elapsed drain time. Tail
-depends on Editor update cadence as well as work. Raw history volume is cumulative data,
-not resident RAM: writer-queue peaks, staging and GPU readback bytes are separate metrics.
-The 8K checks use whole CPU-storage hashes and bounded Half probes; full byte-for-byte Half
-coverage belongs to the small regression. No full 8K synchronous GPU readback is performed.
+The 64px and 128px layout and unchanged-block comparison experiments have been
+retired. These historical measurements used two 32px curved strokes or two
+2048px serpentine strokes on an 8K source, draining the queue between strokes.
+`skip` omitted blocks only if both Half and straight storage matched byte for byte.
 
 Final `burst-words-v2` measurements on 2026-10-18, Unity 6000.7.0a6 / RTX 5060 / D3D12,
 two strokes per row (CPU times are per-stroke means):
@@ -3995,7 +3991,7 @@ There are no managed payload arrays per captured block. Atlas rows still gather 
 reusable native codec scratch; compressed output still copies to a reusable file-write buffer.
 The native idle pool is capped at 64 MiB; pending writers remain capped at 64–128 MiB and
 charge resident planes including padding. Workspaces are exclusive and reused, with at most
-four idle codecs (~6.3 MiB). Small-block omission now reduces file payload, not native page residency.
+four idle codecs (~6.3 MiB).
 
 `paint-history-native-pages` checks reuse without reallocation, zero active bytes after
 completion, bounded idle storage, an injected owned-file failure and exact HDR Undo/Redo

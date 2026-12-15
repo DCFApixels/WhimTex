@@ -34,24 +34,26 @@ namespace DCFApixels.WhimTex
             return liveOutputButton;
         }
 
-        private void RefreshLiveOutputButton()
+        private void RefreshLiveOutputButton() => SetLiveOutputButton(WhimTexDocumentService.PathOf(activeDocument));
+
+        private void SetLiveOutputButton(string path)
         {
             if (liveOutputButton == null) return;
-            liveOutputButton.SetEnabled(HasDocumentFile);
-            liveOutputButton.EnableInClassList("whimtex-channel-button--enabled", WhimTexDocumentSession.IsLiveFor(activeDocument));
-            liveOutputButton.tooltip = WhimTexDocumentJson.IsJsonPath(WhimTexDocumentService.PathOf(activeDocument))
+            bool json = WhimTexDocumentJson.IsJsonPath(path);
+            bool live = WhimTexDocumentSession.IsLiveFor(activeDocument);
+            liveOutputButton.SetEnabled(!json && !string.IsNullOrEmpty(path));
+            liveOutputButton.EnableInClassList("whimtex-channel-button--enabled", live);
+            liveOutputButton.tooltip = json
                 ? "JSON has no imported image. Save as TIFF to use Live Update."
-                : !HasDocumentFile
+                : string.IsNullOrEmpty(path)
                 ? "Save as TIFF first: Live Update edits the imported image of that file."
-                : WhimTexDocumentSession.IsLiveFor(activeDocument)
+                : live
                 ? "Live Update edits the imported image of this document. Click to stop and restore the imported texture."
                 : "Live Update: edit the imported document image in place, so materials show edits without re-encoding the file.";
         }
 
         private void PublishLiveOutput()
         {
-            if (!HasDocumentFile || !WhimTexDocumentSession.IsLiveFor(activeDocument)) return;
-            if (!canvasRenderRegion.HasValue && activeDocument.PreviewTime == 0) { WhimTexDocumentSession.Publish(activeDocument, canvasTexture); return; }
             var full = activeDocument.RenderCanvasWithCache(CanvasMaxSize, canvasEffectCache, false, paintingLayer);
             try { WhimTexDocumentSession.Publish(activeDocument, full); }
             finally { ProfiledRenderTexture.ReleaseTemporary(full); }
@@ -66,7 +68,7 @@ namespace DCFApixels.WhimTex
         private void OnLiveOutputProjectChanged()
         {
             if (!HasDocumentFile) StopLiveOutput();
-            RefreshLiveOutputButton();
+            else RefreshLiveOutputButton();
         }
     }
 }

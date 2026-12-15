@@ -33,7 +33,6 @@ context.case('CanvasTerminology original assertions and branches', async () => {
     const settings = read('src/WhimTexUserSettings.cs');
     for (const suffix of ['CheckerLight', 'CheckerDark', 'InvalidPixels', 'CheckerSize', 'ShowManta', 'PostFxBackground', 'PostFxBackgroundMode'])
       assert.ok(settings.includes(`"DCFApixels.WhimTex.CanvasView.${suffix}"`), suffix);
-    assert.ok(read('src/WhimTexWindow.cs').includes('"DCFApixels.WhimTex.Canvas.PaintingScale"'));
     const tools = read('src/WhimTexUserSettings.Tools.cs');
     for (const key of ['Canvas.Tool', 'Canvas.TransformReturnTool'])
       assert.ok(tools.includes(`"DCFApixels.WhimTex.${key}"`));
@@ -43,13 +42,14 @@ context.case('CanvasTerminology original assertions and branches', async () => {
     assert.doesNotMatch(color, /\bUsePreviewChannels\b/);
     const utils = read('src/Utils.cs');
     assert.ok(utils.includes('protected virtual string LayerPreviewTitle => "Layer Preview";'));
-    assert.ok(utils.includes('protected virtual bool ImmediateLayerPreviewUpdates => false;'));
+    assert.ok(utils.includes('protected void RequestLayerPreview()'));
     assert.doesNotMatch(utils, /protected (?:virtual string PreviewTitle|virtual bool ImmediatePreviewUpdates|void RequestPreview)\b/);
     assert.ok(utils.includes('{ tooltip = LayerPreviewTitle }'));
-    assert.ok(utils.includes('immediate || ImmediateLayerPreviewUpdates'));
+    assert.ok(utils.includes('layerPreview?.RequestLayerPreview();'));
     
     const css = read('src/WhimTexSplitView.uss');
-    assert.doesNotMatch(css, /\.whimtex-(?:preview-|mini-preview-)/);
+    // PreviewLoadingIndicator is shared by the canvas and the other preview surfaces.
+    assert.doesNotMatch(css, /\.whimtex-(?:preview-(?!loading\b)|mini-preview-)/);
     for (const name of ['canvas-view', 'canvas', 'canvas-surface', 'layer-preview-channels', 'layer-preview-channel'])
       assert.ok(css.includes(`.whimtex-${name}`), name);
     assert.ok(read('src/Editor/LayerPreviewPanel.cs').includes('new Label("Layer Preview")'));

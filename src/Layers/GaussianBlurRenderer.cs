@@ -30,6 +30,7 @@ namespace DCFApixels.WhimTex
                     while (pixels / reduction > 24f && reduction < 16 &&
                         context.width / reduction >= 4 && context.height / reduction >= 4)
                         reduction *= 2;
+                if (reduction > 1) context.activeDocument.MarkEffectApproximation();
                 for (int step = 1; step < reduction; step *= 2)
                 {
                     var smaller = Allocate(Mathf.Max(1, (current.width + 1) / 2), Mathf.Max(1, (current.height + 1) / 2));

@@ -116,20 +116,16 @@ public static partial class PaintTileHistoryTests
                 if (point == 0)
                 {
                     Undo.IncrementCurrentGroup(); group = Undo.GetCurrentGroup();
-                    Call(fixture.layer, "PrepareBufferedStroke", side, side, "Owned burst stroke");
-                    Call(fixture.layer, "BeginStroke", Point(0));
+                    fixture.BeginEdit(Point(0));
                 }
                 int limit = paced ? point + 1 : 16;
                 for (; point < limit; point++)
-                {
-                    if (point == 0) Call(fixture.layer, "PaintPoint", Point(0), side, side, parameters);
-                    else Call(fixture.layer, "PaintSegment", Point(point - 1), Point(point), side, side, false, parameters);
-                }
+                    fixture.Draw(Point(Math.Max(0, point - 1)), Point(point), point == 0, parameters);
                 // Separate submitted paint from release latency, with a one-pixel fence.
                 using (Phase("test.paint.burstFence")) Probe(fixture.surface, new RectInt(0, 0, 1, 1));
                 if (point == 16)
                 {
-                    var end = Stopwatch.StartNew(); Call(fixture.layer, "EndStroke"); releaseMs = end.Elapsed.TotalMilliseconds;
+                    var end = Stopwatch.StartNew(); fixture.EndEdit(); releaseMs = end.Elapsed.TotalMilliseconds;
                     Call(fixture.document, "MarkChanged"); Undo.FlushUndoRecordObjects(); Undo.CollapseUndoOperations(group); Undo.IncrementCurrentGroup();
                     stroke++; point = 0; phase = 1;
                 }

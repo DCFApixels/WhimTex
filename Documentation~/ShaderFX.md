@@ -73,8 +73,8 @@ calls retain their own filtering, period fitting and supported analytic derivati
 ## Canvas viewport evaluation
 
 Canvas View chooses evaluation per layer and FX chain. It does not reduce every layer
-to a 512px preview when one effect is present. Native zoom with 100% Live Quality uses
-source-pixel spacing; the visible region has a small overscan margin.
+to a 512px preview when one effect is present. Native zoom normally uses source-pixel spacing.
+The visible region has a small overscan margin.
 
 Verified pixel-local FX can read regional main, Self and Layer inputs through
 `WhimTexTexture`. Ordinary Texture parameters retain their own complete images.
@@ -104,22 +104,18 @@ describes the complete input at `_RenderScale`, even when the supplied color com
 a region. Layer-local coordinates and `_PixelScale` retain their meanings.
 `SampleInput(PinnedUV)` can use a region; spatial `SampleInput(float2)` keeps complete input.
 
-Inspector callbacks receive a separate complete input, reduced to at most 512 pixels
-on its longest side. They may sample arbitrary UVs, including positions outside the
-current canvas view. Canvas rendering invalidates their input but never supplies its
+Inspector callbacks receive a separate complete input, normally limited to 512 pixels
+on its longest side. A magnified standalone preview requests native resolution and
+uses point filtering. Callbacks may sample arbitrary UVs outside the current view. Canvas rendering invalidates their input but never supplies its
 crop as the whole image. Refreshes are coalesced, input-only refreshes are limited to
 10 Hz, and temporary input textures are not retained. Stack-processor backdrops use
 the same reduced preview dimensions. Preview size does not change the canvas or export.
-For Drawing layers with Clip/Unbounded tiling and a valid projected quad, an active
-stroke is assembled directly into a separate inspector-sized cache (at most 4 MiB
-ARGBFloat for 512²). It updates only newly touched tiles; transform, filter, mask and
-compositing-setting changes invalidate it. This cache never replaces the canvas brush
-buffer or consumes its pending damage, and is released when the stroke ends or is
-cancelled. Without an active stroke, the inspector samples the Half source directly.
-Repeat/Mirror/Clamp and unsupported projected quads retain source-resolution assembly
-during a stroke, using a temporary buffer without evicting the canvas cache. Thus the
-callback limit is not a universal limit on intermediate allocations. The
-`shader-fx-regional-v1` and `shader-fx-workflow-8k` cases cover accuracy and cache isolation.
+For tiled Drawing layers with Clip or Unbounded addressing, the inspector and canvas each
+render the same committed tiles and pending ink directly into their own output. Rendering
+applies the stroke mask and blend before filtering. Reading a preview preserves the pending
+stroke, the committed pixels and the document revision. Repeat, Mirror and Clamp use a
+source-sized intermediate, so the preview size does not bound intermediate allocations.
+The `shader-fx-regional-v1` and `shader-fx-workflow-8k` cases cover accuracy and isolation.
 
 Region cache entries include the view transform and cannot replace full-image entries,
 thumbnails or alpha-content checks. Active strokes and dependent branches bypass the
@@ -1236,8 +1232,8 @@ it does not disable the effect. Syntax errors in shared, unguarded HLSL still af
 
 In an attached layer's FX inspector, image-dependent previews use the incoming image before
 that exact FX, including earlier effects and resolved layer/self texture inputs. The initial
-on-demand source is limited to 512 pixels on its longest axis; this is an inspector preview,
-not a full-resolution classification oracle or a histogram analysis stage. Without a layer
+on-demand source normally uses up to 512 pixels on its longest axis. Magnified standalone
+previews use native pixels. Use full-resolution input for precise image analysis. Without a layer
 context (including a standalone asset inspector), incoming/self/layer images are transparent;
 assigned texture assets and ordinary parameters remain available. Hidden/offscreen previews
 release their resources on detach and do not render while hidden. Values and dimensions

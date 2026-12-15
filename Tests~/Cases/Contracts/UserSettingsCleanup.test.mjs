@@ -14,7 +14,7 @@ context.case("UserSettingsCleanup original assertion inputs and source contracts
       const file = path.join(directory, item.name);
       if (item.isDirectory()) scan(file);
       else if (file.endsWith('.cs')) {
-        assert.doesNotMatch(read(file), /DCFApixels\.WhimTex\.(?:Preview\.|PreviewTool|PreviewTransformReturnTool|PaintingPreviewScale)/, file);
+        assert.doesNotMatch(read(file), /DCFApixels\.WhimTex\.(?:Preview\.|PreviewTool|PreviewTransformReturnTool|PaintingPreviewScale|Canvas\.PaintingScale)/, file);
         assert.doesNotMatch(read(file), /LegacyDataFolder/, file);
       }
     }
@@ -27,7 +27,6 @@ context.case("UserSettingsCleanup original assertion inputs and source contracts
   const toolSettings = read('src/WhimTexUserSettings.Tools.cs');
   for (const suffix of ['Tool', 'TransformReturnTool', 'PaintToolSettings'])
     assert(toolSettings.includes('"DCFApixels.WhimTex.Canvas.' + suffix + '"'), suffix);
-  assert(read('src/WhimTexWindow.cs').includes('"DCFApixels.WhimTex.Canvas.PaintingScale"'));
   assert.doesNotMatch(tools, /blurOpacity/);
   assert.match(tools, /SaveToolPreferences\(\)/);
   assert.doesNotMatch(tools, /EditorPrefs\./);

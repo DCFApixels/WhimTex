@@ -103,19 +103,20 @@ namespace DCFApixels.WhimTex
                     // interpolated coverage rounding. One float channel suffices (white ink R == A).
                     mask = ProfiledRenderTexture.GetTemporary(outputWidth, outputHeight, 0, RenderTextureFormat.RFloat, RenderTextureReadWrite.Linear);
                     mask.filterMode = FilterMode.Bilinear; mask.wrapMode = TextureWrapMode.Clamp;
+                    var brush = new PaintStrokeParameters(size, hardness, tiled);
                     for (int fy = Mathf.FloorToInt(bottom / (float)TiledSourceHeight) * TiledSourceHeight; fy < (tiled ? TiledSourceHeight : top); fy += TiledSourceHeight)
                     for (int fx = Mathf.FloorToInt(left / (float)TiledSourceWidth) * TiledSourceWidth; fx < (tiled ? TiledSourceWidth : right); fx += TiledSourceWidth)
                     {
                         maskFrame = new Vector2Int(fx, fy); Clear(mask);
-                        PaintBrushRenderer.Draw(mask, segmentStamps, size, hardness, false, PencilShape.Circle, Color.white,
-                            false, outputWidth, outputHeight, patternCenter, tiled, transform, false, false,
+                        Rect bounds = PaintBrushRenderer.Draw(mask, segmentStamps, brush,
+                            new Vector2Int(outputWidth, outputHeight), patternCenter, transform,
                             sourceRegion: new Rect(fx / (float)TiledSourceWidth, fy / (float)TiledSourceHeight, 1, 1));
-                        if (PaintBrushRenderer.DrawBounds.width <= 0) continue;
+                        if (bounds.width <= 0) continue;
                         int x0 = Math.Max(left, Mathf.FloorToInt(fx / 256f) * 256), y0 = Math.Max(bottom, Mathf.FloorToInt(fy / 256f) * 256);
                         int x1 = Math.Min(right, Mathf.CeilToInt((fx + TiledSourceWidth) / 256f) * 256), y1 = Math.Min(top, Mathf.CeilToInt((fy + TiledSourceHeight) / 256f) * 256);
                         if (nativeRepeat) { x1 = TiledSourceWidth; y1 = TiledSourceHeight; }
                         for (int y = y0; y < y1; y += block) for (int x = x0; x < x1; x += block)
-                            BlurRegion(new RectInt(x, y, Math.Min(block, x1 - x), Math.Min(block, y1 - y)));
+                            BlurRegion(new RectInt(x, y, Math.Min(block, x1 - x), Math.Min(block, y1 - y)), bounds);
                     }
                     paintSurfaceDirty = true;
                     InvalidateAlphaCoverage();
@@ -125,7 +126,7 @@ namespace DCFApixels.WhimTex
                     foreach (var name in new[] { "_MainTex", "_BlurTex", "_MaskTex", "_Before", "_OriginalStraight", "_Selection" }) composite.SetTexture(name, null);
                 }
 
-                void BlurRegion(RectInt area)
+                void BlurRegion(RectInt area, Rect bounds)
                 {
                     // Binary texel scales preserve the full-frame hardware filtering weights.
                     var padded = new RectInt(area.x - hx, area.y - hy,
@@ -138,7 +139,7 @@ namespace DCFApixels.WhimTex
                     {
                         var uv = new Rect(area.x / (float)TiledSourceWidth, area.y / (float)TiledSourceHeight,
                             area.width / (float)TiledSourceWidth, area.height / (float)TiledSourceHeight);
-                        if (!uv.Overlaps(PaintBrushRenderer.DrawBounds)) return;
+                        if (!uv.Overlaps(bounds)) return;
                         source = HdrUtility.Temporary(padded.width, padded.height);
                         if (sample == null) tiledSurface.CopyRegion(padded, source, regionBefore, tiled);
                         else

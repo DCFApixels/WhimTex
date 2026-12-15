@@ -36,7 +36,7 @@ public static class BrushLiveState
             foreach (var layer in doc.layers) Add(layer, 0);
             rows.Add(new { doc.width, doc.height, tool = Field(window, "canvasTool")?.ToString(),
                 paintSettingsJson = JsonUtility.ToJson(Field(window, "paintSettings")),
-                paintingCanvasScale = Field(window, "paintingCanvasScale"), painting = Field(window, "paintingLayer") != null,
+                painting = Field(window, "paintingLayer") != null,
                 layers });
         }
         t.True(rows.Count > 0, "At least one open WhimTex document");

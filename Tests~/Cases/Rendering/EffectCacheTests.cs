@@ -59,14 +59,12 @@ try
 {
     var baseline=Render();int hits=Hits();Same(baseline,Render(),.001f,"Cache parity");Check(Hits()>hits,"Effect cache hit");
     var entries=(System.Collections.IDictionary)cacheType.GetField("entries",flags).GetValue(cache);
-    object GroupEntry()
-    {
-        foreach(System.Collections.DictionaryEntry item in entries) if(((string)item.Key).Contains(group.Id+"/group/"))return item.Value;
-        throw new System.Exception("Missing group source cache");
-    }
-    object entry=GroupEntry();Check((bool)entry.GetType().GetField("alphaOnly",flags).GetValue(entry),"Outline-only group stores alpha");
+    // Native distance preparation reads the group without canvas diagnostics.
+    object entry=entries[group.Id+"/group"] ?? throw new System.Exception("Missing Outline group source cache");
+    Check((bool)entry.GetType().GetField("alphaOnly",flags).GetValue(entry),"Outline-only group stores alpha");
     document.layers.Insert(0,gaussian);Normalize();
-    Render();entry=GroupEntry();Check(!(bool)entry.GetType().GetField("alphaOnly",flags).GetValue(entry),"Color consumer promotes group to RGBA");
+    Render(); entry=entries[group.Id+"/group/debug"] ?? throw new System.Exception("Missing color group source cache");
+    Check(!(bool)entry.GetType().GetField("alphaOnly",flags).GetValue(entry),"Color consumer promotes group to RGBA");
     Same(Fresh(),Render(),.003f,"RGBA promotion matches uncached composition");
     // Keep Gaussian reachable without adding its pixels, then compare Outline after promotion.
     gaussian.opacity=0;Same(baseline,Render(),.003f,"Promotion preserves original Outline");gaussian.opacity=1;

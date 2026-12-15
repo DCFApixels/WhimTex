@@ -86,9 +86,10 @@ namespace DCFApixels.WhimTex
             if (!enabled) ReleasePostFx();
             else postFxDirty = true;
             RefreshPostFxPanel();
+            RequestCanvasViewRender();
             if (enabled) RenderPostFx();
             UpdateChannelCanvas();
-            UpdateToolkitCanvasPresentation();
+            PresentCanvasFrame();
         }
 
         private void BuildPostFxFields(VisualElement root)
@@ -220,6 +221,11 @@ namespace DCFApixels.WhimTex
             if (commentOverlay != null && commentOverlay.ClassListContains("whimtex-hidden") == CanvasCommentsVisible)
                 RefreshCanvasComments();
             refreshPostFxFields?.Invoke();
+            RefreshPostFxStatus();
+        }
+
+        private void RefreshPostFxStatus()
+        {
             if (postFxStatus != null && !string.IsNullOrEmpty(postFxMessage))
             {
                 postFxStatus.text = postFxMessage;
@@ -241,17 +247,19 @@ namespace DCFApixels.WhimTex
             }
             catch (Exception exception) { SetPostFxFailure(exception.Message); postFxDirty = false; }
             UpdateChannelCanvas();
-            UpdateToolkitCanvasPresentation();
+            PresentCanvasFrame();
         }
 
         private void EnsurePostFxBackend()
         {
+            var previous = postFxBackend;
             if (postFxBackend != null && !postFxBackend.IsAvailable) { postFxBackend.Dispose(); postFxBackend = null; postFxValid = false; postFxDirty = true; }
             if (postFxBackend == null)
             {
                 postFxBackend = PostFxPreviewBackend.Create();
                 if (postFxBackend != null) postFxDirty = true;
             }
+            if (postFxBackend != previous) refreshPostFxFields?.Invoke();
         }
 
         private void RenderPostFx()
@@ -278,9 +286,9 @@ namespace DCFApixels.WhimTex
                 postFxValid = true;
                 postFxFailed = false;
                 postFxDirty = false;
+                RefreshPostFxStatus();
             }
             catch (Exception exception) { SetPostFxFailure(exception.Message); }
-            RefreshPostFxPanel();
         }
 
         private void SetPostFxFailure(string message)
@@ -288,7 +296,7 @@ namespace DCFApixels.WhimTex
             postFxValid = false;
             postFxFailed = true;
             postFxMessage = "Post FX: " + message + "\nUnprocessed preview is shown; document and export are unchanged.";
-            RefreshPostFxPanel();
+            RefreshPostFxStatus();
         }
 
         private void ReleasePostFxTexture()

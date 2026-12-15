@@ -248,7 +248,7 @@ namespace DCFApixels.WhimTex
             lineAnchorLayer = null;
             toolkitCanvas?.Overlays.Refresh();
             RevealActiveCanvasTool();
-            if (changePixelCanvas) RequestCanvasRender(immediate: true);
+            if (changePixelCanvas) ScheduleCanvas("canvas.tool");
         }
 
         private bool HandlePreviousCanvasToolKey(KeyDownEvent evt)

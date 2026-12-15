@@ -158,7 +158,7 @@ namespace DCFApixels.WhimTex
                 if (selected == null)
                     return;
                 FinishCanvasTransform();
-                ApplyToolkitChange("Change Transform Tiling", () => selected.transform.tiling = (TransformTilingMode)evt.newValue);
+                ExecuteModelChange("Change Transform Tiling", () => selected.transform.tiling = (TransformTilingMode)evt.newValue);
             });
             row.Add(tiling);
             EnumField filter = CompactField(new EnumField("Filter", LayerFilterMode.Source), 100f);
@@ -173,7 +173,7 @@ namespace DCFApixels.WhimTex
                     return;
                 FinishCanvasTransform();
                 FinishPaintingStroke();
-                ApplyToolkitChange("Change Layer Filter", () => selected.filterMode = (LayerFilterMode)evt.newValue);
+                ExecuteModelChange("Change Layer Filter", () => selected.filterMode = (LayerFilterMode)evt.newValue);
             });
             row.Add(filter);
             Button originalAspect = WhimTexUI.CreateOriginalAspectButton(
@@ -182,7 +182,7 @@ namespace DCFApixels.WhimTex
                 {
                     FinishCanvasTransform();
                     FinishPaintingStroke();
-                    ApplyToolkitChange(undoName, change);
+                    ExecuteModelChange(undoName, change);
                 }, toolkitHeaderBindings);
             SetCanvasTransformActionIcon(originalAspect, "OriginalAspect", LayerActionIcon.Kind.OriginalAspect);
             originalAspect.tooltip = "Original Aspect\n" + originalAspect.tooltip;
@@ -193,7 +193,7 @@ namespace DCFApixels.WhimTex
                 {
                     FinishCanvasTransform();
                     FinishPaintingStroke();
-                    ApplyToolkitChange(undoName, change);
+                    ExecuteModelChange(undoName, change);
                 }, toolkitHeaderBindings, originalSize: true);
             SetCanvasTransformActionIcon(originalSize, "OriginalSize", LayerActionIcon.Kind.OriginalSize);
             originalSize.tooltip = "Original Size\n" + originalSize.tooltip;
@@ -207,7 +207,7 @@ namespace DCFApixels.WhimTex
                 FinishPaintingStroke();
                 TextureTransform value = TextureTransform.Default;
                 if (!value.Equals(selected.transform))
-                    ApplyToolkitChange("Reset Layer Transform", () => selected.transform = value);
+                    ExecuteModelChange("Reset Layer Transform", () => selected.transform = value);
             });
             SetCanvasTransformActionIcon(reset, "Reset", LayerActionIcon.Kind.Reset);
             reset.tooltip = "Reset\nReset position, scale, rotation and pivot; restore Tiling to Source. Keep Filter unchanged.";
@@ -278,7 +278,7 @@ namespace DCFApixels.WhimTex
                 return;
             }
             Undo.IncrementCurrentGroup();
-            ApplyToolkitChange(undoName, () =>
+            ExecuteModelChange(undoName, () =>
             {
                 bool applied = multi != null ? multi.Apply(next) : activeDocument.SetCanvasTransform(GetSelectedLayer(), next);
                 if (!applied) throw new InvalidOperationException("Cannot apply this action to an invalid transform.");
@@ -436,11 +436,7 @@ namespace DCFApixels.WhimTex
 
         private void RequestTransformCanvas()
         {
-            ProfileCanvasRequest("transform.live");
-            double requestedAt = Math.Max(EditorApplication.timeSinceStartup, nextTransformCanvasAt);
-            if (!canvasRequested || canvasAt > requestedAt)
-                canvasAt = requestedAt;
-            canvasRequested = true;
+            ScheduleCanvas("transform.live", nextTransformCanvasAt);
             vectorManipulator?.RepaintOutline();
             canvasTransformOverlay.MarkDirtyRepaint();
         }

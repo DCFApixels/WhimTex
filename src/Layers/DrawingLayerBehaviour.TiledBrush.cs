@@ -10,8 +10,6 @@ namespace DCFApixels.WhimTex
     {
         private static partial class PaintBrushRenderer
         {
-            private static TiledPaintSurface rasterTarget;
-            private static bool rasterDrawing => rasterTarget != null;
             private static readonly NativeRasterBatch nativeRasterBatch = new NativeRasterBatch();
             private static RenderTexture pressureBase;
 
@@ -27,18 +25,18 @@ namespace DCFApixels.WhimTex
                 private Material material;
                 private bool sequential, stampBlend, pressure;
                 internal TiledPaintSnapshot Source;
-                internal bool NeedsSource => stampBlend;
                 public bool SupportsPressureOpacity => true;
                 public int Count => bounds.Count;
                 public Rect Bounds(int stamp) => bounds[stamp];
 
-                internal void Prepare(Material value, bool readsBackdrop)
+                internal void Prepare(Material value, bool blend, bool pressureOpacity)
                 {
-                    if (readsBackdrop && (SystemInfo.copyTextureSupport & CopyTextureSupport.Basic) == 0)
+                    material = value;
+                    stampBlend = blend;
+                    pressure = pressureOpacity;
+                    sequential = blend || pressureOpacity;
+                    if (sequential && (SystemInfo.copyTextureSupport & CopyTextureSupport.Basic) == 0)
                         throw new NotSupportedException("This device cannot copy the brush backdrop without conversion.");
-                    material = value; sequential = readsBackdrop;
-                    stampBlend = value.GetFloat("_StampBlendEnabled") > .5f;
-                    pressure = value.GetFloat("_PressureOpacity") > .5f;
                     bounds.Clear(); alternate.Clear(); ranges.Clear(); indices.Clear(); subMeshes.Clear();
                     int quads = meshPositions.Count / 4;
                     for (int i = 0; i < quads; i++)
@@ -229,7 +227,7 @@ namespace DCFApixels.WhimTex
 
             private static void ReleaseNativeRasterBatch()
             {
-                nativeRasterBatch.Clear(); rasterTarget = null;
+                nativeRasterBatch.Clear();
                 if (pressureBase != null) UnityEngine.Object.DestroyImmediate(pressureBase);
                 pressureBase = null;
             }

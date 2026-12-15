@@ -29,12 +29,11 @@ public static partial class TiledDrawingHistoryTests
         public int tiles;
     }
     [Serializable] public sealed class Report8K { public int side; public double initializationMs; public List<Timing8K> strokes = new(); }
-    public static string Run8K(int side = 8192) => Run8KCore(side, false, false);
-    public static string RunInside8K(int side = 8192) => Run8KCore(side, false, true);
-    public static string RunDense8K(int side = 8192) => Run8KCore(side, true, true);
+    public static string Run8K(int side = 8192) => Run8KCore(side, false);
+    public static string RunInside8K(int side = 8192) => Run8KCore(side, true);
     public static string RunLarge8K(int side, bool inside) => side == 8192
-        ? Run8KCore(side, false, inside, 4096) : throw new ArgumentOutOfRangeException(nameof(side));
-    static string Run8KCore(int side, bool dense, bool inside, int diameter = 2048) => TestContext.Run((dense ? "Retained dense full completion baseline at " : "Production tiled Drawing large strokes and exact signed history at ") + side + ", brush " + diameter, test =>
+        ? Run8KCore(side, inside, 4096) : throw new ArgumentOutOfRangeException(nameof(side));
+    static string Run8KCore(int side, bool inside, int diameter = 2048) => TestContext.Run("Production tiled Drawing large strokes and exact signed history at " + side + ", brush " + diameter, test =>
     {
         if (side < 2048 || side > 8192) throw new ArgumentOutOfRangeException(nameof(side));
         var document = ScriptableObject.CreateInstance<WhimTexDocument>(); document.hideFlags = HideFlags.HideAndDontSave;
@@ -49,12 +48,9 @@ public static partial class TiledDrawingHistoryTests
             var maskBytes = mask.GetRawTextureData<byte>();
             for (int i = 0; i < maskBytes.Length; i++) maskBytes[i] = (byte)((long)(i % side) * 255 / (side - 1));
             mask.Apply(false, false); document.layers.Add(drawing); Call(document, "NormalizeModel");
-            // Isolated reference only: reproduce the previous dense Brush/Pencil
-            // pipeline, including its real four-plane disk history and completion.
-            if (dense) Set(drawing, "renderingBrushTipPreview", true);
             var initialization = System.Diagnostics.Stopwatch.StartNew();
             Call(drawing, "InitializeCanvas", side, side);
-            if (!dense) Call(drawing, "EnsureTiledSource", side, side);
+            Call(drawing, "EnsureTiledSource", side, side);
             report.initializationMs = initialization.Elapsed.TotalMilliseconds;
             var versions = new List<Dictionary<Vector2Int, byte[]>> { new() };
             var centers = inside ? diameter == 4096
@@ -71,7 +67,7 @@ public static partial class TiledDrawingHistoryTests
                 Undo.IncrementCurrentGroup(); int group = Undo.GetCurrentGroup();
                 long allocated = GC.GetAllocatedBytesForCurrentThread();
                 var watch = System.Diagnostics.Stopwatch.StartNew();
-                Call(drawing, dense ? "PrepareStroke" : "PrepareBufferedStroke", side, side, "Owned large stroke comparison");
+                Call(drawing, "PrepareBufferedStroke", side, side, "Owned large Raster stroke");
                 Call(drawing, "BeginStroke", centers[stroke]); row.prepareMs = watch.Elapsed.TotalMilliseconds;
                 watch.Restart(); Call(drawing, "PaintPoint", centers[stroke], side, side, parameters); row.firstPaintMs = watch.Elapsed.TotalMilliseconds;
                 watch.Restart(); Call(drawing, "PaintSegment", centers[stroke], centers[stroke] + new Vector2(.03f, .02f), side, side, false, parameters);
@@ -81,22 +77,16 @@ public static partial class TiledDrawingHistoryTests
                 row.readbackStagingBytes = (long)Product("PaintTileTransfer").GetProperty("StagingBytes", S).GetValue(null);
                 watch.Restart(); Call(drawing, "FlushTiledStorage"); Static("PaintHistoryStore", "FlushWrites"); row.flushMs = watch.Elapsed.TotalMilliseconds;
                 cursor = (Object)Get(drawing, "PixelUndoObject"); original = (Texture2D)Get(drawing, "StoredTexture");
-                var version = dense ? null : StorageBytes(drawing); if (!dense) versions.Add(version);
-                row.tiles = dense ? (int)Get(drawing, "LastPaintTileCount") : version.Count;
-                row.tileCpuBytes = dense ? 0 : version.Count * 256L * 256 * 8;
+                var version = StorageBytes(drawing); versions.Add(version);
+                row.tiles = version.Count;
+                row.tileCpuBytes = version.Count * 256L * 256 * 8;
                 row.originalCpuBytes = (long)original.width * original.height * 8;
-                row.poolGpuBytes = dense ? (long)side * side * 8 : ((TiledPaintSurface)Get(drawing, "tiledSurface")).AllocatedBytes; report.strokes.Add(row);
+                row.poolGpuBytes = ((TiledPaintSurface)Get(drawing, "tiledSurface")).AllocatedBytes; report.strokes.Add(row);
                 test.Equal(side, (int)Get(drawing, "TiledSourceWidth"), "Unbounded stroke keeps original UV width");
                 test.Equal(side, (int)Get(drawing, "TiledSourceHeight"), "Unbounded stroke keeps original UV height");
-                if (dense)
-                {
-                    test.True(!(bool)Get(drawing, "HasTiledSource"), "Reference uses retained dense source and native completion");
-                    test.True(row.tiles > 0, "Dense reference actually commits affected blocks");
-                }
-                else test.True(version.Count > versions[stroke].Count, "Large stroke adds independent source tiles");
+                test.True(version.Count > versions[stroke].Count, "Large stroke adds independent source tiles");
                 Undo.FlushUndoRecordObjects(); Undo.CollapseUndoOperations(group); Undo.IncrementCurrentGroup();
             }
-            if (dense) return;
             bool negative = false, outside = false, signedHdr = false;
             foreach (var tile in (IEnumerable)Get(drawing, "TiledPixels"))
             {
@@ -117,7 +107,7 @@ public static partial class TiledDrawingHistoryTests
         finally
         {
             System.IO.Directory.CreateDirectory("Temp/WhimTex/tiled-drawing-integration");
-            System.IO.File.WriteAllText("Temp/WhimTex/tiled-drawing-integration/" + (diameter == 4096 ? "large4096-" : "") + (dense ? "history-current-8k-timings.json" : inside ? "history-raster-inside-8k-timings.json" : "history-8k-timings.json"),
+            System.IO.File.WriteAllText("Temp/WhimTex/tiled-drawing-integration/" + (diameter == 4096 ? "large4096-" : "") + (inside ? "history-raster-inside-8k-timings.json" : "history-8k-timings.json"),
                 (string)Assembly.Load("Newtonsoft.Json").GetType("Newtonsoft.Json.JsonConvert", true)
                     .GetMethod("SerializeObject", new[] { typeof(object) }).Invoke(null, new object[] { report }));
             Static("PaintTileTransfer", "Drain"); Static("PaintHistoryStore", "FlushWrites");
@@ -379,7 +369,7 @@ public static partial class TiledDrawingHistoryTests
             step = Call(history, "ReserveSparse", (object)blocks);
             var pageType = Product("PaintTileTransfer").GetNestedType("Page", BindingFlags.NonPublic);
             var page = Activator.CreateInstance(pageType, F, null,
-                new object[] { target, step, 0, blocks, 256, false, new[] { target }, new[] { false }, null }, null);
+                new object[] { target, step, 0, blocks, new[] { target }, new[] { false }, null }, null);
             RenderTexture.active = (RenderTexture)Get(page, "after"); GL.Clear(false, true, new Color(3f, -.4f, .2f, .6f));
             RenderTexture.active = previous; Call(page, "Queue");
             test.True((int)Product("PaintTileTransfer").GetProperty("PendingCount", S).GetValue(null) > 0,

@@ -323,8 +323,8 @@ This preserves the existing conversion and Half result without another base-text
 The journal format, masks, source UV and readback/writer budgets do not change.
 
 Canvas View composes a pixel-aligned visible region, choosing source and FX evaluation per layer. Its power-of-two
-sampling step follows zoom, display density and painting Live Quality, with a small overscan margin;
-at native zoom and 100% quality the step is one source pixel. The region is capped by texture limits
+sampling step follows zoom and display density, with a small overscan margin. Starting a stroke
+does not change the step. At native zoom the step is normally one source pixel. The region is capped by texture limits
 and a 16-megapixel output budget. Pan/zoom/rotation request a new render only when this region or step
 changes. Drawing reads the Half source directly, converting individual texels to straight color
 before filtering. GPU rendering uses the original hidden RGB fallback only for a baked pixel frame

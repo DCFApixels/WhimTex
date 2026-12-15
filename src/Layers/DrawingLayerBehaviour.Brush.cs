@@ -20,11 +20,6 @@ namespace DCFApixels.WhimTex
         [NonSerialized] private double dynamicStrokeStartDistance;
         [NonSerialized] private Vector2 dynamicPreviousStampPoint;
         [NonSerialized] private bool dynamicHasPreviousStamp;
-        // paintSurface is the immutable base; only this accumulation changes until commit.
-        [NonSerialized] private PaintStrokeBuffer advancedStroke;
-        [NonSerialized] private PaintStrokeParameters brushCompositeParameters;
-        [NonSerialized] private ProjectiveMatrix brushCompositeTransform;
-        [NonSerialized] private bool brushBaseDirty;
         [NonSerialized] private RectInt brushDirtyBounds;
         [NonSerialized] private bool initialDirectionKnown;
         [NonSerialized] private bool firstBrushPending;
@@ -227,7 +222,7 @@ namespace DCFApixels.WhimTex
 
         private void RefineFirstBrush(Vector2 point)
         {
-            if (!firstBrushPending || advancedStroke == null && tiledSurface == null) return;
+            if (!firstBrushPending || tiledSurface == null) return;
             Vector2 delta = Vector2.Scale(point - firstBrushPosition, new Vector2(firstBrushWidth, firstBrushHeight));
             // Below the minimum logical spacing (half a pixel), so no continuation dab is lost to jitter.
             if (delta.sqrMagnitude < .0625f) return;
@@ -246,8 +241,9 @@ namespace DCFApixels.WhimTex
                     context.distance, context.totalDistance, phantomDelta);
                 firstBrushStamps[i] = stamp;
             }
-            ResetAdvancedStroke(firstBrushParameters.Dynamics.BlendsEachStamp(firstBrushParameters.Erase), firstBrushParameters.Dynamics.PressureOpacity);
-            DrawBrushStamps(paintSurface, firstBrushStamps, firstBrushWidth, firstBrushHeight, firstBrushParameters);
+            tiledSurface.Cancel();
+            EnsureTiledStroke(firstBrushParameters, firstBrushWidth, firstBrushHeight);
+            DrawBrushStamps(firstBrushStamps, firstBrushWidth, firstBrushHeight, firstBrushParameters);
             ClearFirstBrush();
         }
 
@@ -262,176 +258,9 @@ namespace DCFApixels.WhimTex
                 { tiledSurface.Cancel(); paintSurfaceDirty = false; unchecked { paintSurfaceRevision++; } }
                 RestorePixelEditBefore();
                 if (tiledDenseEdit) { tiledDenseEdit = false; ReleasePaintSurface(); }
-                if (advancedStroke != null)
-                { paintSurfaceDirty = brushBaseDirty; unchecked { paintSurfaceRevision++; } }
             }
             catch (TiledPaintResourceLostException) { RecoverPaintGpuResources(); }
             finally { ReleaseStrokeResources(); }
-        }
-
-        private void ResetAdvancedStroke(bool withBackdrop, bool pressureOpacity = false)
-        {
-            if (tiledSurface != null)
-            {
-                tiledSurface.Cancel();
-                EnsureTiledStroke(firstBrushParameters, firstBrushWidth, firstBrushHeight);
-                return;
-            }
-
-            brushPreviewValid = false;
-            brushInspectorValid = false;
-            brushInspectorTiles?.Reset(advancedStroke.width, advancedStroke.height);
-            brushPreviewTiles ??= new PaintTileSet();
-            brushPreviewTiles.Reset(advancedStroke.width, advancedStroke.height);
-            brushDirtyBounds = default;
-            brushDirtyTiles ??= new PaintTileSet();
-            brushDirtyTiles.Reset(advancedStroke.width, advancedStroke.height);
-            advancedStroke.Reset(withBackdrop, pressureOpacity);
-        }
-
-        private void EnsureAdvancedStroke(RenderTexture surface, bool withBackdrop = false, bool pressureOpacity = false)
-        {
-            if (advancedStroke != null) return;
-            using var profile = WhimTexProfiler.Measure("brush.allocate_stroke", layer: Owner);
-            using var gpu = profile.Gpu();
-            var previous = RenderTexture.active;
-            try
-            {
-                brushBaseDirty = paintSurfaceDirty;
-                advancedStroke = new PaintStrokeBuffer(surface);
-                ResetAdvancedStroke(withBackdrop, pressureOpacity);
-            }
-            catch { ReleaseAdvancedStroke(); throw; }
-            finally { RenderTexture.active = previous; }
-        }
-
-        private void ConfigureBrushComposite(Material material)
-        {
-            material.SetFloat("_PendingBrush", advancedStroke != null ? 1f : 0f);
-            if (advancedStroke == null) return;
-            var parameters = brushCompositeParameters;
-            var dynamics = parameters.Dynamics;
-            material.SetTexture("_BrushStroke", null);
-            material.SetVector(PaintStrokeBuffer.MapId, new Vector4(1, 1, 0, 0));
-            material.SetVector("_BrushDirtyRect", new Vector4(brushDirtyBounds.xMin / (float)advancedStroke.width,
-                brushDirtyBounds.yMin / (float)advancedStroke.height, brushDirtyBounds.xMax / (float)advancedStroke.width,
-                brushDirtyBounds.yMax / (float)advancedStroke.height));
-            material.SetFloat("_StrokeOpacity", dynamics?.opacity ?? 1f);
-            material.SetFloat("_StrokeMode", (int)(dynamics?.blend ?? BlendMode.Normal));
-            material.SetFloat("_HdrBlend", blendRange == LayerBlendRange.HDR ? 1f : 0f);
-            material.SetFloat("_BrushErase", parameters.Erase ? 1f : 0f);
-            material.SetFloat("_BrushStandard", colorRange == LayerColorRange.Standard ? 1f : 0f);
-            material.SetFloat("_BrushStampAccumulation", dynamics?.BlendsEachStamp(parameters.Erase) == true ? 1f : 0f);
-            material.SetFloat("_BrushPressureOpacity", dynamics?.PressureOpacity == true ? 1f : 0f);
-            material.SetTexture("_BrushSelection", parameters.SelectionMask);
-            material.SetFloat("_BrushUseSelection", parameters.SelectionMask != null ? 1f : 0f);
-            material.SetFloat("_BrushSelectionWrap", parameters.WrapCanvas ? 1f : 0f);
-            brushCompositeTransform.SetShader(material, "_BrushCanvasRow");
-            int channels = parameters.WriteChannels;
-            material.SetVector("_BrushWriteChannels", new Vector4((channels & 1) != 0 ? 1 : 0,
-                (channels & 2) != 0 ? 1 : 0, (channels & 4) != 0 ? 1 : 0, (channels & 8) != 0 ? 1 : 0));
-            material.SetTexture("_BrushOriginalStraight", pixels);
-            material.SetFloat("_BrushStraightFallback", pixels != null ? (HdrUtility.IsHdr(pixels) ? 1f : 2f) : 0f);
-            material.SetFloat("_BrushGamma", QualitySettings.activeColorSpace == ColorSpace.Gamma ? 1f : 0f);
-        }
-
-        private static void ClearBrushComposite(Material material)
-        {
-            material.SetFloat("_PendingBrush", 0f);
-            material.SetTexture("_BrushStroke", null);
-            material.SetTexture("_BrushSelection", null);
-            material.SetTexture("_BrushOriginalStraight", null);
-        }
-
-        private void CommitBrushStroke()
-        {
-            if (tiledSurface != null) { CommitTiledStroke(); return; }
-
-            if (advancedStroke == null || paintSurface == null) return;
-            if (brushDirtyBounds.width <= 0 || brushDirtyBounds.height <= 0) { ReleaseAdvancedStroke(); return; }
-            Material material = WhimTexMaterials.Blend;
-            if (material == null || !material.shader.isSupported)
-                throw new InvalidOperationException("Brush composite shader is unavailable.");
-            var previous = RenderTexture.active;
-            bool srgb = GL.sRGBWrite;
-            try
-            {
-                GL.sRGBWrite = false;
-                ConfigureBrushComposite(material);
-                using var profile = WhimTexProfiler.Measure("brush.composite", layer: Owner);
-                using (profile.Gpu())
-                {
-                    if (CommitPixelHistory(material)) { ReleaseAdvancedStroke(); return; }
-                    if (brushDirtyTiles != null && brushDirtyTiles.Count > 0 &&
-                        !BrushStrokeCompute.TryCommitTiles(paintSurface, brushDirtyTiles.ToArray(), material,
-                            advancedStroke, brushCompositeParameters.SelectionMask, pixels, alphaCoverage))
-                    {
-                        InvalidateAlphaCoverage();
-                        for (int i = 0; i < brushDirtyTiles.Count; i++) CommitBrushTile(material, brushDirtyTiles[i]);
-                    }
-                }
-                ReleaseAdvancedStroke();
-            }
-            finally
-            {
-                ClearBrushComposite(material);
-                material.SetTexture("_MainTex", null);
-                RenderTexture.active = previous;
-                GL.sRGBWrite = srgb;
-            }
-        }
-
-        private void ReleaseAdvancedStroke()
-        {
-            ReleaseBrushPreview();
-            ReleaseBrushInspector();
-            ClearFirstBrush();
-            advancedStroke?.Dispose();
-            advancedStroke = null;
-            brushCompositeParameters = default;
-            brushDirtyBounds = default;
-            brushDirtyTiles?.Clear();
-        }
-
-        private void IncludeBrushBounds(Rect uv)
-        {
-            if (uv.width <= 0f || uv.height <= 0f || advancedStroke == null) return;
-            brushDirtyTiles?.Union(PaintBrushRenderer.DrawTiles);
-            brushPreviewTiles?.Union(PaintBrushRenderer.DrawTiles);
-            brushInspectorTiles?.Union(PaintBrushRenderer.DrawTiles);
-            // One source texel guards bilinear sampling and rasterization at a quad boundary.
-            int x = Mathf.Max(0, Mathf.FloorToInt(uv.xMin * advancedStroke.width) - 1);
-            int y = Mathf.Max(0, Mathf.FloorToInt(uv.yMin * advancedStroke.height) - 1);
-            int right = Mathf.Min(advancedStroke.width, Mathf.CeilToInt(uv.xMax * advancedStroke.width) + 1);
-            int top = Mathf.Min(advancedStroke.height, Mathf.CeilToInt(uv.yMax * advancedStroke.height) + 1);
-            if (brushDirtyBounds.width > 0 && brushDirtyBounds.height > 0)
-            {
-                x = Mathf.Min(x, brushDirtyBounds.xMin); y = Mathf.Min(y, brushDirtyBounds.yMin);
-                right = Mathf.Max(right, brushDirtyBounds.xMax); top = Mathf.Max(top, brushDirtyBounds.yMax);
-            }
-            brushDirtyBounds = new RectInt(x, y, right - x, top - y);
-        }
-
-        private static void CopyBrushRegion(RenderTexture source, RenderTexture target, RectInt bounds)
-        {
-            RenderTexture.active = null;
-            if ((SystemInfo.copyTextureSupport & UnityEngine.Rendering.CopyTextureSupport.Basic) != 0)
-                Graphics.CopyTexture(source, 0, 0, 0, 0, bounds.width, bounds.height, target, 0, 0, bounds.x, bounds.y);
-            else
-                CopyBrushRegionWithShader(source, target, bounds);
-        }
-
-        private static void CopyBrushRegionWithShader(Texture source, RenderTexture target, RectInt bounds)
-        {
-            var material = WhimTexMaterials.Blend;
-            try
-            {
-                DrawBrushRegion(source, target, material, 3,
-                    new Rect(bounds.x / (float)target.width, bounds.y / (float)target.height,
-                        bounds.width / (float)target.width, bounds.height / (float)target.height),
-                    new Rect(0, 0, bounds.width / (float)source.width, bounds.height / (float)source.height));
-            }
-            finally { material.SetTexture("_MainTex", null); }
         }
 
         internal static void DrawBrushRegion(Texture source, RenderTexture target, Material material, int pass, Rect destination, Rect uv)

@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq.Expressions;
 using System.Reflection;
 using DCFApixels.WhimTex;
+using DCFApixels.WhimTex.TiledPaint;
 using UnityEditor;
 using UnityEngine;
 using WhimTex.Tests;
@@ -110,6 +111,17 @@ public static partial class ShaderFXRegionalTests
         InspectorBrush(t, f);
     });
 
+    static (TiledPaintSurface surface, bool pending, int pendingTiles, int committedTiles, long bytes, ulong drawingRevision, ulong documentRevision)
+        PaintState(WhimTexDocument doc, DrawingLayerBehaviour drawing)
+    {
+        var surface = (TiledPaintSurface)typeof(DrawingLayerBehaviour).GetField("tiledSurface", F).GetValue(drawing);
+        int pendingTiles = 0;
+        if (surface?.Pending == true) foreach (var tile in surface.PendingTiles) pendingTiles++;
+        return (surface, surface?.Pending == true, pendingTiles, surface?.TileCount ?? 0, surface?.AllocatedBytes ?? 0,
+            (ulong)typeof(DrawingLayerBehaviour).GetProperty("PaintSurfaceRevision", F).GetValue(drawing),
+            (ulong)typeof(WhimTexDocument).GetProperty("FeedbackInputRevision", F).GetValue(doc));
+    }
+
     static void InspectorBrush(TestContext t, Fixture f)
     {
         const int w = 1031, h = 773;
@@ -153,13 +165,12 @@ public static partial class ShaderFXRegionalTests
                     if (variant == 2) Call(drawing, "CancelStroke");
                     layer.transform.rotation = transformed ? 13 : 0;
                     layer.transform.scale = transformed ? new Vector2(.73f, .87f) : Vector2.one;
-                    // Warm a canvas cache, then leave additional damage pending for it.
+                    // Warm the canvas, then submit more ink before inspecting the layer.
                     f.ClearCache(); f.RenderAndRelease(new RectInt(192, 160, 512, 384));
                     if (active) Call(drawing, "PaintPoint", new Vector2(.51f, .37f), w, h, parameters);
-                    var retained = Field(drawing, "brushPreviewSurface");
-                    int dirty = (int)Field(drawing, "brushPreviewTiles").GetType().GetProperty("Count", F).GetValue(Field(drawing, "brushPreviewTiles"));
-                    if (active) t.True(dirty > 0, "Canvas has pending paint damage before inspector");
-                    if (fallback) layer.transform.tiling = mode == "repeat" ? TransformTilingMode.Repeat : TransformTilingMode.Mirror;
+                    // The reference below covers the source frame only, so use explicit addressing.
+                    layer.transform.tiling = !fallback ? TransformTilingMode.Clip :
+                        mode == "repeat" ? TransformTilingMode.Repeat : TransformTilingMode.Mirror;
                     Call(f.doc, "RefreshTransformHierarchy");
                     var native = RenderTexture.GetTemporary(w, h, 0, RenderTextureFormat.ARGBHalf, RenderTextureReadWrite.Linear);
                     try
@@ -173,9 +184,11 @@ public static partial class ShaderFXRegionalTests
                         {
                             if (effect != fx) return;
                             captured++; var actual = f.Read(input); Color[] fallbackExpected = null;
+                            // Repeat/Mirror on premultiplied tiles use explicit per-tap addressing and lerp.
+                            // Compare to the CPU interpolation below, avoiding hardware sampler rounding.
                             // Point sampling must use the same GPU coordinate precision:
                             // a CPU double exactly beside an integer can choose the other texel.
-                            if ((fallback && active) || mode == "point")
+                            if (mode == "point")
                             {
                                 var material = new Material((Material)T("WhimTexMaterials").GetProperty("Transform", F).GetValue(null));
                                 var oracle = RenderTexture.GetTemporary(input.width, input.height, 0, RenderTextureFormat.ARGBFloat, RenderTextureReadWrite.Linear);
@@ -225,21 +238,29 @@ public static partial class ShaderFXRegionalTests
                             t.Equal(512, input.width, "Inspector is bounded without cropping");
                         }))
                         {
-                            Call(f.doc, "CaptureInspectorFXPrefix", layer, 1, false);
+                            void Inspect()
+                            {
+                                var before = PaintState(f.doc, drawing);
+                                t.True(before.surface != null && before.pending == active && (before.pendingTiles > 0) == active,
+                                    "Inspector receives real tiled ink until cancellation");
+                                Call(f.doc, "CaptureInspectorFXPrefix", layer, 1, false);
+                                t.Equal(before, PaintState(f.doc, drawing), "Inspector preserves the pending stroke and document");
+                            }
+                            Inspect();
                             if (active)
                             {
                                 Call(drawing, "PaintPoint", new Vector2(.7f, .6f), w, h, parameters);
                                 Call(drawing, "BlitStraightSurface", native, 1f); expected = f.Read(native);
-                                dirty = (int)Field(drawing, "brushPreviewTiles").GetType().GetProperty("Count", F).GetValue(Field(drawing, "brushPreviewTiles"));
-                                Call(f.doc, "CaptureInspectorFXPrefix", layer, 1, false);
-                                // Compare both incremental and forced full rebuild with the same oracle.
-                                Set(drawing, "brushInspectorValid", false);
-                                Call(f.doc, "CaptureInspectorFXPrefix", layer, 1, false);
+                                Inspect();
+                                Inspect(); // Repeated reads of the same pending stroke must agree.
                             }
                         }
                         t.Equal(active ? 3 : 1, captured, "Inspector inputs captured");
-                        t.True(ReferenceEquals(retained, Field(drawing, "brushPreviewSurface")), "Inspector preserves retained canvas texture");
-                        t.Equal(dirty, (int)Field(drawing, "brushPreviewTiles").GetType().GetProperty("Count", F).GetValue(Field(drawing, "brushPreviewTiles")), "Inspector leaves canvas paint damage pending");
+                        Call(drawing, "BlitStraightSurface", native, 1f);
+                        var after = f.Read(native);
+                        int mismatch = -1;
+                        for (int i = 0; i < after.Length; i++) if (!after[i].Equals(expected[i])) { mismatch = i; break; }
+                        t.Equal(-1, mismatch, "Inspector preserves exact source pixels including pending ink");
                     }
                     finally { RenderTexture.ReleaseTemporary(native); layer.transform.tiling = TransformTilingMode.Clip; }
                 }
@@ -288,7 +309,7 @@ float4 Show(float2 uv){return SampleInput(float2(.05,.5));}
         var shader = f.Own(ShaderUtil.CreateShaderAsset(code, false));
         var material = f.Own(new Material(shader)); ShaderUtil.CompilePass(material, 0, true);
         var hidden = Activator.CreateInstance(T("ShaderPreviewElement"), F, null,
-            new object[] { fx, null, control, false, f.doc, layer, 0 }, null);
+            new object[] { fx, null, control, false, f.doc, layer, 0, false }, null);
         var previewCache = T("ShaderPreviewCache").GetMethod("Acquire", F).Invoke(null, new object[] { fx });
         T("ShaderPreviewElement").GetField("cache", F).SetValue(hidden, previewCache);
         Call(previewCache, "GetProgram", control, null);
@@ -569,8 +590,9 @@ float4 Show(float2 uv){return SampleInput(float2(.05,.5));}
                     times.Sort(); string memory = "";
                     if (paint)
                     {
-                        var preview = (RenderTexture)drawing.GetType().GetField("brushPreviewSurface", F).GetValue(drawing);
-                        memory = $", brushPreview={preview.width}x{preview.height} {preview.format}";
+                        var state = PaintState(f.doc, drawing);
+                        t.True(state.pendingTiles > 0 && state.committedTiles == 0, "Processor reads pending ink without committing it");
+                        memory = $", pendingTiles={state.pendingTiles}, tiledBytes={state.bytes}";
                     }
                     rows.Add($"paint2048={paint}, step={step}, ms min/median/max={times[0]:F2}/{times[times.Count / 2]:F2}/{times[times.Count - 1]:F2}, visibleError={maxError}{memory}");
                     t.True(maxError < .002f, "Full/regional processor output parity " + maxError);
@@ -684,6 +706,8 @@ float4 Show(float2 uv){return SampleInput(float2(.05,.5));}
                                 try { Graphics.Blit(rt, pixelTarget); f.Read(pixelTarget); } // Only the completion fence is timed.
                                 finally { RenderTexture.ReleaseTemporary(pixelTarget); }
                                 watch.Stop();
+                                t.Equal(rect.width / step, rt.width, "Tiled drawing output uses the requested region width");
+                                t.Equal(rect.height / step, rt.height, "Tiled drawing output uses the requested region height");
                                 // A small independent image read exercises more than one mask/paint sample.
                                 var small = RenderTexture.GetTemporary(32, 32, 0, RenderTextureFormat.ARGBFloat, RenderTextureReadWrite.Linear);
                                 try
@@ -708,9 +732,9 @@ float4 Show(float2 uv){return SampleInput(float2(.05,.5));}
                             if (i > 0) times.Add(watch.Elapsed.TotalMilliseconds);
                         }
                         times.Sort();
-                        var preview = (RenderTexture)drawing.GetType().GetField("brushPreviewSurface", F).GetValue(drawing);
-                        rows.Add($"brush1024 masked HDR step={step}, local={fx.IsPixelLocal}, ms min/median/max={times[0]:F2}/{times[1]:F2}/{times[2]:F2}, brush preview={preview.width}x{preview.height}, format={preview.format}");
-                        if (fx == local) t.Equal(rect.width / step, preview.width, "Brush preview stays regional with texture-reading local FX");
+                        var state = PaintState(f.doc, drawing);
+                        t.True(state.pendingTiles > 0 && state.committedTiles == 0, "FX render keeps the HDR stroke pending");
+                        rows.Add($"brush1024 masked HDR step={step}, local={fx.IsPixelLocal}, ms min/median/max={times[0]:F2}/{times[1]:F2}/{times[2]:F2}, pendingTiles={state.pendingTiles}, tiledBytes={state.bytes}");
                     }
                     finally { Call(drawing, "CancelStroke"); }
                 }

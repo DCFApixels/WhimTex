@@ -39,7 +39,7 @@ Shader Graph's **Normal Lighting** node also has Local/Global modes. Global uses
 
 Use **Shader FX** to change one layer, or a **Shader** layer with Composite Below to process the image below it. Both use the same Code/Shader Graph programs and preset catalog. No code is needed to use a preset or build a graph.
 
-At native zoom and 100% **Live Quality**, pixel-local effects retain pixel detail
+At native zoom, pixel-local effects retain pixel detail
 without processing the whole large canvas. Effects that read neighboring pixels can
 still be more expensive. Previews in the FX settings show the complete input, even
 when Canvas View shows only a small part of it.

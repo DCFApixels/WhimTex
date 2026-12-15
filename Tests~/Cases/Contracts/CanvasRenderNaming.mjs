@@ -32,7 +32,7 @@ context.case('CanvasRenderNaming original assertions and branches', async () => 
     assert.match(core, /internal RenderTexture RenderLayerPreview\(/);
     assert.match(core, /internal RenderTexture RenderAgentLayerPreview\(/);
     assert.match(read('src/Editor/BrushPresetAssetEditor.cs'), /\bRenderPreview\(/);
-    assert.ok(read('src/ShaderFX.cs').includes('"_RenderScale"'));
+    assert.ok(read('src/ShaderParameterBindings.cs').includes('SetFloat("_RenderScale", context.scaleMultiplier)'));
 });
 
 await finish(context);

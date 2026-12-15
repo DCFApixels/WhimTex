@@ -13,6 +13,7 @@ using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.UIElements;
 using DCFApixels.WhimTex;
+using DCFApixels.WhimTex.TiledPaint;
 using WhimTex.Tests;
 using Object = UnityEngine.Object;
 
@@ -63,8 +64,8 @@ public static class BrushLiveTrace
     [Serializable] sealed class Frame
     {
         public int index, stamps, gc0, stroke, pendingPages, canvasWidth, canvasHeight;
-        public long at;
-        public double intervalMs, paintMs, renderMs, updateMs, dirtyPixels;
+        public long at, tiledBytes;
+        public double intervalMs, paintMs, renderMs, updateMs;
         public float x, y;
         public bool rendered;
     }
@@ -92,6 +93,7 @@ public static class BrushLiveTrace
         readonly TestContext test = new TestContext();
         WhimTexDocument doc;
         DrawingLayerBehaviour layer;
+        TiledPaintSurface surface;
         Texture2D pixels;
         ShaderFX viewportFx;
         TextLayerBehaviour viewportText;
@@ -142,11 +144,20 @@ public static class BrushLiveTrace
                 doc = ScriptableObject.CreateInstance<WhimTexDocument>(); doc.hideFlags = HideFlags.HideAndDontSave;
                 doc.width = doc.height = side;
                 layer = new DrawingLayerBehaviour();
-                pixels = new Texture2D(side, side, TextureFormat.RGBA32, false, false) { hideFlags = HideFlags.HideAndDontSave };
-                var raw = pixels.GetRawTextureData<Color32>();
-                for (int i = 0; i < raw.Length; i++) raw[i] = default;
-                pixels.Apply(false, false); // One full upload; subsequent samples never read back the 8K surface.
-                Call(layer, "AdoptStoredTexture", pixels); doc.layers.Add(layer); Call(doc, "NormalizeModel");
+                doc.layers.Add(layer); Call(doc, "NormalizeModel");
+                Call(layer, "EnsureTiledSource", side, side);
+                pixels = (Texture2D)Get(layer, "StoredTexture");
+                surface = (TiledPaintSurface)Get(layer, "tiledSurface");
+                test.True(surface.TileCount == 0 && !surface.Pending, "Empty Drawing starts with no allocated source tiles");
+                if (mode == "ui-nouav")
+                {
+                    // The control differs only in how the fixture creates its Half pages.
+                    var options = (TiledPaintOptions)Get(surface, "options");
+                    var control = new TiledPaintSurface(surface.Frame, (TiledPaintShaders)Get(surface, "shaders"),
+                        new TiledPaintOptions { ComputeCommit = false, GpuBudgetBytes = options.GpuBudgetBytes });
+                    Set(layer, "tiledSurface", control);
+                    surface.Dispose(); surface = control;
+                }
                 if (mode.EndsWith("-fx", StringComparison.Ordinal))
                 {
                     string source = File.ReadAllText("Packages/com.dcfapixels.whimtex/src/FXPresets/HueSaturation.hlsl");
@@ -161,17 +172,6 @@ public static class BrushLiveTrace
                     doc.layers.Insert(0, new Layer(viewportText)); Call(doc, "NormalizeModel");
                     test.True((bool)Get(viewportFx, "SupportsRegionalColorInput"), "HSV uses regional color input");
                 }
-                var surface = (RenderTexture)Call(layer, "EnsurePaintSurface", side, side);
-                if (mode == "ui-nouav")
-                {
-                    Call(layer, "ReleasePaintSurface");
-                    surface = new RenderTexture(side, side, 0, RenderTextureFormat.ARGBHalf, RenderTextureReadWrite.Linear)
-                    { hideFlags = HideFlags.HideAndDontSave, filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
-                    Set(layer, "paintSurface", surface);
-                    test.True(surface.Create(), "Owned non-UAV control created");
-                    RenderTexture.active = surface; GL.Clear(false, true, Color.clear); RenderTexture.active = previous;
-                }
-                test.True(surface.format == RenderTextureFormat.ARGBHalf, "Production Half surface retained");
                 var settings = New("PaintToolSettings"); var dynamics = Get(settings, "dynamics");
                 Set(settings, "brushSize", (float)diameter); Set(settings, "brushSpacing", .15f);
                 Set(settings, "brushHardness", .65f); Set(settings, "brushColor", new Color(.8f, .5f, .2f, 1f));
@@ -199,6 +199,13 @@ public static class BrushLiveTrace
                 Call(layer, "BeginStroke", Point(0));
                 if (mode != "idle") Call(layer, "PaintPoint", Point(0), side, side, parameters);
                 Render(); // Warm shaders/allocation separately from movement samples.
+                if (mode == "ui-clear")
+                {
+                    Call(layer, "CancelStroke");
+                    test.True(!surface.Pending && surface.TileCount == 0, "Warm-up ink discarded without a commit");
+                    Call(layer, "BeginStroke", Point(0));
+                    Call(layer, "PaintPoint", Point(0), side, side, parameters);
+                }
                 if (mode.StartsWith("ui", StringComparison.Ordinal))
                 {
                     ui = ScriptableObject.CreateInstance<WhimTexWindow>();
@@ -221,11 +228,6 @@ public static class BrushLiveTrace
                     // Suppress duplicate automatic requests, without skipping other window updates.
                     Set(ui, "nextPaintingCanvasAt", double.MaxValue); Set(ui, "canvasRequested", false);
                     ui.rootVisualElement.schedule.Execute(() => { ui.rootVisualElement.MarkDirtyRepaint(); ui.Repaint(); }).Every(8);
-                    if (mode == "ui-clear")
-                    {
-                        RenderTexture.active = surface; GL.Clear(false, true, Color.clear);
-                        RenderTexture.active = previous;
-                    }
                 }
                 else if (showWindow)
                 {
@@ -279,7 +281,7 @@ public static class BrushLiveTrace
         void BeforeReload() => Finish("failed", new InvalidOperationException("Reload interrupted diagnostic"));
         void Render()
         {
-            if (mode == "ui-copy") { Graphics.Blit((Texture)Get(layer, "paintSurface"), conversion); return; }
+            if (mode == "ui-copy") { surface.CopyRegion(new RectInt(0, 0, side, side), conversion, includePending: true); return; }
             if (mode == "ui-convert") { Call(layer, "BlitStraightSurface", conversion, 1f); return; }
             if (mode == "ui-stamps") return;
             if (ui != null && mode != "ui-direct")
@@ -402,13 +404,13 @@ public static class BrushLiveTrace
                 }
                 long rendered = Stopwatch.GetTimestamp();
                 f.renderMs = (rendered - painted) * 1000d / Stopwatch.Frequency;
-                RectInt bounds = (RectInt)Get(layer, "brushDirtyBounds"); f.dirtyPixels = (double)bounds.width * bounds.height;
+                f.tiledBytes = surface.AllocatedBytes;
                 f.gc0 = GC.CollectionCount(0) - gc;
                 f.updateMs = (Stopwatch.GetTimestamp() - start) * 1000d / Stopwatch.Frequency;
                 frames.Add(f); step++;
                 if (step < Steps) return;
                 test.Equal(Steps * (stroke + 1), frames.Count, "Every path point submitted in order");
-                test.True(mode == "idle" || f.dirtyPixels >= side * (double)side * .80, "Stroke spans almost the entire canvas");
+                RecordStrokeExtent();
                 if (Post && stroke == 0)
                 {
                     firstCommitAt = Stopwatch.GetTimestamp();
@@ -424,6 +426,31 @@ public static class BrushLiveTrace
             }
             catch (Exception error) { Finish("failed", error); }
             finally { RenderTexture.active = previous; GL.sRGBWrite = srgb; }
+        }
+        // Enumerate pages once after measurement, including for runs without profiler instrumentation.
+        void RecordStrokeExtent()
+        {
+            test.True(ReferenceEquals(surface, Get(layer, "tiledSurface")) && surface.Pending == (mode != "idle"),
+                "The measured stroke belongs to the original tiled source");
+            if (!surface.Pending) return;
+            var pages = new HashSet<RenderTexture>();
+            int count = 0, left = side, bottom = side, right = 0, top = 0;
+            foreach (var tile in surface.PendingTiles)
+            {
+                count++;
+                if (pages.Add(tile.Texture))
+                {
+                    test.True(tile.Texture.IsCreated() && tile.Texture.format == RenderTextureFormat.ARGBHalf, "Raster uses live Half pages");
+                    if (mode == "ui-nouav") test.True(!tile.Texture.enableRandomWrite, "Control page has no UAV");
+                }
+                int x = tile.Key.x * TiledPaintSurface.TileSize, y = tile.Key.y * TiledPaintSurface.TileSize;
+                left = Math.Min(left, x); bottom = Math.Min(bottom, y);
+                right = Math.Max(right, x + TiledPaintSurface.TileSize); top = Math.Max(top, y + TiledPaintSurface.TileSize);
+            }
+            test.True(count > 0 && (right - left) * (double)(top - bottom) >= side * (double)side * .80,
+                "Pending tile bounds span almost the entire canvas");
+            memorySamples.Add(new { stroke, step, pendingTiles = count, pendingPages = pages.Count, committedTiles = surface.TileCount,
+                tiledBytes = surface.AllocatedBytes, left, bottom, right, top });
         }
         bool HistoryBusy() => (int)Property("PaintTileTransfer", "PendingCount") != 0 || (long)Property("PaintHistoryStore", "PendingBytes") != 0;
         void StopCapture(double now)
@@ -445,24 +472,16 @@ public static class BrushLiveTrace
         {
             if (nativeEnabled) { CollectEditorFrames(); ProfilerDriver.SaveProfile(report + "-native.raw"); }
             CollectGpu(paintGpu, paintSamples); CollectGpu(renderGpu, renderSamples);
-            object composite = Get(layer, "brushCompositeParameters");
             var parameterState = new Dictionary<string, object>();
-            foreach (var field in composite.GetType().GetFields(F))
+            foreach (var field in parameters.GetType().GetFields(F))
             {
-                var value = field.GetValue(composite);
+                var value = field.GetValue(parameters);
                 parameterState[field.Name] = value is Color color ? new[] { color.r, color.g, color.b, color.a }
                     : value is Texture texture ? texture.GetType().Name + " " + texture.width + "x" + texture.height
                     : field.Name == "Dynamics" ? JsonUtility.ToJson(value) : value;
             }
-            var surfaceState = new List<object>();
-            foreach (string name in new[] { "paintSurface", "advancedStroke", "brushPreviewSurface" })
-            {
-                var texture = Get(layer, name) as RenderTexture;
-                if (texture != null) surfaceState.Add(new { name, texture.width, texture.height, format = texture.format.ToString(), filter = texture.filterMode.ToString(), texture.anisoLevel });
-            }
-            if (Get(layer, "advancedStroke") is object strokeBuffer)
-                surfaceState.Add(new { name = "strokePages", bytes = Get(strokeBuffer, "Bytes"), touchedBytes = Get(strokeBuffer, "TouchedBytes"),
-                    pooledBytes = Property("PaintStrokeBuffer", "PooledBytes") });
+            var surfaceState = new { surface.PageSize, surface.AllocatedBytes, surface.TileCount, surface.Pending,
+                surface.Frame.SourceWidth, surface.Frame.SourceHeight, format = RenderTextureFormat.ARGBHalf.ToString() };
             var largeTextures = new List<object>();
             foreach (var texture in Resources.FindObjectsOfTypeAll<RenderTexture>())
                 if (texture.width >= 4096 || texture.height >= 4096)
@@ -477,7 +496,7 @@ public static class BrushLiveTrace
                     foreach (string field in new[] { "bytes", "queuedAt", "startedAt", "finishedAt", "sampleTicks", "encodeTicks", "hashTicks", "fileBytes", "compressed" }) metrics[field] = Get(page, field);
                     historyWorkers.Add(metrics);
                 }
-            File.WriteAllText(report + ".json", Json(new { side, diameter, mode, showWindow, steps = Steps, inputHz = 60, previewHz = 30, legacyPreviewSize = 512,
+            File.WriteAllText(report + ".json", Json(new { side, diameter, mode, showWindow, steps = Steps, inputHz = 60, previewHz = 30, proofMaxSize = 512,
                 frequency = Stopwatch.Frequency, firstCommitAt, historySamples, historyEvents, historyWorkers,
                 unity = Application.unityVersion, device = SystemInfo.graphicsDeviceName, backend = SystemInfo.graphicsDeviceType.ToString(),
                 parameterState, surfaceState, largeTextures, memorySamples, graphicsDriverBytes = UnityEngine.Profiling.Profiler.GetAllocatedMemoryForGraphicsDriver(), layer.colorRange, layer.blendRange,
@@ -485,15 +504,22 @@ public static class BrushLiveTrace
                 note = "Frame-paced production brush and document render; excludes OS event dispatch. ui-post modes include first-stroke commit, background tile history and second-stroke start; second stroke is cancelled after capture. Other modes exclude commit/Undo. Worker timings include compression and stream I/O wall time, not pure disk or CPU time. GPU records are per-frame intervals with invocation counts and may include waits. No per-sample fence." }));
             if (capture != null) File.WriteAllText(report + "-profile.json", Json(new { frequency = Stopwatch.Frequency, capture }));
             // A bounded final preview, after timing has stopped, verifies the actual drawn figure.
-            if (preview == null || ui != null)
+            if (preview != null) { RenderTexture.ReleaseTemporary(preview); preview = null; }
+            if (conversion != null)
             {
-                if (preview != null) RenderTexture.ReleaseTemporary(preview);
-                preview = (RenderTexture)render.Invoke(doc, renderArgs);
+                Render();
+                preview = RenderTexture.GetTemporary(512, 512, 0, RenderTextureFormat.ARGBHalf, RenderTextureReadWrite.Linear);
+                Graphics.Blit(conversion, preview);
             }
+            else preview = (RenderTexture)render.Invoke(doc, renderArgs);
             var image = new Texture2D(preview.width, preview.height, TextureFormat.RGBA32, false, true);
             try
             {
                 RenderTexture.active = preview; image.ReadPixels(new Rect(0, 0, preview.width, preview.height), 0, 0, false);
+                var data = image.GetRawTextureData<Color32>();
+                bool painted = false;
+                for (int i = 0; i < data.Length; i++) if (data[i].a != 0) { painted = true; break; }
+                test.True(painted == (mode != "idle"), "The final image matches the presence of live ink");
                 File.WriteAllBytes(report + ".png", image.EncodeToPNG());
             }
             finally { Object.DestroyImmediate(image); }
@@ -549,7 +575,7 @@ public static class BrushLiveTrace
             foreach (var texture in Resources.FindObjectsOfTypeAll<RenderTexture>())
                 if (texture.width >= 4096 || texture.height >= 4096)
                 { count++; bytes += (long)texture.width * texture.height * (texture.format == RenderTextureFormat.ARGBFloat ? 16 : 8); }
-            memorySamples.Add(new { index, graphicsBytes = UnityEngine.Profiling.Profiler.GetAllocatedMemoryForGraphicsDriver(), largeRtCount = count, largeRtLogicalBytes = bytes });
+            memorySamples.Add(new { index, stroke, tiledBytes = surface.AllocatedBytes, graphicsBytes = UnityEngine.Profiling.Profiler.GetAllocatedMemoryForGraphicsDriver(), largeRtCount = count, largeRtLogicalBytes = bytes });
         }
         void CollectEditorFrames()
         {

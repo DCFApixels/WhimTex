@@ -29,7 +29,7 @@ context.case("PostFxSurfaceMath original assertion inputs and source contracts",
   assert.ok(window.includes('postFxBackend?.Dispose(); postFxBackend = null;'));
   assert.ok(shader.includes('lerp(BackgroundColor(input.uv),color.rgb,saturate(color.a))'));
   assert.ok(shader.indexOf('output.depth = SurfaceDepth(color.a);') < shader.indexOf('lerp(BackgroundColor(input.uv)'));
-  assert.ok(window.includes('new Vector2(activeDocument.width, activeDocument.height)'), 'Checker scale must not depend on Live Quality');
+  assert.ok(window.includes('new Vector2(activeDocument.width, activeDocument.height)'), 'Checker scale follows the document dimensions');
   const request = read('../../../src/PostFxPreview.cs');
   assert.ok(request.includes('checkerSize = WhimTexUserSettings.CheckerSize;'));
   assert.ok(request.includes('checkerLight = WhimTexUserSettings.CheckerLight;'));

@@ -17,11 +17,7 @@ public static class TiledDrawingPerformanceTests
 {
     const int Side = 8192, PreviewSize = 1024;
     const BindingFlags F = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static;
-    static readonly Type Oracle = typeof(TiledPaintNativeOracle);
     static Type Product(string name) => typeof(DrawingLayerBehaviour).Assembly.GetType("DCFApixels.WhimTex." + name, true);
-    static object Get(object value, string name) => value.GetType().GetField(name, F)?.GetValue(value) ?? value.GetType().GetProperty(name, F)?.GetValue(value);
-    static void Set(object value, string name, object field) => value.GetType().GetField(name, F).SetValue(value, field);
-    static object Call(object value, string name, params object[] args) => value.GetType().GetMethod(name, F).Invoke(value, args);
     public sealed class Sample
     {
         public string path; public int repeat;
@@ -39,11 +35,13 @@ public static class TiledDrawingPerformanceTests
         public double retainedCurrentSetupMs, retainedRasterSetupMs;
         public long channels, mismatches;
         public string firstMismatch;
+        public string message => $"8K Brush {diameter} px, {channels} channels compared, {mismatches} mismatches";
+        public string[] failures => status == "failed" ? new[] { error ?? firstMismatch ?? message } : Array.Empty<string>();
         public List<Sample> samples = new List<Sample>();
         public object medians;
-        public string scope = "8K native PaintStrokeBuffer versus promoted Raster/native adapter. Same HDR paint, flow, opacity and soft selection. PendingRender is a separate full 1024x1024 fitted bilinear preview, using the old production regional renderer versus the new sparse renderer. Draw, preview and commit are fenced separately; no document/disk history, UI, FX or stamp generation inside timings. Adapter GPU Undo and full editor history are tested separately.";
+        public string scope = "8K native PaintStrokeBuffer versus promoted Raster/native adapter. Same HDR paint, flow, opacity and soft selection. PendingRender is a separate full 1024x1024 fitted bilinear preview, using the test-only bounded Blend/AlphaConversion reference versus the production sparse renderer. Reference timings exclude the retired compute and regional paths. Draw, preview and commit are fenced separately; no document/disk history, UI, FX or stamp generation inside timings. Adapter GPU Undo and full editor history are tested separately.";
         public string timing = "Alternate measured path order. First result=Begin+first native input batch+1x1 GPU completion wait. Remaining batches submit without individual fences. Default reusedSurface=false creates fresh sources after a separate warmup per measured repeat. With reusedSurface=true, one warmup stroke and every measured stroke use the same source/pool; empty pixels are restored outside timing between strokes. Default prepared=false includes first-use page allocation. Optional prepared=true applies only to fresh sources and reports prewarming separately. Full affected-region pixels are compared outside timing.";
-        public string memory = "Owned texture payload, not physical VRAM: source/pending/prepared pages/frozen mask plus the common 1024x1024 Float preview. Driver, native mesh/CPU/history payloads and the old global idle pool are excluded. Fences are 1x1.";
+        public string memory = "Owned texture payload, not physical VRAM: source/pending/prepared pages/frozen mask and the reference's 256-square Half scratch plus the common 1024x1024 Float preview. Driver, native mesh/CPU/history payloads and the old global idle pool are excluded. Fences are 1x1.";
     }
 
     public static string Run(int diameter = 2048, float spacing = .005f, int repeats = 3, bool comparePixels = true, bool prepared = false, bool reusedSurface = false)
@@ -56,16 +54,16 @@ public static class TiledDrawingPerformanceTests
         {
             if (diameter < 1 || diameter > 4096 || spacing <= 0 || !float.IsFinite(spacing) || repeats < 1 || repeats > 7)
                 throw new ArgumentOutOfRangeException("Choose size1..4096, positive spacing, repeats1..7.");
-            if (SystemInfo.maxTextureSize < Side || !(bool)Product("BrushStrokeCompute").GetProperty("Supported", F).GetValue(null))
-                throw new NotSupportedException("Native 8K Half compute reference unavailable.");
+            if (SystemInfo.maxTextureSize < Side || !SystemInfo.SupportsRenderTextureFormat(RenderTextureFormat.ARGBHalf))
+                throw new NotSupportedException("8K Half render target unavailable.");
             if ((bool)Product("WhimTexProfiler").GetProperty("Recording", F).GetValue(null) ||
                 (int)Product("PaintTileTransfer").GetProperty("PendingCount", F).GetValue(null) != 0)
                 throw new InvalidOperationException("Finish profiling and pending paint transfers before measuring.");
             GL.sRGBWrite = false;
-            mask = (Texture2D)Oracle.GetMethod("SoftMask", F).Invoke(null, null);
+            mask = TiledPaintNativeOracle.SoftMask();
             var style = new TiledPaintNativeOracle.Style { Size = diameter, Pencil = diameter == 1, Hdr = true,
                 Hardness = .71f, Color = new Color(-.48f, 2f, .9f, .72f), Flow = .62f, Opacity = .76f, Mask = mask };
-            var batches = (Vector2[][])Oracle.GetMethod("MakePath", F).Invoke(null, new object[] { diameter, spacing, style.Pencil, true });
+            var batches = TiledPaintNativeOracle.MakePath(diameter, spacing, style.Pencil, true);
             report.batches = batches.Length; foreach (var batch in batches) report.dabs += batch.Length;
             if (reusedSurface)
             {
@@ -159,21 +157,14 @@ public static class TiledDrawingPerformanceTests
     {
         readonly bool native;
         readonly TiledPaintNativeOracle.Style style;
-        readonly IDisposable old;
-        readonly Action begin, commit, fence; readonly Action<int> add;
-        readonly Action<TiledPaintNativeOracle.Sample> memory;
-        readonly Func<RectInt, Color[]> read;
+        readonly object brush;
+        readonly TiledPaintNativeOracle.Dense old;
         readonly TiledPaintSurface surface;
         readonly TiledPaintSnapshot empty;
         readonly IList[] batches;
         readonly Material view;
         readonly RenderTexture preview, fenceTarget;
         readonly Texture2D fencePixel;
-        readonly DrawingLayerBehaviour bridge;
-        readonly WhimTexDocument document;
-        readonly object context;
-        readonly MethodInfo drawPreview = typeof(DrawingLayerBehaviour).GetMethod("DrawBrushPreviewTarget", F);
-        readonly MethodInfo draw = typeof(DrawingLayerBehaviour).GetNestedType("PaintBrushRenderer", BindingFlags.NonPublic).GetMethod("Draw", F);
         TiledPaintDelta delta;
 
         internal Path(bool native, TiledPaintNativeOracle.Style style, Vector2[][] centers)
@@ -187,21 +178,7 @@ public static class TiledDrawingPerformanceTests
                 fencePixel = new Texture2D(1, 1, TextureFormat.RGBAHalf, false, true) { hideFlags = HideFlags.HideAndDontSave };
                 if (native)
                 {
-                    var type = Oracle.GetNestedType("Dense", BindingFlags.NonPublic);
-                    old = (IDisposable)Activator.CreateInstance(type, F, null, new object[] { style, centers }, null);
-                    begin = Bind<Action>("Begin"); add = Bind<Action<int>>("Add"); commit = Bind<Action>("Commit"); fence = Bind<Action>("Fence");
-                    memory = Bind<Action<TiledPaintNativeOracle.Sample>>("Memory"); read = Bind<Func<RectInt, Color[]>>("Read");
-                    T Bind<T>(string name) where T : Delegate => (T)type.GetMethod(name, F).CreateDelegate(typeof(T), old);
-                    document = ScriptableObject.CreateInstance<WhimTexDocument>(); document.width = document.height = Side;
-                    bridge = new DrawingLayerBehaviour { colorRange = LayerColorRange.HDR, blendRange = LayerBlendRange.HDR };
-                    Set(bridge, "paintSurface", Get(old, "source")); Set(bridge, "brushCompositeTransform", ProjectiveMatrix.Identity);
-                    Set(bridge, "brushDirtyBounds", new RectInt(0, 0, Side, Side));
-                    var settings = Activator.CreateInstance(Product("PaintToolSettings"), true);
-                    var dynamics = Get(settings, "dynamics"); Set(dynamics, "opacity", style.Opacity); Set(dynamics, "blend", style.Mode);
-                    var p = Call(settings, "GetStrokeParameters", false, (Color?)null); p = Call(p, "WithSelectionMask", style.Mask);
-                    Set(bridge, "brushCompositeParameters", p);
-                    context = Activator.CreateInstance(Product("LayerRenderContext"), F, null,
-                        new object[] { document, null, PreviewSize, PreviewSize, 8f, true, false, null }, null);
+                    old = new TiledPaintNativeOracle.Dense(style, centers);
                 }
                 else
                 {
@@ -210,6 +187,7 @@ public static class TiledDrawingPerformanceTests
                     surface = new TiledPaintSurface(new TiledPaintFrame(Side, Side, Side, Side, ProjectiveMatrix.Identity), shaders);
                     empty = surface.AcquireSnapshot();
                     view = new Material(Shader.Find("Hidden/WhimTex/TiledPaintView")) { hideFlags = HideFlags.HideAndDontSave };
+                    brush = TiledPaintNativeOracle.Brush(style);
                     batches = new IList[centers.Length];
                     for (int i = 0; i < centers.Length; i++)
                     { batches[i] = TiledPaintNativeOracle.NewStamps(); foreach (var point in centers[i]) batches[i].Add(TiledPaintNativeOracle.MakeStamp(point)); }
@@ -227,9 +205,7 @@ public static class TiledDrawingPerformanceTests
         {
             if (native)
             {
-                (Get(old, "stroke") as IDisposable)?.Dispose(); Set(old, "stroke", null);
-                Set(bridge, "advancedStroke", null);
-                TiledPaintNativeOracle.Clear((RenderTexture)Get(old, "source"));
+                old.Reset();
             }
             else
             {
@@ -240,45 +216,35 @@ public static class TiledDrawingPerformanceTests
         {
             var sample = new Sample();
             long start = Stopwatch.GetTimestamp();
-            if (native) begin(); else surface.Begin(new TiledStrokeSettings(opacity: style.Opacity, mode: style.Mode, hdrBlend: true, selection: style.Mask));
+            if (native) old.Begin(); else surface.Begin(new TiledStrokeSettings(opacity: style.Opacity, mode: style.Mode, hdrBlend: true, selection: style.Mask));
             sample.beginSubmissionMs = Elapsed(start);
             long drawStarted = Stopwatch.GetTimestamp();
             for (int i = 0; i < count; i++)
             {
                 long submitted = Stopwatch.GetTimestamp();
-                if (native) add(i);
-                else
-                {
-                    Color color = style.Color; color.a *= style.Flow;
-                    draw.Invoke(null, new object[] { null, batches[i], style.Size, style.Hardness, style.Pencil,
-                        Enum.ToObject(Product("PencilShape"), 0), color, false, Side, Side, Vector2.one * .5f, false,
-                        TextureTransform.Default, false, false, null, null, false, false, true, null, null, null, surface, null });
-                }
+                if (native) old.Add(i);
+                else TiledPaintNativeOracle.DrawStamps(null, batches[i], brush, style.Hdr, raster: surface);
                 sample.drawSubmissionMs += Elapsed(submitted);
                 if (i == 0) { Fence(); sample.firstResultMs = Elapsed(start); }
             }
             Fence(); sample.drawCompletedMs = Elapsed(drawStarted); Memory(sample);
             start = Stopwatch.GetTimestamp();
-            if (native)
-            {
-                var stroke = Get(old, "stroke"); Set(bridge, "advancedStroke", stroke);
-                drawPreview.Invoke(bridge, new object[] { preview, context, ProjectiveMatrix.Identity, FilterMode.Bilinear, true, Get(stroke, "touched") });
-            }
+            if (native) old.Preview(preview);
             else surface.Render(preview, view, ProjectiveMatrix.Identity, FilterMode.Bilinear, false, null, false);
             Fence(preview); sample.pendingRenderMs = Elapsed(start);
-            start = Stopwatch.GetTimestamp(); if (native) commit(); else delta = surface.Commit();
+            start = Stopwatch.GetTimestamp(); if (native) old.Commit(); else delta = surface.Commit();
             Fence(); sample.commitCompletedMs = Elapsed(start); Memory(sample);
             return sample;
         }
         void Memory(Sample sample)
         {
             long bytes = surface?.AllocatedBytes ?? 0;
-            if (native) { var value = new TiledPaintNativeOracle.Sample(); memory(value); bytes = value.TexturePeakBytes; }
+            if (native) { var value = new TiledPaintNativeOracle.Sample(); old.Memory(value); bytes = value.TexturePeakBytes; }
             sample.peakTextureBytes = Math.Max(sample.peakTextureBytes, bytes + PreviewSize * (long)PreviewSize * 16);
         }
         internal void Fence(RenderTexture target = null)
         {
-            if (target == null && native) { fence(); return; }
+            if (target == null && native) { old.Fence(); return; }
             var previous = RenderTexture.active;
             try
             {
@@ -299,7 +265,7 @@ public static class TiledDrawingPerformanceTests
         }
         internal Color[] Read(RectInt rect)
         {
-            if (native) return read(rect);
+            if (native) return old.Read(rect);
             var target = TiledPaintNativeOracle.Create(rect.width, rect.height, false);
             var image = new Texture2D(rect.width, rect.height, TextureFormat.RGBAHalf, false, true);
             var previous = RenderTexture.active;
@@ -308,9 +274,8 @@ public static class TiledDrawingPerformanceTests
         }
         public void Dispose()
         {
-            if (bridge != null) { Set(bridge, "paintSurface", null); Set(bridge, "advancedStroke", null); }
             old?.Dispose(); delta?.Dispose(); empty?.Dispose(); surface?.Dispose();
-            if (view != null) Object.DestroyImmediate(view); if (document != null) Object.DestroyImmediate(document);
+            if (view != null) Object.DestroyImmediate(view);
             TiledPaintNativeOracle.Destroy(preview); TiledPaintNativeOracle.Destroy(fenceTarget);
             if (fencePixel != null) Object.DestroyImmediate(fencePixel);
         }

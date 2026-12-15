@@ -6,25 +6,20 @@ after the unified immutable paintSurface plus stroke-buffer path was implemented
 from the optimized implementation. `Reference.cs` compiles transient shaders through
 the public ShaderUtil API, with no assets or Unity-internal reflection.
 
-`brush-buffered-stroke-v1` compares complete small images against this reference,
-including transformed and wrapped selections, off-center stamps and a non-square
-2053 × 1157 source crossing tile seams and partial edge tiles. A separate patterned
-pixel check forces the portable partial-tile shader-copy path even on GPUs supporting
-CopyTexture. All test fixtures are detached.
+`brush-buffered-compute-v1` and `brush-buffered-raster-v1` compare the live
+tiles and committed pixels against this reference. The tests cover transformed and
+wrapped selections, off-center stamps and partial tiles on a 2053 × 1157 source.
+The large case exercises both tiled commit backends. All test fixtures are detached.
 
-The opt-in `brush-region-benchmark-smoke` and `brush-region-benchmark` profiles compare
-this full-image assembly and full-size commit scratch with current bounded assembly.
-Both paths share the current stamp renderer, including compact stamp-backdrop copies.
-They isolate assembly changes; they do not reconstruct historical stamp-scratch costs.
+The retired region benchmark compared this full-image assembly and full-size
+commit scratch with bounded assembly. Both paths shared a stamp renderer with
+compact stamp-backdrop copies. See [current brush diagnostics](../../../RUNNING_TESTS.md#brush-performance-diagnostics).
 The older conditional-buffer comparison is documented in
 [BrushBaseline](../BrushBaseline/README.md).
 
-For bounded verification, start with `brush-isolated-smoke`, then select individual
-`brush-isolated-*` cases. `RunIsolated` executes only the chosen path in one synchronous
-Editor call: two warmup strokes, nine timed strokes and one phase diagnostic. It uses
-no asynchronous carrier or inter-frame delays; disposal and render-state restoration
-finish before the result returns. Path 1 is full assembly, path 2 is current assembly.
-Paired profiles alternate both paths and can retain more allocations in the driver pool.
+Each historical isolated run executed one path in a synchronous Editor call with
+two warmup strokes, nine timed strokes and one phase diagnostic. Path 1 was full
+assembly and path 2 was bounded assembly. Paired runs alternated both paths.
 
 Every stroke includes 16 preview updates and a completion read from a dedicated 1 × 1
 render target. No 8K/full-source ReadPixels is used. Timings are main-thread wall latency

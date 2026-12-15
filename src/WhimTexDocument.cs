@@ -272,12 +272,8 @@ namespace DCFApixels.WhimTex
             }
         }
 
-        internal Layer FindLayer(string id)
-        {
-            if (string.IsNullOrEmpty(id))
-                return null;
-            return FindLayerRecursive(layers, id);
-        }
+        internal Layer FindLayer(string id) =>
+            TryFindLayerById(id, out var container, out int index) ? container[index] : null;
 
         internal Texture2D RasterizeLayer(Layer layer, bool applyTransform)
         {
@@ -541,10 +537,16 @@ namespace DCFApixels.WhimTex
             CollectEffectTargetOptions(layers, consumer, 0, targetIds, labels, new HashSet<Layer>());
         }
 
-        internal bool IsUsableEffectTarget(TargetedLayerBehaviour consumer, string targetId)
+        internal bool IsUsableEffectTarget(TargetedLayerBehaviour consumer, string targetId) =>
+            TryResolveEffectTarget(consumer, targetId, out _, out _);
+
+        private bool TryResolveEffectTarget(TargetedLayerBehaviour consumer, string targetId,
+            out List<Layer> container, out int index)
         {
-            Layer target = FindLayer(targetId);
-            return target?.Behaviour != null && !(target.Behaviour is PendingLayerBehaviour) && !LayerDependsOn(target, consumer, new HashSet<Layer>());
+            if (!TryFindLayerById(targetId, out container, out index)) return false;
+            Layer target = container[index];
+            return target.Behaviour != null && !(target.Behaviour is PendingLayerBehaviour) &&
+                !LayerDependsOn(target, consumer, new HashSet<Layer>());
         }
 
         internal bool HasUsableEffectInput(
@@ -860,40 +862,21 @@ namespace DCFApixels.WhimTex
             RenderTexture content = null;
             try
             {
-                if (!passThrough && (effectCache?.ShouldCacheLayer(group) ?? EffectRenderCache.CanCacheLayer(group)))
+                if (passThrough)
                 {
-                    content = CachedEffectRender(group, "group-composite", w, h, scale, false, () =>
-                    {
-                        RenderTexture result = RenderGroupPixels(group, w, h, scale, stack, included);
-                        try
-                        {
-                            result = FinishStage(result, group.colorRange == LayerColorRange.Standard, group.channelMapping);
-                            return result;
-                        }
-                        catch
-                        {
-                            if (result != null) ProfiledRenderTexture.ReleaseTemporary(result);
-                            throw;
-                        }
-                    });
+                    content = HdrUtility.Temporary(w, h, fullPrecision: true);
+                    using (var copy = WhimTexProfiler.Measure("render.backdrop_copy", this, group))
+                    using (copy.Gpu()) Graphics.Blit(accumulator, content);
+                    RenderGroupGeometry(group, ref content, w, h, scale, stack, included, localAccumulator: false);
                 }
                 else
                 {
-                    content = GetClearRenderTexture(w, h);
-                    if (passThrough)
-                    {
-                        using var copy = WhimTexProfiler.Measure("render.backdrop_copy", this, group);
-                        using (copy.Gpu()) Graphics.Blit(accumulator, content);
-                    }
-                    if (passThrough) RenderGroupGeometry(group, ref content, w, h, scale, stack, included, localAccumulator: false);
-                    else
-                    {
-                        ProfiledRenderTexture.ReleaseTemporary(content); content = null;
-                        content = RenderGroupPixels(group, w, h, scale, stack, included);
-                        content = FinishStage(content, group.colorRange == LayerColorRange.Standard, group.channelMapping);
-                    }
+                    RenderTexture RenderContent() => RenderIsolatedGroup(group, w, h, scale, stack, included);
+                    content = effectCache?.ShouldCacheLayer(group) == true
+                        ? CachedEffectRender(group, "group-composite", w, h, scale, false, RenderContent)
+                        : RenderContent();
+                    PublishLayerPreview(group, content);
                 }
-                if (!passThrough) PublishLayerPreview(group, content);
                 BlendInto(ref accumulator, content, passThrough ? (BlendMode)101 : group.EffectiveBlendMode,
                     group.opacity, group.blendRange);
             }
@@ -1021,70 +1004,22 @@ namespace DCFApixels.WhimTex
                 }
                 catch { ProfiledRenderTexture.ReleaseTemporary(combined); throw; }
             }
-            if (effect.inputMode != EffectInputMode.Specific)
+            if (effect.inputMode == EffectInputMode.Specific)
             {
-                return RenderPreviousEffectInput(
-                    container,
-                    index,
-                    outputWidth,
-                    outputHeight,
-                    scaleMultiplier,
-                    renderStack, effect.RequiresColorInput);
+                if (!TryResolveEffectTarget(effect, effect.TargetLayerId, out container, out index)) return null;
+            }
+            else
+            {
+                index = NextContentLayer(container, index);
+                if (index >= container.Count) return null;
             }
 
-            Layer target = FindLayer(effect.TargetLayerId);
-            if (target == null ||
-                !IsUsableEffectTarget(effect, effect.TargetLayerId))
-                return null;
-
-            if (target?.AsGroup() is Layer group)
+            if (container[index].AsGroup() is Layer group)
                 return RenderGroupEffectInput(group, outputWidth, outputHeight, scaleMultiplier, renderStack,
                     effect.RequiresColorInput, includeDisabled: true);
-            if (!TryFindLayer(target, out List<Layer> targetContainer, out int targetIndex))
-                return null;
-
-            return RenderStandalone(
-                targetContainer,
-                targetIndex,
-                outputWidth,
-                outputHeight,
-                scaleMultiplier,
+            return RenderStandalone(container, index, outputWidth, outputHeight, scaleMultiplier,
                 renderStack, includeDisabled: true);
         }
-
-        private RenderTexture RenderPreviousInput(
-            List<Layer> container, int currentIndex, int outputWidth, int outputHeight,
-            float scaleMultiplier, HashSet<Layer> renderStack) => RenderPreviousEffectInput(
-                container, currentIndex, outputWidth, outputHeight, scaleMultiplier, renderStack, false);
-
-        private RenderTexture RenderPreviousEffectInput(
-            List<Layer> container,
-            int currentIndex,
-            int outputWidth,
-            int outputHeight,
-            float scaleMultiplier,
-            HashSet<Layer> renderStack, bool preserveGroupColor)
-        {
-            int previousIndex = NextContentLayer(container, currentIndex);
-            if (previousIndex >= container.Count)
-                return null;
-
-            Layer previous = container[previousIndex];
-            if (previous?.AsGroup() is Layer group)
-                return RenderGroupEffectInput(group, outputWidth, outputHeight, scaleMultiplier, renderStack,
-                    preserveGroupColor, includeDisabled: true);
-            return RenderStandalone(
-                container,
-                previousIndex,
-                outputWidth,
-                outputHeight,
-                scaleMultiplier,
-                renderStack, includeDisabled: true);
-        }
-
-        private RenderTexture RenderGroupAlpha(
-            Layer group, int outputWidth, int outputHeight, float scaleMultiplier,
-            HashSet<Layer> renderStack) => RenderGroupEffectInput(group, outputWidth, outputHeight, scaleMultiplier, renderStack, false);
 
         private RenderTexture RenderGroupEffectInputUncached(
             Layer group,
@@ -1106,9 +1041,8 @@ namespace DCFApixels.WhimTex
             {
                 // Render only the group's own content against transparency, never its external backdrop.
                 // This also respects nested opacity and alpha-replacing blend modes.
-                mask = RenderGroupPixels(group, outputWidth, outputHeight, scaleMultiplier, renderStack);
-                if (preserveColor || !group.channelMapping.IsIdentity)
-                    mask = FinishStage(mask, group.colorRange == LayerColorRange.Standard, group.channelMapping);
+                mask = RenderIsolatedGroup(group, outputWidth, outputHeight, scaleMultiplier, renderStack,
+                    finishLayer: preserveColor || !group.channelMapping.IsIdentity);
                 if (group.clippingMask && TryFindLayer(group, out var container, out int index))
                     ApplyClippingCoverage(ref mask, container, index, outputWidth, outputHeight, scaleMultiplier, renderStack);
                 scaled = GetClearRenderTexture(outputWidth, outputHeight);
@@ -1175,17 +1109,10 @@ namespace DCFApixels.WhimTex
 
         private static RenderTexture GetClearRenderTexture(int outputWidth, int outputHeight)
         {
-            RenderTexture result = ProfiledRenderTexture.GetTemporary(
-                outputWidth,
-                outputHeight,
-                0,
-                RenderTextureFormat.ARGBFloat,
-                RenderTextureReadWrite.Linear);
+            RenderTexture result = HdrUtility.Temporary(outputWidth, outputHeight, fullPrecision: true);
             RenderTexture previous = RenderTexture.active;
             try
             {
-                result.filterMode = FilterMode.Bilinear;
-                result.wrapMode = TextureWrapMode.Clamp;
                 RenderTexture.active = result;
                 using var profile = WhimTexProfiler.Measure("render.clear");
                 using (profile.Gpu()) GL.Clear(true, true, Color.clear);
@@ -1306,18 +1233,16 @@ namespace DCFApixels.WhimTex
                 return false;
             }
 
-            Layer input = null;
-            if (effect.inputMode == EffectInputMode.Specific)
-            {
-                input = FindLayer(effect.TargetLayerId);
-            }
-            else if (TryFindLayer(effect, out List<Layer> container, out int index) &&
-                     NextContentLayer(container, index) < container.Count)
-            {
-                input = container[NextContentLayer(container, index)];
-            }
+            return LayerDependsOn(FindEffectInput(effect), soughtLayer, visited, storedFx);
+        }
 
-            return LayerDependsOn(input, soughtLayer, visited, storedFx);
+        // Dependency traversal and cache stamps must resolve the same source without restarting cycle detection.
+        internal Layer FindEffectInput(TargetedLayerBehaviour effect)
+        {
+            if (effect.inputMode == EffectInputMode.Specific) return FindLayer(effect.TargetLayerId);
+            if (effect.inputMode == EffectInputMode.AllBelow || !TryFindLayer(effect, out var list, out int index)) return null;
+            index = NextContentLayer(list, index);
+            return index < list.Count ? list[index] : null;
         }
 
         private static void NormalizeLayers(List<Layer> sourceLayers, HashSet<string> usedIds)
@@ -1357,40 +1282,25 @@ namespace DCFApixels.WhimTex
             return Mathf.Max(1, Mathf.Max(nextNumber, numberAfterExisting));
         }
 
-        private static Layer FindLayerRecursive(List<Layer> sourceLayers, string id)
+        private bool TryFindLayerById(string id, out List<Layer> container, out int index)
         {
-            if (sourceLayers == null)
-                return null;
-
-            for (int i = 0; i < sourceLayers.Count; i++)
-            {
-                Layer layer = sourceLayers[i];
-                if (layer == null)
-                    continue;
-                if (layer.Id == id)
-                    return layer;
-                if (layer?.AsGroup() is Layer group)
-                {
-                    Layer found = FindLayerRecursive(group.layers, id);
-                    if (found != null)
-                        return found;
-                }
-            }
-            return null;
+            if (!string.IsNullOrEmpty(id))
+                return TryFindLayerRecursive(layers, null, out container, out index, id);
+            container = null;
+            index = -1;
+            return false;
         }
 
-        private static bool TryFindLayerRecursive(
-            List<Layer> sourceLayers,
-            Layer target,
-            out List<Layer> container,
-            out int index)
+        // Resolve a stored input by ID, or a live layer by reference. Both need its sibling list.
+        private static bool TryFindLayerRecursive(List<Layer> sourceLayers, Layer target,
+            out List<Layer> container, out int index, string targetId = null)
         {
             if (sourceLayers != null)
             {
                 for (int i = 0; i < sourceLayers.Count; i++)
                 {
                     Layer layer = sourceLayers[i];
-                    if (ReferenceEquals(layer, target))
+                    if (targetId != null ? layer?.Id == targetId : ReferenceEquals(layer, target))
                     {
                         container = sourceLayers;
                         index = i;
@@ -1398,7 +1308,7 @@ namespace DCFApixels.WhimTex
                     }
 
                     if (layer?.AsGroup() is Layer group &&
-                        TryFindLayerRecursive(group.layers, target, out container, out index))
+                        TryFindLayerRecursive(group.layers, target, out container, out index, targetId))
                         return true;
                 }
             }

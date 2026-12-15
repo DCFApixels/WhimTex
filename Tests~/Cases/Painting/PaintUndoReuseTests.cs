@@ -30,7 +30,7 @@ public static partial class TiledDrawingHistoryTests
         if (diameter != 2048 && diameter != 4096) throw new ArgumentOutOfRangeException(nameof(diameter));
         ReusePreflight(new TestContext());
         using var disk = new PaintTileHistoryTests.DiskScope();
-        return Run8KCore(8192, false, inside, diameter);
+        return Run8KCore(8192, inside, diameter);
     }
 
     public static string RunReuseQueued() => TestContext.Run("Sparse Before reuse: queued masked HDR strokes, native Undo and branching", test =>

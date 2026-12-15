@@ -40,9 +40,6 @@ public static class AngularGradientCanvasTests
             bool had = EditorPrefs.HasKey(key); string value = EditorPrefs.GetString(key);
             restore.Add(() => { if (had) EditorPrefs.SetString(key, value); else EditorPrefs.DeleteKey(key); });
         }
-        const string scale = "DCFApixels.WhimTex.Canvas.PaintingScale";
-        bool hadScale = EditorPrefs.HasKey(scale); float oldScale = EditorPrefs.GetFloat(scale);
-        restore.Add(() => { if (hadScale) EditorPrefs.SetFloat(scale, oldScale); else EditorPrefs.DeleteKey(scale); });
         WhimTexWindow window = null;
         WhimTexColorPicker picker = null;
         try

@@ -37,7 +37,6 @@ namespace DCFApixels.WhimTex
             ValidatePaintTexture(paintSurface);
             ValidatePaintTexture(paintWriteBefore);
             pixelEditBefore?.Validate();
-            advancedStroke?.Validate();
             ValidateSmudgeBuffers();
         }
 
@@ -185,9 +184,8 @@ namespace DCFApixels.WhimTex
             if (tiledSurface.Pending)
                 return;
             var dynamics = parameters.Dynamics;
-            brushCompositeParameters = parameters;
             tiledSurface.SetCanvasMapping(Owner.PixelCanvasTransform.ToMatrix(width, height) * ProjectiveMatrix.Scale(1d / TiledSourceWidth, 1d / TiledSourceHeight));
-            tiledSurface.Begin(new TiledStrokeSettings(dynamics?.opacity ?? 1f, dynamics?.blend ?? BlendMode.Normal, colorRange == LayerColorRange.Standard, blendRange == LayerBlendRange.HDR, parameters.Erase, parameters.WriteChannels, parameters.SelectionMask, parameters.WrapCanvas, dynamics?.BlendsEachStamp(parameters.Erase) == true, dynamics?.PressureOpacity == true, parameters.WriteChannels != 15 ? pixels : null, pixels != null && !HdrUtility.IsHdr(pixels) && QualitySettings.activeColorSpace == ColorSpace.Gamma));
+            tiledSurface.Begin(new TiledStrokeSettings(dynamics?.opacity ?? 1f, dynamics?.blend ?? BlendMode.Normal, colorRange == LayerColorRange.Standard, blendRange == LayerBlendRange.HDR, parameters.Erase, parameters.WriteChannels, parameters.SelectionMask, parameters.WrapCanvas, parameters.StampBlend, parameters.PressureOpacity, parameters.WriteChannels != 15 ? pixels : null, pixels != null && !HdrUtility.IsHdr(pixels) && QualitySettings.activeColorSpace == ColorSpace.Gamma));
         }
 
         void IncludeTiledBrushBounds(Rect bounds)

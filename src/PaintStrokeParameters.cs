@@ -20,6 +20,8 @@ namespace DCFApixels.WhimTex
         internal readonly bool StandardColorInputs;
         internal readonly float Pressure;
         internal readonly int WriteChannels;
+        internal bool StampBlend => Dynamics?.BlendsEachStamp(Erase) == true;
+        internal bool PressureOpacity => Dynamics?.PressureOpacity == true;
 
         internal static Vector2 SnapPencilCenter(Vector2 uv, int width, int height, float size)
         {
@@ -34,12 +36,8 @@ namespace DCFApixels.WhimTex
 
         private PaintStrokeParameters(PaintStrokeParameters source, BrushDynamics dynamics)
         {
-            Color = source.Color; Size = source.Size; Hardness = source.Hardness; SpacingPixels = source.SpacingPixels;
-            spacingFraction = source.spacingFraction;
-            Erase = source.Erase; WrapCanvas = source.WrapCanvas; PixelPerfect = source.PixelPerfect; Shape = source.Shape;
-            SelectionMask = source.SelectionMask; Dynamics = source.PixelPerfect ? null : dynamics;
-            StandardColorInputs = source.StandardColorInputs; Pressure = source.Pressure;
-            WriteChannels = source.WriteChannels;
+            this = source;
+            Dynamics = PixelPerfect ? null : dynamics;
         }
 
         internal bool OverlapsCanvas(Vector2 center, int width, int height)
@@ -53,50 +51,22 @@ namespace DCFApixels.WhimTex
 
         private PaintStrokeParameters(PaintStrokeParameters source, bool wrap, Texture mask)
         {
-            Color = source.Color;
-            Size = source.Size;
-            Hardness = source.Hardness;
-            SpacingPixels = source.SpacingPixels;
-            spacingFraction = source.spacingFraction;
-            Erase = source.Erase;
+            this = source;
             WrapCanvas = wrap;
             SelectionMask = mask;
-            PixelPerfect = source.PixelPerfect;
-            Shape = source.Shape;
-            Dynamics = source.Dynamics;
-            StandardColorInputs = source.StandardColorInputs;
-            Pressure = source.Pressure;
-            WriteChannels = source.WriteChannels;
         }
 
         private PaintStrokeParameters(PaintStrokeParameters source, float pressure)
         {
-            Color = source.Color;
-            Size = source.Size;
-            Hardness = source.Hardness;
-            SpacingPixels = source.SpacingPixels;
-            spacingFraction = source.spacingFraction;
-            Erase = source.Erase;
-            WrapCanvas = source.WrapCanvas;
-            SelectionMask = source.SelectionMask;
-            PixelPerfect = source.PixelPerfect;
-            Shape = source.Shape;
-            Dynamics = source.Dynamics;
-            StandardColorInputs = source.StandardColorInputs;
-            Pressure = Mathf.Clamp01(float.IsNaN(pressure) || float.IsInfinity(pressure) ? 1f : pressure);
-            WriteChannels = source.WriteChannels;
+            this = source;
+            Pressure = float.IsFinite(pressure) ? Mathf.Clamp01(pressure) : 1f;
         }
 
         internal PaintStrokeParameters WithPressure(float pressure) => new PaintStrokeParameters(this, pressure);
 
         private PaintStrokeParameters(PaintStrokeParameters source, int channels)
         {
-            Color = source.Color; Size = source.Size; Hardness = source.Hardness;
-            SpacingPixels = source.SpacingPixels; Erase = source.Erase;
-            spacingFraction = source.spacingFraction;
-            WrapCanvas = source.WrapCanvas; PixelPerfect = source.PixelPerfect; Shape = source.Shape;
-            SelectionMask = source.SelectionMask; Dynamics = source.Dynamics;
-            StandardColorInputs = source.StandardColorInputs; Pressure = source.Pressure;
+            this = source;
             WriteChannels = channels & 15;
         }
 
@@ -105,6 +75,14 @@ namespace DCFApixels.WhimTex
 
         internal float SpacingAtPressure(float pressure) => PixelPerfect ? SpacingPixels
             : Mathf.Max(.5f, Size * spacingFraction * (Dynamics?.SizePressure(pressure) ?? 1f));
+
+        // Blur and Healing already supply a scaled diameter, including subpixel sizes.
+        internal PaintStrokeParameters(float size, float hardness, bool wrapCanvas, Texture selection = null)
+            : this(Color.white, 1f, hardness, 0f, false, pixelScale: size)
+        {
+            WrapCanvas = wrapCanvas;
+            SelectionMask = selection;
+        }
 
         internal PaintStrokeParameters(Color color, float size, float hardness, float spacing, bool erase,
             bool pixelPerfect = false, PencilShape shape = PencilShape.Circle, BrushDynamics dynamics = null, bool standardColorInputs = false,

@@ -181,7 +181,8 @@ public static class TiledDrawingPersistenceTests
             t.Equal(32L * 24 * 4 + 2L * 256 * 256 * 8, (long)Call(Limits, "Validate", document), "Sparse byte accounting includes base and both tiles");
             using var container = new WhimTexDocumentContainer();
             byte[] bytes = (byte[])Call(Serializer, "Serialize", document, container);
-            t.Equal(3, BitConverter.ToInt32(bytes, 0), "Sparse fields retain the tagged payload encoding");
+            t.Equal("WTRW", Encoding.ASCII.GetString(bytes, 0, 4), "Sparse Drawing uses the document codec");
+            t.Equal((byte)2, bytes[4], "WTRW encoding version");
             var restored = (DrawingLayerBehaviour)Decode(bytes, container).layers[0].Behaviour;
             var restoredTiles = (IList)Get(restored, "tiledPixels");
             t.Equal(2, restoredTiles.Count, "Retains sparse tile count");
@@ -257,16 +258,18 @@ public static class TiledDrawingPersistenceTests
             Reject(t, () => Call(drawing, "ValidateTiledPixels"), "Rejects oversized source frame metadata");
             Set(drawing, "tiledSourceWidth", 0);
             Call(drawing, "ValidateTiledPixels");
-            var old = (byte[])bytes.Clone(); Array.Copy(BitConverter.GetBytes(2), old, 4);
-            Reject(t, () => Decode(old, container), "Rejects previous payload encoding explicitly");
-            using var malformedContainer = new WhimTexDocumentContainer();
-            var malformed = (byte[])Call(Serializer, "Serialize", document, malformedContainer);
-            var name = Encoding.UTF8.GetBytes("tiledSourceEnabled");
-            int at = -1;
-            for (int i = 0; i + name.Length + 2 < malformed.Length; i++)
-                if (malformed.Skip(i).Take(name.Length).SequenceEqual(name)) { at = i + name.Length + 1; break; }
-            t.True(at >= 0 && malformed[at] == 1, "Found serialized tiled source flag"); malformed[at] = 0;
-            Reject(t, () => Decode(malformed, malformedContainer), "Reader refuses tiles under disabled source flag");
+            var old = (byte[])bytes.Clone(); old[4] = 1;
+            try { Decode(old, container); t.True(false, "Accepted previous WTRW encoding"); }
+            catch (DCFApixels.WhimTex.Storage.StorageException error)
+            { t.True(error.Message.Contains("Unknown storage encoding"), "Rejects previous WTRW encoding explicitly"); }
+            // WTRW v2 encodes field tags as varints ((id + 1) << 5 | Bool).
+            // Match both adjacent flags in Drawing.StorageRecord (30 = enabled, 31 = empty).
+            var malformed = (byte[])bytes.Clone();
+            byte[] flags = { 0xe2, 0x07, 1, 0x82, 0x08, 0 };
+            int at = malformed.AsSpan().IndexOf(flags);
+            t.True(at >= 0 && at == malformed.AsSpan().LastIndexOf(flags), "Found a unique Drawing flag pair");
+            malformed[at + 2] = 0;
+            Reject(t, () => Decode(malformed, container), "Reader refuses tiles under disabled source flag");
         }
         finally
         {

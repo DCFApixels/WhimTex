@@ -295,7 +295,7 @@ namespace DCFApixels.WhimTex
             if (targets.Count == 0) return;
             FinishCanvasTransform();
             FinishPaintingStroke();
-            ApplyToolkitChange(undoName, () =>
+            ExecuteModelChange(undoName, () =>
             {
                 foreach (Layer layer in targets)
                     if (!(layer?.Behaviour is PendingLayerBehaviour) && !WhimTexApi.IsLayerContentLocked(activeDocument, layer)) change(layer);

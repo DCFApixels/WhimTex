@@ -364,7 +364,7 @@ With both axes enabled, the second search uses the first corrected result and ca
 
 - Sources remain editable: changes update the result; the layer does not bake them.
 - Patch Width and Feather apply after releasing their sliders. Quilting calculation can temporarily block editing; higher quality and wider searches can take longer.
-- A smaller preview can choose different patches and cuts. Ordinary preview is limited to 512 pixels; **Live Quality 100%** does not remove that limit outside painting. Select **Pencil** without painting and enable **Tiled** to check full resolution before export.
+- A smaller preview can choose different patches and cuts. Full-canvas preview modes normally limit the longest side to 512 pixels. Select **Pencil** without painting and enable **Tiled** to check full resolution before export.
 
 **Older documents:** saved Feather values are now percentages without migration (16 means 16%), so the result may differ.
 Loading does not automatically rewrite files.

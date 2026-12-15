@@ -68,9 +68,9 @@ Click **Save** in WhimTex after editing, including after changing a linked textu
 
 ## Painting feels slow
 
-Lower **Live Quality** in the Canvas View footer.
+Zoom out to reduce the preview resolution.
 For a complex image, temporarily hide effects you do not need while painting.
-Pencil uses full resolution regardless of **Live Quality**, keeping pixel work precise.
+For pixel work, zoom in to 100% or closer and use **Pencil**.
 
 ## Post FX looks different from the game
 

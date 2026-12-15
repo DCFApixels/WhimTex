@@ -361,7 +361,7 @@ namespace DCFApixels.WhimTex.TiledPaint
             material.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
             material.SetFloat("_BlendOperation", (float)BlendOp.Add);
             foreach (string name in new[] { "_CoverageMask", "_TipChannel", "_TipSdf", "_TipDecode", "_TipEncodeMask", "_StampBlendEnabled",
-                "_PressureOpacity", "_StampBlendMode", "_UseSelection", "_SelectionWrap", "_CanvasWrap", "_PrepareStandard" }) material.SetFloat(name, 0);
+                "_PressureOpacity", "_StampBlendMode", "_UseSelection", "_SelectionWrap", "_CanvasWrap" }) material.SetFloat(name, 0);
             var m = frame.SourceUvToCanvasUv;
             material.SetVector("_PaintRow0", new Vector4((float)m.m00, (float)m.m01, (float)m.m02, 0));
             material.SetVector("_PaintRow1", new Vector4((float)m.m10, (float)m.m11, (float)m.m12, 0));

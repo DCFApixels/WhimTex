@@ -106,8 +106,8 @@ try
     group.channelMapping = Route(3, 1);
     Check(Near(Pixel().a, 0f), "Group alpha is remapped");
     var coverage = (UnityEngine.RenderTexture)typeof(DCFApixels.WhimTex.WhimTexDocument)
-        .GetMethod("RenderGroupAlpha", flags).Invoke(document,
-            new object[] { group.Owner, 8, 8, 1f, new System.Collections.Generic.HashSet<DCFApixels.WhimTex.Layer>() });
+        .GetMethod("RenderGroupEffectInput", flags).Invoke(document,
+            new object[] { group.Owner, 8, 8, 1f, new System.Collections.Generic.HashSet<DCFApixels.WhimTex.Layer>(), false, false });
     var readback = new UnityEngine.Texture2D(8, 8, UnityEngine.TextureFormat.RGBAFloat, false, true);
     var previous = UnityEngine.RenderTexture.active;
     try
@@ -143,8 +143,7 @@ finally { UnityEngine.Object.DestroyImmediate(document); }
 
 private static void CheckContract(TestContext context, DCFApixels.WhimTex.WhimTexDocument document)
 {
-    context.Equal(3, DCFApixels.WhimTex.WhimTexDocumentJson.Version, "Current JSON format version");
-    context.Equal(2, DCFApixels.WhimTex.WhimTexDocumentContainer.CurrentVersion, "Current TIFF container version");
+    const int containerVersion = DCFApixels.WhimTex.WhimTexDocumentContainer.CurrentVersion;
     var layer = document.layers[0];
     var mapping = new DCFApixels.WhimTex.LayerChannelMapping
     {
@@ -164,20 +163,20 @@ private static void CheckContract(TestContext context, DCFApixels.WhimTex.WhimTe
         catch (DCFApixels.WhimTex.WhimTexDocumentException) { rejected = true; }
         context.True(rejected, message);
     }
-    RejectJson(json.Replace("\"version\": 2", "\"version\": 1"), "Old JSON versions are rejected");
+    context.True(json.Contains("\"documentVersion\""), "Full JSON includes document version");
+    RejectJson(json.Replace("\"documentVersion\"", "\"version\""), "Old JSON version key is rejected");
     RejectJson(json.Replace("\"channelMapping\"", "\"swizzle\""), "Old storage keys are not aliases");
     var flags = System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic;
     var serializer = document.GetType().Assembly.GetType("DCFApixels.WhimTex.WhimTexDocumentSerializer");
     using var container = new DCFApixels.WhimTex.WhimTexDocumentContainer();
     var bytes = (byte[])serializer.GetMethod("Serialize", flags).Invoke(null, new object[] { document, container });
-    context.Equal(2, BitConverter.ToInt32(bytes, 0), "Current binary model version");
-    context.True(System.Text.Encoding.UTF8.GetString(bytes).Contains("LayerChannelMapping"), "Binary data records the current type name");
+    context.Equal("WTRW", System.Text.Encoding.ASCII.GetString(bytes, 0, 4), "Typed document header");
     container.Set(DCFApixels.WhimTex.WhimTexDocumentContainer.DocumentBlock, bytes);
     byte[] payload = container.Serialize();
-    context.Equal(2, BitConverter.ToInt32(payload, 8), "Serialized container version");
+    context.Equal(containerVersion, BitConverter.ToInt32(payload, 8), "Serialized container version");
     using (var parsed = DCFApixels.WhimTex.WhimTexDocumentContainer.Parse(payload))
-        context.Equal(2, BitConverter.ToInt32(parsed.Get(DCFApixels.WhimTex.WhimTexDocumentContainer.DocumentBlock), 0), "Current container keeps current model");
-    Array.Copy(BitConverter.GetBytes(1), 0, payload, 8, 4);
+        context.True(bytes.AsSpan().SequenceEqual(parsed.Get(DCFApixels.WhimTex.WhimTexDocumentContainer.DocumentBlock)), "Container preserves complete model bytes");
+    Array.Copy(BitConverter.GetBytes(0), 0, payload, 8, 4);
     bool rejectedContainer = false;
     try { using var parsed = DCFApixels.WhimTex.WhimTexDocumentContainer.Parse(payload); }
     catch (DCFApixels.WhimTex.WhimTexDocumentException) { rejectedContainer = true; }
@@ -189,17 +188,18 @@ private static void CheckContract(TestContext context, DCFApixels.WhimTex.WhimTe
     context.True(rejectedModel, "Old binary model versions are rejected");
     var setLayer = typeof(DCFApixels.WhimTex.WhimTexApi).GetMethod("SetLayer", flags);
     var settingsType = setLayer.GetParameters()[2].ParameterType;
-    object Settings(string value) => settingsType.GetMethod("Parse", new[] { typeof(string) }).Invoke(null, new object[] { value });
-    setLayer.Invoke(null, new[] { (object)document, layer, Settings("{\"channelMapping\":[\"G\",\"R\",\"B\",\"1\"]}") });
+    void Set(string json) => setLayer.Invoke(null, new object[] { document, layer,
+        settingsType.GetMethod("Parse", new[] { typeof(string) }).Invoke(null, new object[] { json }), null });
+    Set("{\"channelMapping\":[\"G\",\"R\",\"B\",\"1\"]}");
     context.Equal(DCFApixels.WhimTex.ChannelMappingSource.G, layer.channelMapping[0], "API applies current mapping key");
     context.Equal(DCFApixels.WhimTex.ChannelMappingSource.One, layer.channelMapping[3], "API keeps source labels independent of output channels");
     bool rejectedApi = false;
-    try { setLayer.Invoke(null, new[] { (object)document, layer, Settings("{\"swizzle\":[\"R\",\"G\",\"B\",\"A\"]}") }); }
+    try { Set("{\"swizzle\":[\"R\",\"G\",\"B\",\"A\"]}"); }
     catch (System.Reflection.TargetInvocationException error) { rejectedApi = error.InnerException.Message.Contains("swizzle"); }
     context.True(rejectedApi, "Old API key is rejected explicitly");
     context.Equal(DCFApixels.WhimTex.ChannelMappingSource.G, layer.channelMapping[0], "Rejected patch does not replace the mapping");
     context.Equal(15, (int)DCFApixels.WhimTex.ChannelMappingSource.OneMinusLuminance, "Inverse luminance uses the appended four-bit channel code");
-    setLayer.Invoke(null, new[] { (object)document, layer, Settings("{\"channelMapping\":[\"1 - Luminance\",\"R\",\"B\",\"1\"]}") });
+    Set("{\"channelMapping\":[\"1 - Luminance\",\"R\",\"B\",\"1\"]}");
     context.Equal(DCFApixels.WhimTex.ChannelMappingSource.OneMinusLuminance, layer.channelMapping[0], "API parses the exact inverse-luminance label");
     context.Equal(DCFApixels.WhimTex.ChannelMappingSource.One, layer.channelMapping[3], "Inverse-luminance API mapping leaves output alpha independent");
     string inverseJson = DCFApixels.WhimTex.WhimTexDocumentJson.Write(document,
@@ -283,8 +283,8 @@ private static void CheckLuminance(TestContext context, DCFApixels.WhimTex.WhimT
         new object[] { group.Owner, 8 })), "Group coverage preview");
     Same(expectedGroup, Read((RenderTexture)type.GetMethod("RenderAgentLayerPreview", flags).Invoke(document,
         new object[] { group.Owner, 8 })), "Target color input");
-    var alpha = Read((RenderTexture)type.GetMethod("RenderGroupAlpha", flags).Invoke(document,
-        new object[] { group.Owner, 8, 8, 1f, new HashSet<DCFApixels.WhimTex.Layer>() }));
+    var alpha = Read((RenderTexture)type.GetMethod("RenderGroupEffectInput", flags).Invoke(document,
+        new object[] { group.Owner, 8, 8, 1f, new HashSet<DCFApixels.WhimTex.Layer>(), false, false }));
     context.Near(mappedBrightness, alpha.a, .003, "Group target alpha");
     var exported = (Texture2D)type.GetMethod("RenderPsdGroupContent", flags).Invoke(document, new object[] { group.Owner });
     try { Same(expectedGroup, exported.GetPixel(2, 2), "PSD group pixels"); }

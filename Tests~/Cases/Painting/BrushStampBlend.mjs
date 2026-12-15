@@ -52,28 +52,25 @@ context.case('BrushStampBlend original assertions and branches', async () => {
         const result=composite(hdr)(pixel(.4,ba),pixel(.3,sa),1,mode,0,1);
         assert.ok(Number.isFinite(result.rgb)); near(result.a,sa+ba*(1-sa));
       }
-    // Bounds of copied feedback region conservatively contain all rasterized vertices.
-    for(const [w,h] of [[1,1],[127,63],[512,1024]]) for(const [l,b,r,t] of [[.1,.3,.2,.6],[-.2,.1,.3,1.1],[0,0,1,1],[1.2,0,1.5,1]]) {
-      const clamp=(v,max)=>Math.max(0,Math.min(max,v));
-      const x=clamp(Math.floor(l*w)-1,w), y=clamp(Math.floor(b*h)-1,h);
-      const right=clamp(Math.ceil(r*w)+1,w), top=clamp(Math.ceil(t*h)+1,h);
-      assert.ok(x<=clamp(l*w,w)&&y<=clamp(b*h,h)&&right>=clamp(r*w,w)&&top>=clamp(t*h,h)); 
-    }
-    const paint=read('src/Layers/DrawingLayerBehaviour.cs'), brush=read('src/Layers/DrawingLayerBehaviour.Brush.cs'), mesh=read('src/Layers/DrawingLayerBehaviour.BrushMesh.cs');
-    assert.ok(paint.includes('EnsureAdvancedStroke(surface, stampBlend,'));
+    const paint=read('src/Layers/DrawingLayerBehaviour.cs');
+    const mesh=read('src/Layers/DrawingLayerBehaviour.BrushMesh.cs');
+    const raster=read('src/Layers/DrawingLayerBehaviour.TiledBrush.cs');
+    assert.ok(paint.includes('if (tipStroke == null) EnsureTiledStroke(parameters, outputWidth, outputHeight)'));
     assert.ok(read('src/Layers/PaintStrokeBuffer.cs').includes('pressureOpacity ? 2 : 3'));
-    assert.ok(paint.includes('if (sequential) BeginBrushMesh();'));
-    assert.match(paint, /CopyStampBackdrop\(target, material, ref snapshot\);\s*EndBrushMesh\(target, material, tiledStroke, true\);/,
-      'Sequential feedback is captured before submitting each stamp');
-    assert.ok(mesh.includes('backdrop.filterMode = FilterMode.Point'));
-    assert.ok(mesh.includes('Graphics.CopyTexture(target, 0, 0, x, y, width, height, backdrop, 0, 0, 0, 0)'));
-    assert.ok(mesh.includes('DrawBrushRegion(target, backdrop, copy, 3,'), 'Portable region-copy fallback');
-    assert.ok(!mesh.includes('Graphics.Blit(target, backdrop)'), 'Sequential stamps do not copy the full target');
+    assert.match(paint, /if \(i == 0 \|\| sequential\) BeginBrushMesh\(tiles\);[\s\S]*?DrawCanvasStamp\([\s\S]*?if \(sequential \|\| i == stamps.Count - 1\)\s+EndBrushMesh\(/,
+      'Feedback submits each stamp separately, ordinary strokes submit a single batch');
+    assert.ok(!paint.includes('CopyStampBackdrop') && !paint.includes('_PrepareStandard'));
+    assert.ok(mesh.includes('brushCommands.CopyTexture(block') && mesh.includes('brushCommands.Blit(block, tileBackdrop'),
+      'Tip preview supports direct copy and fallback');
+    assert.match(raster, /if \(sequential\) ConfigureBackdrop\(commands, tile, frame\);[\s\S]*?commands\.DrawMesh\(/,
+      'Capture feedback before submitting a sequential tile');
+    assert.ok(raster.includes('commands.CopyTexture(tile.Page.Texture, 0, 0, origin.x, origin.y, 256, 256, tileBackdrop'));
+    assert.ok(raster.includes('tileProperties.SetTexture("_Backdrop", tileBackdrop)'));
     const assembly=read('src/Shaders/BrushComposite.cginc');
     assert.ok(assembly.includes('after = lerp(before, stroke, saturate(_StrokeOpacity))'));
     assert.ok(assembly.includes('after = lerp(before, after, selection)'));
     assert.ok(read('src/Shaders/PaintBrush.shader').includes('CompositeBrushPixel(tex2D(_Backdrop, input.canvasUv * _BackdropTransform.xy + _BackdropTransform.zw), stamp, 1.0, _StampBlendMode, 0.0, _TipStandard)'));
-    assert.ok(brush.includes('material.SetFloat("_PendingBrush", 0f)'));
+    assert.ok(paint.includes('conversion.SetFloat("_PendingBrush", 0f)'));
     const dynamics=read('src/BrushDynamics.cs');
     assert.ok(dynamics.includes('enum BrushBlendApplication { Stroke, Stamp }'));
     assert.ok(dynamics.includes('!erase && blend != BlendMode.Normal && blendApplication == BrushBlendApplication.Stamp'));

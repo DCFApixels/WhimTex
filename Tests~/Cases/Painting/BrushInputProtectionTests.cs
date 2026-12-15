@@ -95,7 +95,7 @@ public static class BrushInputProtectionTests
         foreach (bool protectedValues in new[] { false, true })
         {
             string values = protectedValues ? "\"writeChannels\":5" : "";
-            string json = "{\"format\":\"whimtex.document\",\"version\":" + WhimTexDocumentJson.Version + ",\"layers\":[{\"id\":\"ink\",\"behaviour\":{\"$type\":\"DrawingLayerBehaviour\",\"brushDynamics\":{" + values + "}}}]}";
+            string json = "{\"format\":\"whimtex.document\",\"documentVersion\":" + WhimTexDocumentJson.Version + ",\"layers\":[{\"id\":\"ink\",\"behaviour\":{\"type\":\"whimtex.drawing\",\"data\":{\"brushDynamics\":{" + values + "}}}}]}";
             using var read = WhimTexDocumentJson.Read(json, false);
             object dynamics = Get(read.Document.layers[0].Behaviour, "brushDynamics");
             t.Equal(protectedValues ? 5 : 15, Get(dynamics, "writeChannels"), "Sparse document reads correct write defaults");

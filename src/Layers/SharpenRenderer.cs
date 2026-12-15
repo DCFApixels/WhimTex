@@ -37,6 +37,7 @@ namespace DCFApixels.WhimTex
                 material.SetInt("_Fast", context.activeDocument.InteractiveEffects ? 1 : 0);
                 if (context.activeDocument.InteractiveEffects)
                 {
+                    context.activeDocument.MarkEffectApproximation();
                     result = Allocate(context.width, context.height);
                     material.SetInt("_UseBlur", 0);
                     Graphics.Blit(context.input, result, material, 0);

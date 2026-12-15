@@ -338,7 +338,7 @@ finally { UnityEngine.Object.DestroyImmediate(tip); }
     {
         Call(sample, "RenderBrushPreview", target, Call(settings, "GetStrokeParameters", false, (Color?)Color.white), display, 1f);
         var previous = RenderTexture.active;
-        try { RenderTexture.active = (RenderTexture)Get(sample, "paintSurface"); image.ReadPixels(new Rect(0, 0, 256, 96), 0, 0, false); }
+        try { RenderTexture.active = target; image.ReadPixels(new Rect(0, 0, 256, 96), 0, 0, false); }
         finally { RenderTexture.active = previous; }
     }
     try

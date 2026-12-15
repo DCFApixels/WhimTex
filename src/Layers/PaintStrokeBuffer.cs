@@ -9,7 +9,6 @@ namespace DCFApixels.WhimTex
     internal sealed class PaintStrokeBuffer : IDisposable
     {
         internal const int TileSize = PaintTileSet.Size;
-        internal const long TileBytes = TileSize * TileSize * 8L;
         private readonly int PageSize, TilesPerRow, TilesPerPage;
         private long PageBytes => PageSize * PageSize * 8L;
         internal const long PoolLimitBytes = 64L * 1024 * 1024;
@@ -17,7 +16,6 @@ namespace DCFApixels.WhimTex
         internal static long PooledBytes { get; private set; }
         internal static long ActiveBytes { get; private set; }
         internal long Bytes => pages.Count * PageBytes;
-        internal long TouchedBytes => touched.Count * TileBytes;
         internal readonly int width, height;
         internal readonly PaintTileSet touched = new PaintTileSet();
         private readonly int[] slots;

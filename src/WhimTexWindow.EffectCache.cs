@@ -16,9 +16,8 @@ namespace DCFApixels.WhimTex
         private void RequestEffectRefinement()
         {
             if (!effectRefinementPending || EffectsAreInteractive) return;
-            ProfileCanvasRequest("quality.settled_refinement");
             effectRefinementPending = false;
-            RequestCanvasRender(true);
+            ScheduleCanvas("quality.settled_refinement");
         }
 
         private void ReleaseEffectCache()

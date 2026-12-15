@@ -109,9 +109,6 @@ public static class VectorToolsTests
                 bool existed = EditorPrefs.HasKey(key); string value = EditorPrefs.GetString(key);
                 restorePreferences.Add(() => { if (existed) EditorPrefs.SetString(key, value); else EditorPrefs.DeleteKey(key); });
             }
-            const string scaleKey = "DCFApixels.WhimTex.Canvas.PaintingScale";
-            bool hadScale = EditorPrefs.HasKey(scaleKey); float oldScale = EditorPrefs.GetFloat(scaleKey);
-            restorePreferences.Add(() => { if (hadScale) EditorPrefs.SetFloat(scaleKey, oldScale); else EditorPrefs.DeleteKey(scaleKey); });
             const string dashKey = "DCFApixels.WhimTex.Vector.DashSegmentsExpanded";
             bool hadDash = EditorPrefs.HasKey(dashKey), oldDash = EditorPrefs.GetBool(dashKey);
             restorePreferences.Add(() => { if (hadDash) EditorPrefs.SetBool(dashKey, oldDash); else EditorPrefs.DeleteKey(dashKey); });

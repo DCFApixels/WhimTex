@@ -113,9 +113,6 @@ public static class TextOutlineUndoTests
                 bool had = EditorPrefs.HasKey(key); string value = EditorPrefs.GetString(key);
                 prefs.Add(() => { if (had) EditorPrefs.SetString(key, value); else EditorPrefs.DeleteKey(key); });
             }
-            const string scale = "DCFApixels.WhimTex.Canvas.PaintingScale";
-            bool hadScale = EditorPrefs.HasKey(scale); float savedScale = EditorPrefs.GetFloat(scale);
-            prefs.Add(() => { if (hadScale) EditorPrefs.SetFloat(scale, savedScale); else EditorPrefs.DeleteKey(scale); });
             doc = ScriptableObject.CreateInstance<WhimTexDocument>();
             doc.hideFlags = HideFlags.HideAndDontSave; doc.name = "Text outline Undo " + Guid.NewGuid().ToString("N");
             doc.width = 256; doc.height = 160; doc.outputPrecision = WhimTexOutputPrecision.Float32;

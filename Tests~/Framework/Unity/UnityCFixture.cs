@@ -191,11 +191,6 @@ namespace WhimTex.Tests.UnityC
                 bool exists = UnityEditor.EditorPrefs.HasKey(key); string value = UnityEditor.EditorPrefs.GetString(key);
                 stateRestorations.Add(() => { if (exists) UnityEditor.EditorPrefs.SetString(key, value); else UnityEditor.EditorPrefs.DeleteKey(key); });
             }
-            {
-                const string key = "DCFApixels.WhimTex.Canvas.PaintingScale";
-                bool exists = UnityEditor.EditorPrefs.HasKey(key); float value = UnityEditor.EditorPrefs.GetFloat(key);
-                stateRestorations.Add(() => { if (exists) UnityEditor.EditorPrefs.SetFloat(key, value); else UnityEditor.EditorPrefs.DeleteKey(key); });
-            }
             // Package-owned scratch: detach borrowed storage, then dispose only the new test workspace.
             var core = typeof(DCFApixels.WhimTex.WhimTexDocument).Assembly.GetType("DCFApixels.WhimTex.PatchQuiltingSeamless", true);
             const System.Reflection.BindingFlags hidden = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static;

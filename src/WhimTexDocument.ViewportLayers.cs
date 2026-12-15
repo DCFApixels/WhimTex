@@ -128,21 +128,27 @@ namespace DCFApixels.WhimTex
             }
         }
 
-        // Shared by compositing, clipping and group input generation. Outer opacity,
-        // mapping and clipping remain at their original call sites, exactly once.
-        private RenderTexture RenderGroupPixels(Layer group, int w, int h, float scale,
-            HashSet<Layer> stack, HashSet<Layer> included = null, float? groupPreviewTime = null)
+        // Apply mapping and range once, after any full-frame FX prefix has been cropped.
+        // The caller owns outer opacity and clipping.
+        private RenderTexture RenderIsolatedGroup(Layer group, int w, int h, float scale,
+            HashSet<Layer> stack, HashSet<Layer> included = null, float? groupPreviewTime = null, bool finishLayer = true)
         {
-            int prefix = renderingViewport ? ViewportFullPrefix(group) : -1;
-            if (prefix >= 0)
-                return RenderViewportPrefix(group, w, h, scale, prefix, true, false,
-                    (fw, fh) => RenderGroupPixels(group, fw, fh, scale, stack, included, groupPreviewTime), groupPreviewTime);
-            RenderTexture result = GetClearRenderTexture(w, h);
+            RenderTexture result = null;
             try
             {
-                RenderGroupGeometry(group, ref result, w, h, scale, stack, included);
-                group.ApplyFx(ref result, new LayerRenderContext(this, null, w, h, scale, false, true).WithShaderGraphPreviewTime(groupPreviewTime));
-                return result;
+                int prefix = renderingViewport ? ViewportFullPrefix(group) : -1;
+                if (prefix >= 0)
+                    result = RenderViewportPrefix(group, w, h, scale, prefix, true, false,
+                        (fw, fh) => RenderIsolatedGroup(group, fw, fh, scale, stack, included, groupPreviewTime,
+                            finishLayer: false), groupPreviewTime);
+                else
+                {
+                    result = GetClearRenderTexture(w, h);
+                    RenderGroupGeometry(group, ref result, w, h, scale, stack, included);
+                    group.ApplyFx(ref result, new LayerRenderContext(this, null, w, h, scale, false, true)
+                        .WithShaderGraphPreviewTime(groupPreviewTime));
+                }
+                return finishLayer ? FinishStage(result, group.colorRange == LayerColorRange.Standard, group.channelMapping) : result;
             }
             catch { if (result != null) ProfiledRenderTexture.ReleaseTemporary(result); throw; }
         }

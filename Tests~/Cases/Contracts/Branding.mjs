@@ -113,7 +113,7 @@ context.case('Branding original assertions and branches', async () => {
     assert.match(toolbar, /Layer selected = hasLayers \? GetSelectedLayer\(\) : null;/);
     assert.ok(!/canvasTool\s*=(?!=)|SetCanvasTool\(|SetEnabled\(/.test(toolbar), 'Empty styling preserves tool choice and configuration');
     assert.deepEqual([...toolbar.matchAll(/--selected", displayedTool == CanvasTool\.(\w+)/g)].map(m => m[1]).sort(),
-      ['Shape', 'Text', 'Gradient', 'Crop', 'Comment', 'RectangleSelect', 'PolygonSelect', 'QuickSelection', 'Zoom', 'None', 'Brush', 'BlurBrush', 'Pencil', 'SmudgeBrush', 'HealingBrush', 'Transform', 'Fill'].sort());
+      ['Shape', 'Text', 'Gradient', 'Crop', 'Comment', 'RectangleSelect', 'PolygonSelect', 'QuickSelection', 'Zoom', 'Measure', 'None', 'Brush', 'BlurBrush', 'Pencil', 'SmudgeBrush', 'HealingBrush', 'Transform', 'Fill'].sort());
     for (const button of ['canvasRectangleSelectButton', 'canvasPolygonSelectButton', 'canvasQuickSelectionButton', 'canvasZoomButton'])
       assert.ok(toolbar.includes(`${button}?.EnableInClassList("whimtex-tool-button--unavailable", !hasLayers)`));
     assert.match(toolSource, /HandlePaintConversionPrompt\(PointerDownEvent evt\)\s*\{\s*if \(!HasCanvasLayers\)\s*\{\s*WhimTexUI.ConsumeEvent\(evt\);\s*return true;/);
@@ -124,8 +124,8 @@ context.case('Branding original assertions and branches', async () => {
     assert.match(read('src/WhimTexWindow.AreaSelectionView.cs'), /!owner.IsAreaSelectionTool \|\| !owner.HasCanvasLayers/);
     assert.match(read('src/WhimTexWindow.Eyedropper.cs'), /CanUseCanvasEyedropper => HasCanvasLayers &&/);
     assert.ok(!/layer\.visible/.test(presentation), 'Hidden layers still count as document content');
-    assert.match(presentation, /SetCanvasVisible\(hasLayers \|\| canvasTool == CanvasTool\.Crop \|\| canvasTool == CanvasTool\.Lights \|\| CanvasCommentsVisible \|\| IsVectorTool\(canvasTool\)\)/,
-      'An empty canvas remains visible for crop, lights, visible comments and vector tools');
+    assert.match(presentation, /SetCanvasVisible\(hasLayers \|\| canvasTool == CanvasTool\.Crop \|\| canvasTool == CanvasTool\.Lights \|\|\s*canvasTool == CanvasTool\.Measure \|\| CanvasCommentsVisible \|\| IsVectorTool\(canvasTool\)\)/,
+      'An empty canvas remains visible for crop, lights, measurements, visible comments and vector tools');
     for (const element of ['checker', 'image', 'tiledImage'])
       assert.ok(previewUI.includes(`${element}.AddToClassList("whimtex-canvas-surface")`));
     assert.ok(!previewUI.includes('backdrop.AddToClassList("whimtex-canvas-surface")'));

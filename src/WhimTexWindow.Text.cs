@@ -132,7 +132,7 @@ namespace DCFApixels.WhimTex
             var document = textEditingDocument; var layer = textEditingLayer; var behaviour = textEditingBehaviour;
             textEditingLayer = null; textEditingDocument = null; textEditingBehaviour = null;
             if (cancel && document != null && ReferenceEquals(document.FindLayer(layer.Id), layer) && ReferenceEquals(layer.Behaviour, behaviour) && activeDocument == document)
-                ApplyToolkitChange("Cancel Text Edit", () => behaviour.text = textBeforeEditing);
+                ExecuteModelChange("Cancel Text Edit", () => behaviour.text = textBeforeEditing);
             if (textUndoGroup >= 0) { Undo.FlushUndoRecordObjects(); Undo.CollapseUndoOperations(textUndoGroup); Undo.IncrementCurrentGroup(); }
             textUndoGroup = -1;
             canvasTextInput?.EnableInClassList("whimtex-hidden", true);

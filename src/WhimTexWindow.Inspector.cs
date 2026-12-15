@@ -128,7 +128,7 @@ namespace DCFApixels.WhimTex
                     toolkitRefreshRequested = true;
                     return;
                 }
-                ApplyToolkitChange(undoName, change);
+                ExecuteModelChange(undoName, change);
             };
         }
 

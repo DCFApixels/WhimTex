@@ -114,6 +114,9 @@ namespace DCFApixels.WhimTex
         // Own content includes FX and channel mapping, before outer opacity, visibility,
         // transform and clipping. Child visibility/opacity remain part of group content.
         internal RenderTexture RenderLayerContent(Layer layer, int w, int h, EffectRenderCache cache)
+            => RenderOwnContent(layer, w, h, cache, applyTransform: false);
+
+        private RenderTexture RenderOwnContent(Layer layer, int w, int h, EffectRenderCache cache, bool applyTransform)
         {
             if (!TryFindLayer(layer, out var container, out int index)) return null;
             RenderTexture previous = RenderTexture.active;
@@ -129,20 +132,9 @@ namespace DCFApixels.WhimTex
                 var stack = new HashSet<Layer>();
                 if (!layer.IsGroup || layer.GeneratesGroupContent)
                     return RenderStandaloneUncached(container, index, w, h, 1f, stack,
-                        applyTransform: false, includeDisabled: true, applyClipping: false);
+                        applyTransform: applyTransform, includeDisabled: true, applyClipping: false);
                 stack.Add(layer);
-                RenderTexture content = GetClearRenderTexture(w, h);
-                try
-                {
-                    CompositeLayers(layer.children, ref content,
-                        w, h, 1f, stack, firstIndex: 0);
-                    layer.ApplyFx(ref content, new LayerRenderContext(this, null, w, h, 1f, false, true));
-                    content = FinishStage(content, layer.colorRange == LayerColorRange.Standard, layer.channelMapping);
-                    RenderTexture result = content;
-                    content = null;
-                    return result;
-                }
-                finally { if (content != null) ProfiledRenderTexture.ReleaseTemporary(content); }
+                return RenderIsolatedGroup(layer, w, h, 1f, stack);
             }
             finally
             {

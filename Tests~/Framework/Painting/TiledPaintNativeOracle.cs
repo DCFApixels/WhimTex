@@ -7,9 +7,9 @@ using UnityEngine;
 using Object = UnityEngine.Object;
 using BlendMode = DCFApixels.WhimTex.BlendMode;
 
-// Native-only test oracle extracted without arithmetic changes from the retained
+// Native stamp oracle extracted from the retained
 // Pages.Run.cs, SHA256 c6d77198696a66117a1d5c4a2c7947249388dac314459cf47acd7aa2fba3c775.
-// Kept: native stamp/material/commit adapter, fixture path/mask and region readback.
+// Keeps the stamp/material data, fixture path/mask and region readback. Tests assemble via Blend pass 1.
 // Omitted: every experimental raster/gather/storage implementation and benchmark.
 // Reflected types are WhimTex-owned. There is no Unity-internal API dependency.
 public static class TiledPaintNativeOracle
@@ -44,8 +44,9 @@ public static class TiledPaintNativeOracle
     private static readonly FieldInfo StampPressure = StampType.GetField("opacityPressure");
     private static readonly MethodInfo Draw = typeof(DrawingLayerBehaviour).GetNestedType("PaintBrushRenderer", BindingFlags.NonPublic)
         .GetMethod("Draw", BindingFlags.Public | BindingFlags.Static);
-    private static readonly object Circle = Enum.ToObject(typeof(DrawingLayerBehaviour).Assembly
-        .GetType("DCFApixels.WhimTex.PencilShape", true), 0);
+    internal static object Brush(Color color, float size, float hardness, bool pencil, int shape, object dynamics, bool standard)
+        => Activator.CreateInstance(ProductType("PaintStrokeParameters"), Instance, null, new object[] {
+            color, size, hardness, .1f, false, pencil, Enum.ToObject(ProductType("PencilShape"), shape), dynamics, standard, 1f }, null);
 
     internal static IList NewStamps() => (IList)Activator.CreateInstance(StampListType);
 
@@ -64,19 +65,49 @@ public static class TiledPaintNativeOracle
         return new Vector2(Mathf.Floor(point.x + .5f - offset) + offset, Mathf.Floor(point.y + .5f - offset) + offset);
     }
 
-    internal static void DrawStamps(RenderTexture target, IList stamps, Style style, ProjectiveMatrix transform, object nativeStroke = null)
+    // Construct the reflected parameters once, outside the timed batch loop.
+    internal static object Brush(Style style)
     {
         Color color = style.Color;
         color.a *= style.Flow;
-        var args = new object[] { target, stamps, style.Size, style.Hardness, style.Pencil, Circle,
-            color, false, CanvasSize, CanvasSize, Vector2.one * .5f, false,
-            new TextureTransform { storage = TransformStorage.Projective, matrix = transform },
-            !style.Hdr, false, null, null, !style.Hdr, false, style.Hdr, null, null, nativeStroke };
-        var parameters = Draw.GetParameters();
-        int assigned = args.Length;
-        Array.Resize(ref args, parameters.Length);
-        for (int i = assigned; i < args.Length; i++) args[i] = parameters[i].DefaultValue;
-        Draw.Invoke(null, args);
+        return Brush(color, style.Size, style.Hardness, style.Pencil, 0, null, !style.Hdr);
+    }
+
+    internal static void DrawStamps(RenderTexture target, IList stamps, object brush, bool hdr, object nativeStroke = null, object raster = null)
+        => Draw.Invoke(null, new object[] { target, stamps, brush, new Vector2Int(CanvasSize, CanvasSize), Vector2.one * .5f,
+            TextureTransform.Default, !hdr, hdr, nativeStroke, raster, null, null, null });
+
+    // Full-image reference only. Sequential tests feed each stamp an immutable
+    // copy of the preceding result, independent of production tile mapping.
+    internal static void DrawDense(object[] args, bool sequential)
+    {
+        if (!sequential) { Draw.Invoke(null, args); return; }
+        var target = (RenderTexture)args[0];
+        var stamps = (IList)args[1];
+        var single = NewStamps();
+        var material = (Material)ProductType("WhimTexMaterials").GetProperty("PaintBrush", Static).GetValue(null);
+        var previous = RenderTexture.active;
+        var snapshot = RenderTexture.GetTemporary(target.descriptor);
+        snapshot.filterMode = FilterMode.Point;
+        try
+        {
+            args[1] = single;
+            RenderTexture.active = null;
+            foreach (var stamp in stamps)
+            {
+                single.Clear(); single.Add(stamp);
+                Graphics.CopyTexture(target, snapshot);
+                material.SetTexture("_Backdrop", snapshot);
+                Draw.Invoke(null, args);
+            }
+        }
+        finally
+        {
+            args[1] = stamps;
+            material.SetTexture("_Backdrop", null);
+            RenderTexture.active = previous;
+            RenderTexture.ReleaseTemporary(snapshot);
+        }
     }
 
     internal static void Configure(Material material, Style style, ProjectiveMatrix matrix, Texture stroke, RectInt target)
@@ -136,7 +167,7 @@ public static class TiledPaintNativeOracle
         new Vector2(4600, 3500), new Vector2(5800, 4300)
     };
 
-    private static Vector2[][] MakePath(int diameter, float relative, bool pencil, bool firstDab)
+    internal static Vector2[][] MakePath(int diameter, float relative, bool pencil, bool firstDab)
     {
         var points = new List<Vector2>();
         float distance = Mathf.Max(.25f, diameter * relative);
@@ -166,7 +197,7 @@ public static class TiledPaintNativeOracle
         return result;
     }
 
-    private static Texture2D SoftMask()
+    internal static Texture2D SoftMask()
     {
         var mask = new Texture2D(64, 1, TextureFormat.R8, false, true)
             { hideFlags = HideFlags.HideAndDontSave, filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
@@ -195,18 +226,69 @@ public static class TiledPaintNativeOracle
         x0=center.x-radius; y0=center.y-radius; x1=center.x+radius; y1=center.y+radius;
     }
 
-    private sealed class Dense : IDisposable
+    internal const long ScratchBytes = 256L * 256 * 8;
+    static readonly Action<Texture, RenderTexture, Material, int, Rect, Rect> DrawRegion =
+        (Action<Texture, RenderTexture, Material, int, Rect, Rect>)typeof(DrawingLayerBehaviour)
+            .GetMethod("DrawBrushRegion", Static).CreateDelegate(typeof(Action<Texture, RenderTexture, Material, int, Rect, Rect>));
+
+    // With no preview, commit in place via a separate Half target. The fitted
+    // preview fixture starts transparent and downsamples exactly 8:1, so no
+    // bilinear footprint crosses the 256 px tile boundary.
+    internal static void CompositeTiles(RenderTexture source, RectInt[] tiles, Material blend, object stroke,
+        RenderTexture preview = null, Material straight = null)
+    {
+        var bind = (Action<Material, RectInt>)stroke.GetType().GetMethod("Bind", Instance)
+            .CreateDelegate(typeof(Action<Material, RectInt>), stroke);
+        var previous = RenderTexture.active;
+        var scratch = RenderTexture.GetTemporary(256, 256, 0, RenderTextureFormat.ARGBHalf, RenderTextureReadWrite.Linear);
+        try
+        {
+            if (preview != null)
+            {
+                Clear(preview);
+                scratch.filterMode = FilterMode.Bilinear;
+                scratch.wrapMode = TextureWrapMode.Clamp;
+            }
+            foreach (var tile in tiles)
+            {
+                var uv = new Rect(tile.x / (float)source.width, tile.y / (float)source.height,
+                    tile.width / (float)source.width, tile.height / (float)source.height);
+                var slot = new Rect(0, 0, tile.width / 256f, tile.height / 256f);
+                if (preview != null)
+                {
+                    bind(straight, tile);
+                    DrawRegion(source, scratch, straight, 0, slot, uv);
+                    DrawRegion(scratch, preview, blend, 3, uv, slot);
+                }
+                else
+                {
+                    bind(blend, tile);
+                    DrawRegion(source, scratch, blend, 1, slot, uv);
+                    RenderTexture.active = null;
+                    Graphics.CopyTexture(scratch, 0, 0, 0, 0, tile.width, tile.height, source, 0, 0, tile.x, tile.y);
+                }
+            }
+        }
+        finally
+        {
+            blend.SetTexture("_MainTex", null);
+            RenderTexture.active = previous;
+            RenderTexture.ReleaseTemporary(scratch);
+        }
+    }
+
+    internal sealed class Dense : IDisposable
     {
         private readonly Type strokeType = ProductType("PaintStrokeBuffer");
         private readonly IList[] stamps;
         private readonly TiledPaintNativeOracle.Style style;
-        private readonly object[] commitArgs = new object[7];
-        private readonly MethodInfo commit, getTile, toArray;
+        private readonly object brush;
+        private readonly MethodInfo getTile, toArray;
         private readonly PropertyInfo strokeBytes;
         private readonly FieldInfo touched;
         private RenderTexture source, fenceTarget;
         private Texture2D fencePixel;
-        private Material composite;
+        private Material composite, straight;
         private IDisposable stroke;
         private long strokePeak;
         private int tileCount;
@@ -217,12 +299,12 @@ public static class TiledPaintNativeOracle
             try
             {
                 style = settings;
-                commit = ProductType("BrushStrokeCompute").GetMethod("TryCommitTiles", Static);
+                brush = Brush(settings);
                 strokeBytes = strokeType.GetProperty("Bytes", Instance);
                 touched = strokeType.GetField("touched", Instance);
                 toArray = touched.FieldType.GetMethod("ToArray", Instance);
                 getTile = strokeType.GetMethod("Get", Instance);
-                source = TiledPaintNativeOracle.Create(Side, Side, true);
+                source = TiledPaintNativeOracle.Create(Side, Side, false);
                 fenceTarget = TiledPaintNativeOracle.Create(1, 1, false);
                 fencePixel = new Texture2D(1, 1, TextureFormat.RGBAHalf, false, true) { hideFlags = HideFlags.HideAndDontSave };
                 composite = new Material(Shader.Find("Hidden/WhimTex/Blend")) { hideFlags = HideFlags.HideAndDontSave };
@@ -233,9 +315,20 @@ public static class TiledPaintNativeOracle
                     stamps[i] = TiledPaintNativeOracle.NewStamps();
                     foreach (var point in batches[i]) stamps[i].Add(TiledPaintNativeOracle.MakeStamp(point));
                 }
-                commitArgs[0] = source; commitArgs[2] = composite;
+                straight = new Material(Shader.Find("Hidden/WhimTex/AlphaConversion")) { hideFlags = HideFlags.HideAndDontSave };
+                straight.SetFloat("_Mode", 1);
             }
             catch { Dispose(); throw; }
+        }
+        internal void Reset()
+        {
+            stroke?.Dispose(); stroke = null;
+            Clear(source);
+        }
+        internal void Preview(RenderTexture target)
+        {
+            Configure(straight, style, ProjectiveMatrix.Identity, null, new RectInt(0, 0, Side, Side));
+            CompositeTiles(source, (RectInt[])toArray.Invoke(touched.GetValue(stroke), null), composite, stroke, target, straight);
         }
         internal void Begin()
         {
@@ -244,7 +337,7 @@ public static class TiledPaintNativeOracle
         }
         internal void Add(int batch)
         {
-            TiledPaintNativeOracle.DrawStamps(source, stamps[batch], style, ProjectiveMatrix.Identity, stroke);
+            DrawStamps(source, stamps[batch], brush, style.Hdr, stroke);
             drawing = true;
         }
         internal void Commit()
@@ -253,14 +346,13 @@ public static class TiledPaintNativeOracle
             if (tiles.Length == 0) throw new InvalidOperationException("Native stroke did not accumulate tiles.");
             tileCount = tiles.Length; drawing = false;
             TiledPaintNativeOracle.Configure(composite, style, ProjectiveMatrix.Identity, null, new RectInt(0, 0, Side, Side));
-            commitArgs[1] = tiles; commitArgs[3] = stroke; commitArgs[4] = style.Mask;
-            if (!(bool)commit.Invoke(null, commitArgs)) throw new InvalidOperationException("Native commit did not execute.");
+            CompositeTiles(source, tiles, composite, stroke);
         }
         internal void Memory(Sample sample)
         {
             strokePeak = Math.Max(strokePeak, (long)strokeBytes.GetValue(stroke));
             sample.SourceBytes = DenseSourceBytes; sample.StrokeBytes = strokePeak;
-            sample.TexturePeakBytes = sample.CombinedPeakBytes = DenseSourceBytes + strokePeak;
+            sample.TexturePeakBytes = sample.CombinedPeakBytes = DenseSourceBytes + strokePeak + ScratchBytes;
             sample.BufferAccountingAvailable = true; sample.TileCount = tileCount;
         }
         internal void Fence()
@@ -298,6 +390,7 @@ public static class TiledPaintNativeOracle
             stroke?.Dispose(); TiledPaintNativeOracle.Destroy(source); TiledPaintNativeOracle.Destroy(fenceTarget);
             if (fencePixel != null) Object.DestroyImmediate(fencePixel);
             if (composite != null) Object.DestroyImmediate(composite);
+            if (straight != null) Object.DestroyImmediate(straight);
         }
     }
 

@@ -30,7 +30,7 @@ public static class MeasureToolTests
 
             var canvas = (VisualElement)Read(window, "toolkitCanvas");
             typeof(VisualElement).GetProperty("layout", Instance).SetValue(canvas, new Rect(0, 0, 1000, 720));
-            Call(canvas, "SetDocument", null, document.width, document.height, null, false, null, null);
+            Call(canvas, "SetDocument", document.width, document.height, null, null);
             var imageProperty = canvas.GetType().GetProperty("ImageRect", Instance);
             Rect Image() => (Rect)imageProperty.GetValue(canvas);
             var viewport = Read(window, "canvasViewport");

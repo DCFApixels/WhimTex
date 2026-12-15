@@ -13,28 +13,13 @@ public static class BrushBufferedStrokeTests
     const BindingFlags F = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
     const int Size = 32;
     static readonly Vector2 Center = new Vector2(.5f, .5f);
-    static bool forceRaster, requireCompute;
-    static bool BoundedTipPreview => forceRaster || requireCompute;
-    static RenderTexture EnsureSurface(DrawingLayerBehaviour layer, int width, int height)
+    static TiledPaintSurface Prepare(DrawingLayerBehaviour layer, int width, int height, bool compute)
     {
-        var surface = (RenderTexture)Call(layer, "EnsurePaintSurface", width, height);
-        if (forceRaster && surface.enableRandomWrite)
-        {
-            var previous = RenderTexture.active;
-            var descriptor = surface.descriptor; descriptor.enableRandomWrite = false;
-            var raster = new RenderTexture(descriptor) { filterMode = surface.filterMode, wrapMode = surface.wrapMode, hideFlags = HideFlags.HideAndDontSave };
-            raster.Create(); Graphics.Blit(surface, raster);
-            Set(layer, "paintSurface", raster);
-            RenderTexture.active = previous == surface ? raster : previous;
-            Object.DestroyImmediate(surface); surface = raster;
-        }
-        if (requireCompute && !surface.enableRandomWrite) throw new InvalidOperationException("Compute path was not enabled.");
-        if (requireCompute)
-        {
-            var args = new object[] { width, height, null };
-            if (!(bool)Call(layer, "TryGetAlphaContentState", args))
-                throw new InvalidOperationException("Tracked compute coverage was not enabled.");
-        }
+        Call(layer, "EnsureTiledSource", width, height);
+        var surface = (TiledPaintSurface)Get(layer, "tiledSurface");
+        var options = (TiledPaintOptions)Get(surface, "options");
+        if (compute && !options.ComputeCommit) throw new InvalidOperationException("Tiled compute unavailable.");
+        if (!compute) options.ComputeCommit = false;
         return surface;
     }
     static object Call(object target, string method, params object[] args) => target.GetType().GetMethod(method, F).Invoke(target, args);
@@ -59,13 +44,7 @@ public static class BrushBufferedStrokeTests
         {
             Layer = new DrawingLayerBehaviour { colorRange = hdr ? LayerColorRange.HDR : LayerColorRange.Standard, blendRange = hdr ? LayerBlendRange.HDR : LayerBlendRange.Standard };
             Call(Layer, "AdoptStoredTexture", Texture(before, hdr));
-            if (BoundedTipPreview)
-            {
-                // This bounded path remains production code for disposable tip previews.
-                Set(Layer, "renderingBrushTipPreview", true);
-                EnsureSurface(Layer, Size, Size);
-            }
-            else Call(Layer, "EnsureTiledSource", Size, Size);
+            Call(Layer, "EnsureTiledSource", Size, Size);
             Settings = New("PaintToolSettings"); Dynamics = Get(Settings, "dynamics");
             Set(Settings, "brushSize", 24f); Set(Settings, "brushHardness", 1f); Set(Settings, "brushSpacing", .25f);
             Set(Settings, "brushColor", new Color(.7f, .8f, .3f, .8f));
@@ -73,10 +52,10 @@ public static class BrushBufferedStrokeTests
         }
         public void Begin()
         {
-            if (!BoundedTipPreview) Call(Layer, "PrepareBufferedStroke", Size, Size, "Owned buffered Raster test");
+            Call(Layer, "PrepareBufferedStroke", Size, Size, "Owned buffered Raster test");
             Call(Layer, "BeginStroke", Center);
         }
-        public bool Pending => BoundedTipPreview ? Get(Layer, "advancedStroke") != null : ((TiledPaintSurface)Get(Layer, "tiledSurface")).Pending;
+        public bool Pending => ((TiledPaintSurface)Get(Layer, "tiledSurface")).Pending;
         public object Parameters(Texture selection = null, bool erase = false, bool pencil = false)
         {
             var p = Call(Settings, pencil ? "GetPencilParameters" : "GetStrokeParameters", erase, (Color?)null);
@@ -86,15 +65,12 @@ public static class BrushBufferedStrokeTests
         { for (int i = 0; i < count; i++) Call(Layer, "PaintPoint", Center, Size, Size, parameters); }
         public Color[] Live()
         {
-            if (BoundedTipPreview && Get(Layer, "advancedStroke") != null)
-                return Read((RenderTexture)Call(Layer, "GetBrushPreviewSurface"));
             var rt = RenderTexture.GetTemporary(Size, Size, 0, RenderTextureFormat.ARGBHalf, RenderTextureReadWrite.Linear);
             try { Call(Layer, "BlitStraightSurface", rt, 1f); return Read(rt); }
             finally { RenderTexture.ReleaseTemporary(rt); }
         }
         public Color[] Base()
         {
-            if (BoundedTipPreview) return Read((RenderTexture)Get(Layer, "paintSurface"));
             var rt = new RenderTexture(Size, Size, 0, RenderTextureFormat.ARGBHalf, RenderTextureReadWrite.Linear)
                 { hideFlags = HideFlags.HideAndDontSave, filterMode = FilterMode.Point };
             rt.Create();
@@ -105,7 +81,6 @@ public static class BrushBufferedStrokeTests
         {
             Call(Layer, "SyncSurfaceToTexture");
             var original = (Texture2D)Get(Layer, "StoredTexture");
-            if (BoundedTipPreview) return original.GetPixel(16, 16);
             foreach (var tile in (System.Collections.IEnumerable)Get(Layer, "TiledPixels"))
             {
                 if ((Vector2Int)Get(tile, "key") != Vector2Int.zero) continue;
@@ -134,18 +109,15 @@ public static class BrushBufferedStrokeTests
     public static string Run() => RunCore(false, false);
     public static string RunCompute() => RunCore(false, true);
     public static string RunRaster() => RunCore(true, false);
-    static string RunCore(bool raster, bool compute) => TestContext.Run("Buffered brush: " + (raster ? "bounded tip raster fallback" : compute ? "bounded tip compute commit" : "production tiled Raster"), t =>
+    static string RunCore(bool raster, bool compute) => TestContext.Run("Buffered brush: " + (raster ? "tiled raster commit" : compute ? "tiled compute commit" : "production tiled Raster"), t =>
     {
         var old = RenderTexture.active; bool srgb = GL.sRGBWrite;
         Texture2D mask = null;
         try
         {
-            forceRaster = raster; requireCompute = compute;
             if (compute)
             {
-                var helper = typeof(DrawingLayerBehaviour).Assembly.GetType("DCFApixels.WhimTex.BrushStrokeCompute");
-                t.True((bool)helper.GetProperty("Supported", BindingFlags.Static | BindingFlags.NonPublic).GetValue(null), "Compute commit is supported; no silent fallback");
-                var shader = AssetDatabase.LoadAssetAtPath<ComputeShader>("Packages/com.dcfapixels.whimtex/src/Shaders/BrushCommit.compute");
+                var shader = AssetDatabase.LoadAssetAtPath<ComputeShader>("Packages/com.dcfapixels.whimtex/src/Shaders/TiledPaintCommit.compute");
                 foreach (var message in ShaderUtil.GetComputeShaderMessages(shader))
                     t.True(message.severity != UnityEditor.Rendering.ShaderCompilerMessageSeverity.Error, message.message);
             }
@@ -164,13 +136,11 @@ public static class BrushBufferedStrokeTests
             PressureAndErase(t, mask);
             SpatialSelection(t);
             TransparentChannelProtection(t);
-            // Frozen full-image assembly targets the retained bounded tip path.
-            // Production sparse assembly is independently compared by TiledDrawingRasterTests.
-            if (BoundedTipPreview) { RegionAssembly(t); TiledRegionAssembly(t); }
+            if (raster || compute) { RegionAssembly(t); TiledRegionAssembly(t, compute); }
             DocumentConsumers(t);
             RenderState(t, mask);
         }
-        finally { forceRaster = requireCompute = false; if (mask != null) Object.DestroyImmediate(mask); RenderTexture.active = old; GL.sRGBWrite = srgb; }
+        finally { if (mask != null) Object.DestroyImmediate(mask); RenderTexture.active = old; GL.sRGBWrite = srgb; }
     });
     static void SelectionAndLifetime(TestContext t, Texture mask)
     {
@@ -183,9 +153,8 @@ public static class BrushBufferedStrokeTests
         var source = f.Base();
         for (int i = 0; i < source.Length; i++) Near(t, original[i], source[i], "Paint source remains immutable", 0);
         t.True(f.Pending, "Simple brush keeps a pending stroke");
-        if (!BoundedTipPreview) t.True(Get(f.Layer, "paintSurface") == null, "Production Raster has no full-frame working copy");
+        t.True(Get(f.Layer, "paintSurface") == null, "Production Raster has no full-frame working copy");
         t.True(Get(f.Layer, "paintWriteBefore") == null && Get(f.Layer, "paintWriteScratch") == null, "No write-protection copies for buffered brush");
-        t.True(typeof(DrawingLayerBehaviour).GetField("advancedStrokeBase", F) == null, "No separate stroke base allocation");
         Call(f.Layer, "CancelStroke");
         Near(t, Color.clear, f.Live()[Probe], "Cancel discards the pending stroke");
         f.Begin(); f.Dabs(p); live = f.Live(); Call(f.Layer, "EndStroke");
@@ -224,7 +193,7 @@ public static class BrushBufferedStrokeTests
             else
             {
                 t.True(stored.r >= 0 && stored.r <= 1 && stored.g >= 0 && stored.g <= 1 && stored.b >= 0 && stored.b <= 1, "Standard storage stays bounded");
-                Near(t, live[Probe], BoundedTipPreview ? stored.linear : stored, label + " durable linear pixels agree with preview", .012f);
+                Near(t, live[Probe], stored, label + " durable linear pixels agree with preview", .012f);
             }
         }
     }
@@ -369,7 +338,7 @@ public static class BrushBufferedStrokeTests
                 for (int y = 0; y < Size; y++) for (int x = 0; x < Size; x++)
                     values[y * Size + x] = new Color(.1f + x / 35f, .1f + y / 40f, .2f, .15f + (x + y) / 85f);
                 originalPixels.SetPixels(values); originalPixels.Apply();
-                Call(f.Layer, "ReleasePaintSurface"); EnsureSurface(f.Layer, Size, Size);
+                Call(f.Layer, "ReleaseTiledRuntime"); Call(f.Layer, "EnsureTiledSource", Size, Size);
                 Set(f.Settings, "brushSize", variant % 3 == 0 ? 3f : 9f);
                 Set(f.Settings, "brushHardness", .4f); Set(f.Dynamics, "opacity", .43f);
                 Set(f.Dynamics, "blend", variant % 3 == 0 ? BlendMode.Multiply : BlendMode.Normal);
@@ -390,39 +359,21 @@ public static class BrushBufferedStrokeTests
                 for (int dab = 0; dab < points.Length; dab++)
                 {
                     Call(f.Layer, "PaintPoint", points[dab], Size, Size, p);
-                    Call(f.Layer, "ConfigureBrushComposite", full); full.SetFloat("_Mode", 1);
-                    var fullStroke = BrushFullAssemblyReference.MaterializeStroke(f.Layer);
-                    try { full.SetTexture("_BrushStroke", fullStroke); Graphics.Blit((RenderTexture)Get(f.Layer, "paintSurface"), reference, full); }
-                    finally { RenderTexture.ReleaseTemporary(fullStroke); }
+                    BrushFullAssemblyReference.Render((TiledPaintSurface)Get(f.Layer, "tiledSurface"), full, reference, 0);
                     var expected = Read(reference); var actual = f.Live();
                     for (int i = 0; i < expected.Length; i++) Near(t, expected[i], actual[i], "Region preview " + variant + "/" + dab + "/" + i, .001f);
                 }
-                var bounds = (RectInt)Get(f.Layer, "brushDirtyBounds");
-                t.True(bounds.width > 0 && bounds.height > 0, "Nonempty bounded stroke");
-                var live = f.Live(); Call(f.Layer, "EndStroke"); var committed = f.Base();
+                var live = f.Live();
+                var ink = (TiledPaintSurface)Get(f.Layer, "tiledSurface");
+                ink.CopyRegion(new RectInt(0, 0, Size, Size), reference, includePending: true);
+                var pending = Read(reference);
+                Call(f.Layer, "EndStroke"); var committed = f.Base();
                 for (int y = 0; y < Size; y++) for (int x = 0; x < Size; x++)
                 {
                     int i = y * Size + x;
-                    if (!bounds.Contains(new Vector2Int(x, y))) Near(t, before[i], committed[i], "Outside commit remains bit-exact", 0);
+                    if (pending[i].Equals(before[i])) Near(t, before[i], committed[i], "Outside commit remains bit-exact", 0);
                     else Near(t, Premul(live[i]), committed[i], "Region commit " + variant + "/" + i, .002f);
                 }
-            }
-            // Exercise the portable draw-copy fallback directly, irrespective of this GPU's CopyTexture support.
-            // A partial edge tile uses only the lower-left portion of a larger scratch texture.
-            for (int y = 0; y < Size; y++) for (int x = 0; x < Size; x++)
-                values[y * Size + x] = new Color(x * .125f - 1f, y * .125f, .25f, .5f);
-            tip.SetPixels(values); tip.Apply();
-            Color untouched = new Color(.125f, .25f, .5f, .75f);
-            RenderTexture.active = reference; GL.Clear(false, true, untouched);
-            var boundsCopy = new RectInt(9, 17, 13, 7);
-            var copy = typeof(DrawingLayerBehaviour).GetMethod("CopyBrushRegionWithShader", BindingFlags.Static | BindingFlags.NonPublic);
-            copy.Invoke(null, new object[] { tip, reference, boundsCopy });
-            var pixelsCopy = Read(reference);
-            for (int y = 0; y < Size; y++) for (int x = 0; x < Size; x++)
-            {
-                Color expected = boundsCopy.Contains(new Vector2Int(x, y))
-                    ? values[(y - boundsCopy.y) * Size + x - boundsCopy.x] : untouched;
-                Near(t, expected, pixelsCopy[y * Size + x], "Partial tile fallback pixel " + x + "/" + y, .001f);
             }
         }
         finally
@@ -432,7 +383,7 @@ public static class BrushBufferedStrokeTests
         }
     }
 
-    static void TiledRegionAssembly(TestContext t)
+    static void TiledRegionAssembly(TestContext t, bool compute)
     {
         // Non-square, non-power-of-two image crosses two tile seams and leaves partial edge tiles.
         const int width = 2053, height = 1157;
@@ -451,8 +402,8 @@ public static class BrushBufferedStrokeTests
                 coverage[y * width + x] = (byte)(40 + (x + y) % 180);
             }
             stored.SetPixels(input); stored.Apply(); mask.LoadRawTextureData(coverage); mask.Apply();
-            Call(layer, "AdoptStoredTexture", stored); EnsureSurface(layer, width, height);
-            Set(layer, "renderingBrushTipPreview", true);
+            Call(layer, "AdoptStoredTexture", stored);
+            var surface = Prepare(layer, width, height, compute);
             var settings = New("PaintToolSettings"); var dynamics = Get(settings, "dynamics");
             Set(settings, "brushSize", 2100f); Set(settings, "brushHardness", .65f); Set(settings, "brushColor", new Color(1.3f, -.12f, .2f, .8f));
             Set(dynamics, "opacity", .65f); Set(dynamics, "blend", BlendMode.Multiply); Set(dynamics, "writeChannels", 13);
@@ -460,15 +411,16 @@ public static class BrushBufferedStrokeTests
             Call(layer, "BeginStroke", Center);
             Call(layer, "PaintPoint", new Vector2(.35f, .6f), width, height, parameters);
             Call(layer, "PaintPoint", new Vector2(.85f, .2f), width, height, parameters);
-            Call(layer, "ConfigureBrushComposite", material);
-            var surface = (RenderTexture)Get(layer, "paintSurface");
-            var fullStroke = BrushFullAssemblyReference.MaterializeStroke(layer);
-            try { material.SetTexture("_BrushStroke", fullStroke); Graphics.Blit(surface, reference, material, 1); }
-            finally { RenderTexture.ReleaseTemporary(fullStroke); }
+            int touched = 0;
+            foreach (var tile in surface.PendingTiles) touched++;
+            t.True(touched > 16, "Exercise the large-stroke commit threshold");
+            BrushFullAssemblyReference.Render(surface, material, reference, 1);
             Color[] ReadAll(RenderTexture target)
             { RenderTexture.active = target; readback.ReadPixels(new Rect(0, 0, width, height), 0, 0, false); return readback.GetPixels(); }
             var expected = ReadAll(reference);
-            Call(layer, "EndStroke"); var actual = ReadAll(surface);
+            Call(layer, "EndStroke");
+            surface.CopyRegion(new RectInt(0, 0, width, height), reference);
+            var actual = ReadAll(reference);
             float maximum = 0f; int worst = 0;
             for (int i = 0; i < expected.Length; i++) for (int c = 0; c < 4; c++)
             {

@@ -39,7 +39,7 @@ Shader Graph 的 **Normal Lighting** 节点同样提供 Local/Global 模式。Gl
 
 **Shader FX** 修改一个图层，使用 Composite Below 的 **Shader** 图层则处理下方合成图像。两者共用 Code/Shader Graph 程序和预设目录。调整预设或搭建节点图都不需要编写代码。
 
-在原始像素缩放和 **Live Quality 100%** 下，逐像素效果可保留细节，无需处理整个大画布。
+在 100% 缩放比例下，逐像素效果可保留细节，无需处理整个大画布。
 读取相邻像素的效果仍可能需要更多时间。FX 设置中的预览显示完整输入，
 即使 Canvas View 只显示其中一小部分。
 保持 Shader 的 **Transform** 不改变图像位置和比例，也能降低大画布上逐像素效果的开销。

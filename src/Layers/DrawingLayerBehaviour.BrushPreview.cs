@@ -4,7 +4,8 @@ namespace DCFApixels.WhimTex
 {
     public sealed partial class DrawingLayerBehaviour
     {
-        [System.NonSerialized] private bool renderingBrushTipPreview;
+        // Only preset thumbnails need a bounded, disposable accumulation buffer.
+        [System.NonSerialized] private PaintStrokeBuffer tipStroke;
 
         internal void RenderBrushPreview(RenderTexture target, PaintStrokeParameters parameters, Material display, float marginScale = 1f)
         {
@@ -25,10 +26,11 @@ namespace DCFApixels.WhimTex
             try
             {
                 // Tip thumbnails are bounded disposable images, without document history.
-                renderingBrushTipPreview = true;
                 RenderTexture surface = EnsurePaintSurface(width, height);
                 RenderTexture.active = surface;
                 GL.Clear(false, true, parameters.Erase ? HdrUtility.Decode(new Color(.65f, .65f, .65f, 1f)) : Color.clear);
+                tipStroke = new PaintStrokeBuffer(surface);
+                tipStroke.Reset(parameters.StampBlend, parameters.PressureOpacity);
                 Vector2 from = BrushPreviewPoint(0f, width, height, marginScale);
                 BeginStroke(from);
                 const int segments = 96;
@@ -43,16 +45,40 @@ namespace DCFApixels.WhimTex
                     from = to;
                 }
                 straight = HdrUtility.Temporary(width, height);
-                BlitStraightSurface(straight, 1f);
+                ConvertStraightSurface(straight, 1f, parameters);
                 Graphics.Blit(straight, target, display);
             }
             finally
             {
-                EndStroke();
-                renderingBrushTipPreview = false;
+                tipStroke?.Dispose();
+                tipStroke = null;
+                ReleaseStrokeResources();
                 parameters.Dynamics?.ReleaseHlsl();
                 RenderTexture.active = previous;
                 if (straight != null) ProfiledRenderTexture.ReleaseTemporary(straight);
+            }
+        }
+
+        private void DrawTipPreview(RenderTexture target, Material material, PaintStrokeParameters parameters)
+        {
+            var dynamics = parameters.Dynamics;
+            material.SetVector("_BrushDirtyRect", new Vector4(0, 0, 1, 1));
+            material.SetFloat("_StrokeOpacity", dynamics?.opacity ?? 1f);
+            material.SetFloat("_StrokeMode", (int)(dynamics?.blend ?? BlendMode.Normal));
+            material.SetFloat("_HdrBlend", blendRange == LayerBlendRange.HDR ? 1f : 0f);
+            material.SetFloat("_BrushErase", parameters.Erase ? 1f : 0f);
+            material.SetFloat("_BrushStandard", colorRange == LayerColorRange.Standard ? 1f : 0f);
+            material.SetFloat("_BrushStampAccumulation", parameters.StampBlend ? 1f : 0f);
+            material.SetFloat("_BrushPressureOpacity", parameters.PressureOpacity ? 1f : 0f);
+            material.SetFloat("_BrushUseSelection", 0f);
+            material.SetVector("_BrushWriteChannels", Vector4.one);
+            for (int i = 0; i < tipStroke.touched.Count; i++)
+            {
+                var tile = tipStroke.touched[i];
+                tipStroke.Bind(material, tile);
+                var uv = new Rect(tile.x / (float)target.width, tile.y / (float)target.height,
+                    tile.width / (float)target.width, tile.height / (float)target.height);
+                DrawBrushRegion(paintSurface, target, material, 0, uv, uv);
             }
         }
 

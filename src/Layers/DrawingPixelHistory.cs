@@ -264,8 +264,6 @@ namespace DCFApixels.WhimTex
             [NonSerialized] internal Page[] payload;
             [NonSerialized] internal bool reservationReleased;
             [NonSerialized] internal int completedWrites;
-            [NonSerialized] internal long peakPendingBytes;
-            [NonSerialized] internal long comparisonTicks, extractionTicks;
             [NonSerialized] internal WhimTexProfiler.WorkContext profiling;
         }
         internal sealed class Page
@@ -402,8 +400,7 @@ namespace DCFApixels.WhimTex
             var page = new Page { native = payload, blockCount = payload.blocks.Count, bytes = payload.Bytes,
                 residentBytes = size, path = PagePath(step, pageIndex), queuedAt = Stopwatch.GetTimestamp() };
             step.payload[pageIndex] = page;
-            long queuedBytes = Interlocked.Add(ref pendingBytes, size);
-            step.peakPendingBytes = Math.Max(step.peakPendingBytes, queuedBytes);
+            Interlocked.Add(ref pendingBytes, size);
             var disk = PaintUndoDisk.Current;
             string directory = StepDirectory(step.id);
             var ticket = WhimTexProfiler.QueueWorker("storage.pixel_history.write", step.profiling);

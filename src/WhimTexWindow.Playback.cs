@@ -13,7 +13,6 @@ namespace DCFApixels.WhimTex
         [NonSerialized] private Slider playbackSlider;
         [NonSerialized] private WhimTexDocument playbackDocument;
         [NonSerialized] private ulong playbackRevision;
-        [NonSerialized] private bool publishLiveOutputPending;
 
         private VisualElement BuildPlaybackToolbar()
         {
@@ -91,9 +90,7 @@ namespace DCFApixels.WhimTex
             RefreshPlaybackControls();
             if (activeDocument == null || canvasEffectCache != null && !canvasEffectCache.HasTimeDependencies) return;
             // Playback never invalidates the cache or republishes the imported time-zero image.
-            ProfileCanvasRequest("document.time");
-            canvasAt = EditorApplication.timeSinceStartup;
-            canvasRequested = true;
+            ScheduleCanvas("document.time");
         }
     }
 }

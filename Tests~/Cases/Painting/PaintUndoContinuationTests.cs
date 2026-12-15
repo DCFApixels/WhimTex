@@ -6,6 +6,7 @@ using System.IO;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Profiling;
+using DCFApixels.WhimTex.TiledPaint;
 using WhimTex.Tests;
 using Object = UnityEngine.Object;
 
@@ -170,7 +171,14 @@ public static partial class PaintTileHistoryTests
                 if (seed == 50 && !cleanup) Set(cursor, "documentIdentity", Guid.NewGuid().ToString("N"));
                 var frame = new[] { new Vector2(.005f, .005f), new Vector2(.995f, .005f),
                     new Vector2(.995f, .995f), new Vector2(.005f, .995f), new Vector2(.005f, .005f) };
-                f.Stroke(seed < 4 ? frame : new[] { new Vector2(.35f + seed * .001f, .5f) }, mask, drain: false);
+                var points = seed < 4 ? frame : new[] { new Vector2(.35f + seed * .001f, .5f) };
+                var p = f.Parameters(mask);
+                Undo.IncrementCurrentGroup(); group = Undo.GetCurrentGroup();
+                Call(f.layer, "PrepareBufferedStroke", size, size, f.historyLabel); Call(f.layer, "BeginStroke", points[0]);
+                Call(f.layer, "PaintPoint", points[0], size, size, p);
+                for (int i = 1; i < points.Length; i++) Call(f.layer, "PaintSegment", points[i - 1], points[i], size, size, false, p);
+                Call(f.layer, "EndStroke"); Call(f.document, "MarkChanged");
+                Undo.FlushUndoRecordObjects(); Undo.CollapseUndoOperations(group); Undo.IncrementCurrentGroup();
                 cursor = Get(f.layer, "PixelUndoObject"); seed++;
                 if (seed % 10 == 0 || seed == 51) Save("seeding");
                 housekeeping = 0; return;
@@ -272,13 +280,24 @@ public static partial class PaintTileHistoryTests
             int x = Mathf.RoundToInt(size * (.5f + .46f * (float)Math.Sin((Strokes - 1) * .08)));
             int y = Mathf.RoundToInt(size * (.5f + .46f * (float)Math.Sin(Math.PI / 4)));
             var rect = new RectInt(Mathf.Clamp(x - 32, 0, size - 64), Mathf.Clamp(y - 32, 0, size - 64), 64, 64);
-            byte[] final = Probe(f.surface, rect);
+            byte[] ReadProbe()
+            {
+                Call(f.layer, "EnsureTiledSource", size, size);
+                var target = RenderTexture.GetTemporary(rect.width, rect.height, 0, RenderTextureFormat.ARGBHalf, RenderTextureReadWrite.Linear);
+                try
+                {
+                    ((TiledPaintSurface)Get(f.layer, "tiledSurface")).CopyRegion(rect, target);
+                    return Probe(target, new RectInt(0, 0, rect.width, rect.height));
+                }
+                finally { RenderTexture.ReleaseTemporary(target); }
+            }
+            byte[] final = ReadProbe();
             for (int i = Strokes - 2; i >= Strokes - 4; i--)
             {
                 Undo.PerformUndo(); test.Equal(revisions[i], (string)Get(cursor, "Revision"), "Following Undo order");
                 if (i == Strokes - 2)
                 {
-                    byte[] undone = Probe((RenderTexture)Get(f.layer, "paintSurface"), rect);
+                    byte[] undone = ReadProbe();
                     bool changed = false;
                     for (int b = 0; b < final.Length; b++) changed |= final[b] != undone[b];
                     test.True(changed, "Probe covers pixels changed by the last stroke");
@@ -286,7 +305,7 @@ public static partial class PaintTileHistoryTests
             }
             for (int i = Strokes - 3; i < Strokes; i++)
             { Undo.PerformRedo(); test.Equal(revisions[i], (string)Get(cursor, "Revision"), "Following Redo order"); }
-            Exact(test, final, Probe((RenderTexture)Get(f.layer, "paintSurface"), rect), "Following-stroke exact Half roundtrip");
+            Exact(test, final, ReadProbe(), "Following-stroke exact Half roundtrip");
         }
         void ReleaseHeldPool()
         {
@@ -310,7 +329,7 @@ public static partial class PaintTileHistoryTests
                     var owned = new List<object>();
                     foreach (DictionaryEntry entry in (IDictionary)Type("PaintHistoryStore").GetField("steps", S).GetValue(null))
                         if ((string)Get(entry.Value, "owner") == owner) owned.Add(entry.Value);
-                    if ((bool)Get(f.layer, "HasBufferedStroke")) Call(f.layer, "ReleaseAdvancedStroke");
+                    if ((bool)Get(f.layer, "HasBufferedStroke")) Call(f.layer, "CancelStroke");
                     f.Dispose();
                     foreach (var step in owned) Static("PaintHistoryStore", "DeleteStep", step);
                     if (directory != null) Call(Type("PaintUndoDisk").GetProperty("Current", S).GetValue(null), "DeleteOwned", directory);

@@ -6,6 +6,7 @@ using System.Reflection;
 using UnityEditor;
 using UnityEngine;
 using DCFApixels.WhimTex;
+using DCFApixels.WhimTex.TiledPaint;
 using WhimTex.Tests;
 using Object = UnityEngine.Object;
 
@@ -271,9 +272,11 @@ public static class HeightPreviewTests
             var p = Call(settings, "GetStrokeParameters", false, (Color?)null); p = Call(p, "WithSelectionMask", mask);
             var regionType = A.GetType("DCFApixels.WhimTex.CanvasRenderRegion");
             var region = Activator.CreateInstance(regionType, F, null, new object[] { new RectInt(0, 0, side, side), Math.Max(1, side / 512) }, null);
-            var surface = (RenderTexture)Call(brush, "EnsurePaintSurface", side, side);
-            t.Equal(RenderTextureFormat.ARGBHalf, surface.format, "Painting stays Half"); Complete(surface);
-            t.Equal(side, surface.width, "Real native-size paint surface");
+            Call(brush, "EnsureTiledSource", side, side);
+            var surface = (TiledPaintSurface)Get(brush, "tiledSurface");
+            t.True(surface.Frame.SourceWidth == side && surface.Frame.SourceHeight == side && surface.TileCount == 0,
+                "A new drawing has an empty native-size tiled source");
+            var documentRevision = (ulong)Get(doc, "FeedbackInputRevision");
             for (int round = 0; round < 2; round++)
             foreach (string mode in round == 0 ? new[] { "Image", "Height" } : new[] { "Height", "Image" })
             {
@@ -281,22 +284,25 @@ public static class HeightPreviewTests
                 Vector2 Point(int n) { float a = n * .173f; return new Vector2(.5f + .4f * Mathf.Sin(a * 3), .5f + .4f * Mathf.Sin(a * 2 + .4f)); }
                 Call(brush, "BeginStroke", Point(0));
                 Call(brush, "PaintPoint", Point(0), side, side, p);
+                using (var tiles = surface.PendingTiles.GetEnumerator())
+                {
+                    t.True(tiles.MoveNext(), "Real tiled stroke is active");
+                    t.Equal(RenderTextureFormat.ARGBHalf, tiles.Current.Texture.format, "Pending ink stays Half");
+                }
                 for (int n = 0; n < 18; n++)
                 {
                     long before = GC.GetAllocatedBytesForCurrentThread(); var watch = Stopwatch.StartNew();
                     Call(brush, "PaintSegment", Point(Math.Max(0, n - 1)), Point(n), side, side, false, p);
-                    t.True(Get(brush, "advancedStroke") != null, "Real tiled stroke is active");
                     var canvas = (RenderTexture)Call(doc, "RenderCanvasViewport", region, cache, true, brush);
                     RenderTexture input = null;
                     try
                     {
-                        var held = Get(brush, "brushPreviewSurface");
+                        var revision = (ulong)Get(brush, "PaintSurfaceRevision");
                         if (mode == "Height")
                         {
                             input = (RenderTexture)Call(doc, "RenderHeightPreviewInput", layer, 256, null);
                             Call(renderer, "Render", input, new Vector2Int(side, side), 256, Channel("R"), .5f);
                             Complete((Texture)Call(renderer, "Display", input, 15, true, true, false));
-                            t.True(ReferenceEquals(held, Get(brush, "brushPreviewSurface")), "Height must not replace the canvas stroke cache");
                             t.Equal(side, input.height, "Native depth retained during stroke");
                             t.True(input.width <= 256, "Height input width is bounded");
                         }
@@ -305,6 +311,9 @@ public static class HeightPreviewTests
                             input = (RenderTexture)Call(doc, "RenderLayerPreviewFallback", layer, 256);
                             Complete(input);
                         }
+                        t.True(ReferenceEquals(surface, Get(brush, "tiledSurface")) && surface.Pending && surface.TileCount == 0 &&
+                            revision == (ulong)Get(brush, "PaintSurfaceRevision") && documentRevision == (ulong)Get(doc, "FeedbackInputRevision"),
+                            "Image and Height leave the drawing and document unchanged during the stroke");
                     }
                     finally { Release(canvas); Release(input); }
                     watch.Stop(); if (n > 3) { samples.Add(watch.Elapsed.TotalMilliseconds); allocated += GC.GetAllocatedBytesForCurrentThread() - before; }
@@ -318,6 +327,7 @@ public static class HeightPreviewTests
                 }
                 finally { Release(verification); }
                 Call(brush, "CancelStroke");
+                t.True(!surface.Pending && surface.TileCount == 0, "Cancellation discards the stroke without publishing tiles");
                 samples.Sort(); report.rows.Add(new Timing { mode = mode, size = side, brush = diameter,
                     median = samples[samples.Count / 2], p95 = samples[Math.Min(samples.Count - 1, (int)(samples.Count * .95))], managedBytes = allocated / samples.Count });
             }
@@ -331,7 +341,7 @@ public static class HeightPreviewTests
         }
         finally
         {
-            Call(brush, "CancelStroke"); Set(brush, "paintSurfaceDirty", false); Call(brush, "ReleaseTransientResources");
+            Call(brush, "CancelStroke"); Call(brush, "ReleaseTransientResources");
             renderer.Dispose(); cache.Dispose(); Object.DestroyImmediate(doc); Object.DestroyImmediate(cpu); Object.DestroyImmediate(mask);
             RenderTexture.ReleaseTemporary(fence); RenderTexture.active = old; GL.sRGBWrite = srgb;
         }

@@ -6,6 +6,11 @@ All notable changes to WhimTex are documented in this file.
 
 ### Removed
 
+- Removed the Live Quality slider from Canvas View. Painting now uses the previous
+  100% setting and still adapts to zoom and screen density. Brush and Pencil
+  share the tiled preview and commit path. Preset thumbnails discard temporary
+  strokes after rendering.
+
 - Streaming storage removes the public minimum-reader version parameter. Transfer,
   attributes and adapters accept only declared versions, including implicit version 1.
   Compatible optional fields retain their version; structural changes use explicit
@@ -1227,7 +1232,7 @@ All notable changes to WhimTex are documented in this file.
 
 - Vector layers support Feather with Inside, Outside and Centered transitions along fill and actual stroke/dash boundaries. Width uses local reference pixels and scales with the figure; gradients reuse the prepared coverage. Step retains but ignores Feather, and zero keeps the existing rendering path. Settings are retained by Undo/Redo, JSON, clipboard and native documents.
 
-- Brush/Pencil track distinct source blocks for commit, partial CPU/GPU synchronization and pixel Undo. A session journal keeps exact Half working pixels and stored before/after values outside Unity's full-texture Undo records, while retaining normal Ctrl+Z/Redo order and script-reload continuity. Unsupported storage/copy configurations and other pixel tools keep their existing path; the Half source remains full-size.
+- Brush and Pencil synchronize changed tiles between the CPU and GPU. The session journal keeps exact Half working pixels and stored before/after values outside full-texture Undo records, preserving Ctrl+Z/Redo order and continuity across script reloads.
 
 - Polygonal Lasso offers Straight/Smooth contours, with centripetal Catmull–Rom curves through placed points and individually switchable corners via C or Corner. Smooth calculates a closed shape while displaying an open contour during editing; completing it reveals the closing segment without changing the visible curves. Preview, insertion hit testing and the final selection mask share the same sampled geometry. Editor validation is pending; tests were not run for this prototype.
 - Editable Text layers use installed system fonts, with inline canvas editing, Point and Frame layout, wrapping, justification, Auto Size, overflow controls, casing, spacing and horizontal scaling. Font selection includes search and previews; saved raster backups retain the appearance when a font is unavailable.
@@ -1265,6 +1270,8 @@ All notable changes to WhimTex are documented in this file.
 - Mapping adds `1 - Luminance` and an inverse-luminance-to-alpha preset. On Windows, pixel-copy commands also publish a transparent PNG to the system clipboard while retaining the internal HDR copy for same-session pasting.
 
 ### Changed
+
+- Canvas View coalesces paint, transform, navigation and playback updates. Panning and zooming no longer request Live Update publication. A second frame is requested only when an effect used a reduced preview, including cached results.
 
 - Streaming storage Field uses defaultValue for float, int and bool: equal values
   are omitted when writing, and absent fields receive the declared default before
@@ -1959,7 +1966,7 @@ All notable changes to WhimTex are documented in this file.
 
 - Layer FX use only document-owned HLSL `ShaderFX` instances with independent values and enabled state (`Layer.fx` is now `List<ShaderFX>`). Versioned project/package and user-library `.hlsl` presets can stay linked by `@preset`; unmarked presets and inline HLSL use embedded snapshots. Reference FX, external Material/Shader/ShaderFX `.asset` fields, shared-asset editing and the external ShaderFX asset card's Embed Copy action, the Material render branch, `.asset` catalog entries and ShaderFX asset creation are removed. **Code → Embed Copy** for a linked `.hlsl` remains: detach the source and edit code in the document while keeping values. Internal Unity Materials and Shader compilation remain execution resources.
 
-- Canvas View adapts rendering to zoom and the visible area, retaining source-pixel detail when zoomed in without recomposing an entire 8K canvas. Pan, rotation and painting quality share the region path; idle Drawing avoids a full-size straight-color conversion. Active Brush/Pencil previews also cache only the visible output, resolving native source/stroke texels and soft masks before filtering, including atlas borders; dirty footprints update incrementally. FX chains choose regional or complete input per layer, while full-frame-only preview modes retain complete rendering. Save/export, thumbnails and Live Update remain complete images.
+- Canvas View adapts rendering to zoom and the visible area, retaining source-pixel detail when zoomed in. Panning, rotation and painting share the same region calculations. Brush and Pencil combine source pixels, the pending stroke and soft selection before filtering, including at tile borders. FX chains choose regional or complete inputs per layer. Full-frame preview modes, save, export, thumbnails and Live Update still use the complete image.
 
 - Paint-history transfers overlap the next GPU read with FIFO CPU processing. Raw row capture/patch uses Burst, and supported devices pack transfer pages vertically so full tiles feed the codec directly. Dense-stroke pauses are reduced while preserving Half/HDR pixels, masks and Undo order; bounded queues can still cause waits. One extra ready native page uses up to 24 MiB, with existing GPU staging and writer limits retained.
 
@@ -1971,7 +1978,7 @@ All notable changes to WhimTex are documented in this file.
 
 - Paint Undo uses faster lossless block packing and decoding when Burst is enabled, reducing compression waits without changing Half, HDR or stored pixel values. A shared, demand-allocated snapshot queue can temporarily retain up to 1.5 GiB (less on smaller devices) to defer dense 8K readback. Sustained overload still waits at the cap; background transfer and writer budgets remain bounded. Faster packing can use more disk space under the existing Undo quota.
 
-- Brush/Pencil accumulate strokes in sparse 256×256 Half blocks packed into small atlas pages, with a shared idle pool capped at 64 MiB. The full-size Half source, compute commit, raster fallback, current preview, soft selection and exact pixel Undo remain. Sparse strokes need less GPU memory and avoid allocating a full-size stroke target; dense strokes and full-preview startup costs remain. Warm tile submission has some overhead compared with a single target, particularly for per-stamp blend modes.
+- Brush and Pencil store pending strokes in 256×256 Half tiles on shared GPU pages. Sparse strokes allocate space only for touched tiles. Sequential blend modes preserve the order of overlapping stamps.
 
 - Vector figures use Layer Select for geometry-aware picking and the ordinary Transform for movement, scaling and rotation. Selected contours remain visible in both tools. The separate figure-selection tool, its transform handlers and cursor asset are removed; node, pen and mask editing remain available.
 - Fill uses a cleaned white vector bucket icon with a loop handle, transparent paint separation and a solid droplet. The toolbar loads the SVG on supported Editors and aligns its placement to display pixels; the drawn fallback follows the same geometry. The canvas cursor pairs the bucket with a miniature right-angle arrowhead, both white with black outlines; its horizontal/vertical edges are pixel-aligned, diagonals remain antialiased and the hotspot is the arrow tip. The native-size cursor has no texture compression or mipmaps. Editor validation is pending.
@@ -1979,7 +1986,7 @@ All notable changes to WhimTex are documented in this file.
 - Alt sampling uses a white SVG-derived eyedropper based on the previous cursor's silhouette, with a thin black outline and no separate arrow. Its visible shape is 23×23 pixels, with a detached cap, transparent upper glass and a horizontal liquid level. The lower-left tip has pixel-aligned straight edges and remains the hotspot. History swatches share this cursor; session copies preserve the imported asset without runtime readback or outline dilation. Native-size pixel checks passed; sampling at the visible tip was manually confirmed in the Editor.
 - Shape, area/UV selection, lasso, comments, text creation, Vector Pen and Crop/Scale use matching arrow-and-icon cursors. Symbols follow the selected shape/selection mode; rectangular and circular selection symbols have symmetric, longer dashes with flat ends. Vector Nodes uses the hollow pointer shape from its tool button, with the hotspot on the tip. Layer Select keeps the OS cursor; brush outlines, text editing and native navigation/transform cursors retain their existing behavior. Secondary symbols sit closer to the arrow based on their visible contours, without changing the hotspot. Cursor assets share one reproducible generator, without compression or mipmaps; generation checks visible tip coverage, contour clearance, clipping and isolated pixels. Editor validation is pending.
 - Brush/Pencil Undo uses a shared per-user disk store with separate process sessions, a configurable global disk limit and a per-document limit of 50 pixel operations by default, independent of parameter edits in Unity Undo. Settings add usage reporting and confirmed Clear Paint Undo; cleanup protects other live Editors and reclaims abandoned sessions. Exact Half checkpoints preserve current-image precision when older steps are removed. Checkpoint processing runs in background pages with incremental disk accounting. Retired pixel records are removed individually from native Undo, preserving parameter changes and avoiding empty steps.
-- Empty-layer detection tracks Drawing alpha in small GPU block metadata, updated during compute stroke assembly and block Undo/Redo. CPU history synchronization no longer triggers redundant checks. Exact finished FX renders can supply detection directly; reduced or transformed previews retain the intrinsic-content fallback. Background detection no longer forces timed GPU waits, while preserving masks, Half precision and existing empty-icon semantics.
+- Empty-layer detection can use GPU alpha summaries on ordinary Drawing surfaces and refresh individual blocks during Undo/Redo. Exact finished FX renders can supply detection directly. Reduced or transformed previews retain the intrinsic-content fallback. Background detection avoids timed GPU waits and preserves mask and Half precision.
 - Broad brush strokes and pixel Undo use reusable buffers and direct native readback. History uses single-pass restoration with integrity checks and skips costly compression for detailed pages; those pages use more disk space while preserving exact Half and stored pixels.
 - Brush/Pencil completion queues immutable GPU snapshots while CPU synchronization and journal writes finish. Editor updates process small portions in revision order; bounded staging applies backpressure when full, and Undo/save still synchronize pending work. Synthetic completion timings improved, but real 8K drawing has a reported severe responsiveness regression with angular strokes. This remains unresolved; the measurements do not establish an interactive performance improvement.
 
@@ -1987,8 +1994,7 @@ All notable changes to WhimTex are documented in this file.
 - Vector Brush clips new paint and erase contributions to the document canvas through the layer's render transform, without clamping the pointer or deleting existing off-canvas mask content. Buffer growth and raster work exclude outside contributions; empty masks start small, redundant initial allocation is removed, and completed masks retain no zero-only border. Existing samples are not resampled. Editor validation is pending; no tests were run for this prototype change.
 - Opt-in vector-brush hang diagnostics retain flushed phase-entry breadcrumbs independently of profiler recording. A separate Windows helper captures only the explicitly selected project's Editor process, retaining local dumps, journals and matching package symbols without restarting Unity. Runtime capture validation is pending.
 - Vector mask rebuilding now runs on a cancellable background snapshot, with guarded main-thread application. Curve preparation and topology searches reuse invariant data and spatial bounds without relaxing fitting tolerances. Mask insertion/replacement/removal uses complete Undo snapshots instead of per-element mask-array diffing; snapshot and Undo finalization have separate profiler stages. Editor validation is pending; the reported post-stroke stall has not yet been confirmed resolved.
-- Brush and Pencil assemble only the stroke's affected region, with bounded commit scratch and local backdrop copies for sequential stamps. The immutable source and separate stroke buffer preserve soft selection edges, blend/opacity behavior and HDR values.
-- Brush and Pencil use compute for final stroke assembly on compatible GPUs, eliminating the commit scratch texture. Unsupported devices and existing non-UAV surfaces retain tiled raster assembly with the same blending, selection and channel protection.
+- Brush and Pencil commit only affected tiles. Compatible GPUs can use compute for large updates, with raster assembly available for small updates and other devices. Both preserve soft selection, blending, channel protection and HDR.
 - Vector rendering separates geometry/coverage from paint. Fill and stroke coloring runs on the GPU, so gradient edits reuse prepared coverage, including Boolean Group geometry, instead of repeating Boolean operations and mask construction.
 - Cold vector builds use Jobs/Burst for contour preparation, coverage masks and geometry-budget checks. The wrapper avoids redundant normalization only where geometry is unchanged, reuses Clipper2 engines within one build and passes prepared Boolean contours directly to rasterization. Clipper2's Boolean algorithm is unchanged; Shape Feather and the distinct Shape/Vector stroke-scaling behavior are retained.
 - SDF cold construction uses Jobs/Burst contour extraction and distance evaluation, with reduced repeated work in contour preparation, search and RBF fitting. Round AA through MTSDF and the reconstruction modes retain prepared fields for distance/output adjustments; changing Max Distance or Outline width reuses a matching field, while source/boundary changes require rebuilding. See the [distance-mode contract](Documentation~/AgentAPI.md#layer-settings) for mode-specific settings and invalidation.
@@ -2004,6 +2010,8 @@ All notable changes to WhimTex are documented in this file.
 - Agent APIs, JSON schemas and authoring references cover the new layer/tool settings, comments and profiling. Shared FX parameter edits validate declared values and source dependencies; render probes support TIFF/JSON and return explicit image paths and linear-channel diagnostics.
 
 ### Fixed
+
+- If GPU readback fails while detaching a non-tiled Drawing layer, WhimTex keeps the working texture for another save attempt, including signed HDR values.
 
 - SDF and Outline keep fine contours when zooming out and share the document-resolution
   distance field with layer previews. Edits to the output gradient reuse the field.
@@ -2206,8 +2214,7 @@ All notable changes to WhimTex are documented in this file.
   Fractal also detects buffered sources reached through For Begin inputs and enforces
   the existing Seed Step restriction.
 
-- Image layer previews use the separate bounded inspector stroke cache while painting,
-  avoiding full-source reconstruction and eviction of the Canvas preview on every update.
+- When painting on tiled Drawing layers, Canvas View and the inspector read the same pending stroke without replacing each other’s previews. Clip and Unbounded views can render their own regions directly.
 
 - Hiding or collapsing a ready hybrid node preview retains its SVM executor and native
   producer programs. Only unfinished hybrid preparation/compilation is cancelled.
@@ -2419,7 +2426,7 @@ All notable changes to WhimTex are documented in this file.
 
 - Large profiler captures no longer rebuild all per-event JSON aggregates in one automatic window refresh. Typed aggregation and direct editor responses reduce allocations; automatic reads run in short slices and back off for expensive captures. Filters, Clear, capture replacement and closing the window cancel unfinished reads without losing recorded events.
 
-- Open FX previews no longer replace a regional brush preview with a full-canvas buffer while painting. Ordinary Drawing layers keep an independent, incrementally updated inspector-sized cache; preview capture preserves pending canvas updates, HDR, masks and blend settings.
+- Open FX previews preserve pending canvas updates, HDR, masks and blend settings while painting.
 
 - A physical Enter followed by a separate translated CR/LF character no longer inserts a second unindented newline in FX code. Key repeats and standalone newline input keep working.
 
@@ -2442,7 +2449,7 @@ All notable changes to WhimTex are documented in this file.
 
 - Completed paint-history writes release their worst-case disk reservation immediately. Rapid heavy strokes no longer keep charging already compressed pages as raw data and trigger premature synchronous history retirement. Background GPU transfers continue while Canvas View is idle.
 
-- Buffered Brush/Pencil preview refreshes only source blocks changed since its previous display, preserving Half precision, selection, blend and HDR. Inputs without new paint retain spacing/pressure progression without requesting a redundant canvas composition. The straight preview target is retained for the stroke and released on commit/cancel; FX processing is unchanged.
+- Brush and Pencil inputs that produce no new paint still advance spacing and pressure without requesting a redundant canvas composition.
 - Selecting a gradient-filled Shape or Vector no longer automatically activates Gradient Handles. An explicitly active handles tool stays available across supported figures; Gradient layers keep automatic activation except during Gradient creation, Crop or Comment.
 - Vector Brush cursor overlays remain visible without raster brush settings, including after canvas refresh and during mask drawing/erasing.
 - Soft selections retain their edge coverage across repeated Brush/Pencil stamps within one stroke. All strokes now accumulate separately from the immutable paint source and apply selection during assembly, sharing the same live and committed result across blend modes, opacity and HDR.

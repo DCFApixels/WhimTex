@@ -36,9 +36,6 @@ public static class BooleanGroupModeTests
             bool had = EditorPrefs.HasKey(key); string value = EditorPrefs.GetString(key);
             restore.Add(() => { if (had) EditorPrefs.SetString(key, value); else EditorPrefs.DeleteKey(key); });
         }
-        const string scale = "DCFApixels.WhimTex.Canvas.PaintingScale";
-        bool hadScale = EditorPrefs.HasKey(scale); float oldScale = EditorPrefs.GetFloat(scale);
-        restore.Add(() => { if (hadScale) EditorPrefs.SetFloat(scale, oldScale); else EditorPrefs.DeleteKey(scale); });
         const string dash = "DCFApixels.WhimTex.Vector.DashSegmentsExpanded";
         bool hadDash = EditorPrefs.HasKey(dash); bool oldDash = EditorPrefs.GetBool(dash);
         restore.Add(() => { if (hadDash) EditorPrefs.SetBool(dash, oldDash); else EditorPrefs.DeleteKey(dash); });

@@ -5,51 +5,72 @@ using System.Security.Cryptography;
 using System.Text;
 using UnityEditor;
 using UnityEngine;
+using DCFApixels.WhimTex;
+using DCFApixels.WhimTex.TiledPaint;
 using WhimTex.Tests;
 
 // Frozen pre-region shaders: no production-region uniforms or tests that reconstruct the same bounds.
 public static class BrushFullAssemblyReference
 {
-    // Test adapter only: feed the unchanged full-image assembly oracle from sparse storage.
-    // This checks assembly, not accumulation; independent full-target stamp tests check accumulation.
-    public static RenderTexture MaterializeStroke(object layer)
+    // Rebuild the independent full-frame input from the public pre-composite tile views.
+    public static void Render(TiledPaintSurface surface, Material material, RenderTexture target, int pass)
     {
         const BindingFlags f = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
-        object stroke = layer.GetType().GetField("advancedStroke", f).GetValue(layer);
-        var type = stroke.GetType();
-        int width = (int)type.GetField("width", f).GetValue(stroke), height = (int)type.GetField("height", f).GetValue(stroke);
-        var target = RenderTexture.GetTemporary(width, height, 0, RenderTextureFormat.ARGBHalf, RenderTextureReadWrite.Linear);
+        var type = surface.GetType();
+        var settings = (TiledStrokeSettings)type.GetField("settings", f).GetValue(surface);
+        var mapping = (ProjectiveMatrix)type.GetField("canvasMapping", f).GetValue(surface);
+        int width = target.width, height = target.height;
+        var before = RenderTexture.GetTemporary(width, height, 0, RenderTextureFormat.ARGBHalf, RenderTextureReadWrite.Linear);
+        var stroke = RenderTexture.GetTemporary(before.descriptor);
         var previous = RenderTexture.active;
         bool srgb = GL.sRGBWrite;
         try
         {
             GL.sRGBWrite = false;
-            var source = (RenderTexture)layer.GetType().GetField("paintSurface", f).GetValue(layer);
-            if ((bool)type.GetField("backdrop", f).GetValue(stroke))
+            surface.CopyRegion(new RectInt(0, 0, width, height), before);
+            if (!settings.StampAccumulation) { RenderTexture.active = stroke; GL.Clear(false, true, Color.clear); }
+            else if (settings.PressureOpacity)
             {
-                if ((bool)type.GetField("pressureOpacity", f).GetValue(stroke))
-                {
-                    var material = new Material(Shader.Find("Hidden/WhimTex/Blend"));
-                    try { Graphics.Blit(source, target, material, 2); }
-                    finally { UnityEngine.Object.DestroyImmediate(material); }
-                }
-                else Graphics.Blit(source, target);
+                var copy = new Material(Shader.Find("Hidden/WhimTex/Blend"));
+                try { Graphics.Blit(before, stroke, copy, 2); }
+                finally { UnityEngine.Object.DestroyImmediate(copy); }
             }
-            else { RenderTexture.active = target; GL.Clear(false, true, Color.clear); }
+            else Graphics.Blit(before, stroke);
             RenderTexture.active = null;
-            int columns = (width + 255) / 256, rows = (height + 255) / 256;
-            for (int y = 0; y < height; y += 256) for (int x = 0; x < width; x += 256)
+            foreach (var tile in surface.PendingTiles)
             {
-                var tile = new RectInt(x, y, Math.Min(256, width - x), Math.Min(256, height - y));
-                var texture = (RenderTexture)type.GetMethod("Get", f).Invoke(stroke, new object[] { tile });
-                if (texture == null) continue;
-                var slot = (RectInt)type.GetMethod("Slot", f).Invoke(stroke, new object[] { tile });
-                Graphics.CopyTexture(texture, 0, 0, slot.x, slot.y, tile.width, tile.height, target, 0, 0, x, y);
+                int x = tile.Key.x * 256, y = tile.Key.y * 256;
+                if (x < 0 || y < 0 || x >= width || y >= height) continue;
+                var slot = tile.PhysicalRect;
+                Graphics.CopyTexture(tile.Texture, 0, 0, slot.x, slot.y, Math.Min(256, width - x), Math.Min(256, height - y), stroke, 0, 0, x, y);
             }
-            return target;
+            material.SetFloat("_Mode", 1);
+            material.SetFloat("_PendingBrush", 1);
+            material.SetTexture("_BrushStroke", stroke);
+            material.SetFloat("_StrokeOpacity", settings.Opacity);
+            material.SetFloat("_StrokeMode", (int)settings.Mode);
+            material.SetFloat("_HdrBlend", settings.HDRBlend ? 1 : 0);
+            material.SetFloat("_BrushErase", settings.Erase ? 1 : 0);
+            material.SetFloat("_BrushStandard", settings.StandardColor ? 1 : 0);
+            material.SetFloat("_BrushStampAccumulation", settings.StampAccumulation ? 1 : 0);
+            material.SetFloat("_BrushPressureOpacity", settings.PressureOpacity ? 1 : 0);
+            material.SetFloat("_BrushUseSelection", settings.Selection != null ? 1 : 0);
+            material.SetTexture("_BrushSelection", settings.Selection);
+            material.SetFloat("_BrushSelectionWrap", settings.SelectionWrap ? 1 : 0);
+            material.SetFloat("_BrushStraightFallback", settings.OriginalStraight != null ? 1 : 0);
+            material.SetTexture("_BrushOriginalStraight", settings.OriginalStraight);
+            int c = settings.WriteChannels;
+            material.SetVector("_BrushWriteChannels", new Vector4(c & 1, c >> 1 & 1, c >> 2 & 1, c >> 3 & 1));
+            var uv = mapping * ProjectiveMatrix.Scale(width, height);
+            typeof(ProjectiveMatrix).GetMethod("SetShader", f).Invoke(uv, new object[] { material, "_BrushCanvasRow" });
+            Graphics.Blit(before, target, material, pass);
         }
-        catch { RenderTexture.ReleaseTemporary(target); throw; }
-        finally { RenderTexture.active = previous; GL.sRGBWrite = srgb; }
+        finally
+        {
+            material.SetTexture("_BrushStroke", null);
+            RenderTexture.active = previous; GL.sRGBWrite = srgb;
+            RenderTexture.ReleaseTemporary(stroke); RenderTexture.ReleaseTemporary(before);
+        }
     }
     const string Package = "Packages/com.dcfapixels.whimtex/";
     const string Root = "Tests~/Framework/Painting/BrushFullAssembly/";

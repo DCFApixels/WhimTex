@@ -3145,8 +3145,8 @@ selection in the second. Higher Search Quality costs more and does not guarantee
 - Previous input uses the next sibling below; Specific can target a hidden source or isolated group
   color. Normal transforms, ranges, ChannelMapping, FX, clipping and composition still apply and can break
   the final join. These methods remain editable; raster export evaluates the effect.
-- Reduced-size Quilting previews can choose different donors/cuts. Ordinary window preview is capped
-  at 512 px; Live Quality does not remove that limit. Use Pencil without painting plus Tiled for a
+- Reduced-size Quilting previews can choose different donors/cuts. Full-frame preview modes normally cap
+  the longest side at 512 px. Use Pencil without painting plus Tiled for a
   full-resolution UI check, or render/export at the actual intended resolution through the API.
 - Poisson-only changes can reuse the pre-correction quilting cache. Source/search settings and
   resolution changes require a new search; synchronous readback/job completion can still block the editor.

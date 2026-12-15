@@ -1,5 +1,4 @@
 using System;
-using UnityEditor;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -25,7 +24,6 @@ namespace DCFApixels.WhimTex
         [NonSerialized] private Button[] channelButtons;
         [SerializeField] private bool canvasDebug;
         [NonSerialized] private float canvasExposure;
-        [NonSerialized] private WhimTexSliderField canvasQualitySlider;
 
         private Vector4 CanvasChannelMask => new Vector4(
             (canvasChannels & 1) != 0 ? 1f : 0f,
@@ -41,7 +39,6 @@ namespace DCFApixels.WhimTex
             left.AddToClassList("whimtex-canvas-view-footer-side");
             footer.Add(left);
             var updates = CreateCanvasViewFooterGroup("canvasFooterUpdates");
-            updates.Add(BuildCanvasQualityControl());
             updates.Add(BuildLiveOutputButton());
             left.Add(updates);
             var context = CreateCanvasViewFooterGroup("canvasFooterContext", true);
@@ -66,13 +63,13 @@ namespace DCFApixels.WhimTex
                 canvasExposure = float.IsNaN(evt.newValue) ? 0f : Mathf.Clamp(evt.newValue, -20f, 20f);
                 exposure.SetValueWithoutNotify(canvasExposure);
                 exposure.EnableInClassList("whimtex-canvas-view-exposure--adjusted", canvasExposure != 0f);
-                UpdateChannelCanvas(); UpdateToolkitCanvasPresentation();
+                UpdateChannelCanvas(); PresentCanvasFrame();
             });
             inspection.Add(exposure);
             var debug = new Button(() =>
             {
                 canvasDebug = !canvasDebug;
-                UpdateChannelCanvas(); UpdateToolkitCanvasPresentation();
+                UpdateChannelCanvas(); PresentCanvasFrame();
             }) { tooltip = "Debug numeric errors: highlights invalid or overflowing components before they were replaced with zero. Canvas View only; choose the highlight color in User Settings." };
             debug.AddToClassList("whimtex-channel-button");
             debug.AddToClassList("whimtex-debug-button");
@@ -104,17 +101,14 @@ namespace DCFApixels.WhimTex
             }
             channels.AddManipulator(new ChannelDragManipulator(channelButtons, () => canvasChannels, ToggleCanvasChannel));
             var hint = toolkitCanvasViewFooter;
-            float normalUpdatesWidth = 0f;
             void RefreshFooterLayout()
             {
-                bool compact = footer.ClassListContains("whimtex-canvas-view-footer--compact");
-                if (!compact) normalUpdatesWidth = updates.layout.width;
                 float RequiredWidth(VisualElement group) => group.layout.width +
                     group.resolvedStyle.marginLeft + group.resolvedStyle.marginRight;
-                float required = Mathf.Max(normalUpdatesWidth, updates.layout.width) +
+                float required = RequiredWidth(updates) +
                     RequiredWidth(context) + RequiredWidth(inspection) + RequiredWidth(channels) +
                     hint.resolvedStyle.marginLeft + hint.resolvedStyle.marginRight;
-                if (float.IsNaN(required) || normalUpdatesWidth <= 0f) return;
+                if (float.IsNaN(required) || updates.layout.width <= 0f) return;
                 footer.EnableInClassList("whimtex-canvas-view-footer--compact", footer.contentRect.width < required);
             }
             footer.RegisterCallback<GeometryChangedEvent>(_ => RefreshFooterLayout());
@@ -159,46 +153,6 @@ namespace DCFApixels.WhimTex
             }
         }
 
-        private VisualElement BuildCanvasQualityControl()
-        {
-            VisualElement control = new VisualElement { tooltip = LiveCanvasQualityContent.tooltip };
-            control.AddToClassList("whimtex-canvas-view-quality");
-            Label label = new Label("Live Quality");
-            label.AddToClassList("whimtex-canvas-view-quality-label");
-            control.Add(label);
-            var quality = new WhimTexSliderField(null,
-                MinimumPaintingCanvasScale * 100f, MaximumPaintingCanvasScale * 100f)
-            {
-                value = paintingCanvasScale * 100f,
-                formatString = "0.#'%'",
-                tooltip = LiveCanvasQualityContent.tooltip
-            };
-            quality.AddToClassList("whimtex-canvas-view-quality-slider");
-            canvasQualitySlider = quality;
-            quality.RegisterValueChangedCallback(evt =>
-            {
-                if (canvasTool == CanvasTool.Pencil) return;
-                paintingCanvasScale = ClampPaintingCanvasScale(evt.newValue * 0.01f);
-                EditorPrefs.SetFloat(PaintingCanvasScalePrefKey, paintingCanvasScale);
-            });
-            control.Add(quality);
-            RefreshCanvasQualityControl();
-            return control;
-        }
-
-        private void RefreshCanvasQualityControl()
-        {
-            if (canvasQualitySlider == null) return;
-            bool pencil = canvasTool == CanvasTool.Pencil;
-            float percent = pencil ? 100f : paintingCanvasScale * 100f;
-            canvasQualitySlider.SetEnabled(!pencil);
-            if (!Mathf.Approximately(canvasQualitySlider.value, percent))
-                canvasQualitySlider.SetValueWithoutNotify(percent);
-            canvasQualitySlider.tooltip = pencil
-                ? "Pencil uses full canvas resolution. Your Live Quality preference is restored with other tools."
-                : LiveCanvasQualityContent.tooltip;
-        }
-
         private void ToggleCanvasChannel(int bit)
         {
             FinishCanvasTransform();
@@ -206,7 +160,7 @@ namespace DCFApixels.WhimTex
             canvasChannels = (canvasChannels ^ bit) & AllCanvasChannels;
             RefreshChannelButtons();
             UpdateChannelCanvas();
-            UpdateToolkitCanvasPresentation();
+            PresentCanvasFrame();
         }
 
         private void RefreshChannelButtons()

@@ -45,7 +45,7 @@ context.case('BrushFlip original assertions and branches', async () => {
     assert.ok(brush.includes('SampleFlip(ref brushRandomState, stampIndex, 6, dynamics.flipY)'));
     assert.ok(brush.indexOf('int flip = 0;') < brush.indexOf('BuildPatternStamps(point'));
     assert.ok(brush.includes('stamp.flip = flip;'));
-    assert.ok(read('src/Layers/DrawingLayerBehaviour.cs').includes('new Vector4(dabSize, dabColor.a, stamp.rotation, stamp.flip)'));
+    assert.ok(read('src/Layers/DrawingLayerBehaviour.cs').includes('new Vector4(size, ink.a, stamp.rotation, stamp.flip)'));
     assert.ok(read('src/Layers/DrawingLayerBehaviour.BrushMesh.cs').includes('List<Vector4> meshStamps'));
     assert.ok(shader.includes('float4 size : TEXCOORD6;'));
     assert.ok(shader.includes('float4 shape : TEXCOORD7;'));

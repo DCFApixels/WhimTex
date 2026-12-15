@@ -44,7 +44,7 @@ context.case('BrushSdf original assertions and branches', async () => {
     assert.ok(cache.includes('TextureFormat.RGBAHalf, true, true'));
     assert.ok(cache.includes('filterMode = FilterMode.Trilinear, wrapMode = TextureWrapMode.Clamp'));
     assert.ok(cache.includes('sdfGradientTexture.Apply(true, false)'));
-    assert.ok(cache.includes('HdrUtility.DecodePaintColor(evaluated.EvaluateEncoded('));
+    assert.match(cache, /Color encoded = evaluated\.EvaluateEncoded\([^;]+;\s*if \(standardCustom\) encoded = WhimTexColorInputs\.StandardColor\(encoded\);\s*Color color = HdrUtility\.DecodePaintColor\(encoded\);/);
     assert.ok(cache.includes('color.r * color.a, color.g * color.a, color.b * color.a, color.a'));
     assert.ok(cache.includes('sdfGradientStandardInputs == standardInputs'));
     assert.ok(cache.includes('WhimTexColorInputs.StandardColor(colors[i].color)'));
@@ -65,7 +65,8 @@ context.case('BrushSdf original assertions and branches', async () => {
     for(const tip of [null,{}]) for(const textureSdf of [false,true]) for(const mode of [0,1])
       assert.equal(usesSdf(tip != null,textureSdf,mode,{SdfGradient:1}),tip ? textureSdf : mode===1);
     assert.ok(dynamics.includes('proceduralMode = BrushProceduralMode.Hardness;'));
-    assert.ok(read('src/Layers/DrawingLayerBehaviour.cs').includes('bool sdfGradient = !pixelPerfect && dynamics != null && dynamics.UsesSdfGradient;'));
+    assert.ok(read('src/Layers/DrawingLayerBehaviour.cs').includes('bool sdfGradient = dynamics?.UsesSdfGradient == true;'));
+    assert.equal(read('src/PaintStrokeParameters.cs').match(/Dynamics = [pP]ixelPerfect [?] null : dynamics;/g).length, 2, 'Pencil ignores SDF dynamics on creation and replacement');
     assert.ok(shader.includes('SdfTipGradient(radius)'));
     assert.ok(shader.includes('SdfTipGradient(1.0 - tipValue)'));
     const textureCoordinate = new Function('tipValue', 'return ' + shader.match(/SdfTipGradient\((1\.0 - tipValue)\)/)[1]);
@@ -107,11 +108,13 @@ context.case('BrushSdf original assertions and branches', async () => {
     assert.match(read('src/WhimTexWindow.UI.cs'), /brushRow.Add\(size\);\s*AddBrushEdgeHeader\(brushRow\);\s*AddBrushHeaderPercent\(brushRow, "Opacity"/);
     // Edge controls now inherit the common auto-width, 22px nonshrinking header row.
     assert.match(read('src/WhimTexSplitView.uss'), /\.whimtex-canvas-header-row > \*,\s*\.whimtex-canvas-header-row \.unity-base-field\s*\{(?=[^}]*\bwidth: auto;)(?=[^}]*\bheight: 22px;)(?=[^}]*\bflex-shrink: 0;)[^}]*\}[\s\S]*?\.whimtex-canvas-header-row \.whimtex-brush-edge\s*\{\s*flex-direction: row;\s*align-items: center;\s*\}/);
-    assert.ok(read('src/Layers/DrawingLayerBehaviour.cs').includes('GetBrushSdfGradient(dynamics, standardColorInputs)'));
+    assert.ok(read('src/Layers/DrawingLayerBehaviour.cs').includes('GetBrushSdfGradient(dynamics, brush.StandardColorInputs)'));
     assert.ok(read('src/Automation/WhimTexApi.Paint.cs').includes('dynamics.tipGradient = ReadGradient(brush["tipGradient"])'));
     assert.ok(read('src/Automation/WhimTexApi.Inspect.cs').includes('["tipGradientKeys"] = GradientSnapshot(dynamics.tipGradient)'));
     assert.ok(read('src/PaintToolSettings.cs').includes('dynamics.tipGradient = defaults.dynamics.tipGradient'));
-    assert.ok(read('src/PaintStrokeParameters.cs').includes('StandardColorInputs = source.StandardColorInputs'));
+    const copies = read('src/PaintStrokeParameters.cs').match(/private PaintStrokeParameters\(PaintStrokeParameters source[^}]+}/g);
+    assert.ok(copies.length && copies.every(body=>body.includes('this = source;') && !body.includes('StandardColorInputs =')),
+      'Changing stroke input preserves the original color space');
     for(const path of ['src/PaintToolSettings.cs','src/WhimTexWindow.BrushPreview.cs'])
       assert.ok(read(path).includes('standardColorInputs: !WhimTexColorInputs.Hdr'));
     assert.ok(read('src/BrushPresetLibrary.cs').includes('JsonUtility.ToJson(settings.dynamics)'));

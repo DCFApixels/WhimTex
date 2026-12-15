@@ -400,14 +400,9 @@ X 轴正方向起顺时针计算。缩放、平移和旋转视图时，测量值
 在 **User Settings → Guides & Snapping** 中，为 **Aligned Guides**、**Angled Guides** 和 **Active Guide**（悬停、选中或拖拽中）选择颜色。即将被删除的参考线保持红色。
 **Snap Radius (px)** 设置参考线、交点、画布边缘和轴心锚点的吸引距离：1–64 个 UI 像素，默认 8，与缩放无关。角度吸附保持不变。这些偏好设置会跨窗口应用并在会话之间保存；**Guides & Snapping** 标题右侧的 **↺** 按钮可恢复默认值。
 
-## 平衡细节与响应速度
+## 绘制时的预览细节
 
-**Live Quality** 默认为 **100%**。你手动选择的值会被记住。
-如果在大图像上绘制感觉缓慢，可在页脚中调低它。
-水平拖动 **Live Quality** 数值可调整，双击可输入精确百分比；按 `Enter`、`Tab` 或离开字段确认，`Escape` 取消。
-保存和导出仍使用完整分辨率。
-
-Canvas View 会根据缩放和可见区域调整细节。放大到 100% 或更高时，可见部分使用原始像素，而不是放大 512 像素预览。添加 HSV 等图层 FX 后仍保留这些细节，包括其他图层上的文字。**Live Quality** 可降低笔画期间的细节；松开画笔后恢复正常预览质量。
+Canvas View 会根据缩放比例、屏幕像素密度和可见区域自动调整预览分辨率。放大到 100% 或更高时，通常能看到原始像素。开始绘制笔触时会保持相同的预览分辨率。添加 HSV 等图层效果后，其他图层的细节（包括文字）仍会保留。保存和导出使用完整分辨率。
 
 Brush/Pencil 绘制时也使用可见区域预览，保留柔和选区和 HDR；绘制过程中平移视图，可以看到此前位于屏幕外的笔触。
 需要视野外像素的效果可能更新较慢，但不会降低整个画布的细节。**Post FX**、**Tiled** 和 Crop 裁切框预览仍使用完整画布的缩小预览。在这些模式下，选择 **Pencil**（无需绘画）可查看完整分辨率，检查接缝时启用 **Tiled**。
@@ -416,7 +411,7 @@ Patch Quilting 在低分辨率预览中可能选择不同片段；导出前请�
 ## 在模型上查看你的绘制
 
 1. 保存文档并将其纹理指定给模型材质。
-2. 在画布视图底栏中 **Live Quality** 旁边开启 **Live Update**（圆形按钮）。
+2. 在画布视图底栏中开启 **Live Update**（圆形按钮）。
 3. 绘制或调整图层：使用该纹理的对象会在 Scene View 中更新。
 
 <a href="{{ '/Images/uv-rubik-cube.png' | relative_url }}"><img src="{{ '/Images/uv-rubik-cube.png' | relative_url }}" alt="Live Update in WhimTex: white lettering painted across the cube's texture appears on the model in Unity Scene view" width="720"></a>

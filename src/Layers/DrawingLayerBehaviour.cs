@@ -202,20 +202,7 @@ namespace DCFApixels.WhimTex
             // This is an owned transient surface, never the imported source texture.
             surface.filterMode = ResolveFilterMode();
 
-            if (advancedStroke != null)
-            {
-                if (TryRenderBrushViewport(context, out var preview) || TryRenderBrushInspector(context, out preview))
-                {
-                    try { Owner.ApplyFx(ref preview, context, preview.filterMode); return preview; }
-                    catch { if (preview != null) ProfiledRenderTexture.ReleaseTemporary(preview); throw; }
-                }
-                // Full-input consumers retain the source-resolution path. An inspector
-                // fallback must not evict the canvas cache or consume its pending tiles.
-                if (!context.activeDocument.CapturingInspectorFX)
-                    return ApplyTransformAndFx(GetBrushPreviewSurface(), context);
-            }
-
-            if (advancedStroke == null && (context.activeDocument.RenderingViewport || context.activeDocument.CapturingInspectorFX))
+            if (context.activeDocument.RenderingViewport || context.activeDocument.CapturingInspectorFX)
                 return Owner.ApplyTransformAndFx(surface, context, premultipliedSource: true,
                     straightFallback: hasBakedPixelFrame || preserveStraightPaintRgb ? pixels : null,
                     decodeFallback: pixels != null && !HdrUtility.IsHdr(pixels));
@@ -360,7 +347,8 @@ namespace DCFApixels.WhimTex
             try
             {
                 if (HasBufferedStroke || tiledDenseEdit || !ReferenceEquals(paintWriteBefore, null)) ValidateWorkingPaintResources();
-                CommitBrushStroke(); CommitPixelEdit();
+                CommitTiledStroke();
+                CommitPixelEdit();
             }
             catch (TiledPaintResourceLostException) { RecoverPaintGpuResources(); throw; }
             catch { CancelStroke(); throw; }
@@ -372,7 +360,7 @@ namespace DCFApixels.WhimTex
             ReleaseRegionEdit();
             pixelUndoLabel = null;
             ReleasePaintWriteProtection();
-            ReleaseAdvancedStroke();
+            ClearFirstBrush();
             ReleaseSmudgeStroke();
             clipStrokeToInitialShape = false;
             strokeWrapCanvas = false;
@@ -498,8 +486,7 @@ namespace DCFApixels.WhimTex
             toSourceUv = Owner.PixelCanvasTransform.Map(toSourceUv, canvasSize);
             if (!ProjectiveMatrix.Finite(fromSourceUv.x) || !ProjectiveMatrix.Finite(fromSourceUv.y) ||
                 !ProjectiveMatrix.Finite(toSourceUv.x) || !ProjectiveMatrix.Finite(toSourceUv.y)) return;
-            RenderTexture surface = renderingBrushTipPreview ? EnsurePaintSurface(outputWidth, outputHeight) : null;
-            if (!renderingBrushTipPreview) EnsureTiledSource(outputWidth, outputHeight);
+            if (tipStroke == null) EnsureTiledSource(outputWidth, outputHeight);
             if (parameters.WriteChannels != 15) preserveStraightPaintRgb = pixels != null;
 
             NormalizeSettings();
@@ -537,61 +524,30 @@ namespace DCFApixels.WhimTex
                     distance, brushBudget);
             }
 
-            BrushDynamics dynamics = parameters.Dynamics;
-            bool stampBlend = dynamics != null && dynamics.BlendsEachStamp(parameters.Erase);
-            if (segmentStamps.Count > 0)
-            {
-                if (renderingBrushTipPreview) EnsureAdvancedStroke(surface, stampBlend, dynamics?.PressureOpacity == true);
-                else EnsureTiledStroke(parameters, outputWidth, outputHeight);
-            }
-            if (rememberFirst && segmentStamps.Count > 0) RememberFirstBrush(fromSourceUv, outputWidth, outputHeight, parameters);
-            else if (firstBrushPending && segmentStamps.Count > 0) ClearFirstBrush();
+            if (segmentStamps.Count == 0) return;
+            if (tipStroke == null) EnsureTiledStroke(parameters, outputWidth, outputHeight);
+            if (rememberFirst) RememberFirstBrush(fromSourceUv, outputWidth, outputHeight, parameters);
+            else if (firstBrushPending) ClearFirstBrush();
 
-            DrawBrushStamps(surface, segmentStamps, outputWidth, outputHeight, parameters);
+            DrawBrushStamps(segmentStamps, outputWidth, outputHeight, parameters);
         }
 
-        private void DrawBrushStamps(RenderTexture surface, List<PaintStamp> stamps, int outputWidth, int outputHeight, PaintStrokeParameters parameters)
+        private void DrawBrushStamps(List<PaintStamp> stamps, int outputWidth, int outputHeight, PaintStrokeParameters parameters)
         {
             if (stamps.Count == 0) return;
             using var profile = WhimTexProfiler.Measure("brush.submit_batch", layer: Owner);
             WhimTexProfiler.Event("brush.stamp_count", "counter", value: stamps.Count);
-            BrushDynamics dynamics = parameters.Dynamics;
-            bool stampBlend = dynamics != null && dynamics.BlendsEachStamp(parameters.Erase);
-            Color color = parameters.Color;
-            color.a *= dynamics != null ? dynamics.flow : 1f;
-            brushCompositeParameters = parameters;
-            brushCompositeTransform = Owner.PixelCanvasTransform.ToMatrix(outputWidth, outputHeight);
-
-            paintSurfaceDirty = true;
-            if (stamps.Count > 0)
+            if (tipStroke == null)
             {
-                if (brushPreviewRevision != paintSurfaceRevision) brushPreviewValid = false;
-                if (brushInspectorRevision != paintSurfaceRevision) brushInspectorValid = false;
+                paintSurfaceDirty = true;
                 unchecked { paintSurfaceRevision++; }
-                brushPreviewRevision = paintSurfaceRevision;
-                brushInspectorRevision = paintSurfaceRevision;
             }
-            PaintBrushRenderer.Draw(
-                surface,
-                stamps,
-                parameters.Size,
-                parameters.Hardness,
-                parameters.PixelPerfect,
-                parameters.Shape,
-                color,
-                false,
-                outputWidth,
-                outputHeight,
-                patternCenter,
-                parameters.WrapCanvas,
-                Owner.PixelCanvasTransform,
-                colorRange == LayerColorRange.Standard,
-                // Selection clips the assembled change once, so overlapping dabs cannot harden it.
-                false, null, dynamics, parameters.StandardColorInputs,
-                stampBlend, blendRange == LayerBlendRange.HDR, strokeBase: paintSurface, tiledStroke: advancedStroke, raster: tiledSurface);
-            if (tiledSurface != null) IncludeTiledBrushBounds(PaintBrushRenderer.DrawBounds);
-            else IncludeBrushBounds(PaintBrushRenderer.DrawBounds);
-            WhimTexProfiler.Event("brush.stroke_page_bytes", "counter", value: tiledSurface?.AllocatedBytes ?? advancedStroke.Bytes);
+            Rect bounds = PaintBrushRenderer.Draw(paintSurface, stamps, parameters,
+                new Vector2Int(outputWidth, outputHeight), patternCenter, Owner.PixelCanvasTransform,
+                colorRange == LayerColorRange.Standard, blendRange == LayerBlendRange.HDR, tipStroke, tiledSurface);
+            if (!WhimTexProfiler.Recording) return;
+            if (tiledSurface != null) IncludeTiledBrushBounds(bounds);
+            WhimTexProfiler.Event("brush.stroke_page_bytes", "counter", value: tiledSurface?.AllocatedBytes ?? tipStroke.Bytes);
             WhimTexProfiler.Event("brush.stroke_pool_bytes", "counter", value: PaintStrokeBuffer.PooledBytes);
             WhimTexProfiler.Event("brush.dirty_bounds_pixels", "counter", value: (double)brushDirtyBounds.width * brushDirtyBounds.height);
         }
@@ -636,7 +592,7 @@ namespace DCFApixels.WhimTex
                 // With no pattern there is exactly one stamp; no symmetry lists or deduplication are needed.
                 if (singleStamp)
                 {
-                    plainStamp.center = PaintStrokeParameters.SnapPencilCenter(point, width, height, parameters.Size);
+                    plainStamp.center = point;
                     segmentStamps.Add(plainStamp);
                     return;
                 }
@@ -656,7 +612,7 @@ namespace DCFApixels.WhimTex
             if (HasTiledSource) { ClearTiledSource(width, height); return; }
             InvalidateAlphaCoverage();
             unchecked { paintSurfaceRevision++; }
-            ReleaseAdvancedStroke();
+            ClearFirstBrush();
             RenderTexture surface = EnsurePaintSurface(width, height);
             if (surface == null)
                 return;
@@ -700,7 +656,6 @@ namespace DCFApixels.WhimTex
             {
                 ValidateWorkingPaintResources();
                 if (HasTiledSource && !tiledDenseEdit) { CommitTiledStroke(); PaintTileTransfer.DrainFor(pixels); return; }
-                CommitBrushStroke();
                 CommitPixelEdit();
             }
             catch (TiledPaintResourceLostException) { RecoverPaintGpuResources(); throw; }
@@ -760,15 +715,15 @@ namespace DCFApixels.WhimTex
         private void BlitStraightSurface(RenderTexture target, float mode)
         {
             if (HasTiledSource && !tiledDenseEdit) { BlitTiledStraight(target, mode); return; }
-            ConvertStraightSurface(target, mode, null);
+            ConvertStraightSurface(target, mode, default);
         }
 
-        private void ConvertStraightSurface(RenderTexture target, float mode, PaintTileSet tiles)
+        private void ConvertStraightSurface(RenderTexture target, float mode, PaintStrokeParameters tip)
         {
             Material conversion = WhimTexMaterials.AlphaConversion;
             using var profile = WhimTexProfiler.Measure("layer.drawing_convert", layer: Owner);
             using var gpu = profile.Gpu();
-            WhimTexProfiler.Event("layer.drawing_convert_pixels", "counter", value: tiles != null ? tiles.PixelCount : (double)target.width * target.height);
+            WhimTexProfiler.Event("layer.drawing_convert_pixels", "counter", value: (double)target.width * target.height);
             if (conversion == null || !conversion.shader.isSupported)
                 throw new InvalidOperationException("Drawing source conversion shader is unavailable.");
             var previous = RenderTexture.active;
@@ -779,26 +734,18 @@ namespace DCFApixels.WhimTex
                 conversion.SetFloat("_Mode", mode);
                 conversion.SetFloat("_StraightFallback", (hasBakedPixelFrame || preserveStraightPaintRgb) && pixels != null ? HdrUtility.IsHdr(pixels) ? 1f : 2f : 0f);
                 conversion.SetTexture("_OriginalStraight", pixels);
-                ConfigureBrushComposite(conversion);
+                conversion.SetFloat("_PendingBrush", 0f);
                 using (var blit = WhimTexProfiler.Measure("layer.drawing_convert_blit", layer: Owner))
                 using (blit.Gpu())
                 {
-                    if (advancedStroke != null)
-                    {
-                        if (tiles == null)
-                        {
-                            conversion.SetFloat("_PendingBrush", 0);
-                            Graphics.Blit(paintSurface, target, conversion);
-                        }
-                        DrawBrushPreviewTiles(target, conversion, tiles ?? advancedStroke.touched);
-                    }
-                    else if (tiles == null) Graphics.Blit(paintSurface, target, conversion);
-                    else DrawBrushPreviewTiles(target, conversion, tiles);
+                    Graphics.Blit(paintSurface, target, conversion);
+                    if (tipStroke != null) DrawTipPreview(target, conversion, tip);
                 }
             }
             finally
             {
-                ClearBrushComposite(conversion);
+                conversion.SetFloat("_PendingBrush", 0f);
+                conversion.SetTexture("_BrushStroke", null);
                 conversion.SetFloat("_StraightFallback", 0f);
                 conversion.SetTexture("_OriginalStraight", null);
                 conversion.SetTexture("_MainTex", null);
@@ -871,6 +818,7 @@ namespace DCFApixels.WhimTex
             try { ReleasePaintResources(); }
             finally
             {
+                if (paintSurfaceDirty) ReleasePaintSurface();
                 DestroyTiledPixels(false);
                 if (pixels != null && !AssetDatabase.Contains(pixels) &&
                     (pixels.hideFlags & HideFlags.DontSave) != 0)
@@ -897,7 +845,8 @@ namespace DCFApixels.WhimTex
                 visibleBounds = null;
                 if (HasTiledSource) { FlushTiledStorage(); ReleaseTiledRuntime(); }
                 brushDynamics?.ReleaseHlsl();
-                ReleasePaintSurface();
+                // Keep the only up-to-date copy if readback failed during detach.
+                if (!paintSurfaceDirty || HasTiledSource) ReleasePaintSurface();
             }
         }
 
@@ -1322,7 +1271,7 @@ namespace DCFApixels.WhimTex
             pixelUndoLabel = null;
             preserveStraightPaintRgb = false;
             ReleasePaintWriteProtection();
-            ReleaseAdvancedStroke();
+            ClearFirstBrush();
             ReleaseSmudgeStroke();
             paintSurfaceDirty = false;
             if (paintSurface != null)
@@ -1384,9 +1333,6 @@ namespace DCFApixels.WhimTex
 
         private static partial class PaintBrushRenderer
         {
-            // UV bounds of geometry actually submitted by the last Draw, including wrap/projective fallback.
-            public static Rect DrawBounds { get; private set; }
-            internal static readonly PaintTileSet DrawTiles = new PaintTileSet();
             private static readonly int ColorId = Shader.PropertyToID("_Color");
             private static readonly int HardnessId = Shader.PropertyToID("_Hardness");
             private static readonly int CanvasSizeId = Shader.PropertyToID("_CanvasSize");
@@ -1394,38 +1340,26 @@ namespace DCFApixels.WhimTex
             private static readonly int SourceBlendId = Shader.PropertyToID("_SrcBlend");
             private static readonly int DestinationBlendId = Shader.PropertyToID("_DstBlend");
 
-            public static void Draw(
-                RenderTexture target,
-                List<PaintStamp> stamps,
-                float sizePixels,
-                float hardness,
-                bool pixelPerfect,
-                PencilShape shape,
-                Color color,
-                bool erase,
-                int outputWidth,
-                int outputHeight,
-                Vector2 patternCenter,
-                bool wrapCanvas,
-                TextureTransform transform, bool standard, bool hdrStorage, Texture selectionMask = null, BrushDynamics dynamics = null,
-                bool standardColorInputs = false, bool stampBlend = false, bool hdrBlend = false,
-                ProjectiveMatrix? maskCanvasToSource = null, Texture strokeBase = null, PaintStrokeBuffer tiledStroke = null,
-                TiledPaintSurface raster = null, Rect? sourceRegion = null)
+            // Returns the submitted source UV bounds. Preview tiles are bounded, Drawing pages are signed.
+            public static Rect Draw(RenderTexture target, List<PaintStamp> stamps, in PaintStrokeParameters brush,
+                Vector2Int canvas, Vector2 patternCenter, TextureTransform transform, bool standard = false,
+                bool hdrBlend = false, PaintStrokeBuffer preview = null, TiledPaintSurface raster = null,
+                Texture strokeBase = null, ProjectiveMatrix? maskCanvasToSource = null, Rect? sourceRegion = null)
             {
-                DrawBounds = default;
-                if (target != null) DrawTiles.Reset(target.width, target.height);
-                else if (raster != null) DrawTiles.Reset(raster.Frame.SourceWidth, raster.Frame.SourceHeight);
-                if ((target == null && raster == null) || stamps == null || stamps.Count == 0)
-                    return;
+                if ((target == null && raster == null) || stamps == null || stamps.Count == 0) return default;
+                int outputWidth = canvas.x, outputHeight = canvas.y;
+                var sourceToCanvas = transform.ToMatrix(outputWidth, outputHeight);
+                if (!sourceToCanvas.TryInverse(out var canvasToSource)) return default;
 
+                var dynamics = brush.Dynamics;
                 bool dynamic = dynamics?.DynamicTip == true;
                 Material material = dynamic ? dynamics.hlslProgram.DynamicMaterial : WhimTexMaterials.PaintBrush;
-                if (material == null)
-                    return;
-
-                bool variation = dynamics != null && dynamics.PerStamp;
-                bool pressureOpacity = dynamics?.PressureOpacity == true && !maskCanvasToSource.HasValue;
+                if (material == null) return default;
+                bool variation = dynamics?.PerStamp == true;
+                bool stampBlend = brush.StampBlend, pressureOpacity = brush.PressureOpacity;
                 bool sequential = stampBlend || pressureOpacity;
+                // Only Healing clips individual dabs. Drawing applies selection once during composition.
+                Texture selectionMask = maskCanvasToSource.HasValue ? brush.SelectionMask : null;
                 material.SetVector("_BackdropTransform", new Vector4(1f, 1f, 0f, 0f));
                 material.SetVector("_StrokeBaseTransform", new Vector4(1f, 1f, 0f, 0f));
                 material.SetFloat("_CoverageMask", maskCanvasToSource.HasValue ? 1f : 0f);
@@ -1447,16 +1381,16 @@ namespace DCFApixels.WhimTex
                 }
                 material.SetTexture("_BrushTip", textured ? tip : Texture2D.whiteTexture);
                 material.SetFloat("_TipChannel", dynamics != null ? (int)dynamics.tipChannel : 0f);
-                bool sdfGradient = !pixelPerfect && dynamics != null && dynamics.UsesSdfGradient;
+                bool sdfGradient = dynamics?.UsesSdfGradient == true;
                 material.SetFloat("_TipSdf", sdfGradient ? 1f : 0f);
                 material.SetTexture("_BrushSdfGradient", sdfGradient
-                    ? GetBrushSdfGradient(dynamics, standardColorInputs) : Texture2D.whiteTexture);
+                    ? GetBrushSdfGradient(dynamics, brush.StandardColorInputs) : Texture2D.whiteTexture);
                 material.SetFloat("_TipStandard", standard ? 1f : 0f);
                 material.SetFloat("_StampBlendEnabled", stampBlend ? 1f : 0f);
                 material.SetFloat("_PressureOpacity", pressureOpacity ? 1f : 0f);
                 // Ordinary accumulation never samples the source. Binding a full-size UAV
                 // anyway adds an unnecessary GPU resource dependency to every stamp batch.
-                material.SetTexture("_StrokeBase", sequential ? strokeBase : null);
+                material.SetTexture("_StrokeBase", sequential ? strokeBase ?? target : null);
                 material.SetFloat("_StampBlendMode", dynamics != null ? (int)dynamics.blend : 0f);
                 material.SetFloat("_HdrBlend", hdrBlend ? 1f : 0f);
                 float tipExtent = tip != null ? Mathf.Max(tip.width, tip.height) : 1f;
@@ -1464,134 +1398,81 @@ namespace DCFApixels.WhimTex
                 material.SetFloat("_TipDecode", tip != null && tip.isDataSRGB && QualitySettings.activeColorSpace == ColorSpace.Gamma ? 1f : 0f);
                 material.SetFloat("_TipEncodeMask", tip != null && tip.isDataSRGB && QualitySettings.activeColorSpace == ColorSpace.Linear ? 1f : 0f);
 
-                float radiusX = sizePixels / Mathf.Max(1f, outputWidth) * 0.5f;
-                float radiusY = sizePixels / Mathf.Max(1f, outputHeight) * 0.5f;
+                Color color = brush.Color;
+                color.a *= dynamics?.flow ?? 1f;
                 color = HdrUtility.DecodePaintColor(color);
                 if (standard) color = HdrUtility.Saturate(color);
                 material.SetVector(ColorId, (Vector4)color);
-                material.SetFloat(HardnessId, Mathf.Clamp01(hardness));
-                material.SetFloat("_PencilShape", pixelPerfect ? (int)shape + 1f : 0f);
+                material.SetFloat(HardnessId, brush.Hardness);
+                material.SetFloat("_PencilShape", brush.PixelPerfect ? (int)brush.Shape + 1f : 0f);
                 material.SetVector(CanvasSizeId, new Vector4(outputWidth, outputHeight, 0f, 0f));
                 material.SetVector(PatternCenterId, new Vector4(patternCenter.x, patternCenter.y, 0f, 0f));
                 material.SetTexture("_SelectionMask", selectionMask != null ? selectionMask : Texture2D.whiteTexture);
                 material.SetFloat("_UseSelection", selectionMask != null ? 1f : 0f);
-                material.SetFloat("_SelectionWrap", wrapCanvas ? 1f : 0f);
-                var sourceToCanvas = transform.ToMatrix(outputWidth, outputHeight);
-                if (!sourceToCanvas.TryInverse(out var canvasToSource)) return;
+                material.SetFloat("_SelectionWrap", brush.WrapCanvas ? 1f : 0f);
                 sourceToCanvas.SetShader(material, "_PaintRow");
-                material.SetFloat("_BrushSize", sizePixels);
-                material.SetFloat("_CanvasWrap", wrapCanvas ? 1 : 0);
-                material.SetFloat(
-                    SourceBlendId,
-                    erase
-                        ? (float)UnityEngine.Rendering.BlendMode.Zero
-                        : (float)UnityEngine.Rendering.BlendMode.One);
-                material.SetFloat(
-                    DestinationBlendId,
-                    (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+                material.SetFloat("_BrushSize", brush.Size);
+                material.SetFloat("_CanvasWrap", brush.WrapCanvas ? 1 : 0);
+                material.SetFloat(SourceBlendId, (float)UnityEngine.Rendering.BlendMode.One);
+                material.SetFloat(DestinationBlendId, sequential ? 0f : (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
 
+                Rect bounds = default;
+                Rect region = sourceRegion ?? new Rect(0, 0, 1, 1);
+                var tiles = preview == null ? null : meshDrawTiles;
+                tiles?.Reset(target.width, target.height);
+                double pixelX = raster != null ? 1d / raster.Frame.SourceWidth : region.width / target.width;
+                double pixelY = raster != null ? 1d / raster.Frame.SourceHeight : region.height / target.height;
                 RenderTexture previous = RenderTexture.active;
-                RenderTexture snapshot = null;
-                rasterTarget = raster;
-                meshRegion = sourceRegion ?? new Rect(0, 0, 1, 1);
+                GL.PushMatrix();
                 try
                 {
-                    // Timestamp only the drawing batch after material/LUT/transform preparation.
-                    // Mesh submission gaps remain part of the elapsed GPU marker interval.
                     using var profile = WhimTexProfiler.Measure("brush.draw_batch");
                     using var gpu = profile.Gpu();
-                    if (!sequential && standard && hdrStorage && !erase)
-                    {
-                        snapshot = HdrUtility.Temporary(target.width, target.height);
-                        Graphics.Blit(target, snapshot);
-                        material.SetTexture("_Backdrop", snapshot);
-                    }
                     RenderTexture.active = target;
-                    GL.PushMatrix();
-                    try
-                    {
-                        GL.LoadOrtho();
-                        for (int pass = snapshot != null && !sequential ? 0 : 1; pass < 2; pass++)
-                        {
-                            material.SetFloat("_PrepareStandard", pass == 0 ? 1f : 0f);
-                            material.SetFloat(SourceBlendId, pass == 0 || !erase ? 1f : 0f);
-                            material.SetFloat(DestinationBlendId, pass == 0 || sequential ? 0f : (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
-                            if (!material.SetPass(0))
-                                return;
+                    GL.LoadOrtho();
+                    if (!material.SetPass(0)) return default;
 
-                            if (!sequential) BeginBrushMesh();
-                            try
-                            {
-                                for (int i = 0; i < stamps.Count; i++)
-                                {
-                                    PaintStamp stamp = stamps[i];
-                                    float dabSize = variation ? stamp.size : sizePixels;
-                                    {
-                                        Color dabColor = color;
-                                        if (variation)
-                                        {
-                                            Color encoded = stamp.color;
-                                            dabColor = HdrUtility.DecodePaintColor(encoded);
-                                            if (standard) dabColor = HdrUtility.Saturate(dabColor);
-                                        }
-                                        meshColor = new Vector3(dabColor.r, dabColor.g, dabColor.b);
-                                        meshStamp = new Vector4(dabSize, dabColor.a, stamp.rotation, stamp.flip);
-                                    }
-                                    float dabRadiusX = variation ? dabSize / outputWidth * .5f : radiusX;
-                                    float dabRadiusY = variation ? dabSize / outputHeight * .5f : radiusY;
-                                    if (textured && stamp.rotation != 0f)
-                                    {
-                                        float extent = Mathf.Abs(Mathf.Cos(stamp.rotation)) + Mathf.Abs(Mathf.Sin(stamp.rotation));
-                                        dabRadiusX *= extent;
-                                        dabRadiusY *= extent;
-                                    }
-                                    if (!pixelPerfect && !textured && !sdfGradient)
-                                    {
-                                        // Reserve the outer half-pixel AA fringe, also after a layer transform.
-                                        float canvasPadding = CanvasPixelPadding(stamp.center, canvasToSource, sourceToCanvas, outputWidth, outputHeight,
-                                            raster != null ? 1d / raster.Frame.SourceWidth : meshRegion.width / target.width,
-                                            raster != null ? 1d / raster.Frame.SourceHeight : meshRegion.height / target.height);
-                                        dabRadiusX += canvasPadding / outputWidth;
-                                        dabRadiusY += canvasPadding / outputHeight;
-                                    }
-                                    if (sequential) BeginBrushMesh();
-                                    try
-                                    {
-                                        DrawCanvasStamp(stamp, dabRadiusX, dabRadiusY, canvasToSource, wrapCanvas);
-                                    }
-                                    finally
-                                    {
-                                        if (sequential)
-                                        {
-                                            if (tiledStroke == null && raster == null) CopyStampBackdrop(target, material, ref snapshot);
-                                            EndBrushMesh(target, material, tiledStroke, true);
-                                        }
-                                    }
-                                }
-                            }
-                            finally
-                            {
-                                if (!sequential) EndBrushMesh(target, material, tiledStroke);
-                            }
-                        }
-                    }
-                    finally
+                    // Only feedback modes need the result of the preceding stamp.
+                    for (int i = 0; i < stamps.Count; i++)
                     {
-                        GL.PopMatrix();
+                        if (i == 0 || sequential) BeginBrushMesh(tiles);
+                        PaintStamp stamp = stamps[i];
+                        float size = variation ? stamp.size : brush.Size;
+                        Color ink = variation ? HdrUtility.DecodePaintColor(stamp.color) : color;
+                        if (variation && standard) ink = HdrUtility.Saturate(ink);
+                        meshColor = new Vector3(ink.r, ink.g, ink.b);
+                        meshStamp = new Vector4(size, ink.a, stamp.rotation, stamp.flip);
+                        float rx = size / outputWidth * .5f, ry = size / outputHeight * .5f;
+                        if (textured && stamp.rotation != 0f)
+                        {
+                            float extent = Mathf.Abs(Mathf.Cos(stamp.rotation)) + Mathf.Abs(Mathf.Sin(stamp.rotation));
+                            rx *= extent;
+                            ry *= extent;
+                        }
+                        if (!brush.PixelPerfect && !textured && !sdfGradient)
+                        {
+                            float padding = CanvasPixelPadding(stamp.center, canvasToSource, sourceToCanvas,
+                                outputWidth, outputHeight, pixelX, pixelY);
+                            rx += padding / outputWidth;
+                            ry += padding / outputHeight;
+                        }
+                        DrawCanvasStamp(stamp, rx, ry, canvasToSource, brush.WrapCanvas,
+                            raster == null ? region : (Rect?)null, tiles, ref bounds);
+                        if (sequential || i == stamps.Count - 1)
+                            EndBrushMesh(target, material, region, preview, raster, stampBlend, pressureOpacity);
                     }
+                    return bounds;
                 }
                 finally
                 {
+                    GL.PopMatrix();
                     RenderTexture.active = previous;
-                    rasterTarget = null;
-                    material.SetFloat("_PrepareStandard", 0f);
                     material.SetFloat("_CoverageMask", 0f);
                     material.SetFloat("_BlendOperation", (float)UnityEngine.Rendering.BlendOp.Add);
                     material.SetFloat("_StampBlendEnabled", 0f);
                     material.SetFloat("_PressureOpacity", 0f);
                     material.SetTexture("_StrokeBase", null);
                     material.SetTexture("_Backdrop", null);
-                    if (snapshot != null) ProfiledRenderTexture.ReleaseTemporary(snapshot);
                 }
             }
 
@@ -1606,7 +1487,8 @@ namespace DCFApixels.WhimTex
                 return 1;
             }
 
-            private static void DrawCanvasStamp(in PaintStamp stamp, float rx, float ry, ProjectiveMatrix inverse, bool wrap)
+            private static void DrawCanvasStamp(in PaintStamp stamp, float rx, float ry, ProjectiveMatrix inverse,
+                bool wrap, Rect? clip, PaintTileSet tiles, ref Rect bounds)
             {
                 Vector2 min = new Vector2(float.PositiveInfinity, float.PositiveInfinity);
                 Vector2 max = new Vector2(float.NegativeInfinity, float.NegativeInfinity);
@@ -1632,25 +1514,21 @@ namespace DCFApixels.WhimTex
                     {
                         var lo = Vector2.Min(Vector2.Min(pa,pb),Vector2.Min(pc,pd));
                         var hi = Vector2.Max(Vector2.Max(pa,pb),Vector2.Max(pc,pd));
-                        min = Vector2.Min(min, rasterDrawing ? lo : Vector2.Max(meshRegion.min,lo));
-                        max = Vector2.Max(max, rasterDrawing ? hi : Vector2.Min(meshRegion.max,hi));
+                        min = Vector2.Min(min, clip.HasValue ? Vector2.Max(clip.Value.min, lo) : lo);
+                        max = Vector2.Max(max, clip.HasValue ? Vector2.Min(clip.Value.max, hi) : hi);
                     }
-                    else { min=meshRegion.min;max=meshRegion.max; }
+                    else { min = clip?.min ?? Vector2.zero; max = clip?.max ?? Vector2.one; }
                 }
                 if (max.x<=min.x || max.y<=min.y) return;
-                // Native Raster bins the actual quads into its signed tiles in Append.
-                if (!rasterDrawing)
-                {
-                    DrawTiles.IncludeUv(Rect.MinMaxRect(min.x, min.y, max.x, max.y));
-                    meshDrawTiles.IncludeUv(Rect.MinMaxRect(min.x, min.y, max.x, max.y));
-                }
-                DrawBounds = DrawBounds.width <= 0f ? Rect.MinMaxRect(min.x, min.y, max.x, max.y)
-                    : Rect.MinMaxRect(Mathf.Min(DrawBounds.xMin, min.x), Mathf.Min(DrawBounds.yMin, min.y),
-                        Mathf.Max(DrawBounds.xMax, max.x), Mathf.Max(DrawBounds.yMax, max.y));
-                AddBrushMeshVertex(min.x,min.y,0,0,in stamp,0);
-                AddBrushMeshVertex(min.x,max.y,0,1,in stamp,0);
-                AddBrushMeshVertex(max.x,max.y,1,1,in stamp,0);
-                AddBrushMeshVertex(max.x,min.y,1,0,in stamp,0);
+                Rect quad = Rect.MinMaxRect(min.x, min.y, max.x, max.y);
+                tiles?.IncludeUv(quad);
+                bounds = bounds.width <= 0f ? quad
+                    : Rect.MinMaxRect(Mathf.Min(bounds.xMin, min.x), Mathf.Min(bounds.yMin, min.y),
+                        Mathf.Max(bounds.xMax, max.x), Mathf.Max(bounds.yMax, max.y));
+                AddBrushMeshVertex(min.x,min.y,0,0,in stamp);
+                AddBrushMeshVertex(min.x,max.y,0,1,in stamp);
+                AddBrushMeshVertex(max.x,max.y,1,1,in stamp);
+                AddBrushMeshVertex(max.x,min.y,1,0,in stamp);
             }
         }
     }

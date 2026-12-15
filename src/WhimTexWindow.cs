@@ -13,9 +13,6 @@ namespace DCFApixels.WhimTex
         private const int CanvasMaxSize = 512;
         private const double CanvasDelay = 0.12d;
         private const double PaintingCanvasInterval = 1d / 30d;
-        private const float DefaultPaintingCanvasScale = 1f;
-        private const float MinimumPaintingCanvasScale = 0.125f;
-        private const float MaximumPaintingCanvasScale = 1f;
         private const float DefaultSettingsPaneWidth = 400f;
         private const float DefaultLayerSettingsPaneHeight = 320f;
         private const float CanvasViewMinWidth = 200f;
@@ -23,13 +20,9 @@ namespace DCFApixels.WhimTex
         private const float PanePadding = 8f;
         private const string DraggedLayerIdKey = "DCFApixels.WhimTex.DraggedLayerId";
         private const string DraggedDocumentIdKey = "DCFApixels.WhimTex.DraggedDocumentId";
-        private const string PaintingCanvasScalePrefKey = "DCFApixels.WhimTex.Canvas.PaintingScale";
 
         private static readonly Color DropIndicatorColor = new Color(0.20f, 0.58f, 0.95f, 1f);
         private static readonly Color GroupDropHighlightColor = new Color(0.20f, 0.58f, 0.95f, 0.22f);
-        private static readonly GUIContent LiveCanvasQualityContent = new GUIContent(
-            "Live Quality",
-            "Resolution scale used while painting. Canvas View adapts to zoom and the visible region, up to source pixels at 100%. FX and full-frame preview modes retain their existing reduced preview. Save and export always use full resolution.");
         private static readonly GUIContent PrimaryBrushColorContent = new GUIContent(
             string.Empty,
             "Foreground brush color. Press X to swap it with the background color.");
@@ -57,7 +50,7 @@ namespace DCFApixels.WhimTex
 
         [NonSerialized] private RenderTexture canvasTexture;
         [NonSerialized] private CanvasRenderRegion? canvasRenderRegion;
-        [NonSerialized] private bool canvasRequested;
+        [NonSerialized] private bool canvasRequested, publishLiveOutputPending;
         [NonSerialized] private double canvasAt;
         [SerializeField] private bool temporaryDocumentDirty;
         [NonSerialized] private string canvasError;
@@ -78,7 +71,6 @@ namespace DCFApixels.WhimTex
         [NonSerialized] private bool paintingErase;
         [NonSerialized] private int paintingMouseButton = -1;
         [NonSerialized] private double nextPaintingCanvasAt;
-        [NonSerialized] private float paintingCanvasScale;
         [NonSerialized] private bool ownsUnityShortcutSuppression;
 
         [MenuItem("Window/WhimTex")]
@@ -102,7 +94,7 @@ namespace DCFApixels.WhimTex
             if (!EditorUtility.DisplayDialog(
                 "Reset WhimTex Settings",
                 "Reset panel sizes, scrolling, selection, foldouts, RGBA channels and canvas tool state in all open " +
-                "WhimTex windows, and remove the saved Live Quality preference?\n\n" +
+                "WhimTex windows?\n\n" +
                 "All shared tool settings, colors, Canvas View appearance and the presets folder path will also be reset. Preset files will not be deleted. " +
                 "Open documents (including unsaved work), layers, textures and Shader FX " +
                 "will be preserved. Unity settings and window docking will not change. " +
@@ -118,7 +110,6 @@ namespace DCFApixels.WhimTex
                 window.FinishPaintingStroke();
             }
             Undo.FlushUndoRecordObjects();
-            EditorPrefs.DeleteKey(PaintingCanvasScalePrefKey);
             WhimTexColorInputs.Reset();
             WhimTexUserSettings.Reset();
             foreach (WhimTexWindow window in windows)
@@ -137,7 +128,6 @@ namespace DCFApixels.WhimTex
             ClearToolkitDropIndicator();
             settingsPaneWidth = DefaultSettingsPaneWidth;
             layerSettingsPaneHeight = DefaultLayerSettingsPaneHeight;
-            paintingCanvasScale = DefaultPaintingCanvasScale;
             canvasChannels = AllCanvasChannels;
             canvasDebug = false;
             canvasExposure = 0f;
@@ -179,7 +169,7 @@ namespace DCFApixels.WhimTex
             ReleaseCanvasRender();
             ReleaseEffectCache();
             CreateGUI();
-            RequestCanvasRender(true);
+            ScheduleCanvas("canvas.view");
             Repaint();
         }
 
@@ -201,8 +191,6 @@ namespace DCFApixels.WhimTex
             EditorApplication.projectChanged += CancelQuickSelection;
             minSize = new Vector2(640f, 420f);
             groupExpansion = new Dictionary<string, bool>();
-            paintingCanvasScale = ClampPaintingCanvasScale(
-                EditorPrefs.GetFloat(PaintingCanvasScalePrefKey, DefaultPaintingCanvasScale));
             WhimTexDocument.Changed += OnDocumentChanged;
             WhimTexDocument.RenderResourcesChanged += OnDocumentRenderResourcesChanged;
             WhimTexDocument.LayerPreviewPending += OnLayerPreviewPending;
@@ -310,7 +298,7 @@ namespace DCFApixels.WhimTex
             if (canvasDebug)
             {
                 UpdateChannelCanvas();
-                UpdateToolkitCanvasPresentation();
+                PresentCanvasFrame();
             }
         }
 
@@ -325,13 +313,13 @@ namespace DCFApixels.WhimTex
 
         private void UpdateUnsavedChangesState()
         {
-            RefreshDocumentTitle();
-            RefreshLiveOutputButton();
-            hasUnsavedChanges = HasDocumentChanges() || vectorMaskRebuild != null || paintingLayer != null ||
-                 canvasTransformManipulator != null && canvasTransformManipulator.IsDragging;
+            string path = WhimTexDocumentService.PathOf(activeDocument);
+            SetDocumentTitle(path);
+            bool dirty = HasDocumentChanges() || paintingLayer != null || canvasTransformManipulator?.IsDragging == true;
+            hasUnsavedChanges = dirty || vectorMaskRebuild != null;
             saveChangesMessage = "Save this WhimTex document before closing?\n\n" +
                 "Save opens Save As to choose a file. Discard closes without saving. Cancel keeps the window open.";
-            RefreshDocumentSaveControls();
+            RefreshDocumentSaveControls(path, dirty);
         }
 
         private bool HasDocumentChanges() => activeDocument != null &&
@@ -467,19 +455,12 @@ namespace DCFApixels.WhimTex
                 RefreshToolkitInterface();
             if (toolkitSettingsScroll != null)
                 scrollPosition = toolkitSettingsScroll.scrollOffset;
-            if (!canvasRequested || EditorApplication.timeSinceStartup < canvasAt)
-                return;
-
-            canvasRequested = false;
-            bool paintingCanvas = paintingLayer != null;
-            // Limit update starts, not render completion + another full interval.
-            // Otherwise an expensive composition lowers the stroke's refresh rate twice.
-            double canvasStartedAt = EditorApplication.timeSinceStartup;
+            double now = EditorApplication.timeSinceStartup;
+            if (!canvasRequested || now < canvasAt) return;
+            // Limit frame starts so composition time counts towards the interval.
+            if (paintingLayer != null) nextPaintingCanvasAt = now + PaintingCanvasInterval;
+            if (canvasTransformManipulator?.IsDragging == true) nextTransformCanvasAt = now + PaintingCanvasInterval;
             UpdateCanvasRender();
-            if (canvasTransformManipulator != null && canvasTransformManipulator.IsDragging)
-                nextTransformCanvasAt = canvasStartedAt + PaintingCanvasInterval;
-            if (paintingCanvas)
-                nextPaintingCanvasAt = canvasStartedAt + PaintingCanvasInterval;
         }
 
         private Layer GetDraggedLayer() => GetDraggedLayerForDocument(activeDocument);
@@ -630,12 +611,7 @@ namespace DCFApixels.WhimTex
 
         private void RefreshCanvasDuringPainting()
         {
-            ProfileCanvasRequest("brush.live");
-            double now = EditorApplication.timeSinceStartup;
-            double requestedAt = Math.Max(now, nextPaintingCanvasAt);
-            if (!canvasRequested || requestedAt < canvasAt)
-                canvasAt = requestedAt;
-            canvasRequested = true;
+            ScheduleCanvas("brush.live", nextPaintingCanvasAt);
             toolkitCanvas?.MarkDirtyRepaint();
         }
 
@@ -644,7 +620,7 @@ namespace DCFApixels.WhimTex
             var cancelled = TakePaintingStroke();
             lineAnchorLayer = null;
             try { cancelled?.CancelStroke(); }
-            finally { if (cancelled != null) RequestCanvasRender(true); }
+            finally { if (cancelled != null) ScheduleCanvas("brush.cancel"); }
         }
 
         private bool PaintingGpuInterrupted => paintingLayer != null &&
@@ -661,7 +637,7 @@ namespace DCFApixels.WhimTex
         {
             lineAnchorLayer = null;
             nextPaintingCanvasAt = 0d;
-            RequestCanvasRender(true);
+            ScheduleCanvas("brush.cancel");
             ShowNotification(new GUIContent("GPU texture lost. Stroke cancelled."));
         }
 
@@ -715,22 +691,14 @@ namespace DCFApixels.WhimTex
                 }
                 finishedLayer.FinishStrokeStorage();
                 nextPaintingCanvasAt = 0d;
-                if (canvasTool == CanvasTool.BlurBrush || canvasTool == CanvasTool.SmudgeBrush)
-                {
-                    // Pixel retouching changes the sampled image. Once the stroke
-                    // ends, do not keep the surrounding FX stack in its
-                    // interactive approximation: the next preview must use settled
-                    // quality (notably for Sharpen layers above the Drawing layer).
-                    effectInteractiveUntil = 0d;
-                    effectRefinementPending = false;
-                }
-                temporaryDocumentDirty = true;
                 activeDocument.MarkChanged();
+                // Retouching must immediately display the exact sampled image, including FX above it.
+                if (canvasTool is CanvasTool.BlurBrush or CanvasTool.SmudgeBrush) effectInteractiveUntil = 0d;
                 Undo.FlushUndoRecordObjects();
-                RequestCanvasRender(true);
+                ScheduleCanvas("brush.release");
             }
             catch (TiledPaintResourceLostException) { NotifyPaintingGpuLoss(); }
-            catch { lineAnchorLayer = null; RequestCanvasRender(true); throw; }
+            catch { lineAnchorLayer = null; ScheduleCanvas("brush.cancel"); throw; }
         }
 
         private bool TryMapCanvasToLayerUv(
@@ -1209,21 +1177,22 @@ namespace DCFApixels.WhimTex
         private void CommitModelChange()
         {
             using var profile = WhimTexProfiler.Measure("edit.commit", activeDocument);
-            temporaryDocumentDirty = true;
-            activeDocument.NormalizeModel();
             activeDocument.MarkChanged();
-            RequestCanvasRender();
         }
 
-        private void RequestCanvasRender(bool immediate = false)
+        private double CanvasChangeAt => GetSelectedLayer()?.Behaviour is NoiseLayerBehaviour
+            ? 0d : EditorApplication.timeSinceStartup + CanvasDelay;
+
+        private void RequestCanvasRender(bool immediate = false) =>
+            ScheduleCanvas("canvas.request", immediate ? 0d : CanvasChangeAt, publish: true);
+
+        // Coalesce requests at the earliest deadline. View changes cannot cancel a document publication.
+        private void ScheduleCanvas(string reason, double at = 0d, bool publish = false)
         {
-            publishLiveOutputPending = true;
-            ProfileCanvasRequest("canvas.request");
-            immediate |= GetSelectedLayer()?.Behaviour is NoiseLayerBehaviour;
-            double requestedAt = EditorApplication.timeSinceStartup + (immediate ? 0d : CanvasDelay);
-            if (!canvasRequested || requestedAt < canvasAt)
-                canvasAt = requestedAt;
+            ProfileCanvasRequest(reason);
+            canvasAt = canvasRequested ? Math.Min(canvasAt, at) : at;
             canvasRequested = true;
+            publishLiveOutputPending |= publish;
         }
 
         private void OnLayerPreviewPending(WhimTexDocument document, ref bool pending)
@@ -1231,7 +1200,7 @@ namespace DCFApixels.WhimTex
             if (document != activeDocument || !canvasRequested || PlanCanvasRegion().HasValue) return;
             // Reuse a render that is already needed; the small preview never starts
             // an otherwise unnecessary full-canvas render. Bring that work forward.
-            canvasAt = 0;
+            ScheduleCanvas("layer.preview");
             pending = true;
         }
 
@@ -1272,41 +1241,33 @@ namespace DCFApixels.WhimTex
                 outputDependencyDirty = false;
                 ReleaseEffectCache();
             }
-            ReleaseCanvasRender(keepChannelBuffer: true);
+            bool publish = publishLiveOutputPending && WhimTexDocumentSession.IsLiveFor(activeDocument) && HasDocumentFile;
+            canvasRequested = publishLiveOutputPending = effectRefinementPending = false;
+            bool hadFrame = canvasTexture != null;
+            ReleaseCanvasRender(keepChannelBuffer: activeDocument != null);
             canvasError = null;
-            if (activeDocument == null)
-            {
-                ReleaseChannelCanvas();
-                return;
-            }
+            if (activeDocument == null) return;
 
             try
             {
-                bool interactive = EffectsAreInteractive;
                 canvasEffectCache ??= new EffectRenderCache();
                 canvasRenderRegion = PlanCanvasRegion();
-                if (canvasRenderRegion is CanvasRenderRegion region)
-                {
-                    // Live output needs a complete frame. Render it first so the final
-                    // numeric-error mask still belongs to the visible canvas region.
-                    if (publishLiveOutputPending) PublishLiveOutput();
-                    using (activeDocument.EvaluateAtTime(activeDocument.PreviewTime))
-                        canvasTexture = activeDocument.RenderCanvasViewport(region, canvasEffectCache, interactive, paintingLayer);
-                }
-                else
-                {
-                    int maxSize = canvasTool == CanvasTool.Pencil
-                        ? Mathf.Max(activeDocument.width, activeDocument.height)
-                        : paintingLayer != null ? GetPaintingCanvasMaxSize() : CanvasMaxSize;
-                    using (activeDocument.EvaluateAtTime(activeDocument.PreviewTime))
-                        canvasTexture = activeDocument.RenderCanvasWithCache(maxSize, canvasEffectCache, interactive, paintingLayer);
-                }
-                effectRefinementPending = interactive;
+                // Only an exact, full frame at time zero can be shared with Live Update.
+                // Render a separate output first so diagnostics belong to the displayed region.
+                bool share = publish && !canvasRenderRegion.HasValue && activeDocument.PreviewTime == 0;
+                if (publish && !share) PublishLiveOutput();
+                bool interactive = !share && EffectsAreInteractive;
+                using (activeDocument.EvaluateAtTime(activeDocument.PreviewTime))
+                    canvasTexture = canvasRenderRegion is CanvasRenderRegion region
+                        ? activeDocument.RenderCanvasViewport(region, canvasEffectCache, interactive, paintingLayer)
+                        : activeDocument.RenderCanvasWithCache(canvasTool == CanvasTool.Pencil
+                            ? Mathf.Max(activeDocument.width, activeDocument.height) : CanvasMaxSize,
+                            canvasEffectCache, interactive, paintingLayer);
+                effectRefinementPending = canvasEffectCache.NeedsRefinement;
                 ApplyCanvasTextureFilter();
                 RenderPostFx();
                 UpdateChannelCanvas();
-                if (!canvasRenderRegion.HasValue && publishLiveOutputPending) PublishLiveOutput();
-                publishLiveOutputPending = false;
+                if (share) WhimTexDocumentSession.Publish(activeDocument, canvasTexture);
                 if (PaintingGpuInterrupted) CancelPaintingAfterGpuLoss();
             }
             catch (Exception exception)
@@ -1315,46 +1276,30 @@ namespace DCFApixels.WhimTex
                 Debug.LogException(exception);
                 ReleaseChannelCanvas();
             }
-            UpdateToolkitCanvasPresentation();
+            PresentCanvasFrame();
+            if (hadFrame != (canvasTexture != null)) RefreshCanvasFooter();
             if (canvasError == null) WhimTexProfiler.CanvasReady(activeDocument);
-        }
-
-        private int GetPaintingCanvasMaxSize()
-        {
-            return Mathf.Clamp(
-                Mathf.RoundToInt(CanvasMaxSize * paintingCanvasScale),
-                Mathf.RoundToInt(CanvasMaxSize * MinimumPaintingCanvasScale),
-                CanvasMaxSize);
         }
 
         private CanvasRenderRegion? PlanCanvasRegion()
         {
             if (activeDocument == null || toolkitCanvas == null || tiledCanvas || postFxEnabled ||
-                toolkitCanvas.HasCanvasFramePreview || !(toolkitCanvas.ImageRect.width > 0) || !(toolkitCanvas.ImageRect.height > 0) || !(toolkitCanvas.contentRect.width > 0) ||
-                !activeDocument.SupportsViewportRendering()) return null;
-            float quality = paintingLayer != null && canvasTool != CanvasTool.Pencil ? paintingCanvasScale : 1;
+                toolkitCanvas.HasCanvasFramePreview || !(toolkitCanvas.ImageRect.width > 0) || !(toolkitCanvas.ImageRect.height > 0) || !(toolkitCanvas.contentRect.width > 0)) return null;
             return CanvasRenderRegion.Plan(toolkitCanvas.VisibleCanvasBounds, toolkitCanvas.ImageRect,
-                activeDocument.width, activeDocument.height, EditorGUIUtility.pixelsPerPoint, quality, SystemInfo.maxTextureSize);
+                activeDocument.width, activeDocument.height, EditorGUIUtility.pixelsPerPoint, SystemInfo.maxTextureSize);
         }
 
         private void RequestCanvasViewRender()
         {
             var next = PlanCanvasRegion();
-            if (!Nullable.Equals(next, canvasRenderRegion)) RequestCanvasRender(true);
-        }
-
-        private static float ClampPaintingCanvasScale(float value)
-        {
-            if (float.IsNaN(value) || float.IsInfinity(value))
-                return DefaultPaintingCanvasScale;
-            return Mathf.Clamp(value, MinimumPaintingCanvasScale, MaximumPaintingCanvasScale);
+            if (!Nullable.Equals(next, canvasRenderRegion)) ScheduleCanvas("canvas.view");
         }
 
         private void ReleaseCanvasRender(bool keepChannelBuffer = false)
         {
             postFxValid = false;
             postFxDirty = true;
-            toolkitCanvas?.ClearTexture();
+            if (!keepChannelBuffer || channelCanvasTexture == null) toolkitCanvas?.SetTexture(null, null);
             if (!keepChannelBuffer)
                 ReleaseChannelCanvas();
             if (canvasTexture == null)
@@ -1488,7 +1433,6 @@ namespace DCFApixels.WhimTex
                 return;
             using var profile = WhimTexProfiler.Measure("ui.document_changed", activeDocument);
             ResetQuickSelection();
-            ProfileCanvasRequest(contentChanged ? "document.changed" : "document.resources_changed");
             if (contentChanged) SyncCommentAuthorColors();
             RefreshTextEditing();
             commentManipulator?.Cancel();
@@ -1520,7 +1464,7 @@ namespace DCFApixels.WhimTex
             }
             effectInteractiveUntil = EditorApplication.timeSinceStartup + .2d;
             UpdateUnsavedChangesState();
-            RequestCanvasRender();
+            ScheduleCanvas(contentChanged ? "document.changed" : "document.resources_changed", CanvasChangeAt, publish: true);
             if (!applyingToolkitChange)
             {
                 ResetOpacityEntry();
@@ -1535,7 +1479,6 @@ namespace DCFApixels.WhimTex
             // Native Undo may reuse the behaviour while replacing its nested figures/draft.
             if (GetSelectedLayer()?.Behaviour is VectorLayerBehaviour) ResetToolkitLayerInspector();
             using var profile = WhimTexProfiler.Measure("undo.window_refresh", activeDocument);
-            ProfileCanvasRequest("undo.redo");
             WhimTexProfiler.Reason("cache.invalidate", "undo.redo", activeDocument);
             commentManipulator?.Cancel();
             cropManipulator?.Reset();
@@ -1551,7 +1494,7 @@ namespace DCFApixels.WhimTex
             RestoreCanvasChangeSelectionUndo();
             selectedLayerId = activeDocument.FindLayer(selectedLayerId)?.Id;
             temporaryDocumentDirty = true;
-            RequestCanvasRender(true);
+            ScheduleCanvas("undo.redo", publish: true);
             RefreshToolkitInterface(forceValues: true);
         }
     }

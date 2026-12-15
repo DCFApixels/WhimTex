@@ -21,10 +21,12 @@ namespace DCFApixels.WhimTex
 
         private void OnProjectChange() => RefreshDocumentTitle(true);
 
-        private void RefreshDocumentTitle(bool force = false)
+        private void RefreshDocumentTitle(bool force) => SetDocumentTitle(WhimTexDocumentService.PathOf(activeDocument), force);
+
+        private void SetDocumentTitle(string filePath, bool force = false)
         {
             string documentName = activeDocument != null ? activeDocument.name : null;
-            string path = TryGetDocumentFile(activeDocument, out string filePath) ? filePath : sourceImagePath;
+            string path = string.IsNullOrEmpty(filePath) ? sourceImagePath : filePath;
             if (string.IsNullOrEmpty(path) && activeDocument != null)
                 path = AssetDatabase.GetAssetPath(activeDocument);
             if (!force && titleDocument == activeDocument && titleDocumentName == documentName && titleDocumentPath == path) return;

@@ -16,8 +16,6 @@ public static class TiledPaintNativeComparisonTests
     const int Side = 8192, Chunk = 512;
     const string Output = "Temp/WhimTex/tiled-paint-readiness/";
     const BindingFlags Static = BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
-    const BindingFlags Instance = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
-    static readonly Type Oracle = typeof(TiledPaintNativeOracle);
     static readonly Assembly Product = typeof(DrawingLayerBehaviour).Assembly;
 
     public sealed class Sample
@@ -51,9 +49,9 @@ public static class TiledPaintNativeComparisonTests
         public List<Sample> samples = new List<Sample>();
         public PixelProof pixels = new PixelProof();
         public object medians;
-        public string scope = "Current is the real native PaintStrokeBuffer/PaintBrushRenderer/BrushStrokeCompute, invoked by the frozen test adapter. New is the loaded production Raster backend. Identical 8K simple-tip Brush/Pencil dabs, negative/HDR RGB, soft selection, flow and stroke opacity. This detached comparison does not exercise the Drawing editor adapters. Raster retains one rasterizer with immutable settings and reusable Material/Mesh/buffers; construction is in setup. Per-batch stamp copy/validation, geometry, uploads, submissions and lease lifecycle remain in Append timing. Stamp payload preparation is in setup on both paths.";
+        public string scope = "Current names the bounded PaintStrokeBuffer reference with a test-only Blend pass 1 commit. It does not measure the retired compute commit. New is the loaded production Raster backend. Identical 8K simple-tip Brush/Pencil dabs, negative/HDR RGB, soft selection, flow and stroke opacity. This detached comparison does not exercise the Drawing editor adapters. Raster retains one rasterizer with immutable settings and reusable Material/Mesh/buffers; construction is in setup. Per-batch stamp copy/validation, geometry, uploads, submissions and lease lifecycle remain in Append timing. Stamp payload preparation is in setup on both paths.";
         public string timing = "Wall time with synchronous 1x1 GPU readback completion, not GPU timestamps. FirstResult includes Begin plus first Append and its completion wait. Draw includes all Appends, the first-result wait and the final completion wait; remaining batches do not fence individually. Commit has a separate completion wait. One fresh warmup precedes each measured path; measured path order alternates each repeat. Setup and prepared-pool cost are separate and preparationPlusFirstResult exposes just-in-time preparation. No correctness readbacks, UI, composition, export or point generation occur inside timing.";
-        public string memory = "Owned GPU texture payload, not physical VRAM. New includes all idle/prepared, pending/source/history pages and frozen mask. Current is its full 512 MiB source plus pending atlas; native global idle pool and CPU/disk Undo are excluded. Driver, Mesh/Material and managed allocations are excluded on both paths. Candidate retains one exact GPU delta. Setup/fence textures and the shared 64-byte mask are test overhead outside reported payload.";
+        public string memory = "Owned GPU texture payload, not physical VRAM. New includes all idle/prepared, pending/source/history pages and frozen mask. Current is its full 512 MiB source plus pending atlas and a 256-square Half scratch; native global idle pool and CPU/disk Undo are excluded. Driver, Mesh/Material and managed allocations are excluded on both paths. Candidate retains one exact GPU delta. Setup/fence textures and the shared 64-byte mask are test overhead outside reported payload.";
         public string pool = "New preparation knows only brush diameter: one conservative tile footprint packed into 1024 pages plus one spare page; it never inspects the future stroke path. Newly allocated pending pages still clear on first use, which remains inside first-result latency.";
     }
 
@@ -72,18 +70,18 @@ public static class TiledPaintNativeComparisonTests
         {
             if (diameter < 1 || diameter > 4096 || !float.IsFinite(spacing) || spacing <= 0 || repeats < 1 || repeats > 9)
                 throw new ArgumentOutOfRangeException("Choose diameter 1..4096, positive spacing and repeats 1..9.");
-            if (SystemInfo.maxTextureSize < Side || !(bool)ProductType("BrushStrokeCompute").GetProperty("Supported", Static).GetValue(null))
-                throw new NotSupportedException("Comparison requires the native 8K RGBAHalf compute commit path.");
+            if (SystemInfo.maxTextureSize < Side || !SystemInfo.SupportsRenderTextureFormat(RenderTextureFormat.ARGBHalf))
+                throw new NotSupportedException("Comparison requires 8K RGBAHalf render targets.");
             if ((bool)ProductType("WhimTexProfiler").GetProperty("Recording", Static).GetValue(null) ||
                 (int)ProductType("PaintTileTransfer").GetProperty("PendingCount", Static).GetValue(null) != 0)
                 throw new InvalidOperationException("Finish active paint transfers and profiling before measuring.");
-            mask = (Texture2D)Oracle.GetMethod("SoftMask", Static).Invoke(null, null);
+            mask = TiledPaintNativeOracle.SoftMask();
             var style = new TiledPaintNativeOracle.Style
             {
                 Size = diameter, Hardness = .71f, Opacity = .76f, Flow = .62f,
                 Color = new Color(-.48f, 2f, .9f, .72f), Hdr = true, Mask = mask, Pencil = diameter == 1
             };
-            var centers = (Vector2[][])Oracle.GetMethod("MakePath", Static).Invoke(null, new object[] { diameter, spacing, style.Pencil, true });
+            var centers = TiledPaintNativeOracle.MakePath(diameter, spacing, style.Pencil, true);
             report.batches = centers.Length;
             foreach (var batch in centers) report.dabs = checked(report.dabs + batch.Length);
             int tileSpan = Mathf.CeilToInt((diameter + 4.02f) / 256f) + 1;
@@ -157,39 +155,24 @@ public static class TiledPaintNativeComparisonTests
 
     sealed class Native : IPath
     {
-        readonly IDisposable owner;
-        readonly Action begin, commit, fence;
-        readonly Action<int> add;
-        readonly Action<TiledPaintNativeOracle.Sample> memory;
-        readonly Func<RectInt, Color[]> read;
+        readonly TiledPaintNativeOracle.Dense owner;
         bool began;
-        public Native(TiledPaintNativeOracle.Style style, Vector2[][] centers)
-        {
-            Type dense = Oracle.GetNestedType("Dense", BindingFlags.NonPublic);
-            owner = (IDisposable)Activator.CreateInstance(dense, Instance, null, new object[] { style, centers }, null);
-            try
-            {
-                begin = Bind<Action>("Begin"); add = Bind<Action<int>>("Add"); commit = Bind<Action>("Commit"); fence = Bind<Action>("Fence");
-                memory = Bind<Action<TiledPaintNativeOracle.Sample>>("Memory"); read = Bind<Func<RectInt, Color[]>>("Read");
-            }
-            catch { owner.Dispose(); throw; }
-            T Bind<T>(string method) where T : Delegate => (T)dense.GetMethod(method, Instance).CreateDelegate(typeof(T), owner);
-        }
+        public Native(TiledPaintNativeOracle.Style style, Vector2[][] centers) => owner = new TiledPaintNativeOracle.Dense(style, centers);
         public void Prepare() { }
-        public void Begin() { begin(); began = true; }
-        public void Add(int index) => add(index);
-        public void Commit() => commit();
-        public void Fence() => fence();
-        public Color[] Read(RectInt region) => read(region);
+        public void Begin() { owner.Begin(); began = true; }
+        public void Add(int index) => owner.Add(index);
+        public void Commit() => owner.Commit();
+        public void Fence() => owner.Fence();
+        public Color[] Read(RectInt region) => owner.Read(region);
         public void Memory(Sample sample)
         {
             sample.nativeSourceBytes = 8192L * 8192 * 8;
             if (began)
             {
-                var native = new TiledPaintNativeOracle.Sample(); memory(native);
+                var native = new TiledPaintNativeOracle.Sample(); owner.Memory(native);
                 sample.nativeStrokeBytes = Math.Max(sample.nativeStrokeBytes, native.StrokeBytes);
             }
-            sample.peakTextureBytes = Math.Max(sample.peakTextureBytes, sample.nativeSourceBytes + sample.nativeStrokeBytes);
+            sample.peakTextureBytes = Math.Max(sample.peakTextureBytes, sample.nativeSourceBytes + sample.nativeStrokeBytes + (began ? TiledPaintNativeOracle.ScratchBytes : 0));
         }
         public void Dispose() => owner.Dispose();
     }

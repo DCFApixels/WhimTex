@@ -85,9 +85,8 @@ namespace DCFApixels.WhimTex
                     if (tiled) center = TiledCanvasUtility.Wrap(center);
                     stamps.Add(new PaintStamp { center = center, size = size, color = Color.white });
                 }
-                PaintBrushRenderer.Draw(target, stamps, size, hardness, false, PencilShape.Circle, Color.white,
-                    false, columns.Length, rows.Length, Vector2.zero, tiled, TextureTransform.Default,
-                    false, false, selection, maskCanvasToSource: inverse);
+                PaintBrushRenderer.Draw(target, stamps, new PaintStrokeParameters(size, hardness, tiled, selection),
+                    new Vector2Int(columns.Length, rows.Length), Vector2.zero, TextureTransform.Default, maskCanvasToSource: inverse);
             }
 
             private void MarkAxis(bool[] axis, float min, float max)

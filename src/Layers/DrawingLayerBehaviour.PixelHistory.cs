@@ -6,19 +6,15 @@ namespace DCFApixels.WhimTex
 {
     public sealed partial class DrawingLayerBehaviour
     {
-        [NonSerialized] private PaintTileSet brushDirtyTiles;
         [NonSerialized] private string pixelUndoLabel;
         [NonSerialized] private bool partialStorageCurrent, restoredPixelUndo;
         [NonSerialized] private PaintStrokeBuffer pixelEditBefore;
         [NonSerialized] private bool pixelEditWasDirty;
-        // Opt-in diagnostics on owned fixtures; normal layers keep the current layout.
-        [NonSerialized] internal int historyCaptureBlockSize = PaintTileSet.Size;
-        [NonSerialized] internal bool historySkipUnchanged;
         internal int LastPaintTileCount { get; private set; }
         internal long LastPaintTilePixels { get; private set; }
         internal UnityEngine.Object PixelUndoObject => DrawingPixelHistory.Find(pixels);
         internal bool ExactPixelTransferLost => DrawingPixelHistory.LostTransferOwner(pixels) != null;
-        internal bool HasBufferedStroke => regionBefore != null || tiledSurface?.Pending == true || advancedStroke != null || pixelEditBefore != null;
+        internal bool HasBufferedStroke => regionBefore != null || tiledSurface?.Pending == true || pixelEditBefore != null;
 
         private void CapturePixelEdit(RectInt bounds)
         {
@@ -125,8 +121,7 @@ namespace DCFApixels.WhimTex
                 {
                     int count = Math.Min(PaintTileTransfer.TilesPerPage, blocks.Length - start);
                     var pageBlocks = new RectInt[count]; Array.Copy(blocks, start, pageBlocks, 0, count);
-                    var page = new PaintTileTransfer.Page(pixels, step, pageIndex, pageBlocks,
-                        historyCaptureBlockSize, historySkipUnchanged);
+                    var page = new PaintTileTransfer.Page(pixels, step, pageIndex, pageBlocks);
                     try
                     {
                         RenderTexture.active = null;
@@ -156,58 +151,13 @@ namespace DCFApixels.WhimTex
             finally { RenderTexture.active = previous; GL.sRGBWrite = srgb; ReleasePixelEdit(); }
         }
 
-        private bool CommitPixelHistory(Material composite)
-        {
-            if (pixelUndoLabel == null || !PaintTileTransfer.SupportsPixels(pixels) || brushDirtyTiles == null || brushDirtyTiles.Count == 0) return false;
-            using var profile = WhimTexProfiler.Measure("brush.history.commit");
-            RectInt[] blocks = brushDirtyTiles.ToArray();
-            var history = DrawingPixelHistory.Find(pixels, true);
-            PaintHistoryStore.Step step;
-            try { step = history.Begin(blocks, pixelUndoLabel); }
-            catch
-            {
-                // Reservation fails before the immutable Half source is changed.
-                pixelUndoLabel = null; paintSurfaceDirty = brushBaseDirty;
-                ReleaseAdvancedStroke(); ReleasePaintWriteProtection();
-                throw;
-            }
-            LastPaintTileCount = blocks.Length; LastPaintTilePixels = brushDirtyTiles.PixelCount;
-            for (int start = 0, pageIndex = 0; start < blocks.Length; start += PaintTileTransfer.TilesPerPage, pageIndex++)
-            {
-                int length = Math.Min(PaintTileTransfer.TilesPerPage, blocks.Length - start);
-                var pageBlocks = new RectInt[length]; Array.Copy(blocks, start, pageBlocks, 0, length);
-                var page = new PaintTileTransfer.Page(pixels, step, pageIndex, pageBlocks,
-                    historyCaptureBlockSize, historySkipUnchanged);
-                try
-                {
-                    page.CopyHalf(paintSurface, true);
-                    using (WhimTexProfiler.Measure("brush.history.computeSubmit"))
-                    if (!BrushStrokeCompute.TryCommitTiles(paintSurface, pageBlocks, composite,
-                        advancedStroke, brushCompositeParameters.SelectionMask, pixels, alphaCoverage))
-                    {
-                        InvalidateAlphaCoverage();
-                        foreach (var tile in pageBlocks) CommitBrushTile(composite, tile);
-                    }
-                    page.CopyHalf(paintSurface, false);
-                    ConvertStoredPage(page);
-                    page.Queue();
-                }
-                catch { page.Abandon(); throw; }
-            }
-            tiledBaseEmpty = false;
-            partialStorageCurrent = true;
-            paintSurfaceDirty = false;
-            pixelUndoLabel = null;
-            visibleBounds?.DenseChanged(blocks);
-            return true;
-        }
         private void ConvertStoredPage(PaintTileTransfer.Page page)
         {
             using var profile = WhimTexProfiler.Measure("brush.history.convertStored");
             var conversion = WhimTexMaterials.AlphaConversion;
             bool hdr = HdrUtility.IsHdr(pixels);
             conversion.SetFloat("_Mode", hdr ? 3f : 2f);
-            ClearBrushComposite(conversion);
+            conversion.SetFloat("_PendingBrush", 0f);
             conversion.SetFloat("_StraightFallback", (hasBakedPixelFrame || preserveStraightPaintRgb) && pixels != null ? hdr ? 1f : 2f : 0f);
             conversion.SetTexture("_OriginalStraight", pixels);
             conversion.SetFloat("_SkipUnchangedPaint", 1f);
@@ -237,21 +187,6 @@ namespace DCFApixels.WhimTex
                 conversion.SetFloat("_SkipUnchangedPaint", 0f); conversion.SetTexture("_PaintPreviousHalf", null);
             }
         }
-        private void CommitBrushTile(Material material, RectInt tile)
-        {
-            if (BrushStrokeCompute.TryCommit(paintSurface, tile, material, advancedStroke, brushCompositeParameters.SelectionMask, pixels)) return;
-            advancedStroke.Bind(material, tile);
-            if (advancedStroke.Get(tile) == null) return;
-            var result = HdrUtility.Temporary(tile.width, tile.height);
-            try
-            {
-                DrawBrushRegion(paintSurface, result, material, 1, new Rect(0, 0, 1, 1),
-                    new Rect(tile.x / (float)paintSurface.width, tile.y / (float)paintSurface.height,
-                        tile.width / (float)paintSurface.width, tile.height / (float)paintSurface.height));
-                CopyBrushRegion(result, paintSurface, tile);
-            }
-            finally { ProfiledRenderTexture.ReleaseTemporary(result); }
-        }
         // Interactive completion keeps the GPU result immediately available. CPU-only
         // consumers and persistence explicitly drain through SyncPendingSurfaceToTexture.
         internal void FinishStrokeStorage()
@@ -268,7 +203,7 @@ namespace DCFApixels.WhimTex
             if (PaintGpuResourcesLost()) RecoverPaintGpuResources();
             if (HasTiledSource || history.HasSparseHistory) return RestoreTiledHistory();
             using var profile = WhimTexProfiler.Measure("brush.undo.reconcile");
-            ReleaseAdvancedStroke();
+            ClearFirstBrush();
             bool rebuilt = paintSurface == null;
             var surface = EnsurePaintSurface(pixels.width, pixels.height);
             bool changed = history.Restore((block, forward) => RestorePixelBlock(surface, block, forward));

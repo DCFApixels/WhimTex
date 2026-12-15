@@ -47,20 +47,8 @@ namespace DCFApixels.WhimTex
                 return RenderStandalone(container, index, w, h, scale, stack, applyClipping: false);
             stack ??= new HashSet<Layer>();
             if (!stack.Add(group)) return null;
-            RenderTexture content = null;
-            try
-            {
-                content = RenderGroupPixels(group, w, h, scale, stack, included, groupPreviewTime);
-                content = FinishStage(content, group.colorRange == LayerColorRange.Standard, group.channelMapping);
-                RenderTexture result = content;
-                content = null;
-                return result;
-            }
-            finally
-            {
-                if (content != null) ProfiledRenderTexture.ReleaseTemporary(content);
-                stack.Remove(group);
-            }
+            try { return RenderIsolatedGroup(group, w, h, scale, stack, included, groupPreviewTime); }
+            finally { stack.Remove(group); }
         }
 
         private void CompositeClippingChain(List<Layer> container, int baseIndex, int topIndex,

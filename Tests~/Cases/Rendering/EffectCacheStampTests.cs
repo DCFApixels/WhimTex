@@ -64,7 +64,8 @@ public static class EffectCacheStampTests
         var applied = new ShaderParameter { name = "_OldValue", type = ShaderParameterType.Color };
         Changed(() => {
             var working = (List<ShaderParameter>)typeof(ShaderFX).GetProperty("WorkingParameters", Flags).GetValue(fx);
-            working.Clear(); working.Add(applied);
+            // An empty compiled list falls back to the draft. Keep the parameter edited below.
+            working.Add(applied);
         }, "Working fallback parameters invalidate");
         Changed(() => applied.colorValue = Color.red, "Applied fallback value edits invalidate");
         value.type = ShaderParameterType.Gradient; value.gradientValue = new WhimTexGradient(); previous = Stamp();

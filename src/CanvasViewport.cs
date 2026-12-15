@@ -14,12 +14,12 @@ namespace DCFApixels.WhimTex
         public override int GetHashCode() => System.HashCode.Combine(pixels, step);
 
         internal static CanvasRenderRegion Plan(Rect view, Rect image, int width, int height,
-            float pixelsPerPoint, float quality, int maxTextureSize)
+            float pixelsPerPoint, int maxTextureSize)
         {
             if (width < 1 || height < 1 || maxTextureSize < 1 || !(image.width > 0) || !(image.height > 0) ||
                 !float.IsFinite(image.width + image.height + image.x + image.y + view.x + view.y + view.width + view.height))
                 throw new System.ArgumentException("Canvas viewport dimensions must be finite and positive.");
-            float density = image.width / width * Mathf.Max(1, pixelsPerPoint) * Mathf.Clamp(quality, .125f, 1f);
+            float density = image.width / width * Mathf.Max(1, pixelsPerPoint);
             int step = 1;
             while (step < 16384 && density * step < .75f) step *= 2;
             float left = Mathf.Clamp((view.xMin - image.xMin) / image.width * width, 0, width);

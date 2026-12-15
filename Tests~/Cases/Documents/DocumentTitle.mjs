@@ -16,7 +16,9 @@ context.case('DocumentTitle original assertions and branches', async () => {
     assert.match(source, /content.tooltip = .*"WhimTex — "/);
     assert.match(source, /WhimTexBranding.WindowTitle\(title\)/);
     assert.match(window, /result.name = "Untitled"/);
-    assert.match(window, /UpdateUnsavedChangesState\(\)\s*\{\s*RefreshDocumentTitle\(\)/);
+    const update = window.split('private void UpdateUnsavedChangesState()')[1].split('private bool HasDocumentChanges')[0];
+    assert.equal(update.match(/WhimTexDocumentService\.PathOf\(activeDocument\)/g)?.length, 1);
+    assert.ok(update.includes('SetDocumentTitle(path)') && update.includes('RefreshDocumentSaveControls(path, dirty)'));
     assert.ok(!window.includes('titleContent = WhimTexBranding.WindowTitle("WhimTex")'));
     assert.ok(!source.includes('hasUnsavedChanges ='), 'Unity retains ownership of the unsaved asterisk');
 });

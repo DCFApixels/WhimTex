@@ -160,57 +160,6 @@ Shader "Hidden/WhimTex/Transform"
                 return lerp(lower, SampleMip(uv, min(lowerMip + 1.0, (float)(_SourceMipCount - 1))), frac(mip));
             }
 
-            // A footprint belongs to its lower-left source tile. Four page bindings
-            // cover every bilinear tap, including page boundaries and absent tiles.
-            sampler2D _PreviewStroke10, _PreviewStroke01, _PreviewStroke11;
-            float4 _PreviewMap10, _PreviewMap01, _PreviewMap11;
-            float4 _PreviewTile, _PreviewPresent;
-            float _HdrBlend;
-            float4 SamplePreviewStroke(float2 uv);
-            #define BRUSH_SAMPLE_STROKE(uv) SamplePreviewStroke(uv)
-            #include "BrushComposite.cginc"
-            float4 SamplePreviewStroke(float2 uv)
-            {
-                float2 pixel = floor(uv * _MainTex_TexelSize.zw);
-                bool right = pixel.x >= _PreviewTile.z;
-                bool top = pixel.y >= _PreviewTile.w;
-                if (right && top) return tex2Dlod(_PreviewStroke11, float4(uv * _PreviewMap11.xy + _PreviewMap11.zw, 0, 0));
-                if (right) return tex2Dlod(_PreviewStroke10, float4(uv * _PreviewMap10.xy + _PreviewMap10.zw, 0, 0));
-                if (top) return tex2Dlod(_PreviewStroke01, float4(uv * _PreviewMap01.xy + _PreviewMap01.zw, 0, 0));
-                return tex2Dlod(_BrushStroke, float4(uv * _BrushStrokeMap.xy + _BrushStrokeMap.zw, 0, 0));
-            }
-            float4 FetchBrushPixel(float2 pixel)
-            {
-                float2 size = _MainTex_TexelSize.zw;
-                pixel = clamp(pixel, 0, size - 1);
-                float2 uv = (pixel + .5) / size;
-                #if defined(TRANSFORM_NATIVE_SAMPLERS)
-                    float4 color = _MainTex.Load(int3((int2)pixel, 0));
-                #else
-                    float4 color = tex2Dlod(_MainTex, float4(uv, 0, 0));
-                #endif
-                bool right = pixel.x >= _PreviewTile.z, top = pixel.y >= _PreviewTile.w;
-                float present = right ? (top ? _PreviewPresent.w : _PreviewPresent.y) : (top ? _PreviewPresent.z : _PreviewPresent.x);
-                if (present > .5) color = CompositePendingBrush(color, uv);
-                return StraightPixel(color, pixel, size);
-            }
-            float4 fragBrush(v2f_img input) : SV_Target
-            {
-                float3 p = float3(input.uv, 1);
-                float w = dot(_TransformRow2, p);
-                if (w < 1e-8) discard;
-                float2 uv = float2(dot(_TransformRow0, p), dot(_TransformRow1, p)) / w;
-                if (any(uv < 0) || any(uv > 1)) discard;
-                float2 pixel = uv * _MainTex_TexelSize.zw - (_FilterMode == 0 ? 0 : .5);
-                float2 first = floor(pixel);
-                float2 owner = clamp(first, 0, _MainTex_TexelSize.zw - 1);
-                if (any(owner < _PreviewTile.xy) || any(owner >= _PreviewTile.zw)) discard;
-                if (_FilterMode == 0) return FetchBrushPixel(first);
-                float2 blend = frac(pixel);
-                return lerp(lerp(FetchBrushPixel(first), FetchBrushPixel(first + float2(1,0)), blend.x),
-                    lerp(FetchBrushPixel(first + float2(0,1)), FetchBrushPixel(first + 1), blend.x), blend.y);
-            }
-
             float4 frag(v2f_img input) : SV_Target
             {
                 float3 p = float3(input.uv, 1);
@@ -235,14 +184,6 @@ Shader "Hidden/WhimTex/Transform"
             CGPROGRAM
             #pragma vertex vert_img
             #pragma fragment frag
-            #pragma target 3.5
-            ENDCG
-        }
-        Pass
-        {
-            CGPROGRAM
-            #pragma vertex vert_img
-            #pragma fragment fragBrush
             #pragma target 3.5
             ENDCG
         }

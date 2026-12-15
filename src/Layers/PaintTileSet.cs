@@ -42,7 +42,6 @@ namespace DCFApixels.WhimTex
             for (int x = x0 / Size; x <= (x1 - 1) / Size; x++)
             { int i = y * Columns + x; if (!marked[i]) { marked[i] = true; indices.Add(i); } }
         }
-        internal void Union(PaintTileSet other) { for (int i = 0; i < other.Count; i++) Include(other[i]); }
         internal RectInt[] ToArray() { var result = new RectInt[Count]; for (int i = 0; i < Count; i++) result[i] = this[i]; return result; }
     }
 }

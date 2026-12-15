@@ -38,8 +38,8 @@ period after parameter changes. Kernels above 24 preview pixels reduce the worki
 of two, up to 16x per axis where dimensions permit. Filtered reduction and a variance adjustment
 keep the approximation close to the final blur. Quality refinement follows the end of interaction.
 It is still synchronous GPU work, not a promise of a stall-free final render at every canvas size.
-Preview resolution follows existing Live Quality rules. Full-quality preview is not necessarily
-full canvas resolution; saves, exports and rasterization use the original output dimensions.
+Canvas View sets the preview resolution from zoom and display density. Blur refinement uses that
+resolution. Saves, exports and rasterization use the original output dimensions.
 
 ## Group sources
 

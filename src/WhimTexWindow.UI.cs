@@ -384,8 +384,7 @@ namespace DCFApixels.WhimTex
             toolkitSaveAsButton = WhimTexUI.CreateToolbarButton("Save As", SaveDocumentAs, 82f);
             toolkitSaveAsButton.tooltip = "Save the document under another name.";
             toolbar.Add(toolkitSaveAsButton);
-            toolkitSettingsBindings.Add(RefreshDocumentSaveControls);
-            RefreshDocumentSaveControls();
+            toolkitSettingsBindings.Add(UpdateUnsavedChangesState);
             Button export = WhimTexUI.CreateToolbarButton("Export", ShowExportWindow, 64f);
             export.tooltip = "Export the flattened texture as PNG, JPEG, TGA, EXR, or a Unity Texture2D asset.";
             toolbar.Add(export);
@@ -412,26 +411,22 @@ namespace DCFApixels.WhimTex
             toolkitDocumentRoot.Add(separator);
         }
 
-        private void RefreshDocumentSaveControls()
+        private void RefreshDocumentSaveControls(string path, bool dirty)
         {
-            // A document keeps its file as an imported image, so having a file is not the same as being an asset.
-            bool hasFile = activeDocument != null && (TryGetDocumentFile(activeDocument, out _) ||
-                !string.IsNullOrEmpty(sourceImagePath));
-            bool saved = hasFile;
+            SetLiveOutputButton(path);
+            bool saved = activeDocument != null && (!string.IsNullOrEmpty(path) || !string.IsNullOrEmpty(sourceImagePath));
             if (toolkitSaveButton != null)
                 toolkitSaveButton.tooltip = sourceImage != null
                     ? "Save the document (Ctrl+S). With one layer, the linked image is updated in its original format."
-                    : WhimTexDocumentJson.IsJsonPath(WhimTexDocumentService.PathOf(activeDocument))
+                    : WhimTexDocumentJson.IsJsonPath(path)
                     ? "Save the editable JSON document (Ctrl+S). Use Save As TIFF for a Unity texture."
                     : "Save the document (Ctrl+S). The document is a WhimTex file: a TIFF that Unity imports as a texture.";
-            toolkitSaveButton?.SetEnabled(saved && (HasDocumentChanges() || !string.IsNullOrEmpty(activeDocument?.documentLoadWarning) || paintingLayer != null ||
-                canvasTransformManipulator != null && canvasTransformManipulator.IsDragging));
+            toolkitSaveButton?.SetEnabled(saved && (dirty || !string.IsNullOrEmpty(activeDocument.documentLoadWarning)));
             if (toolkitSaveAsButton == null) return;
             toolkitSaveAsButton.text = activeDocument != null && !saved ? "⚠ Save As" : "Save As";
             toolkitSaveAsButton.tooltip = saved
                 ? "Save the document under another name."
                 : "This document has no file yet. Use Save As to keep its layers.";
-            RefreshLiveOutputButton();
         }
 
         private void RefreshDocumentLoadWarning()
@@ -459,7 +454,7 @@ namespace DCFApixels.WhimTex
                 int value = Mathf.Clamp(evt.newValue, 1, 16384);
                 width.SetValueWithoutNotify(value);
                 if (activeDocument.width != value)
-                    ApplyToolkitChange("Change Sprite Canvas Width", () => activeDocument.width = value);
+                    ExecuteModelChange("Change Sprite Canvas Width", () => activeDocument.width = value);
             });
             toolkitCanvasToolbar.Add(width);
             toolkitCanvasToolbar.Add(new Label("×") { pickingMode = PickingMode.Ignore });
@@ -474,7 +469,7 @@ namespace DCFApixels.WhimTex
                 int value = Mathf.Clamp(evt.newValue, 1, 16384);
                 height.SetValueWithoutNotify(value);
                 if (activeDocument.height != value)
-                    ApplyToolkitChange("Change Sprite Canvas Height", () => activeDocument.height = value);
+                    ExecuteModelChange("Change Sprite Canvas Height", () => activeDocument.height = value);
             });
             toolkitCanvasToolbar.Add(height);
             Button outputSettings = WhimTexUI.CreateToolbarButton("Output", OpenDocumentOutputSettings);
@@ -486,7 +481,7 @@ namespace DCFApixels.WhimTex
             precision.AddToClassList("whimtex-canvas-precision");
             TwoChoiceDropdown.Attach(precision);
             toolkitSettingsBindings.Track(precision, () => precision.choices[Mathf.Clamp((int)activeDocument.outputPrecision, 0, 2)]);
-            precision.RegisterValueChangedCallback(evt => ApplyToolkitChange("Change TIFF Precision",
+            precision.RegisterValueChangedCallback(evt => ExecuteModelChange("Change TIFF Precision",
                 () => activeDocument.outputPrecision = (WhimTexOutputPrecision)precision.choices.IndexOf(evt.newValue)));
             toolkitCanvasToolbar.Add(precision);
             var srgb = new Toggle("sRGB") { name = "canvasOutputSrgb",
@@ -494,7 +489,7 @@ namespace DCFApixels.WhimTex
             srgb.AddToClassList("whimtex-canvas-srgb");
             toolkitSettingsBindings.Track(srgb, () => WhimTexDocumentFile.GetOutputSrgb(activeDocument));
             toolkitSettingsBindings.Add(() => srgb.SetEnabled(activeDocument.outputPrecision != WhimTexOutputPrecision.Float32));
-            srgb.RegisterValueChangedCallback(evt => ApplyToolkitChange("Change Output Encoding",
+            srgb.RegisterValueChangedCallback(evt => ExecuteModelChange("Change Output Encoding",
                 () => WhimTexDocumentFile.SetOutputSrgb(activeDocument, evt.newValue)));
             toolkitCanvasToolbar.Add(srgb);
             var filter = new EnumField("Filter", activeDocument.outputFilter) { name = "canvasOutputFilter" };
@@ -506,7 +501,7 @@ namespace DCFApixels.WhimTex
             {
                 var value = (FilterMode)evt.newValue;
                 if (activeDocument.outputFilter != value)
-                    ApplyToolkitChange("Change Canvas Filter", () => activeDocument.outputFilter = value);
+                    ExecuteModelChange("Change Canvas Filter", () => activeDocument.outputFilter = value);
             });
             toolkitCanvasToolbar.Add(filter);
 
@@ -544,7 +539,7 @@ namespace DCFApixels.WhimTex
                 if (activeDocument == null) return;
                 FinishCanvasTransform();
                 FinishPaintingStroke();
-                ApplyToolkitChange("Show All Layers", () => ShowAllLayers(activeDocument.layers));
+                ExecuteModelChange("Show All Layers", () => ShowAllLayers(activeDocument.layers));
             }) { tooltip = "Show all layers and groups" };
             showAll.AddToClassList("whimtex-layer-enabled");
             showAll.Add(new LayerActionIcon(LayerActionIcon.Kind.Eye));
@@ -933,7 +928,7 @@ namespace DCFApixels.WhimTex
                 isReadOnly = layer.Behaviour == null
             };
             toolkitLayerBindings.Track(name, () => layer.layerName);
-            name.RegisterValueChangedCallback(evt => ApplyToolkitChange(
+            name.RegisterValueChangedCallback(evt => ExecuteModelChange(
                 layer.IsGroup ? "Rename Sprite Group" : "Rename Sprite Layer",
                 () => layer.layerName = evt.newValue));
             return name;
@@ -1156,7 +1151,7 @@ namespace DCFApixels.WhimTex
 
         private void ToggleLayerVisibility(Layer layer)
         {
-            ApplyToolkitChange(layer?.IsGroup == true ? "Toggle Sprite Group" : "Toggle Sprite Layer",
+            ExecuteModelChange(layer?.IsGroup == true ? "Toggle Sprite Group" : "Toggle Sprite Layer",
                 () => layer.enabled = !layer.enabled);
         }
 
@@ -1719,31 +1714,8 @@ namespace DCFApixels.WhimTex
             return WhimTexCanvasHeaderRow.ConfigureInput(field, width);
         }
 
-        private void ApplyToolkitChange(
-            string undoName,
-            Action change)
-        {
-            if (activeDocument == null || change == null)
-                return;
-
-            Undo.RecordObject(activeDocument, undoName);
-            applyingToolkitChange = true;
-            try
-            {
-                change();
-                CommitModelChange();
-            }
-            finally
-            {
-                applyingToolkitChange = false;
-            }
-
-            RefreshToolkitInterface();
-        }
-
         private void UpdateToolkitCanvasPresentation()
         {
-            using var profile = WhimTexProfiler.Measure("ui.canvas_presentation", activeDocument);
             if (toolkitCanvas == null || activeDocument == null)
                 return;
 
@@ -1752,134 +1724,84 @@ namespace DCFApixels.WhimTex
                 canvasTool == CanvasTool.Measure || CanvasCommentsVisible || IsVectorTool(canvasTool));
             DrawingLayerBehaviour drawing = GetSelectedLayer()?.Behaviour as DrawingLayerBehaviour;
             ApplyCanvasTextureFilter();
-            RefreshCanvasQualityControl();
             RefreshCanvasToolToolbar();
-            RefreshLightsPanel();
             RefreshCanvasTransformTool();
             RefreshCanvasCropTool();
             RefreshCanvasComments();
             GetAreaSelection();
             areaSelectionOverlay?.Invalidate();
-            bool transforming = IsCanvasTransformEnabled;
             toolkitCanvas.SetTiled(tiledCanvas);
             tiledCanvasButton?.EnableInClassList("whimtex-channel-button--enabled", tiledCanvas);
             toolkitCanvas.SetPencilCursor(canvasTool == CanvasTool.Pencil);
             toolkitCanvas.SetPencilCursorSize(EffectivePencilSize(paintSettings.pencilSize));
-            toolkitCanvas.SetDocument(channelCanvasTexture != null ? (Texture)channelCanvasTexture : CanvasPresentationSource,
-                activeDocument.width, activeDocument.height,
-                IsCanvasBrushEnabled || IsCanvasBlurBrushEnabled || IsCanvasSmudgeBrushEnabled ? drawing : null, transforming,
-                IsCanvasPaintTool || canvasTool == CanvasTool.HealingBrush ? paintSettings : null, canvasRenderRegion?.pixels);
+            toolkitCanvas.SetDocument(activeDocument.width, activeDocument.height,
+                IsCanvasBrushEnabled || IsCanvasBlurBrushEnabled || IsCanvasSmudgeBrushEnabled ? drawing : null,
+                IsCanvasPaintTool || canvasTool == CanvasTool.HealingBrush ? paintSettings : null);
             toolkitCanvas.SetRoundCursorSize(canvasTool == CanvasTool.VectorBrush ? vectorBrushSize :
                 EffectivePaintSize(canvasTool == CanvasTool.HealingBrush ? paintSettings.healingSize :
                 canvasTool == CanvasTool.BlurBrush ? paintSettings.blurSize : canvasTool == CanvasTool.SmudgeBrush ? paintSettings.smudgeSize : paintSettings.brushSize));
             RefreshCanvasPointerCursor();
-            if (toolkitCanvasError != null)
+            PresentCanvasFrame();
+            RefreshCanvasFooter();
+        }
+
+        private void PresentCanvasFrame()
+        {
+            using var profile = WhimTexProfiler.Measure("ui.canvas_presentation", activeDocument);
+            toolkitCanvas?.SetTexture(channelCanvasTexture != null ? (Texture)channelCanvasTexture : CanvasPresentationSource,
+                canvasRenderRegion?.pixels);
+            if (toolkitCanvasError != null && toolkitCanvasError.text != (canvasError ?? string.Empty))
             {
                 toolkitCanvasError.text = canvasError ?? string.Empty;
                 toolkitCanvasError.style.display = string.IsNullOrEmpty(canvasError) ? DisplayStyle.None : DisplayStyle.Flex;
             }
+        }
 
-            if (toolkitCanvasViewFooter != null)
+        private void RefreshCanvasFooter()
+        {
+            if (toolkitCanvasViewFooter == null) return;
+            toolkitCanvasViewFooter.text = canvasTool switch
             {
-                if (IsTemporaryCanvasTool(canvasTool))
-                {
-                    toolkitCanvasViewFooter.text = TemporaryToolDescription + " • Esc return";
-                }
-                else if (IsGradientCanvasEnabled)
-                {
-                    toolkitCanvasViewFooter.text = "Drag gradient handles • Double-click key for color • Delete key • Esc return";
-                }
-                else if (transforming)
-                {
-                    toolkitCanvasViewFooter.text = "Drag move • handles scale • circle rotate • gold cross pivot • Shift constrain • Esc cancel • T exit";
-                }
-                else if (IsCanvasZoomEnabled)
-                {
-                    toolkitCanvasViewFooter.text = "Click zoom in • Alt-click zoom out • Drag frame • MMB pan • Shift+MMB rotate • Wheel zoom";
-                }
-                else if (canvasTool == CanvasTool.Measure)
-                    toolkitCanvasViewFooter.text = "Drag to measure • Drag an endpoint or the line to edit • Shift 45° • Ctrl no snapping • Esc clear";
-                else if (IsCanvasFillEnabled)
-                {
-                    toolkitCanvasViewFooter.text = "LMB fill • Alt pick color • X colors • All Layers / Contiguous / Tolerance / Antialias / Expand";
-                }
-                else if (canvasTool == CanvasTool.Crop)
-                {
-                    toolkitCanvasViewFooter.text = canvasCropMode == CanvasCropMode.Scale
-                        ? "Scale • handles stretch image • Enter apply • Esc reset • Shift proportions • Ctrl no snapping"
-                        : "Resize • drag frame • Enter apply • Esc reset • Shift constrain • Ctrl no snapping";
-                }
-                else if (canvasTool == CanvasTool.Shape)
-                {
-                    toolkitCanvasViewFooter.text = "Drag new shape • Shift equal proportions / 45° line • Ctrl no snapping • Esc cancel • T transform";
-                }
-                else if (canvasTool == CanvasTool.VectorPen)
-                    toolkitCanvasViewFooter.text = "Click corner • Drag tangent • Click first point to close • Enter open path • Esc cancel";
-                else if (canvasTool == CanvasTool.VectorNodes)
-                    toolkitCanvasViewFooter.text = "Drag point / tangent • Shift select • Marquee points • Double-click edge insert • Alt-click delete • Esc cancel";
-                else if (canvasTool == CanvasTool.VectorBrush)
-                    toolkitCanvasViewFooter.text = IsEditingVectorMask(GetSelectedLayer())
-                        ? "LMB add • RMB erase (red preview) • Enter finish • Shift: straight / connect • [ ] size • Esc cancel stroke"
-                        : "LMB new figure • Edit Mask to resume selected figure • [ ] size • Shift: straight • Esc cancel stroke";
-                else if (canvasTool == CanvasTool.Comment)
-                {
-                    toolkitCanvasViewFooter.text = "Click to comment • Drag empty space to select • Shift add • Drag pin to move • Del delete • Esc cancel";
-                }
-                else if (canvasTool == CanvasTool.Text)
-                {
-                    toolkitCanvasViewFooter.text = "Click point text • Drag frame • Click text to edit • Ctrl+Enter finish • Esc cancel • Drag corners to reflow • Ctrl new text / no snapping";
-                }
-                else if (canvasTool == CanvasTool.Gradient)
-                {
-                    toolkitCanvasViewFooter.text = "Drag new gradient • Shift 45° • Ctrl no snapping • Esc cancel • Gradient Handles edits stops and endpoints";
-                }
-                else if (canvasTool == CanvasTool.QuickSelection)
-                    toolkitCanvasViewFooter.text = "LMB select by image boundaries • Alt subtract • [ ] size • Esc stop pending work • Ctrl+D deselect";
-                else if (IsAreaSelectionTool)
-                {
-                    toolkitCanvasViewFooter.text = IsUvSelectionTool
-                        ? "Click UV island • Shift add • Alt subtract • Ctrl+C copy • Ctrl+D deselect"
-                        : canvasTool == CanvasTool.RectangleSelect
-                        ? "Drag select • Shift add • Alt subtract • Ctrl+C copy • Ctrl+V paste • Ctrl+D deselect"
-                        : "Click vertices • Enter/double-click close • Backspace remove vertex • Esc cancel • Ctrl+D deselect";
-                }
-                else if (canvasTool == CanvasTool.HealingBrush)
-                {
-                    toolkitCanvasViewFooter.text = "Paint over defect • Release to heal • Esc cancel • [ ] size • Click non-Drawing layer to convert";
-                }
-                else if (canvasTool == CanvasTool.SmudgeBrush && IsCanvasToolAvailable(CanvasTool.SmudgeBrush))
-                {
-                    toolkitCanvasViewFooter.text = "LMB drag to smudge • no color added • Pressure scales Flow • [ ] size";
-                }
-                else if (canvasTool == CanvasTool.BlurBrush && IsCanvasToolAvailable(CanvasTool.BlurBrush))
-                {
-                    toolkitCanvasViewFooter.text = "LMB blur • soft round tip • Pressure scales strength • choose Current Layer or Below Layers";
-                }
-                else if (IsCanvasBrushEnabled)
-                {
-                    toolkitCanvasViewFooter.text = canvasTexture != null
-                        ? $"LMB paint • RMB erase • Alt pick color • Shift lines • X colors • [ ] size • {(canvasTool == CanvasTool.Pencil ? paintSettings.pencilSize : paintSettings.brushSize):0.#} px"
-                        : "Rendering canvas stroke…";
-                }
-                else if (IsCanvasPaintTool || canvasTool == CanvasTool.Fill)
-                {
-                    toolkitCanvasViewFooter.text = GetSelectedLayer() == null
-                        ? "Select a layer to paint or fill • Tool settings are shared"
-                        : "Click to convert the selected layer to Drawing • Tool settings are shared";
-                }
-                else if (canvasTool == CanvasTool.Transform)
-                {
-                    toolkitCanvasViewFooter.text = "Select a non-group layer to transform";
-                }
-                else
-                {
-                    toolkitCanvasViewFooter.text = !hasLayers ? "Add a layer to start"
-                        : canvasTexture != null
-                        ? (tiledCanvas ? "Tiled canvas • seamless brush and eraser • auto refresh" : "Transparent canvas • auto refresh")
-                        : "Rendering canvas…";
-                }
-                toolkitCanvasViewFooter.RefreshVisibility();
-            }
+                _ when IsTemporaryCanvasTool(canvasTool) => TemporaryToolDescription + " • Esc return",
+                _ when IsGradientCanvasEnabled => "Drag gradient handles • Double-click key for color • Delete key • Esc return",
+                _ when IsCanvasTransformEnabled => "Drag move • handles scale • circle rotate • gold cross pivot • Shift constrain • Esc cancel • T exit",
+                _ when IsCanvasZoomEnabled => "Click zoom in • Alt-click zoom out • Drag frame • MMB pan • Shift+MMB rotate • Wheel zoom",
+                CanvasTool.Measure => "Drag to measure • Drag an endpoint or the line to edit • Shift 45° • Ctrl no snapping • Esc clear",
+                _ when IsCanvasFillEnabled => "LMB fill • Alt pick color • X colors • All Layers / Contiguous / Tolerance / Antialias / Expand",
+                CanvasTool.Crop => canvasCropMode == CanvasCropMode.Scale
+                    ? "Scale • handles stretch image • Enter apply • Esc reset • Shift proportions • Ctrl no snapping"
+                    : "Resize • drag frame • Enter apply • Esc reset • Shift constrain • Ctrl no snapping",
+                CanvasTool.Shape => "Drag new shape • Shift equal proportions / 45° line • Ctrl no snapping • Esc cancel • T transform",
+                CanvasTool.VectorPen => "Click corner • Drag tangent • Click first point to close • Enter open path • Esc cancel",
+                CanvasTool.VectorNodes => "Drag point / tangent • Shift select • Marquee points • Double-click edge insert • Alt-click delete • Esc cancel",
+                CanvasTool.VectorBrush => IsEditingVectorMask(GetSelectedLayer())
+                    ? "LMB add • RMB erase (red preview) • Enter finish • Shift: straight / connect • [ ] size • Esc cancel stroke"
+                    : "LMB new figure • Edit Mask to resume selected figure • [ ] size • Shift: straight • Esc cancel stroke",
+                CanvasTool.Comment => "Click to comment • Drag empty space to select • Shift add • Drag pin to move • Del delete • Esc cancel",
+                CanvasTool.Text => "Click point text • Drag frame • Click text to edit • Ctrl+Enter finish • Esc cancel • Drag corners to reflow • Ctrl new text / no snapping",
+                CanvasTool.Gradient => "Drag new gradient • Shift 45° • Ctrl no snapping • Esc cancel • Gradient Handles edits stops and endpoints",
+                CanvasTool.QuickSelection => "LMB select by image boundaries • Alt subtract • [ ] size • Esc stop pending work • Ctrl+D deselect",
+                _ when IsAreaSelectionTool => IsUvSelectionTool
+                    ? "Click UV island • Shift add • Alt subtract • Ctrl+C copy • Ctrl+D deselect"
+                    : canvasTool == CanvasTool.RectangleSelect
+                    ? "Drag select • Shift add • Alt subtract • Ctrl+C copy • Ctrl+V paste • Ctrl+D deselect"
+                    : "Click vertices • Enter/double-click close • Backspace remove vertex • Esc cancel • Ctrl+D deselect",
+                CanvasTool.HealingBrush => "Paint over defect • Release to heal • Esc cancel • [ ] size • Click non-Drawing layer to convert",
+                CanvasTool.SmudgeBrush when IsCanvasToolAvailable(CanvasTool.SmudgeBrush) => "LMB drag to smudge • no color added • Pressure scales Flow • [ ] size",
+                CanvasTool.BlurBrush when IsCanvasToolAvailable(CanvasTool.BlurBrush) => "LMB blur • soft round tip • Pressure scales strength • choose Current Layer or Below Layers",
+                _ when IsCanvasBrushEnabled => canvasTexture != null
+                    ? $"LMB paint • RMB erase • Alt pick color • Shift lines • X colors • [ ] size • {(canvasTool == CanvasTool.Pencil ? paintSettings.pencilSize : paintSettings.brushSize):0.#} px"
+                    : "Rendering canvas stroke…",
+                _ when IsCanvasPaintTool || canvasTool == CanvasTool.Fill => GetSelectedLayer() == null
+                    ? "Select a layer to paint or fill • Tool settings are shared"
+                    : "Click to convert the selected layer to Drawing • Tool settings are shared",
+                CanvasTool.Transform => "Select a non-group layer to transform",
+                _ => !HasCanvasLayers ? "Add a layer to start"
+                    : canvasTexture != null
+                    ? (tiledCanvas ? "Tiled canvas • seamless brush and eraser • auto refresh" : "Transparent canvas • auto refresh")
+                    : "Rendering canvas…",
+            };
+            toolkitCanvasViewFooter.RefreshVisibility();
         }
 
         private void OnCanvasPointerEnter(PointerEnterEvent evt)
@@ -2479,7 +2401,6 @@ namespace DCFApixels.WhimTex
             private int documentHeight = 1;
             private bool cursorVisible;
             private bool cursorErase;
-            private bool transformMode;
             private Vector2 cursorPosition;
             private bool tiled;
             private bool canvasVisible = true;
@@ -2780,34 +2701,34 @@ namespace DCFApixels.WhimTex
                 UpdatePencilCursor();
             }
 
-            public void SetDocument(Texture nextTexture, int width, int height, DrawingLayerBehaviour layer, bool transforming = false, PaintToolSettings brush = null, RectInt? region = null)
+            public void SetDocument(int width, int height, DrawingLayerBehaviour layer, PaintToolSettings brush)
             {
-                bool regionChanged = renderedRegion != region;
-                bool dimensionsChanged = documentWidth != Mathf.Max(1, width) || documentHeight != Mathf.Max(1, height);
-                renderedRegion = region;
-                transformMode = transforming;
-                texture = nextTexture;
-                if (texture is RenderTexture) texture.wrapMode = tiled ? TextureWrapMode.Repeat : TextureWrapMode.Clamp;
-                documentWidth = Mathf.Max(1, width);
-                documentHeight = Mathf.Max(1, height);
+                width = Mathf.Max(1, width);
+                height = Mathf.Max(1, height);
+                bool resized = documentWidth != width || documentHeight != height;
+                documentWidth = width;
+                documentHeight = height;
                 drawingLayer = layer;
                 brushSettings = brush;
-                if (brushSettings == null)
-                    cursorVisible = false;
+                if (brush == null) cursorVisible = false;
                 UpdateOverlayVisibility();
-                image.image = texture;
-                image.MarkDirtyRepaint();
-                tiledImage.MarkDirtyRepaint();
-                UpdateImageLayout(regionChanged || dimensionsChanged);
+                UpdateImageLayout(resized);
                 UpdatePencilCursor();
                 overlay.MarkDirtyRepaint();
             }
 
-            public void ClearTexture()
+            public void SetTexture(Texture next, RectInt? region)
             {
-                texture = null;
-                image.image = null;
-                tiledImage.MarkDirtyRepaint();
+                texture = next;
+                if (texture is RenderTexture) texture.wrapMode = tiled ? TextureWrapMode.Repeat : TextureWrapMode.Clamp;
+                image.image = texture;
+                if (renderedRegion != region)
+                {
+                    renderedRegion = region;
+                    PositionImage();
+                }
+                if (tiled) tiledImage.MarkDirtyRepaint();
+                else image.MarkDirtyRepaint();
             }
 
             public void SetCursor(bool visible, Vector2 position, bool erase)
@@ -2871,12 +2792,7 @@ namespace DCFApixels.WhimTex
             private void UpdateImageLayout(bool force)
             {
                 Rect nextRect = viewport.ImageRect(contentRect, new Vector2(documentWidth, documentHeight));
-                Rect displayedRect = nextRect;
-                if (canvasFramePreview is RectInt frame)
-                    displayedRect = new Rect(nextRect.x + frame.x / (float)documentWidth * nextRect.width,
-                        nextRect.yMax - frame.yMax / (float)documentHeight * nextRect.height,
-                        frame.width / (float)documentWidth * nextRect.width,
-                        frame.height / (float)documentHeight * nextRect.height);
+                Rect displayedRect = canvasFramePreview is RectInt frame ? PixelRect(nextRect, frame) : nextRect;
                 Rect nextPresentation = tiled ? contentRect : displayedRect;
                 if (!force && nextRect == ImageRect && nextPresentation == presentationRect &&
                     displayedRect == displayedImageRect && presentedRotation == viewport.Rotation)
@@ -2887,12 +2803,7 @@ namespace DCFApixels.WhimTex
                 presentedRotation = viewport.Rotation;
                 PositionSurface(checker, presentationRect, !tiled);
                 PositionSurface(canvasShadow, CanvasShadow.BoundsFor(displayedRect), true);
-                Rect imagePixels = renderedRegion is RectInt region
-                    ? new Rect(nextRect.x + region.x / (float)documentWidth * nextRect.width,
-                        nextRect.yMax - region.yMax / (float)documentHeight * nextRect.height,
-                        region.width / (float)documentWidth * nextRect.width, region.height / (float)documentHeight * nextRect.height)
-                    : displayedRect;
-                PositionSurface(image, imagePixels, true);
+                PositionImage();
                 PositionElement(tiledImage, contentRect);
                 PositionElement(overlay, contentRect);
                 UpdatePencilCursor();
@@ -2901,6 +2812,14 @@ namespace DCFApixels.WhimTex
                 overlay.MarkDirtyRepaint();
                 ViewChanged?.Invoke();
             }
+
+            private Rect PixelRect(Rect canvas, RectInt pixels) => new Rect(
+                canvas.x + pixels.x / (float)documentWidth * canvas.width,
+                canvas.yMax - pixels.yMax / (float)documentHeight * canvas.height,
+                pixels.width / (float)documentWidth * canvas.width, pixels.height / (float)documentHeight * canvas.height);
+
+            private void PositionImage() => PositionSurface(image,
+                renderedRegion is RectInt region ? PixelRect(ImageRect, region) : displayedImageRect, true);
 
             private void PositionSurface(VisualElement element, Rect rect, bool rotate)
             {

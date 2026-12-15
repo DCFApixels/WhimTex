@@ -72,10 +72,14 @@ public static class CanvasOverlayTests
                 order.Clear();
             }
             Call(host, "Refresh"); RefreshCount(2, "Explicit refresh is reentrancy safe");
-            void SetSize(int n) => Call(canvas, "SetDocument", null, n, n, null, false, null, null);
+            void SetSize(int n) => Call(canvas, "SetDocument", n, n, null, null);
             SetSize(4096); order.Clear();
             SetSize(8192); RefreshCount(2, "Document resize notifies overlays even with unchanged empty view");
             SetSize(8192); RefreshCount(0, "Unchanged document/view does not notify again");
+            Call(canvas, "SetTexture", null, new RectInt(0, 0, 1024, 1024));
+            Call(canvas, "SetTexture", null, new RectInt(256, 512, 1024, 1024));
+            Call(canvas, "SetTexture", null, null);
+            RefreshCount(0, "Displaying a new region or full frame must not publish a second view change");
             // Exercise the exact subscription methods called by detach/attach hooks.
             Call(host, "Listen", false); Call(host, "Listen", false);
             SetSize(4096); RefreshCount(0, "Detached host has no view subscription");

@@ -7,6 +7,7 @@ using System.Reflection;
 using UnityEditor;
 using UnityEngine;
 using DCFApixels.WhimTex;
+using DCFApixels.WhimTex.TiledPaint;
 using WhimTex.Tests;
 using Object = UnityEngine.Object;
 
@@ -155,7 +156,8 @@ public static partial class PaintTileHistoryTests
         internal readonly WhimTexDocument document;
         internal readonly DrawingLayerBehaviour layer;
         internal readonly Texture2D pixels;
-        internal readonly RenderTexture surface;
+        internal RenderTexture surface => (RenderTexture)Get(layer, "paintSurface");
+        DrawingLayerBehaviour ink;
         internal readonly object settings, dynamics;
         internal readonly int size;
         internal string historyLabel = "Owned pixel history test";
@@ -166,9 +168,6 @@ public static partial class PaintTileHistoryTests
             document.width = document.height = size;
             layer = new DrawingLayerBehaviour { colorRange = hdr ? LayerColorRange.HDR : LayerColorRange.Standard,
                 blendRange = hdr ? LayerBlendRange.HDR : LayerBlendRange.Standard };
-            // These fixtures assert the retained dense four-plane history contract.
-            // Production sparse Brush/Pencil is covered by TiledDrawingHistoryTests.
-            Set(layer, "renderingBrushTipPreview", true);
             pixels = new Texture2D(size, size, hdr ? TextureFormat.RGBAHalf : TextureFormat.RGBA32, false, hdr) { hideFlags = HideFlags.HideAndDontSave };
             var raw = pixels.GetRawTextureData<ulong>(); ulong noise = 937;
             for (int i = 0; i < raw.Length; i++)
@@ -178,7 +177,7 @@ public static partial class PaintTileHistoryTests
             }
             pixels.Apply(false, false); // Exactly one full-size upload per large invocation.
             Call(layer, "AdoptStoredTexture", pixels); document.layers.Add(layer); Call(document, "NormalizeModel");
-            surface = (RenderTexture)Call(layer, "EnsurePaintSurface", size, size);
+            Call(layer, "EnsurePaintSurface", size, size);
             CoverageState(layer, size);
             settings = New("PaintToolSettings"); dynamics = Get(settings, "dynamics");
             Set(settings, "brushColor", hdr ? new Color(-.4f, 2f, .8f, 1f) : new Color(.7f, .3f, .1f, 1));
@@ -190,25 +189,65 @@ public static partial class PaintTileHistoryTests
             object p = Call(settings, "GetStrokeParameters", erase, (Color?)null);
             return mask != null ? Call(p, "WithSelectionMask", mask) : p;
         }
+        // Generate masked input with Raster. The fixture owns the dense source and
+        // publishes the changed regions through the same history path as retouching.
+        internal void BeginEdit(Vector2 start, bool history = true)
+        {
+            if (history) Call(layer, "PrepareStroke", size, size, historyLabel);
+            else Call(layer, "EnsurePaintSurface", size, size);
+            ink = new DrawingLayerBehaviour { colorRange = layer.colorRange, blendRange = layer.blendRange };
+            // Borrow the frame dimensions only. Start from the live Half surface,
+            // including edits whose CPU readback has not completed yet.
+            Set(ink, "pixels", pixels);
+            Set(ink, "tiledBaseEmpty", true);
+            Call(ink, "EnsureTiledSource", size, size);
+            using var imported = (TiledPaintDelta)Static("DrawingLayerBehaviour", "ImportDenseSource",
+                Get(ink, "tiledSurface"), surface, new RectInt(0, 0, size, size));
+            Call(ink, "BeginStroke", start);
+        }
+        internal void Draw(Vector2 from, Vector2 to, bool first, object parameters) =>
+            Call(ink, "PaintSegment", from, to, size, size, first, parameters);
+        internal void EndEdit()
+        {
+            try
+            {
+                var raster = (TiledPaintSurface)Get(ink, "tiledSurface");
+                using var delta = raster.Commit();
+                int tile = TiledPaintSurface.TileSize;
+                foreach (var key in delta.ChangedTiles)
+                    Call(layer, "CapturePixelEdit", new RectInt(key * tile, new Vector2Int(tile, tile)));
+                raster.CopyRegion(new RectInt(0, 0, size, size), surface);
+                Call(layer, "InvalidateAlphaCoverage");
+                Set(layer, "paintSurfaceDirty", true);
+            }
+            finally { ReleaseInk(); }
+            Call(layer, "EndStroke");
+        }
+        internal void ReleaseInk()
+        {
+            if (ink == null) return;
+            Call(ink, "ReleaseTiledRuntime");
+            ink = null;
+        }
         internal void Stroke(Vector2[] points, Texture mask, bool history = true, bool erase = false, bool drain = true)
         {
             Undo.IncrementCurrentGroup(); int group = Undo.GetCurrentGroup();
             using (Phase("test.paint.prepare"))
-            if (history) Call(layer, "PrepareStroke", size, size, historyLabel);
+                BeginEdit(points[0], history);
             using (Phase("test.paint.draw"))
             {
-            Call(layer, "BeginStroke", points[0]); object p = Parameters(mask, erase);
-            Call(layer, "PaintPoint", points[0], size, size, p);
-            for (int i = 1; i < points.Length; i++) Call(layer, "PaintSegment", points[i - 1], points[i], size, size, false, p);
+                object p = Parameters(mask, erase);
+                Draw(points[0], points[0], true, p);
+                for (int i = 1; i < points.Length; i++) Draw(points[i - 1], points[i], false, p);
             }
-            using (Phase("test.paint.end"))
-            Call(layer, "EndStroke");
+            using (Phase("test.paint.end")) EndEdit();
             if (!history || drain) Call(layer, "SyncSurfaceToTexture");
             using (Phase("test.paint.finalize"))
             { Call(document, "MarkChanged"); Undo.FlushUndoRecordObjects(); Undo.CollapseUndoOperations(group); Undo.IncrementCurrentGroup(); }
         }
         public void Dispose()
         {
+            ReleaseInk();
             Static("PaintTileTransfer", "Drain"); Static("PaintHistoryStore", "FlushWrites");
             var cursor = (Object)Get(layer, "PixelUndoObject");
             if (cursor != null) { Undo.ClearUndo(cursor); Object.DestroyImmediate(cursor); }
@@ -654,10 +693,11 @@ public static partial class PaintTileHistoryTests
                 using (Phase("test.paint.immediateNextInput"))
                 {
                     Set(f.settings, "brushSize", 81f);
-                    Call(f.layer, "PrepareStroke", 8192, 8192, "Owned next input probe");
-                    Call(f.layer, "BeginStroke", new Vector2(.5f, .5f));
-                    Call(f.layer, "PaintPoint", new Vector2(.5f, .5f), 8192, 8192, f.Parameters(mask));
+                    var center = new Vector2(.5f, .5f);
+                    f.BeginEdit(center);
+                    f.Draw(center, center, true, f.Parameters(mask));
                     Probe(f.surface, new RectInt(0, 0, 1, 1));
+                    f.ReleaseInk();
                     Call(f.layer, "CancelStroke");
                 }
                 report.nextInputMs = clock.Elapsed.TotalMilliseconds;

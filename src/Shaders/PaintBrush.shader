@@ -88,7 +88,6 @@ Shader "Hidden/WhimTex/PaintBrush"
             float4 _BackdropTransform;
             sampler2D _SelectionMask;
             float _UseSelection, _SelectionWrap;
-            float _PrepareStandard;
             float _Hardness;
             float _PencilShape;
             float2 _CanvasSize;
@@ -283,11 +282,6 @@ Shader "Hidden/WhimTex/PaintBrush"
                 float alpha = saturate(color.a * coverage);
                 if (alpha <= 0.0) discard;
                 if (_CoverageMask > .5) return float4(1, 1, 1, alpha);
-                if (_PrepareStandard > 0.5)
-                {
-                    float4 before = tex2D(_Backdrop, input.canvasUv * _BackdropTransform.xy + _BackdropTransform.zw);
-                    return float4(clamp(before.rgb, 0.0, before.a), before.a);
-                }
                 float4 stamp = float4(color.rgb * alpha, alpha);
                 if (_PressureOpacity > .5)
                 {

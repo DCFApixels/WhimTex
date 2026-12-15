@@ -13,7 +13,7 @@ namespace DCFApixels.WhimTex
             internal string key;
             internal ulong stamp;
             internal float scale;
-            internal bool interactive, alphaOnly;
+            internal bool approximate, alphaOnly;
             internal RenderTexture pixels, errors;
             internal long bytes, used;
         }
@@ -42,6 +42,10 @@ namespace DCFApixels.WhimTex
         internal long BudgetBytes { get; set; } = DefaultBudget;
         internal long Bytes { get; private set; }
         internal int Count => entries.Count;
+        // A cached subtree must report the same refinement need as its original render.
+        internal int Approximations { get; private set; }
+        internal bool NeedsRefinement => Approximations != 0;
+        internal void MarkApproximation() => Approximations++;
         internal int Hits { get; private set; }
         internal int Misses { get; private set; }
 
@@ -54,6 +58,7 @@ namespace DCFApixels.WhimTex
             if (document != owner) { Dispose(); document = owner; }
             evaluationContext = owner.EvaluationContext;
             HasTimeDependencies = false;
+            Approximations = 0;
             WhimTexProfiler.BeginCauseFrame();
             if (WhimTexProfiler.Recording)
                 foreach (Entry entry in entries.Values)
@@ -145,7 +150,7 @@ namespace DCFApixels.WhimTex
                 }
                 else
                 {
-                    Layer input = Input(effect);
+                    Layer input = document.FindEffectInput(effect);
                     if (input?.IsGroup == true) RequireEntry(input, "group");
                     if (effect.RequiresColorInput) colorSources.Add(input);
                     VisitRequired(input);
@@ -205,16 +210,7 @@ namespace DCFApixels.WhimTex
             requiredEntries.Add(layer.Id + "/" + kind + "/debug");
         }
 
-        private Layer Input(TargetedLayerBehaviour effect)
-        {
-            if (effect.inputMode == EffectInputMode.AllBelow) return null;
-            if (effect.inputMode == EffectInputMode.Specific) return document.FindLayer(effect.TargetLayerId);
-            if(!document.TryFindLayer(effect,out var list,out int index)) return null;
-            index=WhimTexDocument.NextContentLayer(list,index);
-            return index<list.Count ? list[index] : null;
-        }
-
-        internal static bool CanCacheLayer(Layer layer)
+        private static bool CanCacheLayer(Layer layer)
         {
             if (layer?.Behaviour is TargetedLayerBehaviour || layer?.Behaviour is ShaderLayerBehaviour)
                 return true;
@@ -242,7 +238,7 @@ namespace DCFApixels.WhimTex
 
         private ulong InputStamp(TargetedLayerBehaviour effect)
         {
-            if (effect.inputMode != EffectInputMode.AllBelow) return DependencyStamp(effect.Owner, Input(effect), "target input");
+            if (effect.inputMode != EffectInputMode.AllBelow) return DependencyStamp(effect.Owner, document.FindEffectInput(effect), "target input");
             return BelowStamp(effect.Owner);
         }
 
@@ -521,7 +517,7 @@ namespace DCFApixels.WhimTex
         {
             pixels = errors = null; alphaOnly = false;
             string miss = !entries.TryGetValue(key, out Entry entry) ? "miss:not_retained" :
-                entry.stamp != stamp ? "miss:content_or_settings" : entry.interactive != interactive ? "miss:quality" :
+                entry.stamp != stamp ? "miss:content_or_settings" : entry.approximate && !interactive ? "miss:quality" :
                 entry.scale != scale ? "miss:scale" : entry.pixels == null || !entry.pixels.IsCreated() ||
                 entry.errors != null && !entry.errors.IsCreated() ? "miss:resource_lost" :
                 entry.pixels.width != width || entry.pixels.height != height ? "miss:dimensions" :
@@ -532,6 +528,7 @@ namespace DCFApixels.WhimTex
                 ProfileCacheReason(key, miss);
                 Misses++; return false;
             }
+            if (entry.approximate) MarkApproximation();
             entry.used = ++clock;
             pixels = entry.pixels; errors = entry.errors; alphaOnly = entry.alphaOnly;
             Hits++;
@@ -539,14 +536,14 @@ namespace DCFApixels.WhimTex
             return true;
         }
 
-        internal void Store(string key, ulong stamp, float scale, bool interactive, bool alphaOnly,
+        internal void Store(string key, ulong stamp, float scale, bool approximate, bool alphaOnly,
             RenderTexture pixels, RenderTexture errors)
-            => StoreCore(key,stamp,scale,interactive,alphaOnly,pixels,errors,false);
+            => StoreCore(key,stamp,scale,approximate,alphaOnly,pixels,errors,false);
 
-        internal void StoreFullPrecision(string key, ulong stamp, float scale, bool interactive, RenderTexture pixels)
-            => StoreCore(key,stamp,scale,interactive,false,pixels,null,true);
+        internal void StoreFullPrecision(string key, ulong stamp, float scale, bool approximate, RenderTexture pixels)
+            => StoreCore(key,stamp,scale,approximate,false,pixels,null,true);
 
-        private void StoreCore(string key, ulong stamp, float scale, bool interactive, bool alphaOnly,
+        private void StoreCore(string key, ulong stamp, float scale, bool approximate, bool alphaOnly,
             RenderTexture pixels, RenderTexture errors, bool fullPrecision)
         {
             if (pixels == null || stamp == 0) return;
@@ -561,7 +558,7 @@ namespace DCFApixels.WhimTex
                 (errors == null ? 0 : area * (errorFormat == RenderTextureFormat.R8 ? 1 : 4));
             if (size > BudgetBytes) { WhimTexProfiler.Event("effect.cache", "cache", "bypass:budget", size); return; }
             TrimToBudget(size);
-            var entry = new Entry { key = key, stamp = stamp, scale = scale, interactive = interactive,
+            var entry = new Entry { key = key, stamp = stamp, scale = scale, approximate = approximate,
                 alphaOnly = alphaOnly, bytes = size, used = ++clock };
             RenderTexture previous = RenderTexture.active;
             bool srgb = GL.sRGBWrite;

@@ -25,8 +25,6 @@ namespace DCFApixels.WhimTex
         {
             state = LayerContentState.Unknown;
             if (!CanUseAlphaCoverage) return false;
-            // A pending stroke has not been assembled into the base yet.
-            if (advancedStroke != null) return true;
             var surface = EnsurePaintSurface(width, height);
             if (!surface.enableRandomWrite) return false;
             alphaCoverage ??= new PaintAlphaCoverage(surface.width, surface.height);
@@ -41,7 +39,7 @@ namespace DCFApixels.WhimTex
     // GPU metadata belongs to the paint surface, not its asynchronously saved CPU copy.
     internal sealed class PaintAlphaCoverage : IDisposable
     {
-        internal static bool Supported => SystemInfo.supportsAsyncGPUReadback && BrushStrokeCompute.CoverageSupported;
+        internal static bool Supported => SystemInfo.supportsAsyncGPUReadback && BrushStrokeCompute.Supported;
         internal readonly ComputeBuffer buffer;
         internal readonly int width, height, columns;
         internal bool Valid { get; private set; }

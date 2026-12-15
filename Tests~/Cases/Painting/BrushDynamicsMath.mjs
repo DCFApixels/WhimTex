@@ -60,12 +60,12 @@ context.case('BrushDynamicsMath original assertions and branches', async () => {
       near(.8 * (1 - stroke * opacity), .8 - .8 * stroke * opacity);
     }
     assert.ok(!dynamics.includes('NeedsStrokeBuffer'), 'Ordinary strokes cannot bypass accumulation');
-    assert.ok(!brush.includes('advancedStrokeBase'), 'The paint surface is the immutable base');
+    assert.ok(paint.includes('EnsureTiledStroke(parameters,'), 'Brush and Pencil accumulate into sparse tiles');
     assert.match(read('src/WhimTexDocument.cs'), /Graphics.Blit\(accumulator, result, material, 0\)/);
     assert.match(blend, /float4 fragBrush/);
     assert.match(shader, /multi_compile_local __ BRUSH_DYNAMICS BRUSH_TEXTURE/);
     assert.ok(!paint.includes('GL.MultiTexCoord4('), 'Only supported GL coordinate methods');
-    assert.ok(paint.includes('if (!sequential) BeginBrushMesh();'));
+    assert.ok(paint.includes('if (i == 0 || sequential) BeginBrushMesh(tiles);'));
     const mesh = read('src/Layers/DrawingLayerBehaviour.BrushMesh.cs');
     assert.ok(mesh.includes('brushMesh.SetUVs(5, meshColors);'));
     assert.ok(mesh.includes('brushMesh.SetUVs(6, meshStamps);'));
@@ -76,7 +76,7 @@ context.case('BrushDynamicsMath original assertions and branches', async () => {
     assert.ok(ui.indexOf('BuildBrushTab(tabs)') < ui.indexOf('tabs.Add(postFxTab)'));
     assert.match(ui, /if \(postFxExpanded\) brushesExpanded = (?:\w+ = )*false/,
       'Expanding Post FX collapses Brushes');
-    assert.match(ui, /if \(brushesExpanded\) postFxExpanded = false/,
+    assert.match(ui, /if \(brushesExpanded\) postFxExpanded = (?:\w+ = )*false/,
       'Expanding Brushes collapses Post FX');
     assert.ok(!dynamics.includes('public Color tint'), 'No constant tint setting');
     assert.ok(!brush.includes('dynamics.tint;'), 'No hidden constant tint multiplier');

@@ -66,8 +66,8 @@ try
     outer.layers.Add(group); document.layers[0] = outer;
     Check(Near(Pixel().a, .25f), "Nested group opacity");
     document.layers.Add(bright);
-    var coverage = (RenderTexture)Call(document, "RenderGroupAlpha", outer.Owner, 8, 8, 1f,
-        new System.Collections.Generic.HashSet<DCFApixels.WhimTex.Layer>());
+    var coverage = (RenderTexture)Call(document, "RenderGroupEffectInput", outer.Owner, 8, 8, 1f,
+        new System.Collections.Generic.HashSet<DCFApixels.WhimTex.Layer>(), false, false);
     var readback = UnityBRun.Track(new Texture2D(8, 8, TextureFormat.RGBAFloat, false, true));
     var previous = RenderTexture.active;
     try

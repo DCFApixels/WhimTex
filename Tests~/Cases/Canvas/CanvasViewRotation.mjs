@@ -127,7 +127,7 @@ assert.match(zoom, /if \(!owner.HasNavigableCanvas/);
             assert.ok(zoom.includes(`${action}Callback<Pointer${event}Event>(On${event}, TrickleDown.TrickleDown)`));
     assert.match(ui, /presentedRotation == viewport.Rotation/);
     assert.match(ui, /PositionSurface\(checker, presentationRect, !tiled\)/);
-    assert.match(ui, /PositionSurface\(image, imagePixels, true\)/);
+    assert.match(ui, /PositionSurface\(image,\s*renderedRegion is RectInt region \? PixelRect\(ImageRect, region\) : displayedImageRect, true\)/);
     assert.match(ui, /rect.position = ToView\(rect.center\) - rect.size \* 0.5f/);
     assert.match(ui, /Vector2 canvasCursor = ToCanvas\(cursorPosition\)/);
     assert.match(ui, /x = viewport.ToViewDelta\(x\)/);

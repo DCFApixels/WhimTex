@@ -1,13 +1,13 @@
 # Brush pipeline performance baseline
 
-Opt-in diagnostics only. These shaders are verbatim LF-normalized copies from
+Archived dense benchmark. These shaders are verbatim LF-normalized copies from
 `e5486ca609cec3b0e4cd57543295661395ff24db`, before the unified stroke buffer.
 `provenance.json` authenticates both copies and the shared stamp renderer, mesh
 builder and shader includes. No Git objects are needed when running the tests.
 Do not update the fingerprints to accept changed shared behavior; re-audit the
 comparison when the renderer changes.
 
-`Cases/Painting/BrushPipelineBenchmark.cs` reconstructs the old orchestration:
+The retired benchmark reconstructed the old orchestration:
 
 - Normal full-opacity paint writes directly to the source.
 - Opacity and non-normal blends allocate separate base and stroke textures and
@@ -79,12 +79,9 @@ Runs require an idle matching graphical Editor with profiler recording off. An
 8K case also requires at least 7 GB reported VRAM. All owned resources are disposed
 and render state restored on exit. No window, input or user document is touched.
 
-Review and run `brush-pipeline-benchmark-smoke` first, then
-`brush-pipeline-benchmark`, with `--allow-effects temp-files` and explicit
-`--project-path`. Each result gets a unique JSON path under project
-`Temp/WhimTex/brush-pipeline-benchmark`; runner reports retain the source fingerprint.
-Keep aborted or superseded captures for diagnosis, but identify the exact accepted
-capture set when reporting results.
+Historical reports in `Temp/WhimTex/brush-pipeline-benchmark` retain the source
+fingerprint. See the [current brush diagnostics](../../../RUNNING_TESTS.md#brush-performance-diagnostics)
+for the active Raster profiles.
 
 The initial 2026-10-16 harness used a 1-pixel rectangle read directly from the
 full-size RT. On this Editor/backend that still allocated a full-size readback

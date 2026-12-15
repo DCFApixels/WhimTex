@@ -12,11 +12,8 @@ namespace DCFApixels.WhimTex
             RenderTexture rendered = null;
             try
             {
-                rendered = GetClearRenderTexture(width, height);
                 RefreshTransformHierarchy();
-                RenderGroupGeometry(group, ref rendered, width, height, 1f, new HashSet<Layer>());
-                group.ApplyFx(ref rendered, new LayerRenderContext(this, null, width, height, 1f, false, true));
-                rendered = FinishStage(rendered, group.colorRange == LayerColorRange.Standard, group.channelMapping);
+                rendered = RenderIsolatedGroup(group, width, height, 1f, new HashSet<Layer>());
                 return CopyToTexture2D(rendered, uploadToGpu: false);
             }
             finally

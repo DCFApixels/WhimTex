@@ -82,15 +82,14 @@ public static partial class PaintTileHistoryTests
                     Set(fixture.dynamics, "flow", mode == "hdr" && stroke == 1 ? .0001f : .13f);
                     if (stroke == 1) Set(fixture.settings, "brushColor", mode == "hdr" ? new Color(3f, -.1f, .8f, 1f) : new Color(.3f, .6f, .8f, 1f));
                     parameters = fixture.Parameters(mask); Undo.IncrementCurrentGroup(); group = Undo.GetCurrentGroup();
-                    Call(fixture.layer, "PrepareBufferedStroke", side, side, "Owned codec corpus"); Call(fixture.layer, "BeginStroke", points[0]);
+                    fixture.BeginEdit(points[0]);
                 }
                 int end = Math.Min(points.Length, point + (mode == "thin" ? 8 : 1));
                 for (; point < end; point++)
-                    if (point == 0) Call(fixture.layer, "PaintPoint", points[0], side, side, parameters);
-                    else Call(fixture.layer, "PaintSegment", points[point - 1], points[point], side, side, false, parameters);
+                    fixture.Draw(points[Math.Max(0, point - 1)], points[point], point == 0, parameters);
                 Probe(fixture.surface, new RectInt(0, 0, 1, 1)); // Bounded fence; no full-canvas ReadPixels.
                 if (point < points.Length) return;
-                Call(fixture.layer, "EndStroke"); Call(fixture.document, "MarkChanged");
+                fixture.EndEdit(); Call(fixture.document, "MarkChanged");
                 Undo.FlushUndoRecordObjects(); Undo.CollapseUndoOperations(group); Undo.IncrementCurrentGroup(); phase = 1;
             }
             else if (phase == 1)

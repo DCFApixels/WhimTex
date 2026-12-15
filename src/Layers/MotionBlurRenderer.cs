@@ -30,7 +30,6 @@ namespace DCFApixels.WhimTex
             if (material == null) throw new InvalidOperationException("Motion Blur shader is unavailable.");
             var pivot = new Vector2(Limit(center.x, 0f, 1f, .5f), Limit(center.y, 0f, 1f, .5f));
             float orientation = Limit(angle, -180f, 180f) * Mathf.Deg2Rad;
-            bool interactive = context.activeDocument.InteractiveEffects;
             RenderTexture current = null, blurred = null, straight = null;
             RenderTexture previous = RenderTexture.active;
             bool srgb = GL.sRGBWrite;
@@ -44,6 +43,9 @@ namespace DCFApixels.WhimTex
                 float reach = circular ? radians * new Vector2(
                     Mathf.Max(pivot.x, 1f - pivot.x) * context.width,
                     Mathf.Max(pivot.y, 1f - pivot.y) * context.height).magnitude : pixels;
+                // The shader uses ceil(pathLength) segments and one more sample.
+                bool interactive = context.activeDocument.InteractiveEffects && reach > InteractiveSampleLimit - 1;
+                if (interactive) context.activeDocument.MarkEffectApproximation();
                 int reduction = 1;
                 while (interactive && reach / reduction > 32f && reduction < 4 &&
                     current.width >= 8 && current.height >= 8)

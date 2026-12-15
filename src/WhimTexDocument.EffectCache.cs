@@ -9,14 +9,13 @@ namespace DCFApixels.WhimTex
         [NonSerialized] private EffectRenderCache effectCache;
         [NonSerialized] private bool interactiveEffects;
         internal bool InteractiveEffects => interactiveEffects;
+        internal void MarkEffectApproximation() => effectCache?.MarkApproximation();
 
         [NonSerialized] private bool renderingViewport;
         [NonSerialized] private ProjectiveMatrix viewportToCanvas, canvasToViewport;
         internal bool RenderingViewport => renderingViewport;
         internal ProjectiveMatrix ViewportToCanvas => viewportToCanvas;
         internal ProjectiveMatrix CanvasToViewport => canvasToViewport;
-
-        internal bool SupportsViewportRendering() => true;
 
         internal RenderTexture RenderCanvasViewport(CanvasRenderRegion region, EffectRenderCache cache,
             bool interactive, DrawingLayerBehaviour painting)
@@ -32,7 +31,6 @@ namespace DCFApixels.WhimTex
         private RenderTexture RenderCanvasViewportCore(CanvasRenderRegion region, EffectRenderCache cache,
             bool interactive, DrawingLayerBehaviour painting, Layer selectionSource)
         {
-            if (!SupportsViewportRendering()) throw new InvalidOperationException("This document requires full-frame rendering.");
             using var profile = WhimTexProfiler.Measure("document.canvas_viewport", this);
             var oldCache = effectCache;
             bool oldInteractive = interactiveEffects, oldPublishing = publishingLayerPreview, oldViewport = renderingViewport;
@@ -93,7 +91,7 @@ namespace DCFApixels.WhimTex
                     layer.quiltingEdges,band,feather,layer.quiltingQuality,layer.quiltingSeed,layer.quiltingChannels,channels,contrast,layer.quiltingAlongSearch);
                 try
                 {
-                    if(stamp!=0) effectCache.StoreFullPrecision(key,stamp,context.scaleMultiplier,interactiveEffects,result);
+                    if(stamp!=0) effectCache.StoreFullPrecision(key,stamp,context.scaleMultiplier,interactiveEffects && effectCache.NeedsRefinement,result);
                     return result;
                 }
                 catch { ProfiledRenderTexture.ReleaseTemporary(result); throw; }
@@ -127,7 +125,7 @@ namespace DCFApixels.WhimTex
         }
 
         private RenderTexture CachedEffectRender(Layer layer, string kind, int w, int h, float scale,
-            bool alphaOnly, Func<RenderTexture> render)
+            bool alphaOnly, Func<RenderTexture> render, bool usesBackdrop = false)
         {
             ulong stamp = effectCache?.Stamp(layer) ?? 0;
             if (stamp == 0)
@@ -148,15 +146,8 @@ namespace DCFApixels.WhimTex
             string key = layer.Id + "/" + kind + (renderingViewport ? "/viewport" : "") +
                 (viewportFxLimitLayer != null ? "/prefix/" + viewportFxLimitLayer.Id + "/" + viewportFxLimitCount : "") +
                 (collectingErrors ? "/debug" : "");
-            bool cacheHit = effectCache.TryGet(key, stamp, w, h, scale, interactiveEffects, !alphaOnly,
-                out var cached, out var errors, out bool packedAlpha);
-            // Interactive rendering is only an approximation when the dependency
-            // changed. If the exact settled result is still valid, reuse it instead
-            // of replacing it with a lower-quality Sharpen/blur pass.
-            if (!cacheHit && interactiveEffects)
-                cacheHit = effectCache.TryGet(key, stamp, w, h, scale, false, !alphaOnly,
-                    out cached, out errors, out packedAlpha);
-            if (cacheHit)
+            if (effectCache.TryGet(key, stamp, w, h, scale, interactiveEffects, !alphaOnly,
+                out var cached, out var errors, out bool packedAlpha))
             {
                 MergeEffectErrors(errors);
                 var copy = HdrUtility.Temporary(w, h);
@@ -189,8 +180,10 @@ namespace DCFApixels.WhimTex
             }
             try
             {
+                // A precomposited input can already contain an approximation from below.
+                int before = usesBackdrop ? 0 : effectCache.Approximations;
                 output = render();
-                effectCache.Store(key, stamp, scale, interactiveEffects, alphaOnly, output,
+                effectCache.Store(key, stamp, scale, interactiveEffects && effectCache.Approximations != before, alphaOnly, output,
                     localErrors != null ? numericErrors : null);
                 var result = output; output = null; return result;
             }
@@ -230,12 +223,12 @@ namespace DCFApixels.WhimTex
             Layer layer = container[index];
             if (layer?.Behaviour == null || !includeDisabled && !layer.enabled || renderStack != null && renderStack.Contains(layer)) return null;
             using var profile = WhimTexProfiler.Measure("layer.render", this, layer, detail: layer.layerName);
-            if ((layer?.Behaviour is TargetedLayerBehaviour || (effectCache?.ShouldCacheLayer(layer) ?? EffectRenderCache.CanCacheLayer(layer))) &&
-                applyTransform && applyFx && applyClipping)
+            if (applyTransform && applyFx && applyClipping && effectCache?.ShouldCacheLayer(layer) == true)
             {
                 var rendered = CachedEffectRender(layer, "effect", outputWidth, outputHeight, scaleMultiplier, false,
                     () => RenderStandaloneUncached(container, index, outputWidth, outputHeight, scaleMultiplier,
-                        renderStack, applyTransform, applyFx, includeDisabled, applyClipping, accumulatedInput: accumulatedInput));
+                        renderStack, applyTransform, applyFx, includeDisabled, applyClipping, accumulatedInput: accumulatedInput),
+                    usesBackdrop: accumulatedInput != null);
                 // Cached output includes clipping; only an unclipped layer is interchangeable
                 // with the intrinsic pre-clipping content consumed by the empty badge.
                 if (!layer.clippingMask) OfferLayerContent(layer, rendered, applyTransform, scaleMultiplier);

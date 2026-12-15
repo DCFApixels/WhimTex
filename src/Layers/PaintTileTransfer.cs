@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using Unity.Burst;
 using Unity.Collections;
 using UnityEditor;
 using UnityEngine;
@@ -10,7 +9,6 @@ namespace DCFApixels.WhimTex
 {
     // Immutable packed pages keep asynchronous readback independent of later strokes.
     [InitializeOnLoad]
-    [BurstCompile]
     internal static class PaintTileTransfer
     {
         internal const int TilesPerPage = 16;
@@ -46,7 +44,6 @@ namespace DCFApixels.WhimTex
         internal static long CapacityWaits { get; private set; }
         internal static long TransferredBytes { get; private set; }
         internal static long ReadbackBytes { get; private set; }
-        internal static bool LastComparisonUsedBurst { get; private set; }
         private const CopyTextureSupport RequiredCopy = CopyTextureSupport.Basic | CopyTextureSupport.RTToTexture | CopyTextureSupport.TextureToRT;
         internal static bool Supported => (SystemInfo.copyTextureSupport & RequiredCopy) == RequiredCopy;
         internal static bool SupportsPixels(Texture2D texture) => Supported && texture != null && texture.isReadable && texture.mipmapCount == 1 &&
@@ -143,30 +140,6 @@ namespace DCFApixels.WhimTex
         }
         internal static RectInt Slot(int index, RectInt source) => new RectInt(index % PageColumns * PaintTileSet.Size,
             index / PageColumns * PaintTileSet.Size, source.width, source.height);
-        struct BlockComparison
-        {
-            [ReadOnly] internal NativeArray<uint> oldHalf, newHalf, oldStored, newStored;
-            internal int halfStart, storedStart, cpuStart, pageWidth, cpuWidth, width, height, storedWords;
-            internal int accelerated;
-        }
-        [BurstDiscard] static void MarkManaged(ref int accelerated) => accelerated = 0;
-        [BurstCompile(CompileSynchronously = true, OptimizeFor = OptimizeFor.Performance)]
-        static bool BlocksEqual(ref BlockComparison c)
-        {
-            c.accelerated = 1; MarkManaged(ref c.accelerated);
-            // Compare raw words, not floats: hidden RGB and every Half bit are data.
-            for (int y = 0; y < c.height; y++)
-            {
-                int half = c.halfStart + y * c.pageWidth * 2;
-                for (int x = 0; x < c.width * 2; x++)
-                    if (c.oldHalf[half + x] != c.newHalf[half + x]) return false;
-                int source = c.storedStart + y * c.pageWidth * c.storedWords;
-                int cpu = c.cpuStart + y * c.cpuWidth * c.storedWords;
-                for (int x = 0; x < c.width * c.storedWords; x++)
-                    if (c.oldStored[cpu + x] != c.newStored[source + x]) return false;
-            }
-            return true;
-        }
         internal sealed class Page : IDisposable
         {
             internal readonly RectInt[] blocks;
@@ -189,26 +162,20 @@ namespace DCFApixels.WhimTex
             internal bool stagingLost;
             internal bool readbackReleased;
             private PaintHistoryPayload payload;
-            private readonly int captureSize, subdivisions;
             private readonly int pageWidth, pageHeight;
-            private readonly bool skipUnchanged;
             private int captured;
             internal long StagingSize { get; }
             private readonly long payloadSize;
             internal Page(Texture2D texture, PaintHistoryStore.Step step, int pageIndex, RectInt[] blocks,
-                int captureSize = PaintTileSet.Size, bool skipUnchanged = false, Texture2D[] sparseTextures = null, bool[] sparseBeforePresent = null,
+                Texture2D[] sparseTextures = null, bool[] sparseBeforePresent = null,
                 PaintHistoryStore.TileVersion[] sparseBeforeVersions = null)
             {
-                if (captureSize != 64 && captureSize != 128 && captureSize != 256)
-                    throw new ArgumentOutOfRangeException(nameof(captureSize));
-                this.captureSize = captureSize; this.skipUnchanged = skipUnchanged;
-                subdivisions = PaintTileSet.Size / captureSize;
                 this.texture = texture; this.step = step; this.pageIndex = pageIndex; this.blocks = blocks;
                 owner = DrawingPixelHistory.Find(texture);
                 this.sparseTextures = sparseTextures;
                 this.sparseBeforePresent = sparseBeforePresent;
                 this.sparseBeforeVersions = sparseBeforeVersions;
-                if (sparseTextures != null && (!step.sparse || sparseTextures.Length != blocks.Length || sparseBeforePresent == null || sparseBeforePresent.Length != blocks.Length || captureSize != 256 || skipUnchanged))
+                if (sparseTextures != null && (!step.sparse || sparseTextures.Length != blocks.Length || sparseBeforePresent == null || sparseBeforePresent.Length != blocks.Length))
                     throw new ArgumentException("Invalid sparse paint transfer.");
                 if (sparseBeforeVersions != null)
                 {
@@ -368,7 +335,7 @@ namespace DCFApixels.WhimTex
                     if (!PaintHistoryStore.MakeRoom(payloadSize, wait)) return false;
                     try
                     {
-                        payload = new PaintHistoryPayload(pageWidth, pageWidth * pageHeight, bpp, blocks.Length * subdivisions * subdivisions, sparseTextures != null);
+                        payload = new PaintHistoryPayload(pageWidth, pageWidth * pageHeight, bpp, blocks.Length, sparseTextures != null);
                         if (sparseBeforeVersions != null)
                         {
                             payload.beforeHalf = PaintHistoryBuffers.Rent(pageWidth * pageHeight * 8);
@@ -389,37 +356,22 @@ namespace DCFApixels.WhimTex
                 }
                 var cpu = sparseTextures == null ? texture.GetRawTextureData<byte>() : default;
                 using (WhimTexProfiler.Measure("brush.history.extractAndPatchCpu"))
-                for (; captured < blocks.Length * subdivisions * subdivisions;)
+                while (captured < blocks.Length)
                 {
-                    int i = captured / (subdivisions * subdivisions), sub = captured % (subdivisions * subdivisions);
-                    var parent = blocks[i]; var slot = Slot(i, parent);
-                    int x = sub % subdivisions * captureSize, y = sub / subdivisions * captureSize;
-                    if (x < parent.width && y < parent.height)
+                    var r = blocks[captured];
+                    var slot = Slot(captured, r);
+                    if (sparseTextures == null) payload.Add(cpu, texture.width, r, slot, data[2]);
+                    else
                     {
-                        var r = new RectInt(parent.x + x, parent.y + y, Math.Min(captureSize, parent.width - x), Math.Min(captureSize, parent.height - y));
-                        var s = new RectInt(slot.x + x, slot.y + y, r.width, r.height);
-                        long stage = System.Diagnostics.Stopwatch.GetTimestamp();
-                        bool unchanged = skipUnchanged && Unchanged(cpu, r, s);
-                        step.comparisonTicks += System.Diagnostics.Stopwatch.GetTimestamp() - stage;
-                        if (!unchanged)
-                        {
-                            stage = System.Diagnostics.Stopwatch.GetTimestamp();
-                            if (sparseTextures == null) payload.Add(cpu, texture.width, r, s, data[2]);
-                            else
-                            {
-                                var tile = sparseTextures[i];
-                                // Native Undo may destroy a just-created layer before
-                                // this queued readback finishes. The immutable planes
-                                // still own exact Redo bytes; skip only the dead cache.
-                                payload.AddSparse(tile != null ? tile.GetRawTextureData<byte>() : default, r, s, data[1], sparseBeforePresent[i]);
-                                if (tile != null) EditorUtility.SetDirty(tile);
-                            }
-                            TransferredBytes += (long)r.width * r.height * (sparseTextures == null ? 16 + bpp : 16);
-                            step.extractionTicks += System.Diagnostics.Stopwatch.GetTimestamp() - stage;
-                        }
+                        var tile = sparseTextures[captured];
+                        // Native Undo may destroy a just-created layer before readback
+                        // finishes. The immutable planes still own exact Redo bytes.
+                        payload.AddSparse(tile != null ? tile.GetRawTextureData<byte>() : default, r, slot, data[1], sparseBeforePresent[captured]);
+                        if (tile != null) EditorUtility.SetDirty(tile);
                     }
+                    TransferredBytes += (long)r.width * r.height * (sparseTextures == null ? 16 + bpp : 16);
                     captured++;
-                    if (captured < blocks.Length * subdivisions * subdivisions && System.Diagnostics.Stopwatch.GetTimestamp() >= deadline) return false;
+                    if (captured < blocks.Length && System.Diagnostics.Stopwatch.GetTimestamp() >= deadline) return false;
                 }
                 if (sparseBeforeVersions == null) payload.beforeHalf = data[0];
                 payload.afterHalf = data[1]; payload.afterStored = data[2];
@@ -437,21 +389,6 @@ namespace DCFApixels.WhimTex
                 if (texture != null) EditorUtility.SetDirty(texture);
                 WhimTexDocument.CaptureSynchronizedPaintVersions(texture, sparseTextures);
                 return true;
-            }
-            private bool Unchanged(NativeArray<byte> cpu, RectInt r, RectInt s)
-            {
-                var comparison = new BlockComparison
-                {
-                    oldHalf = data[0].Reinterpret<uint>(1), newHalf = data[1].Reinterpret<uint>(1),
-                    oldStored = cpu.Reinterpret<uint>(1), newStored = data[2].Reinterpret<uint>(1),
-                    halfStart = (s.y * pageWidth + s.x) * 2,
-                    storedStart = (s.y * pageWidth + s.x) * (bpp / 4),
-                    cpuStart = (r.y * texture.width + r.x) * (bpp / 4),
-                    pageWidth = pageWidth, cpuWidth = texture.width, width = r.width, height = r.height, storedWords = bpp / 4
-                };
-                bool equal = BlocksEqual(ref comparison);
-                LastComparisonUsedBurst = comparison.accelerated != 0;
-                return equal;
             }
             internal void Abandon() { if (!queued) Dispose(); }
             public void Dispose()

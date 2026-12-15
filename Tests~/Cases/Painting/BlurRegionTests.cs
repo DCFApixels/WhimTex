@@ -214,8 +214,9 @@ public static partial class BlurRegionTests
             var end = transform.Map(to + offset, canvasSize);
             int count = Mathf.Max(1, Mathf.CeilToInt(Vector2.Distance(start * canvasSide, end * canvasSide) / Mathf.Max(1, size * .2f)));
             for(int i=0;i<=count;i++){object stamp=Activator.CreateInstance(stampType);stampType.GetField("center").SetValue(stamp,Vector2.Lerp(start,end,i/(float)count));stampType.GetField("size").SetValue(stamp,size);stampType.GetField("color").SetValue(stamp,Color.white);stamps.Add(stamp);}
-            var draw=renderer.GetMethod("Draw",F);object[] args={mask,stamps,size,hardness,false,Enum.ToObject(T("PencilShape"),0),Color.white,false,canvasSide,canvasSide,Vector2.zero,tiled,transform,false,false};
-            int supplied=args.Length;Array.Resize(ref args,draw.GetParameters().Length);for(int i=supplied;i<args.Length;i++)args[i]=draw.GetParameters()[i].DefaultValue;args[args.Length-1]=new Rect(origin/(float)side,0,1,1);draw.Invoke(null,args);
+            var brush=Activator.CreateInstance(T("PaintStrokeParameters"),F,null,new object[]{size,hardness,tiled,null},null);
+            renderer.GetMethod("Draw",F).Invoke(null,new object[]{mask,stamps,brush,new Vector2Int(canvasSide,canvasSide),
+                Vector2.zero,transform,false,false,null,null,null,null,new Rect(origin/(float)side,0,1,1)});
             var blur=origin==0?oldBlur:Material("GaussianBlur");var kernel=new Vector4[128];float pixelScale=(float)Call(Get(layer,"Owner"),"GetPixelScale"),radius=Mathf.Max(pixelScale,size*.5f);
             blur.SetVector("_RegionFrame",origin==0?Vector4.zero:new Vector4(side,side,0,0));blur.SetVector("_RegionInput",new Vector4(origin,0,0,0));blur.SetVector("_RegionOutput",new Vector4(origin,0,side,side));
             kernel[0]=new Vector4(Mathf.Max(pixelScale,radius*.15f),.12f,0,0);kernel[1]=new Vector4(Mathf.Max(2*pixelScale,radius*.30f),.10f,0,0);kernel[2]=new Vector4(Mathf.Max(3*pixelScale,radius*.45f),.08f,0,0);kernel[3]=new Vector4(Mathf.Max(4*pixelScale,radius*.60f),.06f,0,0);kernel[4]=new Vector4(Mathf.Max(5*pixelScale,radius*.80f),.04f,0,0);

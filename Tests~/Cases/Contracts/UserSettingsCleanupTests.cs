@@ -35,14 +35,13 @@ public static class UserSettingsCleanupTests
         {
             this.key = key; this.kind = kind; exists = EditorPrefs.HasKey(key);
             value = kind == "int" ? (object)EditorPrefs.GetInt(key) : kind == "bool" ? EditorPrefs.GetBool(key) :
-                kind == "float" ? EditorPrefs.GetFloat(key) : EditorPrefs.GetString(key);
+                EditorPrefs.GetString(key);
         }
         internal void Restore()
         {
             if (!exists) EditorPrefs.DeleteKey(key);
             else if (kind == "int") EditorPrefs.SetInt(key, (int)value);
             else if (kind == "bool") EditorPrefs.SetBool(key, (bool)value);
-            else if (kind == "float") EditorPrefs.SetFloat(key, (float)value);
             else EditorPrefs.SetString(key, (string)value);
         }
     }
@@ -70,11 +69,9 @@ public static class UserSettingsCleanupTests
         var windowType = typeof(WhimTexWindow);
         string toolKey = Key(Settings, "ActiveToolKey");
         string returnKey = Key(Settings, "ReturnToolKey");
-        string scaleKey = Key(windowType, "PaintingCanvasScalePrefKey");
         string paintKey = Key(Settings, "PaintSettingsKey");
         const string oldTool = "DCFApixels.WhimTex.PreviewTool";
         const string oldReturn = "DCFApixels.WhimTex.PreviewTransformReturnTool";
-        const string oldScale = "DCFApixels.WhimTex.PaintingPreviewScale";
         const string oldPaint = "DCFApixels.WhimTex.PaintToolSettings";
         foreach (var spec in appearance)
         {
@@ -83,7 +80,6 @@ public static class UserSettingsCleanupTests
         }
         foreach (string key in new[] { toolKey, returnKey, paintKey, Key(Settings, "ToolSettingsKey"), oldTool, oldReturn, oldPaint, folderKey,
             Key(Settings, "HealingStrokeColorKey") }) Remember(key, "string");
-        Remember(scaleKey, "float"); Remember(oldScale, "float");
         foreach (string name in new[] { "checkerSize", "checkerLight", "checkerDark", "invalidPixels",
             "postFxBackground", "postFxBackgroundMode", "showManta", "healingStrokeColor" })
         {
@@ -103,7 +99,6 @@ public static class UserSettingsCleanupTests
             }
             Check(toolKey == "DCFApixels.WhimTex.Canvas.Tool" &&
                 returnKey == "DCFApixels.WhimTex.Canvas.TransformReturnTool" &&
-                scaleKey == "DCFApixels.WhimTex.Canvas.PaintingScale" &&
                 paintKey == "DCFApixels.WhimTex.Canvas.PaintToolSettings", "Canonical Canvas keys");
             Call(Settings, "ResetCanvasViewAppearance");
             Check((int)Settings.GetProperty("CheckerSize", F).GetValue(null) == 16 &&
@@ -125,21 +120,17 @@ public static class UserSettingsCleanupTests
                     "Historical settings not migrated or rewritten: " + spec.Item2);
             }
             EditorPrefs.SetString(oldTool, "Brush"); EditorPrefs.SetString(oldReturn, "Pencil");
-            EditorPrefs.SetFloat(oldScale, .125f);
             EditorPrefs.SetString(oldPaint, "{\"brushSize\":913,\"blurOpacity\":0.13}");
-            foreach (string key in new[] { toolKey, returnKey, scaleKey, paintKey }) EditorPrefs.DeleteKey(key);
+            foreach (string key in new[] { toolKey, returnKey, paintKey }) EditorPrefs.DeleteKey(key);
             var window = ScriptableObject.CreateInstance<WhimTexWindow>(); windows.Add(window);
             Check(Read(window, "canvasTool").ToString() == "None" &&
                 Read(window, "canvasTransformReturnTool").ToString() == "None", "Old tool selections ignored");
-            Check((float)Read(window, "paintingCanvasScale") == 1f, "Old quality setting ignored");
             Check((float)Read(Read(window, "paintSettings"), "brushSize") == 32f, "Old paint settings ignored");
             EditorPrefs.SetString(toolKey, "Brush"); EditorPrefs.SetString(returnKey, "Pencil");
-            EditorPrefs.SetFloat(scaleKey, .25f);
             EditorPrefs.SetString(paintKey, "{\"brushSize\":57,\"blurFlow\":0.23}");
             var restored = ScriptableObject.CreateInstance<WhimTexWindow>(); windows.Add(restored);
             Check(Read(restored, "canvasTool").ToString() == "Brush" &&
                 Read(restored, "canvasTransformReturnTool").ToString() == "Pencil", "Current tools reload");
-            Check((float)Read(restored, "paintingCanvasScale") == .25f, "Current quality reloads");
             var paint = Read(restored, "paintSettings");
             Check((float)Read(paint, "brushSize") == 57f && (float)Read(paint, "blurFlow") == .23f,
                 "Current paint settings reload");

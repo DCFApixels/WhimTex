@@ -103,8 +103,8 @@ try
     Near(Coverage(upper).a, .1f, "Effect/preview coverage includes base alpha and opacity");
     var effect = new DCFApixels.WhimTex.OutlineLayerBehaviour();
     Stack(effect, upper, lower, basis);
-    var input = (UnityEngine.RenderTexture)type.GetMethod("RenderPreviousInput", flags).Invoke(doc,
-        new object[] { doc.layers, 0, 8, 8, 1f, new System.Collections.Generic.HashSet<DCFApixels.WhimTex.Layer>() });
+    var input = (UnityEngine.RenderTexture)type.GetMethod("RenderEffectInput", flags).Invoke(doc,
+        new object[] { effect, doc.layers, 0, 8, 8, 1f, new System.Collections.Generic.HashSet<DCFApixels.WhimTex.Layer>() });
     Near(Read(input).a, .1f, "Previous effect input uses clipped coverage");
 
     var group = new DCFApixels.WhimTex.GroupLayerBehaviour();

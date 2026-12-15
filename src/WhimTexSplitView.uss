@@ -3055,27 +3055,6 @@
     visibility: hidden;
 }
 
-.whimtex-canvas-view-quality {
-    flex-direction: row;
-    align-items: center;
-    height: 22px;
-    flex-shrink: 0;
-}
-
-.whimtex-canvas-view-quality-label {
-    margin: 0;
-    padding: 0;
-    flex-shrink: 0;
-    font-size: 10px;
-}
-
-.whimtex-canvas-view-quality-slider {
-    width: 60px;
-    height: 20px;
-    flex-shrink: 0;
-    margin: 0 4px;
-}
-
 .whimtex-canvas-view-footer-side,
 .whimtex-canvas-view-footer-group {
     flex-direction: row;

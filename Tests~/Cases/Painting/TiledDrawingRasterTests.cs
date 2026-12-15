@@ -10,7 +10,7 @@ using WhimTex.Tests;
 using Object = UnityEngine.Object;
 
 // Both paths use the native brush material/mesh builder. The reference retains
-// its original bounded PaintStrokeBuffer and compute composite, independently
+// its bounded PaintStrokeBuffer and Blend material, independently
 // of the new sparse native adapter and its raster/compute commit implementation.
 public static class TiledDrawingRasterTests
 {
@@ -92,7 +92,7 @@ public static class TiledDrawingRasterTests
             transform = ProjectiveMatrix.Identity;
             if (projective) transform = new ProjectiveMatrix
                 { m00 = .72, m01 = .17, m02 = .12, m10 = -.09, m11 = .87, m12 = .08, m20 = .11, m21 = -.07, m22 = 1 };
-            native = Own(RT(side, side, true)); candidate = Own(RT(side, side, false));
+            native = Own(RT(side, side, false)); candidate = Own(RT(side, side, false));
             seed = Own(new Texture2D(256, 256, TextureFormat.RGBAHalf, false, true)
                 { hideFlags = HideFlags.HideAndDontSave, filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp });
             var initial = new Color[256 * 256]; Array.Fill(initial, new Color(-.04f, .15f, 1.2f, .35f));
@@ -116,6 +116,7 @@ public static class TiledDrawingRasterTests
             }
             dynamics = Activator.CreateInstance(Type("BrushDynamics"), true);
             Set(dynamics, "blend", stampBlend ? BlendMode.Multiply : BlendMode.Normal);
+            if (stampBlend) Set(dynamics, "blendApplication", Enum.Parse(Type("BrushBlendApplication"), "Stamp"));
             if (pressure)
             {
                 Set(dynamics, "pressure", true);
@@ -182,10 +183,10 @@ public static class TiledDrawingRasterTests
 
         void InvokeDraw(RenderTexture target, object stroke, TiledPaintSurface sparse)
         {
-            Draw.Invoke(null, new object[] { target, stamps, diameter, .71f, pencil, Enum.ToObject(Type("PencilShape"), shape),
-                paint, false, side, side, Vector2.one * .5f, false,
+            var brush = TiledPaintNativeOracle.Brush(paint, diameter, .71f, pencil, shape, dynamics, false);
+            Draw.Invoke(null, new object[] { target, stamps, brush, new Vector2Int(side, side), Vector2.one * .5f,
                 new TextureTransform { storage = TransformStorage.Projective, matrix = transform },
-                false, false, null, dynamics, false, stampBlend, true, null, native, stroke, sparse, null });
+                false, true, stroke, sparse, native, null, null });
         }
 
         void ConfigureComposite()
@@ -226,9 +227,8 @@ public static class TiledDrawingRasterTests
                     t.True(message.severity.ToString() != "Error" && message.severity.ToString() != "Warning", name + ": " + message.message);
             }
             var tiles = (RectInt[])Call(Get(nativeStroke, "touched"), "ToArray");
-            bool committed = (bool)Type("BrushStrokeCompute").GetMethod("TryCommitTiles", F)
-                .Invoke(null, new object[] { native, tiles, composite, nativeStroke, mask, null, null });
-            t.True(committed, name + ": reference native compute commit available");
+            t.True(tiles.Length > 0, name + ": reference stroke has coverage");
+            TiledPaintNativeOracle.CompositeTiles(native, tiles, composite, nativeStroke);
             raster.CopyRegion(new RectInt(0, 0, side, side), candidate, true);
             EqualPixels(t, native, candidate, name + " pending");
             using var pendingView = new TemporaryRT(side, side, RenderTextureFormat.ARGBFloat);

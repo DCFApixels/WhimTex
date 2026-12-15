@@ -28,12 +28,28 @@ public static class BrushAlphaCoverageTests
         {
             pixels.SetPixels(source); pixels.Apply(); Call(layer, "AdoptStoredTexture", pixels);
             doc.layers.Add(layer); Call(doc, "NormalizeModel");
+            // The reference covers exactly W x H. Unbounded edge tiles can extend beyond this frame.
+            var transform = layer.Owner.transform; transform.tiling = TransformTilingMode.Clip; layer.Owner.transform = transform;
             Set(settings, "brushSize", 4f); Set(settings, "brushHardness", 1f); Set(settings, "brushColor", new Color(-1, 2, .5f, 1));
             Set(dynamics, "flow", 1f); Set(dynamics, "opacity", 1f);
             void Check(string label)
             {
                 var args = new object[] { W, H, null };
-                for (int attempt = 0; attempt < 3; attempt++)
+                bool tiled = (bool)Get(layer, "HasTiledSource");
+                if (tiled)
+                {
+                    t.True(!(bool)Call(layer, "TryGetAlphaContentState", args), label + " bypasses obsolete dense coverage");
+                    // Synchronous strokes share an Editor tick. Begin a new check just as a document change would.
+                    Call(doc, "RefreshLayerContentStructure");
+                    Call(doc, "GetLayerContentState", layer.Owner, false);
+                    var cache = Get(doc, "layerContent");
+                    Call(cache, "Update");
+                    var detector = Get(cache, "detector");
+                    if (detector != null && Get(detector, "pending") is object request)
+                        ((AsyncGPUReadbackRequest)Get(request, "request")).WaitForCompletion();
+                    args[2] = Call(doc, "GetLayerContentState", layer.Owner, false);
+                }
+                for (int attempt = 0; !tiled && attempt < 3; attempt++)
                 {
                     t.True((bool)Call(layer, "TryGetAlphaContentState", args), label + " uses block coverage");
                     var map = Get(layer, "alphaCoverage");
@@ -41,23 +57,31 @@ public static class BrushAlphaCoverageTests
                     Call(layer, "TryGetAlphaContentState", args);
                     if (args[2].ToString() != "Unknown") break;
                 }
-                var coverage = Get(layer, "alphaCoverage");
-                var buffer = (ComputeBuffer)Get(coverage, "buffer"); var actual = new uint[buffer.count]; buffer.GetData(actual);
                 var rendered = (RenderTexture)Call(doc, "RenderLayerContent", layer.Owner, W, H, null);
                 try
                 {
                     RenderTexture.active = rendered; readback.ReadPixels(new Rect(0, 0, W, H), 0, 0, false);
-                    var values = readback.GetPixels(); var expected = new uint[actual.Length]; bool any = false;
+                    var values = readback.GetPixels(); var expected = new uint[6]; bool any = false;
                     for (int y = 0; y < H; y++) for (int x = 0; x < W; x++)
                         if (values[y * W + x].a != 0) { expected[(y / 256) * 3 + x / 256] = 1; any = true; }
-                    for (int i = 0; i < actual.Length; i++) t.Equal(expected[i], actual[i], label + " block " + i);
+                    if (!tiled)
+                    {
+                        var buffer = (ComputeBuffer)Get(Get(layer, "alphaCoverage"), "buffer");
+                        t.Equal(6, buffer.count, "NPOT coverage uses six uints, no full-size metadata texture");
+                        var actual = new uint[buffer.count]; buffer.GetData(actual);
+                        for (int i = 0; i < actual.Length; i++) t.Equal(expected[i], actual[i], label + " block " + i);
+                    }
                     t.Equal(any ? "Present" : "Empty", args[2].ToString(), label + " matches full rendered alpha");
-                    t.Equal(6, buffer.count, "NPOT coverage uses six uints, no full-size metadata texture");
                 }
                 finally { RenderTexture.active = previous; RenderTexture.ReleaseTemporary(rendered); }
             }
             void Upload()
             {
+                if ((bool)Get(layer, "HasTiledSource"))
+                {
+                    pixels = new Texture2D(W, H, TextureFormat.RGBAHalf, false, true);
+                    Call(layer, "AdoptStoredTexture", pixels);
+                }
                 pixels.SetPixels(source); pixels.Apply(); Call(layer, "InvalidatePaintSurface");
             }
             void Stroke(int x, int y, bool erase, Texture selection = null, bool cancel = false)

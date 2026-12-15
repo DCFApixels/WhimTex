@@ -1,26 +1,9 @@
-#pragma kernel Commit
-#pragma kernel CommitTracked
 #pragma kernel ScanCoverage
 #pragma kernel ClearCoverage
 
 // The qualifier must match the ARGBHalf surface on every graphics backend.
 RWTexture2D<half4> _BrushSurface;
-float4 _BrushCommitRect, _BrushSurfaceSize;
-float _HdrBlend;
-#define WHIMTEX_BRUSH_COMPUTE
-#include "BrushComposite.cginc"
-
-[numthreads(8, 8, 1)]
-void Commit(uint3 thread : SV_DispatchThreadID)
-{
-    if (any(thread.xy >= (uint2)_BrushCommitRect.zw)) return;
-    uint2 pixel = (uint2)_BrushCommitRect.xy + thread.xy;
-    float2 uv = (pixel + .5) * _BrushSurfaceSize.zw;
-    // One invocation owns one texel. No neighboring writes, filtering of the base,
-    // atomics or inter-thread synchronization are needed for this final blend.
-    float4 before = _BrushSurface[pixel];
-    _BrushSurface[pixel] = CompositePendingBrush(before, uv);
-}
+float4 _BrushCommitRect;
 
 // One uint per 256 x 256 source block. This metadata never changes paint pixels.
 RWStructuredBuffer<uint> _AlphaCoverage;
@@ -44,27 +27,11 @@ void IncludeCoverage(uint2 pixel, float alpha, uint lane)
     if (lane == 0) groupPresent = 0;
     GroupMemoryBarrierWithGroupSync();
     // Match Half storage, the existing straight conversion cutoff, then FinishStage.
-    // The original Commit path and its pixel precision remain unchanged.
     alpha = f16tof32(f32tof16(alpha));
     if (alpha > .00001 && (asuint(alpha) & 0x7fffffffu) < 0x7f800000u) InterlockedOr(groupPresent, 1);
     GroupMemoryBarrierWithGroupSync();
     if (lane == 0 && groupPresent != 0)
         InterlockedOr(_AlphaCoverage[(pixel.y / 256) * _CoverageColumns + pixel.x / 256], 1);
-}
-
-[numthreads(8, 8, 1)]
-void CommitTracked(uint3 thread : SV_DispatchThreadID, uint lane : SV_GroupIndex)
-{
-    uint2 pixel = (uint2)_BrushCommitRect.xy + thread.xy;
-    bool inside = all(thread.xy < (uint2)_BrushCommitRect.zw);
-    float4 result = 0;
-    if (inside)
-    {
-        result = CompositePendingBrush(_BrushSurface[pixel], (pixel + .5) * _BrushSurfaceSize.zw);
-        _BrushSurface[pixel] = result;
-    }
-    // All lanes must reach the barriers, including the tail of an NPOT block.
-    IncludeCoverage(pixel, result.a, lane);
 }
 
 [numthreads(8, 8, 1)]

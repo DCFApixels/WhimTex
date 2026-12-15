@@ -458,14 +458,9 @@ Guides that are horizontal or vertical in the current Canvas View appear bright 
 In **User Settings → Guides & Snapping**, choose colors for **Aligned Guides**, **Angled Guides** and the **Active Guide** (hovered, selected or dragged). A guide about to be deleted stays red.
 **Snap Radius (px)** sets the attraction distance for guides, intersections, canvas edges and pivot anchors: 1–64 UI pixels, default 8, independent of zoom. Angular snapping is unchanged. These preferences apply across windows and are saved between sessions; the **↺** button on the right of the **Guides & Snapping** header restores their defaults.
 
-## Balance detail and responsiveness
+## Preview detail while painting
 
-**Live Quality** defaults to **100%**. Your manually chosen value is remembered.
-Lower it in the footer if painting on a large image feels slow.
-Drag the **Live Quality** value horizontally, or double-click it to enter an exact percentage; `Enter`, `Tab` or leaving the field confirms it, and `Escape` cancels.
-Save and export still use full resolution.
-
-Canvas View adjusts detail to zoom and the visible area. At 100% zoom or closer, the visible fragment uses source pixels instead of enlarging a 512-pixel preview. Adding a layer FX such as HSV keeps this detail, including text on other layers. **Live Quality** can reduce detail during a stroke; releasing the stroke restores normal view quality.
+Canvas View automatically adjusts detail to zoom, display density and the visible area. At 100% zoom or closer, it normally shows source pixels. Starting a stroke keeps the same resolution. Layer effects such as HSV preserve detail on other layers, including text. Saving and exporting use full resolution.
 
 The same visible-area preview works during Brush/Pencil strokes, including soft selections and HDR; panning while painting reveals the retained offscreen stroke.
 Effects that need pixels outside the view may take more time to update, but do not reduce the detail of the whole canvas. **Post FX**, **Tiled** and crop-frame previews retain the complete reduced preview. In these modes select **Pencil** without painting for full-resolution preview, and enable **Tiled** when checking seams.
@@ -474,7 +469,7 @@ Patch Quilting can select different patches at reduced resolution; verify this f
 ## See your paint on a model
 
 1. Save the document and assign its texture to your model's material.
-2. Turn on **Live Update** (the circle button) in the Canvas View footer, next to **Live Quality**.
+2. Turn on **Live Update** (the circle button) in the Canvas View footer.
 3. Paint or adjust layers: objects using that texture update in Scene View.
 
 <a href="{{ '/Images/uv-rubik-cube.png' | relative_url }}"><img src="{{ '/Images/uv-rubik-cube.png' | relative_url }}" alt="Live Update in WhimTex: white lettering painted across the cube's texture appears on the model in Unity Scene view" width="720"></a>

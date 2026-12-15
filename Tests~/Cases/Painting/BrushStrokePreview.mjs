@@ -29,7 +29,8 @@ context.case('BrushStrokePreview original assertions and branches', async () => 
     assert.ok(layer.includes('BeginStroke(from)') && layer.includes('EndStroke()'));
     assert.ok(layer.includes('RenderTexture.active = previous'));
     assert.ok(ui.includes('new DrawingLayerBehaviour()'));
-    assert.ok(ui.includes('JsonUtility.FromJson<BrushDynamics>'));
+    assert.ok(!ui.includes('JsonUtility.FromJson<BrushDynamics>') && layer.includes('JsonUtility.FromJson<BrushDynamics>'));
+    assert.ok(layer.includes('tipStroke?.Dispose()') && layer.includes('ReleaseStrokeResources()'));
     const sizeExpression = ui.match(/float size = ([^;]+);/)[1]
       .replaceAll('Mathf.', 'math.').replace('paintSettings.brushSize', 'size')
       .replace(/(\d)f\b/g, '$1');

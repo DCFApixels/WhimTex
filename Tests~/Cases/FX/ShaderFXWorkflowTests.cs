@@ -27,10 +27,9 @@ public static partial class ShaderFXRegionalTests
     [Serializable] sealed class WorkflowFrame
     {
         public int cycle, phase, frame, step, regionWidth, regionHeight, inspectorCaptures, draws;
-        public int brushBeforeWidth, brushAfterWidth, cacheCount;
-        public long cacheBytes, brushBeforeBytes, brushAfterBytes, inspectorBrushBytes, graphicsDriverBytes;
+        public int pendingTiles, committedTiles, cacheCount;
+        public long cacheBytes, tiledBytes, inspectorInputBytes, graphicsDriverBytes;
         public double renderMs, inspectorMs;
-        public bool brushReplaced;
     }
     [Serializable] sealed class WorkflowReport
     {
@@ -58,6 +57,10 @@ float4 Far(float2 uv){return SampleInput(float2(.03,.94));}
         var group = new Layer(new GroupLayerBehaviour());
         group.children.Add(processor); group.children.Add(drawingLayer);
         f.doc.layers.Add(group); f.doc.layers.Add(background); Call(f.doc, "NormalizeModel");
+        // Create the empty tiled drawing before the first inspector render can allocate a dense surface.
+        Call(drawing, "EnsureTiledSource", side, side);
+        var initial = PaintState(f.doc, drawing);
+        t.True(initial.surface != null && !initial.pending && initial.committedTiles == 0, "Empty tiled fixture");
         var mask = f.Own(new Texture2D(2, 2, TextureFormat.RGBA32, false, true) { wrapMode = TextureWrapMode.Clamp });
         mask.SetPixels(new[] { Color.black, Color.white, Color.gray, Color.white }); mask.Apply();
         var settings = Activator.CreateInstance(T("PaintToolSettings"), true);
@@ -77,11 +80,12 @@ float4 Far(float2 uv){return SampleInput(float2(.03,.94));}
         var fence = RenderTexture.GetTemporary(1, 1, 0, RenderTextureFormat.ARGBFloat, RenderTextureReadWrite.Linear);
         var cpu = f.Own(new Texture2D(1, 1, TextureFormat.RGBAFloat, false, true));
         RenderTexture displayed = null;
-        int captures = 0; string captureFailure = null;
+        int captures = 0; string captureFailure = null; long inspectorInputBytes = 0;
         using var capture = f.Capture((effect, owner, ctx, mat, input) =>
         {
             if (effect != fx || !(bool)Get(f.doc, "CapturingInspectorFX")) return;
             captures++;
+            inspectorInputBytes = Math.Max(inspectorInputBytes, Payload(input));
             if (input.width != Math.Min(512, side) || input.height != Math.Min(512, side))
                 captureFailure = "Inspector received a crop or an oversized input: " + input.width + "x" + input.height;
         });
@@ -106,7 +110,7 @@ float4 Far(float2 uv){return SampleInput(float2(.03,.94));}
             foreach (string function in new[] { "Show", "Far" })
             {
                 var preview = (Image)Activator.CreateInstance(T("ShaderPreviewElement"), F, null,
-                    new object[] { fx, null, new ShaderParameterControl { previewFunction = function }, false, f.doc, processor, 0 }, null);
+                    new object[] { fx, null, new ShaderParameterControl { previewFunction = function }, false, f.doc, processor, 0, false }, null);
                 preview.style.height = 100; preview.style.flexShrink = 0;
                 inspector.Add(preview); previews.Add(preview);
             }
@@ -151,23 +155,21 @@ float4 Far(float2 uv){return SampleInput(float2(.03,.94));}
                         displayed = output;
                         Fence(output); row.renderMs = watch.Elapsed.TotalMilliseconds;
                         t.Equal(width / step, output.width, "Canvas uses planned region width");
-                        var before = Get(drawing, "brushPreviewSurface") as RenderTexture;
-                        row.brushBeforeWidth = before != null ? before.width : 0;
-                        row.brushBeforeBytes = Payload(before);
-                        int previousCaptures = captures;
+                        var before = PaintState(f.doc, drawing);
+                        t.True(ReferenceEquals(initial.surface, before.surface) && before.pending == paint &&
+                            (before.pendingTiles > 0) == paint && before.committedTiles == 0,
+                            $"Stroke state cycle={cycle}, phase={phase}, frame={i}, paint={paint}: {before}");
+                        row.pendingTiles = before.pendingTiles; row.committedTiles = before.committedTiles;
+                        row.tiledBytes = before.bytes;
+                        int previousCaptures = captures; inspectorInputBytes = 0;
                         watch.Restart();
                         foreach (var preview in previews) Call(preview, "UpdatePreview");
                         if (visible) Fence(previews[0].image);
                         row.inspectorMs = watch.Elapsed.TotalMilliseconds;
                         row.inspectorCaptures = captures - previousCaptures;
-                        var after = Get(drawing, "brushPreviewSurface") as RenderTexture;
-                        row.brushAfterWidth = after != null ? after.width : 0;
-                        row.brushAfterBytes = Payload(after);
-                        row.brushReplaced = before != after;
-                        row.inspectorBrushBytes = Payload(Get(drawing, "brushInspectorSurface") as RenderTexture);
-                        t.True(row.inspectorBrushBytes <= 512L * 512 * 16, "Inspector brush cache stays bounded");
-                        t.True(!row.brushReplaced && row.brushBeforeBytes == row.brushAfterBytes,
-                            "Inspector leaves the canvas brush buffer intact");
+                        row.inspectorInputBytes = inspectorInputBytes;
+                        t.True(row.inspectorInputBytes <= 512L * 512 * 16, "Inspector input stays bounded");
+                        t.Equal(before, PaintState(f.doc, drawing), "Preview preserves pending ink, tiled storage and document");
                         row.cacheBytes = (long)Get(f.cache, "Bytes"); row.cacheCount = (int)Get(f.cache, "Count");
                         row.draws = (int)Get(previews[0], "DrawCount");
                         row.graphicsDriverBytes = UnityEngine.Profiling.Profiler.GetAllocatedMemoryForGraphicsDriver();
@@ -193,7 +195,8 @@ float4 Far(float2 uv){return SampleInput(float2(.03,.94));}
             }
             f.cache.Dispose(); t.Equal(0L, (long)Get(f.cache, "Bytes"), "Disposed effect cache retains no texture bytes");
             Call(drawing, "ReleaseTransientResources");
-            t.True(Get(drawing, "brushPreviewSurface") == null && Get(drawing, "brushInspectorSurface") == null && Get(drawing, "paintSurface") == null, "Drawing transient fields released");
+            t.True(Get(drawing, "tiledSurface") == null && Get(drawing, "tiledViewMaterial") == null &&
+                Get(drawing, "paintSurface") == null, "Drawing releases its tiled and dense rendering resources");
         }
         finally
         {

@@ -48,7 +48,6 @@ public static class CanvasViewportRenderTests
                 var layer = new Layer(behaviour); doc.layers.Add(layer);
                 if (behaviour is FileLayerBehaviour) {layer.colorRange=LayerColorRange.HDR;layer.blendRange=LayerBlendRange.HDR;}
                 Call(doc,"NormalizeModel");
-                t.True((bool)Call(doc,"SupportsViewportRendering"), behaviour.GetType().Name + " supported");
                 foreach (bool transform in new[] {false,true})
                 {
                     if(transform) {layer.transform.position = new Vector2(.03f,-.04f);layer.transform.scale=new Vector2(.83f,1.13f);layer.transform.rotation=17;}
@@ -102,22 +101,21 @@ public static class CanvasViewportRenderTests
             group.transform.rotation=23;group.transform.scale=new Vector2(.8f,1.1f);
             Compare(t,doc,cache,"Transformed group/clipping",.002f);
             group.children.Add(new Layer(new BlurLayerBehaviour()));
-            t.True((bool)Call(doc,"SupportsViewportRendering"),"Input effects preserve regional composition");
             Compare(t,doc,cache,"Group with spatial input effect",.003f);
             Call(group.children[group.children.Count-1],"ReleaseTransientResources");
             group.children.RemoveAt(group.children.Count-1);
             var fx = ScriptableObject.CreateInstance<ShaderFX>();
-            try {group.fx.Add(fx);t.True((bool)Call(doc,"SupportsViewportRendering"),"Unavailable FX do not disable regions");}
+            try {group.fx.Add(fx);Compare(t,doc,cache,"Group with unavailable FX",.003f);}
             finally {group.fx.Clear();Object.DestroyImmediate(fx);}
 
             var plan = Type("CanvasRenderRegion").GetMethod("Plan",F);
-            foreach (float zoom in new[] {.05f,.125f,.25f,1f,2f,16f})
+            foreach (var (zoom, density, expectedStep) in new[] { (.05f,1f,16), (.125f,1f,8), (.25f,1f,4), (.25f,2f,2), (1f,1f,1), (2f,1f,1), (16f,1f,1) })
             {
-                var value=plan.Invoke(null,new object[]{new Rect(0,0,1200,800),new Rect(-3500*zoom,-3500*zoom,8192*zoom,8192*zoom),8192,8192,1f,1f,16384});
+                var value=plan.Invoke(null,new object[]{new Rect(0,0,1200,800),new Rect(-3500*zoom,-3500*zoom,8192*zoom,8192*zoom),8192,8192,density,16384});
                 int step=(int)value.GetType().GetField("step",F).GetValue(value);
                 var rect=(RectInt)value.GetType().GetField("pixels",F).GetValue(value);
-                t.True(zoom<1 || step==1,"Native source grid when zoomed in");
-                t.True(rect.width/step<=2464 && rect.height/step<=1664,"Output bounded by visible area");
+                t.Equal(expectedStep, step, $"Source step at zoom {zoom} and density {density}");
+                t.True(rect.width/step<=1200/(zoom*step)+128 && rect.height/step<=800/(zoom*step)+128,"Output bounded by visible area and grid margins");
                 t.Equal(0,rect.x%step,"Pixel aligned x");t.Equal(0,rect.y%step,"Pixel aligned y");
             }
             t.True(!((bool)doc.GetType().GetProperty("RenderingViewport",F).GetValue(doc)),"Viewport scope restored");
