@@ -1,3 +1,4 @@
+using System;
 // Adapted from Stefan Gustavson's edtaa3 (Copyright 2009-2012, MIT).
 // See ThirdPartyNotices.md for the source revision and full license.
 using Unity.Burst;
@@ -84,11 +85,31 @@ namespace DCFApixels.WhimTex
             public NativeArray<float> distances, output;
             public NativeArray<int> nearest;
             public int width, height;
+
+            public void Execute()
+            {
+                new Sweep
+                {
+                    coverage = coverage.AsReadOnlySpan(), gradients = gradients.AsReadOnlySpan(),
+                    nearest = nearest.AsSpan(), distances = distances.AsSpan(), output = output.AsSpan(),
+                    width = width, height = height
+                }.Run();
+            }
+        }
+
+        // Borrow the buffers once for both passes. The views cannot outlive Execute.
+        ref struct Sweep
+        {
+            public ReadOnlySpan<float> coverage;
+            public ReadOnlySpan<float2> gradients;
+            public Span<float> distances, output;
+            public Span<int> nearest;
+            public int width, height;
             const float Far = 1e10f, Epsilon = .0001f;
             bool inverted;
             float Coverage(int i) => inverted ? 1f - coverage[i] : coverage[i];
 
-            public void Execute()
+            public void Run()
             {
                 bool inside = false, outside = false;
                 for (int i = 0; i < coverage.Length; i++)

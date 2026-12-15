@@ -99,6 +99,7 @@ namespace DCFApixels.WhimTex
         {
             bool burst = true;
             MarkManaged(ref burst);
+            var bytes = input.AsReadOnlySpan();
             var words = new FixedList128Bytes<uint> { Length = 16 };
             unchecked
             {
@@ -107,8 +108,8 @@ namespace DCFApixels.WhimTex
                     for (int i = 0; i < 16; i++)
                     {
                         int p = offset + i * 4;
-                        words[i] = ((uint)input[p] << 24) | ((uint)input[p + 1] << 16) |
-                            ((uint)input[p + 2] << 8) | input[p + 3];
+                        words[i] = ((uint)bytes[p] << 24) | ((uint)bytes[p + 1] << 16) |
+                            ((uint)bytes[p + 2] << 8) | bytes[p + 3];
                     }
                     uint a = state.a, b = state.b, c = state.c, d = state.d;
                     uint e = state.e, f = state.f, g = state.g, h = state.h;

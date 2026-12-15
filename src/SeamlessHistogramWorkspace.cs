@@ -99,9 +99,16 @@ namespace DCFApixels.WhimTex
             public int width,height;public bool mirror;
             public void Execute(int channel)
             {
+                var pixels=this.pixels.AsReadOnlySpan();
+                var quantiles=this.quantiles.AsReadOnlySpan();
+                var values=this.values.AsSpan();
+                var knots=this.knots.AsSpan();
+                var ranks=this.ranks.AsSpan();
+                var planes=this.planes.AsSpan();
+                var z=this.z.AsSpan();
                 int length=width*height,offset=channel*Capacity,table=channel*TableSize*2;
                 for(int i=0;i<length;i++){float v=pixels[i][channel];values[offset+i]=math.isfinite(v)?v:0;}
-                values.GetSubArray(offset,length).Sort();
+                this.values.GetSubArray(offset,length).Sort();
                 float low=values[offset],range=values[offset+length-1]-low;
                 var result=new Statistics{low=low,range=range};
                 if(range<=1e-20f)
@@ -125,7 +132,7 @@ namespace DCFApixels.WhimTex
                 }
                 double sum=0,square=0,sx=0,sy=0,sxy=0,sxny=0;
                 for(int i=0;i<length;i++)
-                {float v=Lookup(table,pixels[i][channel],low,range);z[offset+i]=v;sum+=v;square+=(double)v*v;}
+                {float v=Lookup(planes,table,pixels[i][channel],low,range);z[offset+i]=v;sum+=v;square+=(double)v*v;}
                 for(int y=0;y<height;y++)for(int x=0;x<width;x++)
                 {
                     int xx=mirror?width-1-x:(x+width-width/2)%width;
@@ -139,14 +146,14 @@ namespace DCFApixels.WhimTex
                 result.x=(float)(sx/length-m2);result.y=(float)(sy/length-m2);result.xy=(float)(sxy/length-m2);result.xny=(float)(sxny/length-m2);
                 statistics[channel]=result;
             }
-            private static float Interpolate(NativeArray<float> x,NativeArray<float> y,int offset,int count,float value,ref int at)
+            private static float Interpolate(ReadOnlySpan<float> x,ReadOnlySpan<float> y,int offset,int count,float value,ref int at)
             {
                 while(at+1<count&&x[offset+at+1]<value)at++;
                 if(value<=x[offset])return y[offset];if(at+1==count)return y[offset+at];
                 float t=Mathf.Clamp01((float)(((double)value-x[offset+at])/((double)x[offset+at+1]-x[offset+at])));
                 return (float)(y[offset+at]+((double)y[offset+at+1]-y[offset+at])*t);
             }
-            private float Lookup(int offset,float value,float low,float range)
+            private static float Lookup(ReadOnlySpan<float> planes,int offset,float value,float low,float range)
             {
                 if(value<=low)return planes[offset];if(value>=(double)low+range)return planes[offset+TableSize-1];
                 int left=0,right=TableSize-1;

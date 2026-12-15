@@ -140,6 +140,8 @@ namespace DCFApixels.WhimTex
                 float x = originX + index % columns, y = originY + index / columns;
                 if (!Map(x + .5f, y + .5f, out var p) || !Map(x + 1.5f, y + .5f, out var px) || !Map(x + .5f, y + 1.5f, out var py))
                 { output[index] = default; return; }
+                var fill = this.fill.AsReadOnlySpan();
+                var stroke = this.stroke.AsReadOnlySpan();
                 float df = Nearest(fill, p, out var nf), ds = Nearest(stroke, p, out var ns);
                 Vector2 dx = px - p, dy = py - p;
                 float af = Mathf.Abs(Vector2.Dot(nf, dx)) + Mathf.Abs(Vector2.Dot(nf, dy));
@@ -172,7 +174,7 @@ namespace DCFApixels.WhimTex
             private bool FrameContains(float x, float y) => Map(x, y, out var p) &&
                 p.x >= 0 && p.y >= 0 && p.x <= reference.x && p.y <= reference.y;
 
-            private float Soft(NativeArray<Node> nodes, Vector2 p)
+            private float Soft(ReadOnlySpan<Node> nodes, Vector2 p)
             {
                 if (nodes.Length == 0) return 0;
                 float distance = Nearest(nodes, p, out _);
@@ -181,7 +183,7 @@ namespace DCFApixels.WhimTex
                 return 1 - t * t * (3 - 2 * t);
             }
 
-            private static float Nearest(NativeArray<Node> nodes, Vector2 p, out Vector2 normal)
+            private static float Nearest(ReadOnlySpan<Node> nodes, Vector2 p, out Vector2 normal)
             {
                 float best = float.PositiveInfinity;
                 normal = Vector2.zero;
@@ -205,7 +207,7 @@ namespace DCFApixels.WhimTex
                 return Mathf.Sqrt(best);
             }
 
-            private static bool Inside(NativeArray<Node> nodes, Vector2 p)
+            private static bool Inside(ReadOnlySpan<Node> nodes, Vector2 p)
             {
                 int winding = 0, slot = 0;
                 while (slot < nodes.Length)

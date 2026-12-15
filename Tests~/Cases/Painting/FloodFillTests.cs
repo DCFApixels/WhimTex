@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using Unity.Collections;
 using UnityEngine;
 using UnityEditor;
 using DCFApixels.WhimTex;
@@ -116,6 +117,47 @@ Check(result[0].a == 255 && result[4].a == 255 && result[1].a > 0 && result[3].a
     "Antialias softens each disconnected matched region");
 result = Fill(new UnityEngine.Color32[5], separated, 5, 0, red, 0, 1, false, null, out changed, false);
 Check(result[1].a == 255 && result[3].a == 255 && result[2].a == 0, "Expansion applies to every matched region");
+// The editor uses Color for both ranges. Put the only matching pixel in the
+// last partial batch at the right edge to catch lost edits and row wraparound.
+const int w = 33, length = w * w, seedIndex = length - w - 1;
+var hdrFill = fillType.Assembly.GetType("DCFApixels.WhimTex.HdrFloodFillUtility", true)
+    .GetMethod("Fill", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+var pixels = new Color[length];
+var samples = new Color[length];
+var maskBytes = Enumerable.Repeat((byte)1, length).ToArray();
+samples[seedIndex] = Color.white;
+maskBytes[length - 1] = 0;
+pixels[length - 1] = new Color(-1f, 3f, .5f, .25f);
+using var input = new NativeArray<Color>(pixels, Allocator.TempJob);
+using var referencePixels = new NativeArray<Color>(samples, Allocator.TempJob);
+using var validity = new NativeArray<byte>(maskBytes, Allocator.TempJob);
+using var outputPixels = new NativeArray<Color>(length, Allocator.TempJob);
+bool Paint(Color paint, bool standard, int expand, bool aa, bool contiguous = true) =>
+    (bool)hdrFill.Invoke(null, new object[] { input, referencePixels, validity, outputPixels,
+        w, w, seedIndex, paint, 0, expand, aa, contiguous, standard });
+var ink = new Color(4f, -.5f, .25f, 1f);
+foreach (bool standard in new[] { false, true })
+{
+    var expected = standard ? new Color(1f, 0f, .25f, 1f) : ink;
+    Check(Paint(ink, standard, 0, false) && outputPixels[seedIndex].Equals(expected)
+        && outputPixels[seedIndex - 1].a == 0f, "Hard fill reports a single late change, Standard=" + standard);
+    foreach (int grow in new[] { 0, 1, 2 })
+    {
+        int edge = seedIndex - grow;
+        Check(Paint(ink, standard, grow, true, grow != 1) && outputPixels[edge].Equals(expected)
+            && outputPixels[edge - 1].a == .5f && Mathf.Abs(outputPixels[edge - 1 - w].a - (1.5f - Mathf.Sqrt(2f))) < 1e-6f,
+            "AA axial and diagonal coverage, Expand=" + grow + ", Standard=" + standard);
+        Check(outputPixels[seedIndex + 1].Equals(Color.clear) && outputPixels[length - 1].Equals(pixels[length - 1]),
+            "Fill respects scanline boundaries and preserves masked HDR values");
+    }
+    Check(!Paint(Color.clear, standard, 2, true) && outputPixels[seedIndex].Equals(Color.clear),
+        "Zero alpha resets both the output buffer and the edit flag");
+    pixels[seedIndex] = expected;
+    input.CopyFrom(pixels);
+    Check(!Paint(ink, standard, 0, false) && outputPixels[seedIndex].Equals(expected), "Identical fill creates no edit");
+    pixels[seedIndex] = Color.clear;
+    input.CopyFrom(pixels);
+}
 Check(new DCFApixels.WhimTex.DrawingLayerBehaviour().fillContiguous, "New layers keep connected fill by default");
 Check(new DCFApixels.WhimTex.DrawingLayerBehaviour().fillSampleMode == DCFApixels.WhimTex.FillSampleMode.CurrentLayer,
     "New layers keep All Layers off by default");

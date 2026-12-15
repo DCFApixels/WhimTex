@@ -355,18 +355,20 @@ namespace DCFApixels.WhimTex
         // Cubic RBF plus affine polynomial, with all three moment constraints.
         // Double precision and pivoting matter for nearly coincident tangencies.
         static bool Solve(NativeArray<double2> p, NativeArray<double> values, int n,
-            NativeArray<double> a, NativeArray<double> solution)
+            NativeArray<double> matrix, NativeArray<double> solution)
         {
+            var a = matrix.AsSpan();
+            var points = p.AsReadOnlySpan();
             int size = n + 3, pitch = size + 1;
             for (int i = 0; i < size * pitch; i++) a[i] = 0;
             for (int i = 0; i < n; i++)
             {
                 int row = i * pitch;
                 for (int j = 0; j < n; j++)
-                { double r2 = math.lengthsq(p[i] - p[j]); a[row + j] = r2 * math.sqrt(r2); }
+                { double r2 = math.lengthsq(points[i] - points[j]); a[row + j] = r2 * math.sqrt(r2); }
                 a[row + n] = a[n * pitch + i] = 1;
-                a[row + n + 1] = a[(n + 1) * pitch + i] = p[i].x;
-                a[row + n + 2] = a[(n + 2) * pitch + i] = p[i].y;
+                a[row + n + 1] = a[(n + 1) * pitch + i] = points[i].x;
+                a[row + n + 2] = a[(n + 2) * pitch + i] = points[i].y;
                 a[row + size] = values[i];
             }
             for (int k = 0; k < size; k++)
@@ -400,9 +402,11 @@ namespace DCFApixels.WhimTex
 
         // Preserve the scalar operation order of Evaluate. Most callers do not
         // need the derivative; only the tangent projection requests both.
-        static double EvaluateValue(NativeArray<double2> centers, NativeArray<double> weights, int n,
+        static double EvaluateValue(NativeArray<double2> modelCenters, NativeArray<double> modelWeights, int n,
             double2 p, int centerOffset = 0, int weightOffset = 0)
         {
+            var centers = modelCenters.AsReadOnlySpan();
+            var weights = modelWeights.AsReadOnlySpan();
             double value = weights[weightOffset + n] + weights[weightOffset + n + 1] * p.x + weights[weightOffset + n + 2] * p.y;
             for (int i = 0; i < n; i++)
             {
@@ -413,9 +417,11 @@ namespace DCFApixels.WhimTex
             return value;
         }
 
-        static double Evaluate(NativeArray<double2> centers, NativeArray<double> weights, int n,
+        static double Evaluate(NativeArray<double2> modelCenters, NativeArray<double> modelWeights, int n,
             double2 p, out double2 gradient, int centerOffset = 0, int weightOffset = 0)
         {
+            var centers = modelCenters.AsReadOnlySpan();
+            var weights = modelWeights.AsReadOnlySpan();
             double value = weights[weightOffset + n] + weights[weightOffset + n + 1] * p.x + weights[weightOffset + n + 2] * p.y;
             gradient = new double2(weights[weightOffset + n + 1], weights[weightOffset + n + 2]);
             for (int i = 0; i < n; i++)

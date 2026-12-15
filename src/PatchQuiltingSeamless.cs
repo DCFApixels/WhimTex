@@ -387,7 +387,7 @@ namespace DCFApixels.WhimTex
             return row+shift*span*16*q*q;
         }
 
-        internal static float4 ShiftedSample(NativeArray<float4> source,int n,int rows,int column,float row,float shift)
+        internal static float4 ShiftedSample(ReadOnlySpan<float4> source,int n,int rows,int column,float row,float shift)
         {
             float position=DonorRow(row,rows,shift);
             int lo=math.clamp((int)math.floor(position),0,rows-1),hi=math.min(lo+1,rows-1);
@@ -428,6 +428,9 @@ namespace DCFApixels.WhimTex
             public void Execute(int k)
             {
                 var task=tasks[k];
+                var values=this.values.AsReadOnlySpan();
+                var gradients=this.gradients.AsReadOnlySpan();
+                var costs=this.costs.AsSpan();
                 int costOffset=k*rows*columns, workOffset=k*2*columns, pathOffset=k*rows;
                 int start=task.side==0 ? 1 : 2*band-Math.Max(1,band-2);
                 for(int y=0;y<rows;y++)for(int x=0;x<columns;x++)
@@ -447,7 +450,7 @@ namespace DCFApixels.WhimTex
                     double error=Error(values[a],donorValue,task.channel)+4*Error(gradients[a],donorGradient,task.channel);
                     costs[costOffset+y*columns+x]=(float)Math.Min(error,1e30);
                 }
-                scores[k]=MinimumCut(costs,work,back,cuts,rows,columns,closed,costOffset,workOffset,pathOffset);
+                scores[k]=MinimumCut(this.costs,work,back,cuts,rows,columns,closed,costOffset,workOffset,pathOffset);
             }
             private double Error(float4 a,float4 b,int singleChannel)
             {
@@ -466,10 +469,14 @@ namespace DCFApixels.WhimTex
             }
         }
 
-        internal static float MinimumCut(NativeArray<float> cost, NativeArray<float> work,
-            NativeArray<sbyte> back, NativeArray<int> path, int rows, int columns, bool closed,
+        internal static float MinimumCut(NativeArray<float> costs, NativeArray<float> scratch,
+            NativeArray<sbyte> steps, NativeArray<int> cuts, int rows, int columns, bool closed,
             int costOffset, int workOffset, int pathOffset)
         {
+            var cost=costs.AsReadOnlySpan();
+            var work=scratch.AsSpan();
+            var back=steps.AsSpan();
+            var path=cuts.AsSpan();
             int previous=workOffset, next=workOffset+columns;
             int anchor = 0, guard = Math.Min(3, Math.Max(1, rows/2));
             if (closed)

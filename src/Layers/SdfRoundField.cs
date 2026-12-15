@@ -1,3 +1,4 @@
+using System;
 using Unity.Burst;
 using Unity.Collections;
 using Unity.Collections.LowLevel.Unsafe;
@@ -32,8 +33,8 @@ namespace DCFApixels.WhimTex
             int lineCapacity = math.max(width, height) + 2;
             int threads = JobsUtility.ThreadIndexCount;
             using (var seeds = new NativeArray<float>(math.max(queryWidth * height, queryHeight * width), Allocator.TempJob, NativeArrayOptions.UninitializedMemory))
-            using (var boundaries = new NativeArray<float>(lineCapacity * threads, Allocator.TempJob, NativeArrayOptions.UninitializedMemory))
-            using (var vertices = new NativeArray<int>(lineCapacity * threads, Allocator.TempJob, NativeArrayOptions.UninitializedMemory))
+            using (var boundaries = new NativeArray<float>(checked(lineCapacity * threads), Allocator.TempJob, NativeArrayOptions.UninitializedMemory))
+            using (var vertices = new NativeArray<int>(checked(lineCapacity * threads), Allocator.TempJob, NativeArrayOptions.UninitializedMemory))
             using (var coverage = new NativeArray<byte>(math.max(width, height), Allocator.TempJob, NativeArrayOptions.UninitializedMemory))
             {
                 var crossings = new Crossings
@@ -93,44 +94,46 @@ namespace DCFApixels.WhimTex
 
             public void Execute(int line)
             {
-                int start = line * sourceLineStride, data = threadIndex * lineCapacity, count = 0;
-                float first = DistanceFieldSource.Value(source[start], channel);
+                var samples = source.AsReadOnlySpan();
+                var crossings = positions.AsSpan().Slice(threadIndex * lineCapacity, lineCapacity);
+                var row = seeds.AsSpan().Slice(line * queryLength, queryLength);
+                int start = line * sourceLineStride, count = 0;
+                float first = DistanceFieldSource.Value(samples[start], channel);
                 float a = first;
                 if (edges == Edges.Transparent && first > threshold)
-                    positions[data + count++] = -1f + threshold / first;
+                    crossings[count++] = -1f + threshold / first;
                 int initialCrossings = count;
                 for (int i = 1; i < length; i++)
                 {
-                    float b = DistanceFieldSource.Value(source[start + i * sourceStride], channel);
+                    float b = DistanceFieldSource.Value(samples[start + i * sourceStride], channel);
                     if ((a > threshold) != (b > threshold))
-                        positions[data + count++] = i - 1 + (threshold - a) / (b - a);
+                        crossings[count++] = i - 1 + (threshold - a) / (b - a);
                     a = b;
                 }
                 if (collectCoverage) coverage[line] = (byte)(count != initialCrossings ? 3 : first > threshold ? 2 : 1);
                 float next = edges == Edges.Transparent ? 0 : edges == Edges.Repeat ? first : a;
                 if ((a > threshold) != (next > threshold))
-                    positions[data + count++] = length - 1 + (threshold - a) / (next - a);
+                    crossings[count++] = length - 1 + (threshold - a) / (next - a);
 
-                int dest = line * queryLength;
                 if (count == 0)
                 {
-                    for (int i = 0; i < queryLength; i++) seeds[dest + i] = NoDistanceSquared;
+                    for (int i = 0; i < row.Length; i++) row[i] = NoDistanceSquared;
                     return;
                 }
-                float previous = edges == Edges.Repeat ? positions[data + count - 1] - length : positions[data];
-                float nextPeriod = edges == Edges.Repeat ? positions[data] + length : positions[data + count - 1];
+                float previous = edges == Edges.Repeat ? crossings[count - 1] - length : crossings[0];
+                float nextPeriod = edges == Edges.Repeat ? crossings[0] + length : crossings[count - 1];
                 int cursor = 0;
-                float crossing = positions[data];
+                float crossing = crossings[0];
                 for (int i = 0; i < queryLength; i++)
                 {
                     int q = queryStart + i;
                     while (cursor < count && crossing < q)
                     {
                         previous = crossing;
-                        crossing = ++cursor < count ? positions[data + cursor] : nextPeriod;
+                        crossing = ++cursor < count ? crossings[cursor] : nextPeriod;
                     }
                     float d = math.min(math.abs(q - previous), math.abs(q - crossing));
-                    seeds[dest + i] = d * d;
+                    row[i] = d * d;
                 }
             }
         }
@@ -150,34 +153,40 @@ namespace DCFApixels.WhimTex
             public Edges edges;
             public bool signResult;
 
-            float Evaluate(int q, int data, int count, int line, ref int cursor)
+            float Evaluate(int q, ReadOnlySpan<int> centers, ReadOnlySpan<float> cuts, ReadOnlySpan<float> column, ref int cursor)
             {
-                while (cursor + 1 < count && boundaries[data + cursor + 1] < q) cursor++;
-                int center = vertices[data + cursor];
+                while (cursor + 1 < centers.Length && cuts[cursor + 1] < q) cursor++;
+                int center = centers[cursor];
                 float d = q - center;
-                return d * d + seeds[center * seedStride + line];
+                return d * d + column[center * seedStride];
             }
 
             public void Execute(int line)
             {
-                int data = threadIndex * lineCapacity, count = 0;
+                var centers = vertices.AsSpan().Slice(threadIndex * lineCapacity, lineCapacity);
+                var cuts = boundaries.AsSpan().Slice(threadIndex * lineCapacity, lineCapacity);
+                var column = seeds.AsReadOnlySpan().Slice(line);
+                var result = field.AsSpan();
+                var samples = source.AsReadOnlySpan();
+                int count = 0;
                 for (int center = 0; center < length; center++)
                 {
-                    float cost = seeds[center * seedStride + line];
+                    float cost = column[center * seedStride];
                     if (cost == NoDistanceSquared) continue;
                     float intersection = 0;
                     while (count > 0)
                     {
-                        int p = vertices[data + count - 1];
+                        int p = centers[count - 1];
                         // Difference of squares avoids loss of precision at the far end of an 8K row.
-                        intersection = .5f * (center + p) + .5f * ((cost - seeds[p * seedStride + line]) / (center - p));
-                        if (intersection > boundaries[data + count - 1]) break;
+                        intersection = .5f * (center + p) + .5f * ((cost - column[p * seedStride]) / (center - p));
+                        if (intersection > cuts[count - 1]) break;
                         count--;
                     }
-                    vertices[data + count] = center;
-                    boundaries[data + count] = count == 0 ? float.NegativeInfinity : intersection;
+                    centers[count] = center;
+                    cuts[count] = count == 0 ? float.NegativeInfinity : intersection;
                     count++;
                 }
+                centers = centers.Slice(0, count);
                 int cursor = 0, previousPeriod = 0, nextPeriod = 0;
                 for (int i = 0; i < queryLength; i++)
                 {
@@ -185,29 +194,29 @@ namespace DCFApixels.WhimTex
                     float distance = NoDistanceSquared;
                     if (count > 0)
                     {
-                        distance = Evaluate(q, data, count, line, ref cursor);
+                        distance = Evaluate(q, centers, cuts, column, ref cursor);
                         if (edges == Edges.Repeat)
                         {
                             // Neighboring periods use this same envelope with a shifted query.
                             // Even their nearest possible center must be able to beat the local result.
                             float left = q + 1, right = length - q;
-                            if (left * left < distance) distance = math.min(distance, Evaluate(q + length, data, count, line, ref previousPeriod));
-                            if (right * right < distance) distance = math.min(distance, Evaluate(q - length, data, count, line, ref nextPeriod));
+                            if (left * left < distance) distance = math.min(distance, Evaluate(q + length, centers, cuts, column, ref previousPeriod));
+                            if (right * right < distance) distance = math.min(distance, Evaluate(q - length, centers, cuts, column, ref nextPeriod));
                         }
                         // Clamping repeats the boundary row/column along the exterior half-line.
                         if (edges == Edges.Clamp && (q < 0 || q >= length))
-                            distance = math.min(distance, seeds[(q < 0 ? 0 : length - 1) * seedStride + line]);
+                            distance = math.min(distance, column[(q < 0 ? 0 : length - 1) * seedStride]);
                     }
                     int index = line * fieldLineStride + i * fieldStride;
                     if (signResult)
                     {
-                        float absolute = math.sqrt(math.min(distance, field[index]));
+                        float absolute = math.sqrt(math.min(distance, result[index]));
                         int y = fieldRowOrigin + line;
                         bool transparent = edges == Edges.Transparent && (q < 0 || q >= width || y < 0 || y >= height);
-                        bool inside = !transparent && DistanceFieldSource.IsObject(source[math.clamp(y, 0, height - 1) * width + math.clamp(q, 0, width - 1)], channel, threshold);
-                        field[index] = inside ? -absolute : absolute;
+                        bool inside = !transparent && DistanceFieldSource.IsObject(samples[math.clamp(y, 0, height - 1) * width + math.clamp(q, 0, width - 1)], channel, threshold);
+                        result[index] = inside ? -absolute : absolute;
                     }
-                    else field[index] = distance;
+                    else result[index] = distance;
                 }
             }
         }

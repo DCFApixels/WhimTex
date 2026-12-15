@@ -495,6 +495,8 @@ namespace DCFApixels.WhimTex
 
         public void Execute(int lineIndex)
         {
+            var samples = input.AsReadOnlySpan();
+            var result = output.AsSpan();
             int start = lineIndex * lineStartStride;
             for (int direction = 0; direction < 2; direction++)
             {
@@ -507,7 +509,7 @@ namespace DCFApixels.WhimTex
                 {
                     int index = start + q * lineStride;
                     int previous = q - step;
-                    float b = DistanceFieldSource.Value(input[index], sourceChannel);
+                    float b = DistanceFieldSource.Value(samples[index], sourceChannel);
                     if (collectCoverage && direction == 0)
                     { hasObject |= b > threshold; hasBackground |= b <= threshold; }
                     if (previous >= 0 && previous < lineLength)
@@ -519,7 +521,7 @@ namespace DCFApixels.WhimTex
                     previousValue = b;
                     float delta = q - nearest;
                     float squared = math.min(largeValue, delta * delta);
-                    output[index] = direction == 0 ? squared : math.min(output[index], squared);
+                    result[index] = direction == 0 ? squared : math.min(result[index], squared);
                 }
                 if (collectCoverage && direction == 0)
                 {
@@ -574,42 +576,44 @@ namespace DCFApixels.WhimTex
         public void Execute(int lineIndex)
         {
             int lineStart = lineIndex * lineStartStride;
-            int vertexStart = threadIndex * scratchLineLength;
-            int boundaryStart = threadIndex * (scratchLineLength + 1);
+            var samples = input.AsReadOnlySpan().Slice(lineStart);
+            var result = output.AsSpan().Slice(lineStart);
+            var centers = vertices.AsSpan().Slice(threadIndex * scratchLineLength, lineLength);
+            var cuts = boundaries.AsSpan().Slice(threadIndex * (scratchLineLength + 1), lineLength + 1);
             int envelopeSize = 0;
-            vertices[vertexStart] = 0;
-            boundaries[boundaryStart] = -1e20f;
-            boundaries[boundaryStart + 1] = 1e20f;
+            centers[0] = 0;
+            cuts[0] = -1e20f;
+            cuts[1] = 1e20f;
 
             for (int q = 1; q < lineLength; q++)
             {
                 float intersection;
-                float qValue = input[lineStart + q * lineStride];
+                float qValue = samples[q * lineStride];
                 while (true)
                 {
-                    int p = vertices[vertexStart + envelopeSize];
-                    float pValue = input[lineStart + p * lineStride];
+                    int p = centers[envelopeSize];
+                    float pValue = samples[p * lineStride];
                     intersection = ((qValue + q * q) - (pValue + p * p)) / (2f * (q - p));
-                    if (intersection > boundaries[boundaryStart + envelopeSize])
+                    if (intersection > cuts[envelopeSize])
                         break;
                     envelopeSize--;
                 }
 
                 envelopeSize++;
-                vertices[vertexStart + envelopeSize] = q;
-                boundaries[boundaryStart + envelopeSize] = intersection;
-                boundaries[boundaryStart + envelopeSize + 1] = 1e20f;
+                centers[envelopeSize] = q;
+                cuts[envelopeSize] = intersection;
+                cuts[envelopeSize + 1] = 1e20f;
             }
 
             envelopeSize = 0;
             for (int q = 0; q < lineLength; q++)
             {
-                while (boundaries[boundaryStart + envelopeSize + 1] < q)
+                while (cuts[envelopeSize + 1] < q)
                     envelopeSize++;
-                int p = vertices[vertexStart + envelopeSize];
+                int p = centers[envelopeSize];
                 float delta = q - p;
-                output[lineStart + q * lineStride] =
-                    delta * delta + input[lineStart + p * lineStride];
+                result[q * lineStride] =
+                    delta * delta + samples[p * lineStride];
             }
         }
     }

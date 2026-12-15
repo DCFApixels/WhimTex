@@ -91,11 +91,17 @@ namespace DCFApixels.WhimTex
             public float4 donors,shifts;
             public void Execute(int c)
             {
+                var source=this.source.AsReadOnlySpan();
+                var quantiles=this.quantiles.AsReadOnlySpan();
+                var ordered=this.ordered.AsSpan();
+                var knots=this.knots.AsSpan();
+                var ranks=this.ranks.AsSpan();
+                var planes=this.planes.AsSpan();
                 int sw=Math.Min(n,SampleLimit),sh=Math.Min(rows,SampleLimit),count=sw*sh;
                 int offset=c*SampleCount,tableOffset=c*TableSize*2;
                 for(int y=0;y<sh;y++)for(int x=0;x<sw;x++)
                     ordered[offset+y*sw+x]=Finite(source[Cell(y,rows,sh)*n+Cell(x,n,sw)][c]);
-                ordered.GetSubArray(offset,count).Sort();
+                this.ordered.GetSubArray(offset,count).Sort();
                 float low=ordered[offset],extent=ordered[offset+count-1]-low;
                 if(extent<=1e-20f)
                 {
@@ -120,10 +126,10 @@ namespace DCFApixels.WhimTex
                 for(int y=0;y<sh;y++)for(int x=0;x<columns;x++)
                 {
                     int row=Cell(y,rows,sh),strip=Cell(x,2*band,columns);
-                    double a=Lookup(tableOffset,Finite(source[row*n+(n-band+strip)%n][c]),low,extent);
+                    double a=Lookup(planes,tableOffset,Finite(source[row*n+(n-band+strip)%n][c]),low,extent);
                     int column=Math.Min(n-1,donor+strip);
                     float donorValue=shifts[c]==0?source[row*n+column][c]:PatchQuiltingSeamless.ShiftedSample(source,n,rows,column,row,shifts[c])[c];
-                    double b=Lookup(tableOffset,Finite(donorValue),low,extent);
+                    double b=Lookup(planes,tableOffset,Finite(donorValue),low,extent);
                     aSum+=a;bSum+=b;aa+=a*a;bb+=b*b;ab+=a*b;
                 }
                 double samples=sh*columns,ma=aSum/samples,mb=bSum/samples;
@@ -134,14 +140,14 @@ namespace DCFApixels.WhimTex
             }
             private static int Cell(int i,int length,int count)=>Math.Min(length-1,(int)((i+.5f)*length/count));
             private static float Finite(float x)=>math.isfinite(x)?x:0;
-            private static float Interpolate(NativeArray<float> x,NativeArray<float> y,int offset,int count,float value,ref int at)
+            private static float Interpolate(ReadOnlySpan<float> x,ReadOnlySpan<float> y,int offset,int count,float value,ref int at)
             {
                 while(at+1<count&&x[offset+at+1]<value)at++;
                 if(value<=x[offset])return y[offset];if(at+1==count)return y[offset+at];
                 float t=math.saturate((value-x[offset+at])/(x[offset+at+1]-x[offset+at]));
                 return y[offset+at]+(y[offset+at+1]-y[offset+at])*t;
             }
-            private float Lookup(int offset,float value,float low,float extent)
+            private static float Lookup(ReadOnlySpan<float> planes,int offset,float value,float low,float extent)
             {
                 if(value<=low)return planes[offset];if(value>=low+extent)return planes[offset+TableSize-1];
                 int left=0,right=TableSize-1;

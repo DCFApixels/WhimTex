@@ -88,7 +88,10 @@ namespace DCFApixels.WhimTex
                 using var fillStorage = new NativeArray<float>(width, Allocator.Temp, NativeArrayOptions.UninitializedMemory);
                 using var strokeStorage = new NativeArray<float>(width, Allocator.Temp, NativeArrayOptions.UninitializedMemory);
                 using var intersectionStorage = new NativeArray<float>(width, Allocator.Temp, NativeArrayOptions.UninitializedMemory);
-                var fillRow = fillStorage; var strokeRow = strokeStorage; var intersectionRow = intersectionStorage;
+                var fillRow = fillStorage.AsSpan();
+                var strokeRow = strokeStorage.AsSpan();
+                var intersectionRow = intersectionStorage.AsSpan();
+                var output = this.output.AsSpan();
                 int nextFill = 0, nextStroke = 0;
                 long work = 0;
                 int last = Math.Min(height, (firstBand + band + 1) * RowsPerJob);
@@ -150,7 +153,7 @@ namespace DCFApixels.WhimTex
                     }
                 }
             }
-            private void Accumulate(NativeArray<float> row, Span span)
+            private void Accumulate(System.Span<float> row, Span span)
             {
                 if (samples == 1)
                 {

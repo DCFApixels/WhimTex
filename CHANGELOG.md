@@ -1271,6 +1271,12 @@ All notable changes to WhimTex are documented in this file.
 
 ### Changed
 
+- Fill applies color in parallel and skips the distance map when Expand is zero.
+  Contiguous fills release the search queue before allocating expansion buffers.
+- Reduced CPU time for Round AA, AAEDT and RBF distance fields, vector masks and
+  feathering, seamless texture stitching and histogram calculations, and document
+  integrity hashing. These optimizations work in the Editor's Debug mode.
+
 - Canvas View repositions the current frame while its margins cover the view at
   the same sampling step. It updates the exact crop when navigation stops.
   Brush input now requests the next editor update without a separate 30 Hz cap.
