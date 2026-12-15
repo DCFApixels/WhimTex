@@ -181,6 +181,22 @@ public static class CanvasViewportRenderTests
             t.True(errors.AsSpan().SequenceEqual(Read((RenderTexture)mask.GetValue(doc))), "Restart preserves the diagnostic mask");
             target.SetValue(cache, null);
 
+            var fx = Fx(doc, "float4 ApplyFX(PinnedUV uv, float4 color){return float4(0, color.gba);}");
+            try
+            {
+                baseLayer.fx.Add(fx);
+                fx.Active = false;
+                before = Hits();
+                t.True(reference.AsSpan().SequenceEqual(Render(region, painting)), "Disabled FX keeps exact HDR pixels");
+                if (before != 0) t.Equal(before + 1, Hits(), "Disabled FX permits backdrop reuse");
+                fx.Active = true;
+                t.Equal(0f, Render(region, painting)[0].r, "Enabling FX bypasses the cached backdrop immediately");
+                fx.Active = false;
+                t.True(reference.AsSpan().SequenceEqual(Render(region, painting)), "Disabling FX restores the original backdrop");
+                t.True(errors.AsSpan().SequenceEqual(Read((RenderTexture)mask.GetValue(doc))), "FX toggles preserve the diagnostic mask");
+            }
+            finally { baseLayer.fx.Remove(fx); Object.DestroyImmediate(fx); }
+
             void CompareFresh(string reason)
             {
                 var a = Render(region, painting);

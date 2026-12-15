@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using Unity.Collections;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -63,14 +64,18 @@ public static class PaintStrokeParametersTests
         Check(legacy.brushSize == 12 && legacy.brushColor == Color.red && legacy.brushHardness == 0.4f,
             "Partial API brush commands preserve omitted saved values");
         
-        void EqualPixels(Texture2D left, Texture2D right)
+        void EqualPixels(DrawingLayerBehaviour left, DrawingLayerBehaviour right, bool erase, bool transparent)
         {
-            Check(left != null && right != null && left.width == right.width && left.height == right.height, "Both paths produce matching dimensions");
-            var a = left.GetRawTextureData<Color32>();
-            var b = right.GetRawTextureData<Color32>();
+            using var a = (NativeArray<Color>)Call(left, "ReadSourcePixels", Allocator.Temp);
+            using var b = (NativeArray<Color>)Call(right, "ReadSourcePixels", Allocator.Temp);
+            Check(a.Length == 32 * 32 && b.Length == a.Length, "Both paths produce matching dimensions");
+            bool changed = false;
             for (int i = 0; i < a.Length; i++)
-                WhimTex.Tests.UnityC.FixtureContext.Context.True(!(Math.Abs(a[i].r - b[i].r) > 1 || Math.Abs(a[i].g - b[i].g) > 1 || Math.Abs(a[i].b - b[i].b) > 1 || Math.Abs(a[i].a - b[i].a) > 1), $"UI/API pixels differ at {i}: {a[i]} / {b[i]}");
-            checks++;
+            {
+                Check(a[i].Equals(b[i]), $"UI/API pixels differ at {i}: {a[i]} / {b[i]}");
+                changed |= a[i].a != (erase ? 1f : 0f);
+            }
+            Check(changed == !transparent, "Only the transparent stroke leaves the source unchanged");
         }
         Undo.FlushUndoRecordObjects();
         Undo.IncrementCurrentGroup();
@@ -96,15 +101,15 @@ public static class PaintStrokeParametersTests
                 apiLayer.brushSpacing = spacing;
                 foreach (var layer in new[] { uiLayer, apiLayer })
                 {
-                    Call(layer, "InitializeCanvas", 32, 32);
                     if (erase)
                     {
-                        var pixels = Pixels(layer);
+                        var pixels = new Texture2D(32, 32, TextureFormat.RGBA32, false);
+                        Call(layer, "AdoptStoredTexture", pixels);
                         var data = pixels.GetRawTextureData<Color32>();
                         for (int i = 0; i < data.Length; i++) data[i] = new Color32(255, 255, 255, 255);
-                        pixels.Apply();
-                        Call(layer, "InvalidatePaintSurface");
+                        pixels.Apply(false, false);
                     }
+                    else Call(layer, "InitializeCanvas", 32, 32);
                 }
                 object parameters = Call(tool, "GetStrokeParameters", erase, null);
                 Vector2 start = new Vector2(0.2f, 0.25f), end = new Vector2(0.75f, 0.7f);
@@ -115,7 +120,7 @@ public static class PaintStrokeParametersTests
                 Call(uiLayer, "EndStroke");
                 var operation = Json("{\"space\":\"layerUv\",\"points\":[[0.2,0.25],[0.75,0.7]],\"erase\":" + (erase ? "true" : "false") + "}");
                 apiType.GetMethod("Paint", StaticHidden).Invoke(null, new object[] { document, apiLayer, operation, true });
-                EqualPixels(Pixels(uiLayer), Pixels(apiLayer));
+                EqualPixels(uiLayer, apiLayer, erase, color.a == 0f);
                 Check(uiLayer.brushSize == 32 && uiLayer.brushColor == Color.white, "Interactive painting ignores and preserves legacy brush values");
                 Check(RenderTexture.active == previousActive, $"Painting restores the active render target (mode {mode})");
             }

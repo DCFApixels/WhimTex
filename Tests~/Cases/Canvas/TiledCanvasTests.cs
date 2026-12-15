@@ -1,6 +1,7 @@
 // Independent migrated assertions; compiled and executed only by the parent runner.
 using System;
 using System.Collections.Generic;
+using Unity.Collections;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -19,7 +20,9 @@ var layerType = typeof(DCFApixels.WhimTex.DrawingLayerBehaviour);
 var utility = layerType.Assembly.GetType("DCFApixels.WhimTex.TiledCanvasUtility", true);
 object MathCall(string name, params object[] args) => utility.GetMethod(name, StaticHidden).Invoke(null, args);
 object Call(object target, string name, params object[] args) => target.GetType().GetMethod(name, Hidden).Invoke(target, args);
-int checks = 0;
+// Read the committed Half tiles without rounding faint coverage to an 8-bit alpha.
+NativeArray<Color> Source(DCFApixels.WhimTex.DrawingLayerBehaviour drawing) =>
+    (NativeArray<Color>)Call(drawing, "ReadSourcePixels", Allocator.Temp);
 void Check(bool condition, string message) { context.True(condition, message); }
 Vector2 ToSource(Vector2 uv, DCFApixels.WhimTex.TextureTransform transform, int width, int height) =>
     (Vector2)MathCall("ToSource", uv, transform, width, height);
@@ -66,19 +69,20 @@ try
         };
         try
         {
-            Call(layer, "InitializeCanvas", 64, 64);
-            var pixels = (Texture2D)layerType.GetField("pixels", Hidden).GetValue(layer);
             if (erase)
             {
+                var pixels = new Texture2D(64, 64, TextureFormat.RGBA32, false);
+                Call(layer, "AdoptStoredTexture", pixels);
                 var data = pixels.GetRawTextureData<Color32>();
                 for (int i = 0; i < data.Length; i++) data[i] = new Color32(255,255,255,255);
-                pixels.Apply(); Call(layer, "InvalidatePaintSurface");
+                pixels.Apply(false, false);
             }
+            else Call(layer, "InitializeCanvas", 64, 64);
             var parameters = Call(layer, "GetStrokeParameters", erase);
             parameters = Call(parameters, "WithCanvasWrap");
             Call(layer, "PaintPoint", new Vector2(3f,-2f), 64, 64, parameters);
             Call(layer, "SyncSurfaceToTexture");
-            var actual = pixels.GetPixels32();
+            using var actual = Source(layer);
             for (int y = 0; y < 64; y++)
             for (int x = 0; x < 64; x++)
             {
@@ -94,7 +98,7 @@ try
                 float alpha = 0.5f * (1f - t*t*(3f-2f*t)) *
                     Mathf.Clamp01(4f / Mathf.Max(pixelWidth * pixelWidth, 0.00001f));
                 if (erase) alpha = 1f-alpha;
-                context.True(!(Mathf.Abs(actual[y*64+x].a/255f-alpha) > 0.012f), $"Wrapped corner coverage differs at {x},{y}, size={size}, hardness={hardness}, erase={erase}.");
+                context.Near(alpha, actual[y*64+x].a, 0.012f, $"Wrapped corner coverage differs at {x},{y}, size={size}, hardness={hardness}, erase={erase}.");
             }
             Check(actual[0].a == actual[63].a && actual[0].a == actual[63*64].a && actual[0].a == actual[4095].a,
                 "Corner footprint reaches all four corners with equal coverage");
@@ -113,10 +117,7 @@ try
             Vector2 source = ToSource(new Vector2(2.98f,-1.98f), transform, 128,64);
             Call(layer, "PaintPoint", source, 128,64,parameters);
             Call(layer, "SyncSurfaceToTexture");
-            var pixels = (Texture2D)layerType.GetField("pixels", Hidden).GetValue(layer);
-            var actual = pixels.GetPixels32();
-            object[] basis = { transform,128,64,Vector2.zero,Vector2.zero }; MathCall("GetPeriodBasis",basis);
-            Vector2 u = (Vector2)basis[3], v = (Vector2)basis[4];
+            using var actual = Source(layer);
             for (int y=0; y<64; y++)
             for (int x=0; x<128; x++)
             {
@@ -131,7 +132,7 @@ try
                     float t = Mathf.Clamp01(nearest.magnitude/6f);
                     expected = 1f-t*t*(3f-2f*t);
                 }
-                context.True(!(Mathf.Abs(actual[y*128+x].a/255f-expected)>0.025f), $"Transformed seam coverage differs at {x},{y}; scale={transform.scale}, rotation={transform.rotation}.");
+                context.Near(expected, actual[y*128+x].a, 0.025f, $"Transformed seam coverage differs at {x},{y}; scale={transform.scale}, rotation={transform.rotation}.");
             }
             Check(layer.transform.scale == transform.scale && layer.transform.position == transform.position && layer.transform.rotation == transform.rotation,
                 "Wrapped painting preserves editable transforms");
@@ -139,17 +140,29 @@ try
         finally { Call(layer,"ReleaseTransientResources"); }
     }
 
-    var line = new DCFApixels.WhimTex.DrawingLayerBehaviour { brushSize=3, brushHardness=1, brushColor=Color.white };
-    try
+    foreach (var axis in new[] { Vector2.right, Vector2.up, Vector2.one })
+    foreach (int size in new[] { 3, 96 })
     {
-        var parameters = Call(Call(line,"GetStrokeParameters",false),"WithCanvasWrap");
-        Call(line,"PaintSegment",new Vector2(0.95f,0.5f),new Vector2(1.05f,0.5f),64,64,true,parameters);
-        Call(line,"SyncSurfaceToTexture");
-        var pixels = (Texture2D)layerType.GetField("pixels",Hidden).GetValue(line);
-        Check(pixels.GetPixel(0,32).a>0.9f && pixels.GetPixel(63,32).a>0.9f,"Continuous strokes cross the seam");
-        Check(pixels.GetPixel(32,32).a==0,"A seam crossing does not draw a diagonal through the source tile");
+        var line = new DCFApixels.WhimTex.DrawingLayerBehaviour { brushSize=size, brushHardness=1, brushColor=Color.white };
+        try
+        {
+            var parameters = Call(Call(line,"GetStrokeParameters",false),"WithCanvasWrap");
+            var start = Vector2.one * .5f + axis * .45f;
+            Call(line,"PaintSegment",start,start + axis * .1f,64,64,true,parameters);
+            Call(line,"SyncSurfaceToTexture");
+            using var pixels = Source(line);
+            int Pixel(int i) => (axis.y == 0 ? 32 : i) * 64 + (axis.x == 0 ? 32 : i);
+            Check(pixels[Pixel(0)].a > .9f && pixels[Pixel(63)].a > .9f, "Continuous strokes cross the seam");
+            // A 96 px hard dab covers even the farthest corner of a repeating 64 px square.
+            for (int y = 0; y < 64; y++)
+            for (int x = 0; x < 64; x++)
+                if (size == 96)
+                    context.Equal(1f, pixels[y*64+x].a, $"Unexpected gap in wide brush at {x},{y}, axis={axis}");
+                else if ((axis.x != 0 && x >= 8 && x < 56) || (axis.y != 0 && y >= 8 && y < 56))
+                    context.Equal(0f, pixels[y*64+x].a, $"Unexpected coverage away from the seam at {x},{y}, axis={axis}");
+        }
+        finally { Call(line,"ReleaseTransientResources"); }
     }
-    finally { Call(line,"ReleaseTransientResources"); }
 }
 finally { RenderTexture.active = previousActive; }
 return;

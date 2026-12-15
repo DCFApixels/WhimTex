@@ -621,14 +621,20 @@ namespace DCFApixels.WhimTex
             }
         }
 
-        internal void MarkChanged()
+        internal void MarkChanged() => NotifyChanged(normalize: true);
+        internal void MarkPixelsChanged() => NotifyChanged(normalize: false);
+
+        private void NotifyChanged(bool normalize)
         {
             feedbackInputRevision++;
             if (WhimTexProfiler.Recording) WhimTexProfiler.Changed(this, Undo.GetCurrentGroupName());
             if (documentBinding != null) documentBinding.dirty = true;
+            if (normalize || undoDeserialized)
+            {
+                NormalizeModel();
+                RemoveUnusedEmbeddedShaderFX();
+            }
             undoDeserialized = false;
-            NormalizeModel();
-            RemoveUnusedEmbeddedShaderFX();
             CaptureNativeUndoVersions();
             Changed?.Invoke(this);
         }
@@ -732,16 +738,13 @@ namespace DCFApixels.WhimTex
             using var profile = WhimTexProfiler.Measure("document.render", this);
             WhimTexProfiler.Event("render.width", "counter", value: outputWidth);
             WhimTexProfiler.Event("render.height", "counter", value: outputHeight);
-            RefreshTransformHierarchy();
             EffectRenderCache localCache = null;
-            if (effectCache == null)
-            {
-                localCache = effectCache = new EffectRenderCache();
-            }
+            if (effectCache == null) localCache = effectCache = new EffectRenderCache();
             RenderTexture previous = RenderTexture.active;
             RenderTexture accumulator = null;
             try
             {
+                // Both the viewport and a local render prepare the hierarchy in BeginFrame.
                 localCache?.BeginFrame(this);
                 BeginDiagnostics(outputWidth, outputHeight);
                 var stack = new HashSet<Layer>();
@@ -957,7 +960,7 @@ namespace DCFApixels.WhimTex
                 var context = new LayerRenderContext(this, input, outputWidth, outputHeight, scaleMultiplier, applyTransform, applyFx)
                     .WithShaderGraphPreviewTime(shaderGraphPreviewTime);
                 // Only FX and channel remapping need a sanitized Half between the transform and the layer finish.
-                if (finishLayer && mapping.IsIdentity && (!applyFx || layer.fx == null || layer.fx.Count == 0))
+                if (finishLayer && mapping.IsIdentity && (!applyFx || !layer.HasEnabledFx))
                     context = context.WithDeferredSourceFinish();
                 RenderTexture raw = layer.Behaviour is DistanceFieldLayerBehaviour distance
                     ? RenderDocumentDistance(distance, context, container, index, renderStack)

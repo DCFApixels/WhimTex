@@ -9,7 +9,7 @@ context.case("LayerComposition original assertion inputs and source contracts", 
   const source = read('Layers/Layer.cs');
   const wrapper = source.split('public abstract class LayerBehaviour')[0];
   const behaviour = source.split('public abstract class LayerBehaviour')[1];
-  assert.match(wrapper, /public sealed class Layer/);
+  assert.match(wrapper, /public sealed (?:partial )?class Layer\b/);
   assert.match(wrapper, /\[SerializeReference\] private LayerBehaviour behaviour/);
   assert.match(wrapper, /\[SerializeReference\] public List<Layer> children/);
   for (const field of ['layerName', 'enabled', 'opacity', 'blendMode', 'colorRange', 'blendRange', 'transform', 'channelMapping', 'fx']) {
@@ -21,7 +21,9 @@ context.case("LayerComposition original assertion inputs and source contracts", 
   assert.match(wrapper, /\[SerializeField\] private string behaviourId/);
   for (const name of ['Drawing', 'File', 'Group', 'ColorFill', 'Gradient', 'Noise', 'Shader', 'Pending'])
     assert.match(read(`Layers/${name}LayerBehaviour.cs`), new RegExp(`class ${name}LayerBehaviour : LayerBehaviour`));
-  for (const name of ['Outline', 'SDF', 'NormalMap', 'Blur', 'MakeSeamless'])
+  for (const name of ['Outline', 'SDF'])
+    assert.match(read(`Layers/${name}LayerBehaviour.cs`), new RegExp(`class ${name}LayerBehaviour : DistanceFieldLayerBehaviour`));
+  for (const name of ['DistanceField', 'NormalMap', 'Blur', 'MakeSeamless'])
     assert.match(read(`Layers/${name}LayerBehaviour.cs`), new RegExp(`class ${name}LayerBehaviour : TargetedLayerBehaviour`));
 
   function body(signature) {

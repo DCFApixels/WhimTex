@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using System.Collections.Generic;
+using Unity.Collections;
 using UnityEngine;
 using UnityEditor;
 using UnityEngine.UIElements;
@@ -9,7 +10,6 @@ public static class AreaSelectionPaintTests
 {
 static WhimTex.Tests.TestContext T;
 static WhimTex.Tests.UnityA.UnityAScope Scope;
-static System.Threading.CancellationToken Cancellation;
 
 private static string BodyRun()
 {
@@ -18,7 +18,6 @@ var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingF
 var drawingType = typeof(DCFApixels.WhimTex.DrawingLayerBehaviour);
 var settingsType = drawingType.Assembly.GetType("DCFApixels.WhimTex.PaintToolSettings", true);
 object Call(object target, string name, params object[] args) => target.GetType().GetMethod(name, flags).Invoke(target, args);
-int checks = 0;
 void Check(bool value, string message) { T.True(value, message); }
 var mask = new UnityEngine.Texture2D(16, 16, UnityEngine.TextureFormat.RGBA32, false, true);
 mask.filterMode = UnityEngine.FilterMode.Point; mask.wrapMode = UnityEngine.TextureWrapMode.Clamp;
@@ -31,15 +30,14 @@ var settings = System.Activator.CreateInstance(settingsType, true);
 settingsType.GetField("brushSize").SetValue(settings, 16f);
 settingsType.GetField("brushHardness").SetValue(settings, 1f);
 settingsType.GetField("pencilSize").SetValue(settings, 16);
-UnityEngine.Texture2D Stored(DCFApixels.WhimTex.DrawingLayerBehaviour layer) =>
-    (UnityEngine.Texture2D)drawingType.GetProperty("StoredTexture", flags).GetValue(layer);
-void Point(DCFApixels.WhimTex.DrawingLayerBehaviour layer, object parameters)
+NativeArray<Color> Point(DCFApixels.WhimTex.DrawingLayerBehaviour layer, object parameters)
 {
     var center = new UnityEngine.Vector2(.5f, .5f);
     Call(layer, "BeginStroke", center);
     try { Call(layer, "PaintPoint", center, 16, 16, parameters); }
     finally { Call(layer, "EndStroke"); }
     Call(layer, "SyncSurfaceToTexture");
+    return (NativeArray<Color>)Call(layer, "ReadSourcePixels", Allocator.Temp);
 }
 try
 {
@@ -66,19 +64,20 @@ try
         {
             object parameters = Call(settings, pencil ? "GetPencilParameters" : "GetStrokeParameters", false, UnityEngine.Color.white);
             parameters = Call(parameters, "WithSelectionMask", gpu ? (UnityEngine.Texture)gpuMask : mask);
-            Point(layer, parameters);
+            using var painted = Point(layer, parameters);
             for (int y = 0; y < 16; y++)
             for (int x = 0; x < 16; x++)
             {
                 int index = transformed ? (15 - y) * 16 + 15 - x : y * 16 + x;
                 bool outside = colors[index].r == 0;
-                if (outside) Check(Stored(layer).GetPixel(x, y).a < .001f, "Brush/pencil obeys transformed canvas selection");
+                if (outside) Check(painted[y * 16 + x].a < .001f, "Brush/pencil obeys transformed canvas selection");
             }
-            Check(Stored(layer).GetPixel(transformed ? 10 : 5, 8).a > .9f, "Selected source pixels are painted");
+            int selected = 8 * 16 + (transformed ? 10 : 5);
+            Check(painted[selected].a > .9f, "Selected source pixels are painted");
             object eraser = Call(settings, pencil ? "GetPencilParameters" : "GetStrokeParameters", true, UnityEngine.Color.white);
             eraser = Call(eraser, "WithSelectionMask", gpu ? (UnityEngine.Texture)gpuMask : mask);
-            Point(layer, eraser);
-            Check(Stored(layer).GetPixel(transformed ? 10 : 5, 8).a < .001f, "Eraser uses selection coverage");
+            using var erased = Point(layer, eraser);
+            Check(erased[selected].a < .001f, "Eraser uses selection coverage");
         }
         finally { Call(layer, "ReleaseTransientResources"); }
     }

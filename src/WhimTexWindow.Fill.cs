@@ -83,15 +83,14 @@ namespace DCFApixels.WhimTex
             toolkitCanvas.Focus();
             DrawingLayerBehaviour layer = (DrawingLayerBehaviour)GetSelectedLayer();
             using var profile = WhimTexProfiler.Measure("tool.fill", activeDocument, layer.Owner);
-            if (!TiledCanvasUtility.IsInvertible(activeDocument.GetPaintTransform(layer)) ||
-                !TryMapCanvasToLayerUv(evt.localPosition, toolkitCanvas.ImageRect, layer, out Vector2 uv))
+            if (!TryMapCanvasToLayerUv(evt.localPosition, toolkitCanvas.ImageRect, layer, out Vector2 uv))
             {
                 ShowNotification(new GUIContent("Fill inside the layer's source frame, or apply its transform first."));
                 return true;
             }
             if (tiledCanvas)
             {
-                uv = TiledCanvasUtility.CanonicalSource(uv, activeDocument.GetPaintTransform(layer), activeDocument.width, activeDocument.height);
+                uv = TiledCanvasUtility.CanonicalSource(uv, layer.Owner.PixelCanvasTransform, activeDocument.width, activeDocument.height);
                 if (uv.x < 0f || uv.x > 1f || uv.y < 0f || uv.y > 1f)
                 {
                     ShowNotification(new GUIContent("Fill inside a visible copy of the layer's source frame."));
@@ -156,8 +155,7 @@ namespace DCFApixels.WhimTex
                 Undo.SetCurrentGroupName("Fill Drawing Layer");
                 Undo.RecordObject(activeDocument, "Fill Drawing Layer");
                 layer.ApplyFillPixels(output, width, height, "Fill Drawing Layer");
-                temporaryDocumentDirty = true;
-                activeDocument.MarkChanged();
+                activeDocument.MarkPixelsChanged();
                 Undo.FlushUndoRecordObjects();
                 Undo.CollapseUndoOperations(undoGroup);
                 RequestCanvasRender(true);

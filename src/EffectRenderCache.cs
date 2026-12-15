@@ -235,10 +235,7 @@ namespace DCFApixels.WhimTex
             if (CanCacheLayer(layer)) return true;
             if (!cacheStaticSources || layer?.Behaviour == null || layer.Behaviour is DrawingLayerBehaviour or FileLayerBehaviour)
                 return false;
-            if (layer.fx != null)
-                foreach (var fx in layer.fx)
-                    if (fx != null && fx.Active) return false;
-            return true;
+            return !layer.HasEnabledFx;
         }
 
         private ulong InputStamp(TargetedLayerBehaviour effect)
@@ -289,7 +286,7 @@ namespace DCFApixels.WhimTex
                 Layer layer = layers[i];
                 if (layer == null || layer.clippingMask) return 0;
                 if (!layer.enabled || layer.opacity <= 0) continue;
-                if (layer.fx?.Count > 0) return 0;
+                if (layer.HasEnabledFx) return 0;
                 if (layer.Behaviour is DrawingLayerBehaviour drawing && !drawing.HasBufferedStroke)
                 {
                     hash = MixTexture(hash, layer.SamplingSource);

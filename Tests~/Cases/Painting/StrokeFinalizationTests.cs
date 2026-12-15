@@ -229,7 +229,15 @@ public static partial class TiledDrawingHistoryTests
                     break;
                 case "undo": Call(window, "OnUndoRedo"); break;
                 case "native-undo": Undo.PerformUndo(); break;
-                case "layer": Call(window, "SelectOnlyLayer", (object)null); break;
+                case "layer":
+                    var revision = (ulong)Get(f.document, "feedbackInputRevision");
+                    Set(window, "temporaryDocumentDirty", false);
+                    Set(window, "publishLiveOutputPending", false);
+                    Call(window, "SelectOnlyLayer", (object)null);
+                    test.Equal(revision + 1, (ulong)Get(f.document, "feedbackInputRevision"), "Stroke invalidates feedback once");
+                    test.True((bool)Get(window, "temporaryDocumentDirty") && (bool)Get(window, "publishLiveOutputPending"),
+                        "Pixel changes still mark the document dirty and schedule publication");
+                    break;
                 case "tool": Call(window, "ChangeCanvasTool", Enum.Parse(Get(window, "canvasTool").GetType(), "Transform")); break;
                 case "close": Call(window, "OnDisable"); break;
                 case "reload": Static("PaintTileTransfer", "DrainAll"); break;

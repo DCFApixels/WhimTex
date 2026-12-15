@@ -305,8 +305,7 @@ namespace DCFApixels.WhimTex
                     layer.ApplyHealingPatch(patch, mask, bounds, activeDocument.width, activeDocument.height, transform, tiled);
                 }
                 finally { layer.EndStroke(); }
-                activeDocument.MarkChanged();
-                temporaryDocumentDirty = true;
+                activeDocument.MarkPixelsChanged();
                 effectInteractiveUntil = 0;
                 Undo.FlushUndoRecordObjects();
                 Undo.CollapseUndoOperations(group);

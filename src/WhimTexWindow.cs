@@ -602,8 +602,7 @@ namespace DCFApixels.WhimTex
             Undo.RecordObject(activeDocument, "Clear Drawing Layer");
             layer.PrepareStroke(activeDocument.width, activeDocument.height, "Clear Drawing Layer");
             layer.ClearSurface(activeDocument.width, activeDocument.height);
-            temporaryDocumentDirty = true;
-            activeDocument.MarkChanged();
+            activeDocument.MarkPixelsChanged();
             RequestCanvasRender(true);
         }
 
@@ -688,7 +687,7 @@ namespace DCFApixels.WhimTex
                     return;
                 }
                 finishedLayer.FinishStrokeStorage();
-                activeDocument.MarkChanged();
+                activeDocument.MarkPixelsChanged();
                 // Retouching must immediately display the exact sampled image, including FX above it.
                 if (canvasTool is CanvasTool.BlurBrush or CanvasTool.SmudgeBrush) effectInteractiveUntil = 0d;
                 Undo.FlushUndoRecordObjects();
@@ -713,26 +712,16 @@ namespace DCFApixels.WhimTex
             Vector2 documentUv = new Vector2(
                 (mousePosition.x - imageRect.x) / imageRect.width,
                 1f - (mousePosition.y - imageRect.y) / imageRect.height);
-            if (tiledCanvas)
-            {
-                if (!TiledCanvasUtility.IsInvertible(activeDocument.GetPaintTransform(layer))) return false;
-                sourceUv = TiledCanvasUtility.ToSource(documentUv, activeDocument.GetPaintTransform(layer), activeDocument.width, activeDocument.height);
-                return !float.IsNaN(sourceUv.x) && !float.IsNaN(sourceUv.y) &&
-                       !float.IsInfinity(sourceUv.x) && !float.IsInfinity(sourceUv.y);
-            }
-            bool inside = TryMapDocumentToLayerUv(documentUv, layer, out sourceUv);
-            return inside || allowOutside && !float.IsNaN(sourceUv.x) && !float.IsNaN(sourceUv.y) &&
-                !float.IsInfinity(sourceUv.x) && !float.IsInfinity(sourceUv.y);
+            var transform = activeDocument.GetPaintTransform(layer);
+            if ((tiledCanvas || !allowOutside) && !TiledCanvasUtility.IsInvertible(transform)) return false;
+            sourceUv = TiledCanvasUtility.ToSource(documentUv, transform, activeDocument.width, activeDocument.height);
+            if (!float.IsFinite(sourceUv.x) || !float.IsFinite(sourceUv.y)) return false;
+            return tiledCanvas || allowOutside || sourceUv.x >= 0f && sourceUv.x <= 1f && sourceUv.y >= 0f && sourceUv.y <= 1f;
         }
 
-        private bool TryMapDocumentToLayerUv(Vector2 documentUv, DrawingLayerBehaviour layer, out Vector2 sourceUv)
-        {
-            sourceUv = activeDocument.GetPaintTransform(layer).Unmap(documentUv, new Vector2(activeDocument.width, activeDocument.height));
-            return sourceUv.x >= 0f && sourceUv.x <= 1f && sourceUv.y >= 0f && sourceUv.y <= 1f;
-        }
-
+        // TryMapCanvasToLayerUv already refreshed the hierarchy for this input event.
         private Vector2 MapLayerToDocumentUv(Vector2 sourceUv, DrawingLayerBehaviour layer) =>
-            activeDocument.GetPaintTransform(layer).Map(sourceUv, new Vector2(activeDocument.width, activeDocument.height));
+            layer.Owner.PixelCanvasTransform.Map(sourceUv, new Vector2(activeDocument.width, activeDocument.height));
 
         private void RememberPaintingPoint(Vector2 sourceUv)
         {

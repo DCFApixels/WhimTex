@@ -89,7 +89,8 @@ namespace DCFApixels.WhimTex
             }
             string space = Text(operation, "space", "canvasPixels");
             Require(space == "canvasPixels" || space == "layerUv", "space must be canvasPixels or layerUv.");
-            Require(space != "canvasPixels" || document.GetPaintTransform(layer).tiling == TransformTilingMode.Clip,
+            var transform = document.GetPaintTransform(layer);
+            Require(space != "canvasPixels" || transform.tiling == TransformTilingMode.Clip,
                 "canvasPixels painting requires Clip tiling. For repeating transforms, use layerUv to edit the source tile explicitly.");
             bool erase = Bool(operation, "erase");
             if (pressures != null) layer.brushDynamics ??= new BrushDynamics();
@@ -100,19 +101,23 @@ namespace DCFApixels.WhimTex
             var uv = new Vector2[values.Count];
             double stamps = 1d;
             float spacing = parameters.SpacingPixels;
+            var dimensions = new Vector2(document.width, document.height);
+            Vector2 origin = default, previous = default, direction = default;
             for (int i = 0; i < values.Count; i++)
             {
                 Vector2 point = Vector(values[i], "point");
-                uv[i] = space == "layerUv" ? point : CanvasToLayerUv(point, document, document.GetPaintTransform(layer));
+                uv[i] = space == "layerUv" ? point : CanvasToLayerUv(point, document, transform);
                 Require(uv[i].x >= -4f && uv[i].x <= 5f && uv[i].y >= -4f && uv[i].y <= 5f, "Stroke points are too far outside the source canvas.", "resource_limit");
-                if (i > 0)
-                    {
-                        var dimensions=new Vector2(document.width,document.height);
-                        Vector2 a=document.GetPaintTransform(layer).Map(uv[i-1],dimensions),b=document.GetPaintTransform(layer).Map(uv[i],dimensions);
-                        Require(ProjectiveMatrix.Finite(a.x) && ProjectiveMatrix.Finite(a.y) && ProjectiveMatrix.Finite(b.x) && ProjectiveMatrix.Finite(b.y),
-                            "Stroke crosses an invalid transform point.");
-                        stamps += System.Math.Ceiling(Vector2.Scale(b-a,dimensions).magnitude / spacing);
-                    }
+                if (values.Count == 1) break;
+                Vector2 mapped = transform.Map(uv[i], dimensions);
+                Require(float.IsFinite(mapped.x) && float.IsFinite(mapped.y), "Stroke crosses an invalid transform point.");
+                if (i == 0) origin = mapped;
+                else
+                {
+                    stamps += System.Math.Ceiling(Vector2.Scale(mapped - previous, dimensions).magnitude / spacing);
+                    if (direction.sqrMagnitude <= .000001f) direction = Vector2.Scale(mapped - origin, dimensions);
+                }
+                previous = mapped;
             }
             long copies = layer.UsesRepeatedPattern ? layer.repeatCount : 1;
             if (layer.repeatMode == PaintRepeatMode.Grid) copies *= layer.repeatSecondaryCount;
@@ -128,15 +133,7 @@ namespace DCFApixels.WhimTex
             layer.BeginStroke(uv[0]);
             try
             {
-                var dimensions = new Vector2(document.width, document.height);
-                Vector2 origin = document.GetPaintTransform(layer).Map(uv[0], dimensions);
-                for (int i = 1; i < uv.Length; i++)
-                {
-                    Vector2 direction = Vector2.Scale(document.GetPaintTransform(layer).Map(uv[i], dimensions) - origin, dimensions);
-                    if (direction.sqrMagnitude <= .000001f) continue;
-                    layer.SetKnownBrushDirection(direction);
-                    break;
-                }
+                if (direction.sqrMagnitude > .000001f) layer.SetKnownBrushDirection(direction);
                 layer.PaintPoint(uv[0], document.width, document.height, parameters.WithPressure(pressures?[0] ?? 1f));
                 for (int i = 1; i < uv.Length; i++)
                 {

@@ -149,17 +149,19 @@ Shader "Hidden/WhimTex/PaintBrush"
                 }
                 bool tiled = _CanvasWrap > .5;
                 float2 delta = documentUv - input.tileData.xy;
+                float2 brushDelta = delta * _CanvasSize * (2.0 / brushSize);
+                #if !defined(BRUSH_TEXTURE)
+                // Measure AA on continuous coordinates. Switching to the nearest copy
+                // jumps by one canvas width or height halfway between repeats.
+                float pixelWidth = max(length(ddx(brushDelta)), length(ddy(brushDelta)));
+                #endif
                 if (tiled)
                 {
                     if (any(documentUv < 0) || any(documentUv >= 1)) discard;
                     delta -= floor(delta + .5);
+                    brushDelta = delta * _CanvasSize * (2.0 / brushSize);
                 }
                 float2 clipUv = input.tileData.xy + delta;
-                float2 brushDelta = delta * _CanvasSize * (2.0 / brushSize);
-                #if !defined(BRUSH_TEXTURE)
-                // Evaluate derivatives before pattern clipping; width is in normalized tip coordinates.
-                float pixelWidth = max(length(ddx(brushDelta)), length(ddy(brushDelta)));
-                #endif
                 if (input.clipData.x > 0.5 && input.clipData.x < 1.5)
                 {
                     if (((!tiled || input.clipMin.x > 0.0) && clipUv.x < input.clipMin.x) ||

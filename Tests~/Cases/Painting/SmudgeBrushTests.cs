@@ -605,7 +605,7 @@ public static class SmudgeBrushTests
         group.children.Add(clipBase); Call(groupDoc, "NormalizeModel");
         var clipped = Compose(groupDoc);
         T.True(clipped[0].a < .01f && clipped[32 * 128 + 64].a > .9f, "Clipping still masks the smudged Drawing");
-        var copy = S.Own((WhimTexDocument)Call(typeof(WhimTexDocumentFile), "CreateEditableCopy", alphaDoc));
+        var copy = S.Own((WhimTexDocument)Call(typeof(WhimTexDocumentFile), "CreateEditableCopy", alphaDoc, true));
         var restored = (DrawingLayerBehaviour)copy.layers[0].Behaviour;
         T.Near(carried.r, Pixels(restored).GetPixel(72, 32).r, .005, "Smudged HDR pixels survive document roundtrip");
         var exportImage = S.Own(alphaDoc.ComposeCanvas());

@@ -350,6 +350,9 @@ public static class DrawingGpuRecoveryTests
         try
         {
             Lose(test, (RenderTexture)Get(page, "after"), "A's queued staging page");
+            int pendingA = PendingTransfers();
+            Call(b.Drawing, "SyncPendingSurfaceToTexture");
+            test.Equal(pendingA, PendingTransfers(), "Synchronizing clean B leaves A's queued pages untouched");
             if (background) PumpUpdates();
             b.Paint(false, .6f);
             var bLive = b.Capture();

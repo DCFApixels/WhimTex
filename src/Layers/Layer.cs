@@ -267,6 +267,8 @@ namespace DCFApixels.WhimTex
         internal bool UsesCanvasInput => RequiresInput || ReadsCompositeBelow;
         internal bool IsGroup => behaviour?.IsGroup ?? group;
         internal Layer AsGroup() => IsGroup ? this : null;
+        // An enabled FX can become available when Render prepares its shader.
+        internal bool HasEnabledFx => fx != null && fx.Exists(effect => effect != null && effect.Active);
         internal bool HasFx => fx != null && fx.Exists(effect => effect != null && effect.Active && !effect.IsUnavailable);
         internal bool GeneratesGroupContent => Behaviour is BooleanGroupLayerBehaviour or MorphGroupLayerBehaviour;
         internal bool IsPassThrough => !GeneratesGroupContent && compositing == GroupCompositing.PassThrough && channelMapping.IsIdentity && !HasFx;

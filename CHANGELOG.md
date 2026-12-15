@@ -1283,9 +1283,13 @@ All notable changes to WhimTex are documented in this file.
 - With a painting tool selected on a top-level Drawing layer, Canvas View reuses
   unchanged Drawing and solid Fill layers below it across strokes. The snapshot
   keeps HDR pixels and the numeric error mask together within the effect cache
-  budget. Groups, clipping chains and effects below use normal composition.
+  budget. Disabled FX allow reuse. Groups, clipping chains and enabled effects
+  below use normal composition.
+- Painting reuses layer transforms during input. Finishing a stroke skips
+  document structure checks for pixel-only changes. Reading a synchronized
+  Drawing no longer waits for other layers' pending Undo transfers.
 
-- Canvas View skips redundant color and error-mask passes when a transformed layer goes straight to compositing without FX or channel remapping. HDR values and numeric error reporting are preserved.
+- Canvas View skips redundant color and error-mask passes when a transformed layer goes straight to compositing without enabled FX or channel remapping. HDR values and numeric error reporting are preserved.
 
 - Canvas View coalesces paint, transform, navigation and playback updates. Panning and zooming no longer request Live Update publication. Reduced effect previews are refined after interaction, including cached results.
 
@@ -2026,6 +2030,9 @@ All notable changes to WhimTex are documented in this file.
 - Agent APIs, JSON schemas and authoring references cover the new layer/tool settings, comments and profiling. Shared FX parameter edits validate declared values and source dependencies; render probes support TIFF/JSON and return explicit image paths and linear-channel diagnostics.
 
 ### Fixed
+
+- In Tiled view, round brush strokes crossing an edge no longer leave faint
+  marks halfway across the canvas or gaps in wide strokes.
 
 - If GPU readback fails while detaching a non-tiled Drawing layer, WhimTex keeps the working texture for another save attempt, including signed HDR values.
 

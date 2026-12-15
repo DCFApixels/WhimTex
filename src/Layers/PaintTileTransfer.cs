@@ -78,7 +78,7 @@ namespace DCFApixels.WhimTex
         internal static void Drain() => Process(true);
         internal static void DrainFor(Texture2D pixels)
         {
-            Drain();
+            if (HasPendingFor(pixels)) Drain();
             DrawingPixelHistory.LostTransferOwner(pixels)?.RequireExactPixels();
         }
         private static void MakeRoom(long bytes)
