@@ -727,7 +727,7 @@ namespace DCFApixels.WhimTex
             }
         }
 
-        private RenderTexture RenderCanvasCore(int outputWidth, int outputHeight, float scaleMultiplier)
+        private RenderTexture RenderCanvasCore(int outputWidth, int outputHeight, float scaleMultiplier, Layer painting = null)
         {
             using var profile = WhimTexProfiler.Measure("document.render", this);
             WhimTexProfiler.Event("render.width", "counter", value: outputWidth);
@@ -744,14 +744,13 @@ namespace DCFApixels.WhimTex
             {
                 localCache?.BeginFrame(this);
                 BeginDiagnostics(outputWidth, outputHeight);
-                accumulator = GetClearRenderTexture(outputWidth, outputHeight);
-                CompositeLayers(
-                    layers,
-                    ref accumulator,
-                    outputWidth,
-                    outputHeight,
-                    scaleMultiplier,
-                    new HashSet<Layer>());
+                var stack = new HashSet<Layer>();
+                int index = painting == null ? -1 : layers.IndexOf(painting);
+                if (index >= 0)
+                    accumulator = PaintBackdrop(index, stack, outputWidth, outputHeight, scaleMultiplier);
+                int bottom = accumulator == null ? int.MaxValue : index;
+                accumulator ??= GetClearRenderTexture(outputWidth, outputHeight);
+                CompositeLayers(layers, ref accumulator, outputWidth, outputHeight, scaleMultiplier, stack, lastIndex: bottom);
                 EndDiagnostics();
                 accumulator.filterMode = outputFilter;
                 return accumulator;
@@ -777,7 +776,7 @@ namespace DCFApixels.WhimTex
             int outputHeight,
             float scaleMultiplier,
             HashSet<Layer> renderStack,
-            HashSet<Layer> included = null, int firstIndex = 0, bool localAccumulator = true)
+            HashSet<Layer> included = null, int firstIndex = 0, bool localAccumulator = true, int lastIndex = int.MaxValue)
         {
             if (sourceLayers == null)
                 return;
@@ -796,7 +795,7 @@ namespace DCFApixels.WhimTex
                 sourceLayers = content;
                 firstIndex = start;
             }
-            for (int i = sourceLayers.Count - 1; i >= firstIndex; i--)
+            for (int i = Math.Min(lastIndex, sourceLayers.Count - 1); i >= firstIndex; i--)
             {
                 Layer layer = sourceLayers[i];
                 // A chain is resolved before selection/visibility filtering: a hidden base
@@ -954,21 +953,19 @@ namespace DCFApixels.WhimTex
                         renderStack);
                 }
 
-                LayerRenderContext context = new LayerRenderContext(
-                    this,
-                    input,
-                    outputWidth,
-                    outputHeight,
-                    scaleMultiplier,
-                    applyTransform,
-                    applyFx).WithShaderGraphPreviewTime(shaderGraphPreviewTime);
+                var mapping = applyFx ? layer.channelMapping : default;
+                var context = new LayerRenderContext(this, input, outputWidth, outputHeight, scaleMultiplier, applyTransform, applyFx)
+                    .WithShaderGraphPreviewTime(shaderGraphPreviewTime);
+                // Only FX and channel remapping need a sanitized Half between the transform and the layer finish.
+                if (finishLayer && mapping.IsIdentity && (!applyFx || layer.fx == null || layer.fx.Count == 0))
+                    context = context.WithDeferredSourceFinish();
                 RenderTexture raw = layer.Behaviour is DistanceFieldLayerBehaviour distance
                     ? RenderDocumentDistance(distance, context, container, index, renderStack)
                     : layer.Render(context);
                 try
                 {
                     if (finishLayer)
-                        raw = FinishStage(raw, layer.colorRange == LayerColorRange.Standard, applyFx ? layer.channelMapping : default);
+                        raw = FinishStage(raw, layer.colorRange == LayerColorRange.Standard, mapping);
                     if (finishLayer && applyFx && !shaderGraphPreviewTime.HasValue) OfferLayerContent(layer, raw, applyTransform, scaleMultiplier);
                     if (applyClipping && raw != null && layer.clippingMask)
                         ApplyClippingCoverage(ref raw, container, index, outputWidth, outputHeight, scaleMultiplier, renderStack);

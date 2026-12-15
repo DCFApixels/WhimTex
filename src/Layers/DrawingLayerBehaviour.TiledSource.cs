@@ -389,6 +389,7 @@ namespace DCFApixels.WhimTex
                     hasBakedPixelFrame || preserveStraightPaintRgb ? pixels : null,
                     pixels != null && !HdrUtility.IsHdr(pixels) && QualitySettings.activeColorSpace == ColorSpace.Gamma,
                     tiledDenseEdit ? paintSurface : null);
+                if (context.deferSourceFinish) return output;
                 output = context.activeDocument.FinishStage(output);
                 Owner.ApplyFx(ref output, context, output.filterMode);
                 return output;

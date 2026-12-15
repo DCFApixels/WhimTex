@@ -21,6 +21,7 @@ namespace DCFApixels.WhimTex
         public readonly bool transformFxCoordinates;
         public readonly ShaderEvaluationContext shaderContext;
         public readonly bool shaderGraphPreview;
+        public readonly bool deferSourceFinish;
 
         public LayerRenderContext(
             WhimTexDocument activeDocument,
@@ -43,7 +44,21 @@ namespace DCFApixels.WhimTex
             this.transformFxCoordinates = transformFxCoordinates ?? applyTransform;
             shaderContext = activeDocument != null ? activeDocument.EvaluationContext : default;
             shaderGraphPreview = false;
+            deferSourceFinish = false;
         }
+
+        private LayerRenderContext(in LayerRenderContext context, bool applyTransform, bool transformFxCoordinates, bool deferSourceFinish)
+        {
+            this = context;
+            this.applyTransform = applyTransform;
+            this.transformFxCoordinates = transformFxCoordinates;
+            this.deferSourceFinish = deferSourceFinish;
+        }
+
+        internal LayerRenderContext WithDeferredSourceFinish() =>
+            new LayerRenderContext(this, applyTransform, transformFxCoordinates, deferSourceFinish: true);
+        internal LayerRenderContext WithoutTransform(bool keepFxCoordinates = true) =>
+            new LayerRenderContext(this, false, keepFxCoordinates && transformFxCoordinates, deferSourceFinish);
 
         private LayerRenderContext(in LayerRenderContext context, ShaderEvaluationContext shaderContext, bool preview)
         { this = context; this.shaderContext = shaderContext; shaderGraphPreview = preview; }
@@ -439,6 +454,7 @@ namespace DCFApixels.WhimTex
                     {
                         if (transformMaterial == null) Graphics.Blit(source, current);
                         else Graphics.Blit(source, current, transformMaterial, 0);
+                        if (context.deferSourceFinish) return current;
                         current = context.activeDocument.FinishStage(current);
                     }
                 }

@@ -66,6 +66,27 @@ try
         Check(read.GetPixel(0, 0).r == 1, "Reduction must retain errors on odd-sized image edges");
     }
     finally { if (reduced != null) RenderTexture.ReleaseTemporary(reduced); }
+    // Exercise both the transform-to-layer shortcut and the required Half boundary before a remap.
+    RenderTexture.active = previous;
+    var doc = UnityBRun.Create<WhimTexDocument>();
+    doc.width = doc.height = 3;
+    var layer = new Layer(new FileLayerBehaviour { sourceTexture = source }) { blendRange = LayerBlendRange.HDR };
+    doc.layers.Add(layer);
+    var standard = UnityBRun.Track(doc.ComposeCanvas());
+    Check(standard.GetPixel(1, 1).Equals(new Color(1, 0, .25f, .75f)), "Standard layer clamps RGB before HDR blending");
+    Check(standard.GetPixel(2, 2).Equals(new Color(0, 0, 1, 1)), "Standard layer sanitizes nonfinite input before saturation");
+    var mask = typeof(WhimTexDocument).GetProperty("NumericErrorMask",
+        System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+    RenderTexture.active = (RenderTexture)mask.GetValue(doc);
+    read.ReadPixels(new Rect(0, 0, 3, 3), 0, 0, false);
+    RenderTexture.active = previous;
+    Check(read.GetPixel(2, 2).r == 1 && read.GetPixel(1, 1).r == 0, "Canvas diagnostics see invalid source values before clamping");
+    layer.colorRange = LayerColorRange.HDR;
+    var hdr = UnityBRun.Track(doc.ComposeCanvas());
+    Check(hdr.GetPixel(1, 1).Equals(pixels[4]), "HDR layer preserves signed values and alpha");
+    layer.channelMapping[0] = ChannelMappingSource.OneMinusR;
+    var mapped = UnityBRun.Track(doc.ComposeCanvas());
+    Check(mapped.GetPixel(2, 2).r == 1, "Remap sees sanitized zero rather than raw NaN");
     return $"HDR stage checks passed: {checks}.";
 }
 finally

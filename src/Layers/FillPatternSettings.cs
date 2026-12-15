@@ -137,7 +137,7 @@ namespace DCFApixels.WhimTex
                 material.SetVector("_PatternRow0", new Vector4(x.x, x.y, atCenter.x - .5f * (x.x + x.y), 0));
                 material.SetVector("_PatternRow1", new Vector4(y.x, y.y, atCenter.y - .5f * (y.x + y.y), 0));
                 cell = new Vector2(extentX / countX, extentY / (countY * periodY));
-                rendered = ProceduralUv.WithoutTransform(context);
+                rendered = context.WithoutTransform();
             }
             else
             {

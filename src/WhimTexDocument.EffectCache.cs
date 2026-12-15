@@ -53,7 +53,7 @@ namespace DCFApixels.WhimTex
                     return RenderStandalone(container, index, region.width, region.height, region.step,
                         new HashSet<Layer>(), includeDisabled: true) ?? GetClearRenderTexture(region.width, region.height);
                 }
-                return RenderCanvasCore(region.width, region.height, region.step);
+                return RenderCanvasCore(region.width, region.height, region.step, painting?.BoundOwner ?? cache.PaintTarget);
             }
             finally
             {
@@ -122,6 +122,35 @@ namespace DCFApixels.WhimTex
                 return result;
             }
             finally { effectCache = previous; interactiveEffects = previousQuality; publishingLayerPreview = previousPublishing; }
+        }
+
+        private RenderTexture PaintBackdrop(int index, HashSet<Layer> stack, int w, int h, float scale)
+        {
+            ulong stamp = effectCache.PaintBackdropStamp(index, w, h);
+            if (stamp == 0) return null;
+            stamp = RenderFingerprint.Matrix(stamp, viewportToCanvas);
+            Layer painting = layers[index];
+            string key = painting.Id + EffectRenderCache.PaintBackdropSuffix;
+            // At the root the error target is still empty, so the backdrop owns every error so far.
+            if (effectCache.TryGet(key, stamp, w, h, scale, false, true, out var pixels, out var errors, out _))
+            {
+                var copy = HdrUtility.Temporary(w, h);
+                try
+                {
+                    Graphics.CopyTexture(pixels, copy);
+                    Graphics.CopyTexture(errors, numericErrors);
+                    return copy;
+                }
+                catch { ProfiledRenderTexture.ReleaseTemporary(copy); throw; }
+            }
+
+            var backdrop = RenderBackdropBefore(painting, stack, w, h, scale);
+            try
+            {
+                effectCache.StorePaintBackdrop(key, stamp, scale, backdrop, numericErrors);
+                return backdrop;
+            }
+            catch { ProfiledRenderTexture.ReleaseTemporary(backdrop); throw; }
         }
 
         private RenderTexture CachedEffectRender(Layer layer, string kind, int w, int h, float scale,

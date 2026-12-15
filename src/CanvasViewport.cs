@@ -13,6 +13,38 @@ namespace DCFApixels.WhimTex
         public override bool Equals(object value) => value is CanvasRenderRegion other && Equals(other);
         public override int GetHashCode() => System.HashCode.Combine(pixels, step);
 
+        private static (float left, float right, float bottom, float top) VisiblePixels(Rect view, Rect image, int width, int height)
+        {
+            float left = Mathf.Clamp((view.xMin - image.xMin) / image.width * width, 0, width);
+            float right = Mathf.Clamp((view.xMax - image.xMin) / image.width * width, 0, width);
+            float bottom = Mathf.Clamp((image.yMax - view.yMax) / image.height * height, 0, height);
+            float top = Mathf.Clamp((image.yMax - view.yMin) / image.height * height, 0, height);
+            return (left, right, bottom, top);
+        }
+
+        // Reposition the intact frame only while its sampling grid still covers the filter footprint.
+        internal bool Covers(CanvasRenderRegion next, Rect view, Rect image, int width, int height)
+        {
+            if (step != next.step || pixels.width % step != 0 || pixels.height % step != 0 ||
+                next.pixels.width % step != 0 || next.pixels.height % step != 0) return false;
+            var (left, right, bottom, top) = VisiblePixels(view, image, width, height);
+            int guard = 2 * step;
+            return (pixels.xMin == 0 || pixels.xMin + guard <= left) &&
+                (pixels.xMax >= width || pixels.xMax - guard >= right) &&
+                (pixels.yMin == 0 || pixels.yMin + guard <= bottom) &&
+                (pixels.yMax >= height || pixels.yMax - guard >= top);
+        }
+
+        // Near a fit, one complete frame can serve the entire gesture. Bound both the
+        // extra work (25%) and total working area, even with large or very wide documents.
+        internal CanvasRenderRegion DuringNavigation(int width, int height, int maxTextureSize)
+        {
+            long area = (long)width * height;
+            if (step != 1 || width > maxTextureSize || height > maxTextureSize ||
+                area > 2048L * 2048 || area * 4 > (long)pixels.width * pixels.height * 5) return this;
+            return new CanvasRenderRegion(new RectInt(0, 0, width, height), 1);
+        }
+
         internal static CanvasRenderRegion Plan(Rect view, Rect image, int width, int height,
             float pixelsPerPoint, int maxTextureSize)
         {
@@ -22,10 +54,7 @@ namespace DCFApixels.WhimTex
             float density = image.width / width * Mathf.Max(1, pixelsPerPoint);
             int step = 1;
             while (step < 16384 && density * step < .75f) step *= 2;
-            float left = Mathf.Clamp((view.xMin - image.xMin) / image.width * width, 0, width);
-            float right = Mathf.Clamp((view.xMax - image.xMin) / image.width * width, 0, width);
-            float bottom = Mathf.Clamp((image.yMax - view.yMax) / image.height * height, 0, height);
-            float top = Mathf.Clamp((image.yMax - view.yMin) / image.height * height, 0, height);
+            var (left, right, bottom, top) = VisiblePixels(view, image, width, height);
             for (;;)
             {
                 int grid = step * 32;

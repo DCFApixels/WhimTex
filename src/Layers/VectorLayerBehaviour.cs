@@ -216,11 +216,7 @@ namespace DCFApixels.WhimTex
                     output.filterMode = edgeMode == VectorEdgeMode.Step ? FilterMode.Point : FilterMode.Bilinear;
                     rasterHash = hash; rasterMatrix = matrix; rasterClipped = clip; rasterValid = true;
                 }
-                var renderedContext = sampleExtension ? context : new LayerRenderContext(context.activeDocument, context.input,
-                    context.width, context.height, context.scaleMultiplier, applyTransform: false, applyFx: context.applyFx,
-                    transformFxCoordinates: context.transformFxCoordinates)
-                    .WithShaderContext(context.shaderContext, context.shaderGraphPreview);
-                return owner.ApplyTransformAndFx(output, renderedContext);
+                return owner.ApplyTransformAndFx(output, sampleExtension ? context : context.WithoutTransform());
             }
             catch
             {

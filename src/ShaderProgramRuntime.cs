@@ -559,7 +559,7 @@ namespace DCFApixels.WhimTex
             if (transformed) layer.SetRenderInverse(target, "_UvRow", context);
             var forward = transformed ? layer.RenderTransform.ToMatrix(context.activeDocument.width, context.activeDocument.height) : ProjectiveMatrix.Identity;
             forward.SetShader(target, "_GraphCanvasRow");
-            return ProceduralUv.WithoutTransform(context);
+            return context.WithoutTransform();
         }
         internal void BindEffect(ShaderGraph graph, in LayerRenderContext context, ShaderGraphBindingState prepared = null, bool branchCurrent = false)
         {

@@ -109,7 +109,7 @@ public static class CanvasViewportRenderTests
             finally {group.fx.Clear();Object.DestroyImmediate(fx);}
 
             var plan = Type("CanvasRenderRegion").GetMethod("Plan",F);
-            foreach (var (zoom, density, expectedStep) in new[] { (.05f,1f,16), (.125f,1f,8), (.25f,1f,4), (.25f,2f,2), (1f,1f,1), (2f,1f,1), (16f,1f,1) })
+            foreach (var (zoom, density, expectedStep) in new[] { (.05f,1f,16), (.125f,1f,8), (.25f,1f,4), (.25f,2f,2), (.749f,1f,2), (.75f,1f,1), (.751f,1f,1), (1f,1f,1), (2f,1f,1), (16f,1f,1) })
             {
                 var value=plan.Invoke(null,new object[]{new Rect(0,0,1200,800),new Rect(-3500*zoom,-3500*zoom,8192*zoom,8192*zoom),8192,8192,density,16384});
                 int step=(int)value.GetType().GetField("step",F).GetValue(value);
@@ -123,9 +123,113 @@ public static class CanvasViewportRenderTests
             FxRegions(t);
             NativeText(t);
             RegionalStroke(t);
+            PaintBackdrop(t);
         }
         finally {cache.Dispose();Object.DestroyImmediate(doc);Object.DestroyImmediate(source);RenderTexture.active=before;GL.sRGBWrite=srgb;}
     });
+    static void PaintBackdrop(TestContext t)
+    {
+        const int w = 191, h = 131;
+        var doc = ScriptableObject.CreateInstance<WhimTexDocument>();
+        doc.hideFlags = HideFlags.HideAndDontSave; doc.width = w; doc.height = h;
+        using var cache = (IDisposable)Activator.CreateInstance(Type("EffectRenderCache"), true);
+        var painting = new DrawingLayerBehaviour();
+        var lower = new DrawingLayerBehaviour();
+        var paint = new Layer(painting) { colorRange = LayerColorRange.HDR, blendRange = LayerBlendRange.HDR };
+        var baseLayer = new Layer(lower) { colorRange = LayerColorRange.HDR, blendRange = LayerBlendRange.HDR, filterMode = LayerFilterMode.Point };
+        var source = new Texture2D(w, h, TextureFormat.RGBAHalf, false, true);
+        var settings = Activator.CreateInstance(Type("PaintToolSettings"), true);
+        var mask = typeof(WhimTexDocument).GetProperty("NumericErrorMask", F);
+        int Hits() => (int)cache.GetType().GetProperty("Hits", F).GetValue(cache);
+        Color[] Render(object region, DrawingLayerBehaviour live)
+        {
+            var result = (RenderTexture)Call(doc, "RenderCanvasViewport", region, cache, true, live);
+            try { return Read(result); }
+            finally { RenderTexture.ReleaseTemporary(result); }
+        }
+        try
+        {
+            var pixels = new Color[w * h];
+            for (int i = 0; i < pixels.Length; i++) pixels[i] = new Color(3, -.75f, (i % w) * .013f, .625f);
+            pixels[36 * w + 41].r = float.NaN;
+            source.SetPixels(pixels); source.Apply(false, false);
+            Call(lower, "AdoptStoredTexture", source);
+            doc.layers.Add(paint); doc.layers.Add(baseLayer); Call(doc, "NormalizeModel");
+            var region = Region(new RectInt(7, 9, 155, 111));
+            var point = new Vector2(.6f, .5f);
+            settings.GetType().GetField("brushSize", F).SetValue(settings, 13f);
+            Call(painting, "BeginStroke", point);
+            Call(painting, "PaintPoint", point, w, h, Call(settings, "GetStrokeParameters", false, (Color?)null));
+            var reference = Render(region, null);
+            var errors = Read((RenderTexture)mask.GetValue(doc));
+            t.True(reference[0].r > 1 && reference[0].g < 0 && Array.Exists(errors, c => c.r != 0), "Signed HDR and source errors are present");
+            Render(region, painting);
+            var actual = Render(region, painting);
+            if ((SystemInfo.copyTextureSupport & UnityEngine.Rendering.CopyTextureSupport.Basic) != 0)
+                t.True(Hits() > 0, "Painting reuses the unchanged lower stack");
+            t.True(reference.AsSpan().SequenceEqual(actual), "Cached paint backdrop matches uncached HDR output");
+            t.True(errors.AsSpan().SequenceEqual(Read((RenderTexture)mask.GetValue(doc))), "Backdrop restores the complete diagnostic mask");
+
+            var target = cache.GetType().GetField("PaintTarget", F);
+            target.SetValue(cache, paint);
+            int before = Hits();
+            var idle = Render(region, null);
+            var restart = Render(region, painting);
+            if (before != 0) t.Equal(before + 2, Hits(), "Release and next stroke both use the same backdrop");
+            t.True(reference.AsSpan().SequenceEqual(idle) && reference.AsSpan().SequenceEqual(restart),
+                "Keeping the backdrop between strokes preserves signed HDR");
+            t.True(errors.AsSpan().SequenceEqual(Read((RenderTexture)mask.GetValue(doc))), "Restart preserves the diagnostic mask");
+            target.SetValue(cache, null);
+
+            void CompareFresh(string reason)
+            {
+                var a = Render(region, painting);
+                var m = Read((RenderTexture)mask.GetValue(doc));
+                t.True(a.AsSpan().SequenceEqual(Render(region, null)), reason + " keeps exact pixels");
+                t.True(m.AsSpan().SequenceEqual(Read((RenderTexture)mask.GetValue(doc))), reason + " keeps exact errors");
+                t.Equal(0L, (long)cache.GetType().GetProperty("Bytes", F).GetValue(cache), "No backdrop retained outside painting");
+                Render(region, painting);
+            }
+            if (Hits() != 0)
+            {
+                var entries = (System.Collections.IDictionary)cache.GetType().GetField("entries", F).GetValue(cache);
+                foreach (var entry in entries.Values)
+                    ((RenderTexture)entry.GetType().GetField("errors", F).GetValue(entry)).Release();
+                CompareFresh("Lost GPU diagnostic texture");
+            }
+            region = Region(new RectInt(23, 5, 155, 111));
+            CompareFresh("Panning without resizing");
+            region = Region(new RectInt(0, 0, w, h), 2);
+            CompareFresh("Changing step");
+            baseLayer.opacity = .37f;
+            CompareFresh("Changing layer settings");
+            baseLayer.transform.rotation = 17;
+            CompareFresh("Changing transform");
+            var background = new ColorFillLayerBehaviour { color = new Color(.5f, .1f, 1, 1) };
+            doc.layers.Add(new Layer(background));
+            Call(doc, "NormalizeModel");
+            CompareFresh("Adding a background");
+            background.color = Color.green;
+            CompareFresh("Editing a background");
+            baseLayer.channelMapping[0] = ChannelMappingSource.OneMinusG;
+            CompareFresh("Remapping channels");
+            baseLayer.clippingMask = true;
+            CompareFresh("Clipping uses normal composition");
+            baseLayer.clippingMask = false;
+            baseLayer.enabled = false;
+            CompareFresh("Hiding the source");
+            baseLayer.enabled = true;
+            cache.GetType().GetProperty("BudgetBytes", F).SetValue(cache, 1L);
+            Render(region, painting);
+            t.Equal(0L, (long)cache.GetType().GetProperty("Bytes", F).GetValue(cache), "Insufficient cache budget bypasses the snapshot");
+        }
+        finally
+        {
+            Call(painting, "CancelStroke"); Call(settings, "ReleasePresetTip");
+            Object.DestroyImmediate(doc);
+            if (source != null) Object.DestroyImmediate(source);
+        }
+    }
     static void RegionalStroke(TestContext t)
     {
         const int w=1031,h=773;

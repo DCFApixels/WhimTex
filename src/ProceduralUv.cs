@@ -10,13 +10,7 @@ namespace DCFApixels.WhimTex
             material.SetInt("_UnboundedUv", enabled ? 1 : 0);
             if (!enabled) return context;
             layer.SetRenderInverse(material, "_UvRow", context);
-            return WithoutTransform(context);
+            return context.WithoutTransform();
         }
-
-        internal static LayerRenderContext WithoutTransform(in LayerRenderContext context) =>
-            new LayerRenderContext(context.activeDocument, context.input, context.width, context.height,
-                context.scaleMultiplier, applyTransform: false, applyFx: context.applyFx,
-                transformFxCoordinates: context.transformFxCoordinates)
-                .WithShaderContext(context.shaderContext, context.shaderGraphPreview);
     }
 }

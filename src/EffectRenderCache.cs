@@ -8,12 +8,14 @@ namespace DCFApixels.WhimTex
     internal sealed class EffectRenderCache : IDisposable
     {
         internal const long DefaultBudget = 256L * 1024 * 1024;
+        internal const string PaintBackdropSuffix = "/paint-below";
+        private const int BackdropBytesPerPixel = 8 + 4; // ARGBHalf and the original ARGB32 error mask.
         private sealed class Entry
         {
             internal string key;
             internal ulong stamp;
             internal float scale;
-            internal bool approximate, alphaOnly;
+            internal bool approximate, alphaOnly, temporary;
             internal RenderTexture pixels, errors;
             internal long bytes, used;
         }
@@ -32,6 +34,8 @@ namespace DCFApixels.WhimTex
         private readonly HashSet<string> requiredEntries = new HashSet<string>();
         private readonly List<Entry> unused = new List<Entry>();
         private WhimTexDocument document;
+        // Optional viewport hint. Preparing the next stroke must not mark an idle layer as live.
+        internal Layer PaintTarget;
         private DrawingLayerBehaviour liveDrawing;
         private ShaderEvaluationContext evaluationContext;
         private bool cacheStaticSources;
@@ -77,6 +81,7 @@ namespace DCFApixels.WhimTex
             unusedSettings.Clear();
             stamps.Clear(); visiting.Clear(); colorSources.Clear(); timeDependents.Clear(); requiredEntries.Clear();
             VisitVisible(owner.layers);
+            if ((painting?.BoundOwner ?? PaintTarget) is Layer target) requiredEntries.Add(target.Id + PaintBackdropSuffix);
             cacheStaticSources = owner.IsPreviewEvaluation && HasTimeDependencies;
             if (cacheStaticSources)
                 foreach (var layer in visiting)
@@ -267,6 +272,36 @@ namespace DCFApixels.WhimTex
                 distanceInputs = false;
             }
         }
+
+        // Split only the root stack, away from clipping chains and pending insertions.
+        // Inputs with their own dependencies or evaluation state stay on the normal path.
+        internal ulong PaintBackdropStamp(int index, int w, int h)
+        {
+            var layers = document.layers;
+            if (index == layers.Count - 1 || layers[index].clippingMask || !layers[index].enabled ||
+                (long)w * h * BackdropBytesPerPixel > BudgetBytes ||
+                (SystemInfo.copyTextureSupport & UnityEngine.Rendering.CopyTextureSupport.Basic) == 0 ||
+                layers.Exists(layer => layer?.Behaviour is PendingLayerBehaviour)) return 0;
+            ulong hash = Mix(14695981039346656037UL, (ulong)QualitySettings.activeColorSpace);
+            bool visible = false;
+            for (int i = index + 1; i < layers.Count; i++)
+            {
+                Layer layer = layers[i];
+                if (layer == null || layer.clippingMask) return 0;
+                if (!layer.enabled || layer.opacity <= 0) continue;
+                if (layer.fx?.Count > 0) return 0;
+                if (layer.Behaviour is DrawingLayerBehaviour drawing && !drawing.HasBufferedStroke)
+                {
+                    hash = MixTexture(hash, layer.SamplingSource);
+                    hash = Mix(hash, drawing.PaintSurfaceRevision);
+                }
+                else if (layer.Behaviour is not ColorFillLayerBehaviour { mode: ColorFillLayerBehaviour.FillMode.Color }) return 0;
+                hash = LayerInputSettings(layer, Mix(hash, layer.transformCache.version));
+                visible = true;
+            }
+            return visible ? hash : 0;
+        }
+
         private ulong BelowStamp(Layer consumer, bool inheritBackdrop = false)
         {
             ulong hash = 14695981039346656037UL;
@@ -346,7 +381,7 @@ namespace DCFApixels.WhimTex
                 if (layer.UsesInstanceIndex) hash = Mix(hash, evaluationContext.InstanceIndex);
                 if (layer.HasFeedback) hash = Mix(hash, document.FeedbackRevision);
                 if (layer.UsesLighting) hash = Mix(hash, document.LightingFingerprint);
-                if (distanceInputs) hash = DistanceLayerSettings(layer, hash);
+                if (distanceInputs) hash = LayerInputSettings(layer, hash);
                 else
                 {
                     string settings = CachedLayerSettings(layer);
@@ -435,7 +470,7 @@ namespace DCFApixels.WhimTex
 
         // The hierarchy revision already covers Transform and its parents. Children,
         // clipping, texture inputs and FX are traversed separately by Stamp.
-        private static ulong DistanceLayerSettings(Layer layer, ulong hash)
+        private static ulong LayerInputSettings(Layer layer, ulong hash)
         {
             foreach (char c in layer.Id ?? layer.BehaviourId ?? string.Empty) hash = Mix(hash, c);
             hash = RenderFingerprint.Float(hash, layer.opacity);
@@ -519,7 +554,7 @@ namespace DCFApixels.WhimTex
             string miss = !entries.TryGetValue(key, out Entry entry) ? "miss:not_retained" :
                 entry.stamp != stamp ? "miss:content_or_settings" : entry.approximate && !interactive ? "miss:quality" :
                 entry.scale != scale ? "miss:scale" : entry.pixels == null || !entry.pixels.IsCreated() ||
-                entry.errors != null && !entry.errors.IsCreated() ? "miss:resource_lost" :
+                !ReferenceEquals(entry.errors, null) && (entry.errors == null || !entry.errors.IsCreated()) ? "miss:resource_lost" :
                 entry.pixels.width != width || entry.pixels.height != height ? "miss:dimensions" :
                 requireColor && entry.alphaOnly ? "miss:color_required" : null;
             if (miss != null)
@@ -534,6 +569,28 @@ namespace DCFApixels.WhimTex
             Hits++;
             WhimTexProfiler.Event("effect.cache", "cache", "hit", entry.bytes);
             return true;
+        }
+
+        // Stroke-local snapshots use the same LRU and budget, but rent both targets from Unity's pool.
+        internal void StorePaintBackdrop(string key, ulong stamp, float scale, RenderTexture pixels, RenderTexture errors)
+        {
+            if (pixels.format != RenderTextureFormat.ARGBHalf || errors.format != RenderTextureFormat.ARGB32) return;
+            using var profile = WhimTexProfiler.Measure("cache.store");
+            if (entries.TryGetValue(key, out var old)) Remove(old);
+            var entry = new Entry { key = key, stamp = stamp, scale = scale, temporary = true,
+                bytes = (long)pixels.width * pixels.height * BackdropBytesPerPixel, used = ++clock };
+            TrimToBudget(entry.bytes);
+            try
+            {
+                entry.pixels = ProfiledRenderTexture.GetTemporary(pixels.descriptor);
+                entry.errors = ProfiledRenderTexture.GetTemporary(errors.descriptor);
+                Graphics.CopyTexture(pixels, entry.pixels);
+                Graphics.CopyTexture(errors, entry.errors);
+                entries.Add(key, entry);
+                Bytes += entry.bytes;
+                WhimTexProfiler.Event("effect.cache", "cache", "stored", entry.bytes);
+            }
+            catch { Destroy(entry); throw; }
         }
 
         internal void Store(string key, ulong stamp, float scale, bool approximate, bool alphaOnly,
@@ -631,6 +688,12 @@ namespace DCFApixels.WhimTex
         }
         private static void Destroy(Entry entry)
         {
+            if (entry.temporary)
+            {
+                if (entry.pixels != null) ProfiledRenderTexture.ReleaseTemporary(entry.pixels);
+                if (entry.errors != null) ProfiledRenderTexture.ReleaseTemporary(entry.errors);
+                return;
+            }
             WhimTexProfiler.ReleaseTexture(entry.pixels);
             WhimTexProfiler.ReleaseTexture(entry.errors);
             if (entry.pixels != null) UnityEngine.Object.DestroyImmediate(entry.pixels);

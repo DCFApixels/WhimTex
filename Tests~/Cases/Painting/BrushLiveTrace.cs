@@ -224,9 +224,8 @@ public static class BrushLiveTrace
                     Set(ui, "paintingLayer", layer); Set(ui, "paintingPressure", 1f);
                     Set(ui, "lastPaintingUv", Point(0)); Set(ui, "hasLastPaintingUv", true);
                     Call(ui, "BeginPaintingInput", Point(0));
-                    // The diagnostic schedules the ordinary canvas update at the same 30 Hz ceiling.
-                    // Suppress duplicate automatic requests, without skipping other window updates.
-                    Set(ui, "nextPaintingCanvasAt", double.MaxValue); Set(ui, "canvasRequested", false);
+                    // This trace controls rendering at a fixed 30 Hz for comparable samples.
+                    Set(ui, "canvasRequested", false);
                     ui.rootVisualElement.schedule.Execute(() => { ui.rootVisualElement.MarkDirtyRepaint(); ui.Repaint(); }).Every(8);
                 }
                 else if (showWindow)
@@ -358,7 +357,7 @@ public static class BrushLiveTrace
                     Set(ui, "paintingLayer", layer); Set(ui, "paintingPressure", 1f);
                     Set(ui, "lastPaintingUv", Point(0)); Set(ui, "hasLastPaintingUv", true);
                     Call(ui, "BeginPaintingInput", Point(0));
-                    Set(ui, "nextPaintingCanvasAt", double.MaxValue); Set(ui, "canvasRequested", false);
+                    Set(ui, "canvasRequested", false);
                     historyEvents.Add(new { kind = "second_begin", begin, end = Stopwatch.GetTimestamp(), pendingPages = Property("PaintTileTransfer", "PendingCount") });
                     stroke = 1; step = 0; phase = 1; last = 0; nextRender = 0;
                     next = now + 1d / 60d; return;
@@ -395,6 +394,7 @@ public static class BrushLiveTrace
                     f.stamps = ((System.Collections.ICollection)Get(layer, "segmentStamps")).Count;
                 }
                 long painted = Stopwatch.GetTimestamp();
+                if (ui != null) Set(ui, "canvasRequested", false);
                 f.paintMs = (painted - start) * 1000d / Stopwatch.Frequency;
                 if (now >= nextRender)
                 {

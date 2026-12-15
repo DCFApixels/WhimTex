@@ -176,12 +176,12 @@ public static class CanvasSchedulingTests
         t.True(Pending() && Publish() && Due() <= EditorApplication.timeSinceStartup, "Playback preserves the committed change");
         Reset();
         double at = EditorApplication.timeSinceStartup + 10;
-        Set(window, "nextPaintingCanvasAt", at); Set(window, "nextTransformCanvasAt", at + 1);
+        Set(window, "nextTransformCanvasAt", at);
         Call(window, "RequestTransformCanvas");
-        t.True(Pending() && !Publish() && Due() == at + 1, "Transform observes its frame limit");
+        t.True(Pending() && !Publish() && Due() == at, "Transform observes its frame limit");
         Call(window, "RefreshCanvasDuringPainting");
         Call(window, "RequestTransformCanvas");
-        t.True(Pending() && !Publish() && Due() == at, "Earliest interactive deadline wins");
+        t.True(Pending() && !Publish() && Due() == 0d, "Painting requests the next update even during a throttled transform");
         Reset();
 
         Set(window, "toolkitCanvas", canvas);
@@ -193,7 +193,65 @@ public static class CanvasSchedulingTests
         t.True((bool)Get(canvas, "cursorVisible"), "A frame keeps the active vector cursor");
         t.Equal(0, panelRefreshes, "A frame does not refresh the tool panels");
         Set(window, "refreshPostFxFields", null);
+
+        double SettleAt() => (double)Get(window, "settleCanvasViewAt");
+        void Pan(float x) { Call(canvas, "Pan", new Vector2(x, 0)); Call(window, "RequestCanvasViewRender"); }
+        var shown = Get(window, "canvasRenderRegion");
+        float left = image.style.left.value.value;
+        Pan(-80); // At 4x this crosses a grid boundary but stays inside the rendered margin.
+        var next = Call(window, "PlanCanvasRegion");
+        t.True(!shown.Equals(next) && !Pending() && SettleAt() > 0, "Covered pan defers composition across a grid boundary");
+        t.Near(left - 80, image.style.left.value.value, .001, "Retained frame follows the pan immediately");
+        Pan(80);
+        t.True(!Pending() && SettleAt() == 0d, "Returning to the displayed region cancels refinement");
+        Pan(-80);
+        Call(window, "RefreshCanvasDuringPainting");
+        t.True(Pending() && Due() == 0d && !Publish(), "Deferred pan never delays a stroke");
+        Call(window, "UpdateCanvasRender");
+        t.True(next.Equals(Get(window, "canvasRenderRegion")) && SettleAt() == 0d, "Painting renders the exact new region once");
+
+        Call(canvas, "Pan", new Vector2(-112, 0));
+        Call(canvas, "ZoomAt", canvas.contentRect.center, 1.25f);
+        Call(canvas, "Pan", new Vector2(0, -110));
+        Call(window, "UpdateCanvasRender");
+        Call(canvas, "Pan", new Vector2(0, 85));
+        next = Call(window, "PlanCanvasRegion");
+        Call(window, "RequestCanvasViewRender");
+        t.True(Pending() && SettleAt() > 0, "Navigation outside the margin requests another frame");
+        Call(window, "UpdateCanvasRender");
+        var expanded = (RectInt)Get(Get(window, "canvasRenderRegion"), "pixels");
+        t.True(expanded == new RectInt(0, 0, side, side) && SettleAt() > 0, "Near-fit navigation uses one full frame");
+        Call(window, "RequestCanvasViewRender");
+        t.True(!Pending() && SettleAt() > 0, "The expanded frame covers the view");
+        Call(window, "RefreshCanvasDuringPainting");
+        Call(window, "UpdateCanvasRender");
+        t.True(next.Equals(Get(window, "canvasRenderRegion")) && SettleAt() == 0d, "A stroke restores the canonical crop immediately");
         Set(window, "toolkitCanvas", null);
+        CheckCoverage(t, region.GetType());
         return region;
+    }
+
+    static void CheckCoverage(TestContext t, Type type)
+    {
+        object Region(int x, int width, int step = 2) => Activator.CreateInstance(type, F, null,
+            new object[] { new RectInt(x, 64, width, 128), step }, null);
+        bool Covers(object old, object next, float x) => (bool)Call(old, "Covers", next,
+            new Rect(x, 96, 64, 64), new Rect(0, 0, 256, 256), 256, 256);
+        var frame = Region(64, 128);
+        var wider = Region(0, 192);
+        t.True(Covers(frame, wider, 68) && !Covers(frame, wider, 67), "Retain two rendered texels of filtering margin");
+        t.True(Covers(wider, Region(0, 128), 0), "Document edges need no filtering margin");
+        t.True(!Covers(frame, Region(0, 192, 1), 68), "A sampling step change always refreshes the frame");
+        t.True(!Covers(Region(64, 127), wider, 68), "Fractional last texels cannot be reused");
+
+        void StaysCropped(int side, int span, int step, int limit, string reason)
+        {
+            var plan = Activator.CreateInstance(type, F, null, new object[] { new RectInt(0, 0, side, span), step }, null);
+            t.True(plan.Equals(Call(plan, "DuringNavigation", side, side, limit)), reason);
+        }
+        StaysCropped(8192, 8000, 1, 16384, "Large documents never expand to full resolution");
+        StaysCropped(2048, 1536, 1, 4096, "Expansion is limited to 25 percent");
+        StaysCropped(2048, 1800, 2, 4096, "Reduced views keep their original plan");
+        StaysCropped(2048, 1800, 1, 1800, "Expansion respects the hardware limit");
     }
 }

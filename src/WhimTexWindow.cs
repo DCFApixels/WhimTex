@@ -12,7 +12,7 @@ namespace DCFApixels.WhimTex
     {
         private const int CanvasMaxSize = 512;
         private const double CanvasDelay = 0.12d;
-        private const double PaintingCanvasInterval = 1d / 30d;
+        private const double TransformCanvasInterval = 1d / 30d;
         private const float DefaultSettingsPaneWidth = 400f;
         private const float DefaultLayerSettingsPaneHeight = 320f;
         private const float CanvasViewMinWidth = 200f;
@@ -51,7 +51,7 @@ namespace DCFApixels.WhimTex
         [NonSerialized] private RenderTexture canvasTexture;
         [NonSerialized] private CanvasRenderRegion? canvasRenderRegion;
         [NonSerialized] private bool canvasRequested, publishLiveOutputPending;
-        [NonSerialized] private double canvasAt;
+        [NonSerialized] private double canvasAt, settleCanvasViewAt;
         [SerializeField] private bool temporaryDocumentDirty;
         [NonSerialized] private string canvasError;
         [NonSerialized] private Dictionary<string, bool> groupExpansion;
@@ -70,7 +70,6 @@ namespace DCFApixels.WhimTex
         [NonSerialized] private bool paintingPointerMoved;
         [NonSerialized] private bool paintingErase;
         [NonSerialized] private int paintingMouseButton = -1;
-        [NonSerialized] private double nextPaintingCanvasAt;
         [NonSerialized] private bool ownsUnityShortcutSuppression;
 
         [MenuItem("Window/WhimTex")]
@@ -456,10 +455,9 @@ namespace DCFApixels.WhimTex
             if (toolkitSettingsScroll != null)
                 scrollPosition = toolkitSettingsScroll.scrollOffset;
             double now = EditorApplication.timeSinceStartup;
+            if (settleCanvasViewAt > 0 && now >= settleCanvasViewAt) ScheduleCanvas("canvas.view");
             if (!canvasRequested || now < canvasAt) return;
-            // Limit frame starts so composition time counts towards the interval.
-            if (paintingLayer != null) nextPaintingCanvasAt = now + PaintingCanvasInterval;
-            if (canvasTransformManipulator?.IsDragging == true) nextTransformCanvasAt = now + PaintingCanvasInterval;
+            if (canvasTransformManipulator?.IsDragging == true) nextTransformCanvasAt = now + TransformCanvasInterval;
             UpdateCanvasRender();
         }
 
@@ -611,7 +609,8 @@ namespace DCFApixels.WhimTex
 
         private void RefreshCanvasDuringPainting()
         {
-            ScheduleCanvas("brush.live", nextPaintingCanvasAt);
+            // Input events coalesce into one render on the next editor update.
+            ScheduleCanvas("brush.live");
             toolkitCanvas?.MarkDirtyRepaint();
         }
 
@@ -636,7 +635,6 @@ namespace DCFApixels.WhimTex
         private void NotifyPaintingGpuLoss()
         {
             lineAnchorLayer = null;
-            nextPaintingCanvasAt = 0d;
             ScheduleCanvas("brush.cancel");
             ShowNotification(new GUIContent("GPU texture lost. Stroke cancelled."));
         }
@@ -690,7 +688,6 @@ namespace DCFApixels.WhimTex
                     return;
                 }
                 finishedLayer.FinishStrokeStorage();
-                nextPaintingCanvasAt = 0d;
                 activeDocument.MarkChanged();
                 // Retouching must immediately display the exact sampled image, including FX above it.
                 if (canvasTool is CanvasTool.BlurBrush or CanvasTool.SmudgeBrush) effectInteractiveUntil = 0d;
@@ -1190,6 +1187,7 @@ namespace DCFApixels.WhimTex
         private void ScheduleCanvas(string reason, double at = 0d, bool publish = false)
         {
             ProfileCanvasRequest(reason);
+            settleCanvasViewAt = 0;
             canvasAt = canvasRequested ? Math.Min(canvasAt, at) : at;
             canvasRequested = true;
             publishLiveOutputPending |= publish;
@@ -1244,6 +1242,7 @@ namespace DCFApixels.WhimTex
             bool publish = publishLiveOutputPending && WhimTexDocumentSession.IsLiveFor(activeDocument) && HasDocumentFile;
             canvasRequested = publishLiveOutputPending = effectRefinementPending = false;
             bool hadFrame = canvasTexture != null;
+            double navigationDeadline = settleCanvasViewAt;
             ReleaseCanvasRender(keepChannelBuffer: activeDocument != null);
             canvasError = null;
             if (activeDocument == null) return;
@@ -1252,6 +1251,15 @@ namespace DCFApixels.WhimTex
             {
                 canvasEffectCache ??= new EffectRenderCache();
                 canvasRenderRegion = PlanCanvasRegion();
+                if (navigationDeadline > 0 && canvasRenderRegion is CanvasRenderRegion crop)
+                {
+                    canvasRenderRegion = crop.DuringNavigation(activeDocument.width, activeDocument.height, SystemInfo.maxTextureSize);
+                    if (!crop.Equals(canvasRenderRegion.Value)) settleCanvasViewAt = navigationDeadline;
+                }
+                // Skip preparing a backdrop for a transient crop. A stroke always renders the exact plan.
+                canvasEffectCache.PaintTarget = settleCanvasViewAt == 0 && canvasRenderRegion.HasValue &&
+                    paintingLayer == null && IsCanvasPaintTool && GetSelectedLayer() is { Behaviour: DrawingLayerBehaviour } target
+                    ? target : null;
                 // Only an exact, full frame at time zero can be shared with Live Update.
                 // Render a separate output first so diagnostics belong to the displayed region.
                 bool share = publish && !canvasRenderRegion.HasValue && activeDocument.PreviewTime == 0;
@@ -1292,11 +1300,26 @@ namespace DCFApixels.WhimTex
         private void RequestCanvasViewRender()
         {
             var next = PlanCanvasRegion();
-            if (!Nullable.Equals(next, canvasRenderRegion)) ScheduleCanvas("canvas.view");
+            bool viewOnly = !canvasRequested || settleCanvasViewAt > 0;
+            settleCanvasViewAt = 0;
+            if (Nullable.Equals(next, canvasRenderRegion)) return;
+            if (!viewOnly || next is not CanvasRenderRegion plan || canvasRenderRegion is not CanvasRenderRegion current ||
+                current.step != plan.step || paintingLayer != null || canvasDebug || activeDocument.HasNumericErrors ||
+                canvasError != null || canvasTexture == null || !canvasTexture.IsCreated() ||
+                channelCanvasTexture == null || !channelCanvasTexture.IsCreated())
+            {
+                ScheduleCanvas("canvas.view");
+                return;
+            }
+            // Layout already moved the image. Only compose if the visible area exhausts its margin.
+            if (!current.Covers(plan, toolkitCanvas.VisibleCanvasBounds, toolkitCanvas.ImageRect, activeDocument.width, activeDocument.height))
+                ScheduleCanvas("canvas.view");
+            settleCanvasViewAt = EditorApplication.timeSinceStartup + CanvasDelay;
         }
 
         private void ReleaseCanvasRender(bool keepChannelBuffer = false)
         {
+            settleCanvasViewAt = 0;
             postFxValid = false;
             postFxDirty = true;
             if (!keepChannelBuffer || channelCanvasTexture == null) toolkitCanvas?.SetTexture(null, null);

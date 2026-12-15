@@ -93,7 +93,7 @@ namespace DCFApixels.WhimTex
                 RenderTexture.active = source;
                 GL.Clear(true, true, LinearColor);
                 var renderedContext = context.applyTransform && Owner.EffectiveTiling == TransformTilingMode.Unbounded
-                    ? ProceduralUv.WithoutTransform(context) : context;
+                    ? context.WithoutTransform() : context;
                 return ApplyTransformAndFx(source, renderedContext);
             }
             finally

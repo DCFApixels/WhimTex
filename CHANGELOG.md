@@ -1271,7 +1271,17 @@ All notable changes to WhimTex are documented in this file.
 
 ### Changed
 
-- Canvas View coalesces paint, transform, navigation and playback updates. Panning and zooming no longer request Live Update publication. A second frame is requested only when an effect used a reduced preview, including cached results.
+- Canvas View repositions the current frame while its margins cover the view at
+  the same sampling step. It updates the exact crop when navigation stops.
+  Brush input now requests the next editor update without a separate 30 Hz cap.
+- With a painting tool selected on a top-level Drawing layer, Canvas View reuses
+  unchanged Drawing and solid Fill layers below it across strokes. The snapshot
+  keeps HDR pixels and the numeric error mask together within the effect cache
+  budget. Groups, clipping chains and effects below use normal composition.
+
+- Canvas View skips redundant color and error-mask passes when a transformed layer goes straight to compositing without FX or channel remapping. HDR values and numeric error reporting are preserved.
+
+- Canvas View coalesces paint, transform, navigation and playback updates. Panning and zooming no longer request Live Update publication. Reduced effect previews are refined after interaction, including cached results.
 
 - Streaming storage Field uses defaultValue for float, int and bool: equal values
   are omitted when writing, and absent fields receive the declared default before
