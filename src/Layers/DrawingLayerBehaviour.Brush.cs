@@ -29,6 +29,56 @@ namespace DCFApixels.WhimTex
         [NonSerialized] private PaintStrokeParameters firstBrushParameters;
         [NonSerialized] private System.Collections.Generic.List<PaintStamp> firstBrushStamps;
 
+        [NonSerialized] private RenderTexture brushSample;
+        [NonSerialized] private bool sampleInCanvasSpace;
+        [NonSerialized] private System.Collections.Generic.List<Vector2> pickupCenters;
+
+        // Capture once, before any writes. The layer is premultiplied, external canvas samples are straight.
+        internal void BeginBrushSample(RenderTexture canvas, bool blur, bool wrap)
+        {
+            ValidatePaintTexture(canvas);
+            int width = canvas != null ? canvas.width : tipStroke != null ? paintSurface.width : TiledSourceWidth;
+            int height = canvas != null ? canvas.height : tipStroke != null ? paintSurface.height : TiledSourceHeight;
+            var previous = RenderTexture.active;
+            bool srgb = GL.sRGBWrite;
+            try
+            {
+                GL.sRGBWrite = false;
+                sampleInCanvasSpace = canvas != null;
+                brushSample = ProfiledRenderTexture.GetTemporary(new RenderTextureDescriptor(width, height, RenderTextureFormat.ARGBHalf, 0)
+                    { sRGB = false, useMipMap = blur, autoGenerateMips = false });
+                brushSample.filterMode = blur ? FilterMode.Trilinear : FilterMode.Bilinear;
+                brushSample.wrapMode = wrap ? TextureWrapMode.Repeat : TextureWrapMode.Clamp;
+                if (canvas != null)
+                {
+                    var conversion = WhimTexMaterials.AlphaConversion;
+                    conversion.SetFloat("_Mode", 0);
+                    conversion.SetFloat("_DecodeSource", 0);
+                    Graphics.Blit(canvas, brushSample, conversion);
+                }
+                else if (tipStroke != null) Graphics.Blit(paintSurface, brushSample);
+                else tiledSurface.CopyRegion(new RectInt(0, 0, width, height), brushSample, false);
+                if (blur) brushSample.GenerateMips();
+            }
+            finally { RenderTexture.active = previous; GL.sRGBWrite = srgb; }
+        }
+
+        // Track the pickup point independently for each symmetry copy. Keep it in unwrapped
+        // canvas space so dragging across the seam never pulls from the opposite direction.
+        private Vector2 BrushDrag(int index, Vector2 point, PaintStrokeParameters brush, float size, int width, int height)
+        {
+            pickupCenters ??= new System.Collections.Generic.List<Vector2>();
+            if (index == pickupCenters.Count) pickupCenters.Add(point);
+            var delta = point - pickupCenters[index];
+            if (brush.WrapCanvas) delta -= new Vector2(Mathf.Round(delta.x), Mathf.Round(delta.y));
+            float distance = Vector2.Scale(delta, new Vector2(width, height)).magnitude;
+            float retention = brush.Mix.smudge;
+            float reach = size * .5f * retention / Mathf.Max(.0001f, 1f - retention);
+            if (distance > reach) delta *= reach / distance;
+            pickupCenters[index] = point - delta;
+            return delta;
+        }
+
         // Known paths (API/preview/Shift lines) do not borrow pointer history or need a provisional dab.
         internal void SetKnownBrushDirection(Vector2 deltaPixels)
         {
@@ -89,7 +139,7 @@ namespace DCFApixels.WhimTex
                 dynamics?.PrepareTint();
                 brushTintPrepared = true;
             }
-            bool variation = dynamics != null && dynamics.PerStamp;
+            bool variation = parameters.Mix != null || dynamics != null && dynamics.PerStamp;
             float baseRotation = 0f;
             if (dynamics?.HasTip == true && dynamics.rotationMode == BrushRotationMode.StrokeDirection)
             {
@@ -171,7 +221,10 @@ namespace DCFApixels.WhimTex
                     stamp.size = size;
                     stamp.rotation = rotation;
                     stamp.flip = flip;
+                    if (parameters.Mix?.smudge > 0)
+                        stamp.drag = BrushDrag(j, stamp.center, parameters, size, width, height);
                     stamp.color = tint;
+                    if (parameters.Mix != null) stamp.color.a *= opacityPressure;
                     stamp.opacityPressure = opacityPressure;
                     if (dynamic)
                     {

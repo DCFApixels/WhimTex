@@ -324,6 +324,7 @@ namespace DCFApixels.WhimTex
         private void ValidateSmudgeBuffers()
         {
             // Next and backdrop are overwritten before each read.
+            ValidatePaintTexture(brushSample);
             ValidatePaintTexture(smudgeCarry);
             ValidatePaintTexture(smudgeSample);
             smudgeTransport?.Validate();
@@ -332,6 +333,7 @@ namespace DCFApixels.WhimTex
         private void ReleaseSmudgeStroke()
         {
             ReleaseSmudgeBuffers();
+            ReleaseSmudgeTexture(ref brushSample);
             smudgeStrokeChanged = false;
         }
 

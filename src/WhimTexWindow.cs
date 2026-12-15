@@ -159,7 +159,10 @@ namespace DCFApixels.WhimTex
             temporaryLayerId = toolContextLayerId = null;
             canvasTransformReturnTool = CanvasTool.None;
             paintSettings?.ReleasePresetTip();
+            alternateBrush?.ReleasePresetTip();
             paintSettings = new PaintToolSettings();
+            alternateBrush = PaintToolSettings.RightBrush();
+            editingRightBrush = false;
             selectedBrushPreset = selectedBrushPresetSnapshot = null;
             lineAnchorLayer = null;
             hasLastPaintingUv = false;
@@ -253,6 +256,7 @@ namespace DCFApixels.WhimTex
             ResetAreaSelection();
             toolPreferences?.Dispose(); toolPreferences = null;
             paintSettings?.ReleasePresetTip();
+            alternateBrush?.ReleasePresetTip();
             WhimTexDocument.Changed -= OnDocumentChanged;
             WhimTexDocument.RenderResourcesChanged -= OnDocumentRenderResourcesChanged;
             WhimTexDocument.OutputTextureChanged -= OnOutputTextureChanged;
@@ -651,6 +655,7 @@ namespace DCFApixels.WhimTex
             paintingLayer = null;
             paintingErase = false;
             paintingMouseButton = -1;
+            if (canvasTool == CanvasTool.Brush) toolkitCanvas?.SetRoundCursorSize(EffectivePaintSize(paintSettings.brushSize));
             paintingPointerId = -1;
             hasLastPaintingUv = false;
             paintingShiftHeld = false;
@@ -673,7 +678,7 @@ namespace DCFApixels.WhimTex
             {
                 WhimTexProfiler.ActionInput(activeDocument, "brush.release");
                 using var profile = WhimTexProfiler.Measure("brush.commit", activeDocument, finishedLayer.Owner);
-                bool pixelsChanged = canvasTool != CanvasTool.SmudgeBrush || finishedLayer.SmudgeStrokeChanged;
+                bool pixelsChanged = paintingRecipe != BrushRecipe.Smudge || finishedLayer.SmudgeStrokeChanged;
                 finishedLayer.EndStroke();
                 if (!ReferenceEquals(finishedLayer.Owner.Behaviour, finishedLayer) || activeDocument == null ||
                     !ReferenceEquals(activeDocument.FindLayer(finishedLayer.Id), finishedLayer.Owner))
@@ -689,7 +694,7 @@ namespace DCFApixels.WhimTex
                 finishedLayer.FinishStrokeStorage();
                 activeDocument.MarkPixelsChanged();
                 // Retouching must immediately display the exact sampled image, including FX above it.
-                if (canvasTool is CanvasTool.BlurBrush or CanvasTool.SmudgeBrush) effectInteractiveUntil = 0d;
+                if (paintingRecipe is BrushRecipe.Blur or BrushRecipe.Smudge or BrushRecipe.Mix) effectInteractiveUntil = 0d;
                 Undo.FlushUndoRecordObjects();
                 ScheduleCanvas("brush.release");
             }

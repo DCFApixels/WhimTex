@@ -1566,12 +1566,11 @@ namespace DCFApixels.WhimTex
             VisualElement brushRow = CreateCanvasSettingsRow();
             brushRow.AddToClassList("whimtex-brush-header");
             BindCanvasSettingsRow(brushRow, CanvasTool.Brush);
-            EnumField tool = CompactField(new EnumField(paintSettings.tool), 72f);
-            toolkitHeaderBindings.Track(tool, () => (Enum)paintSettings.tool);
-            tool.RegisterValueChangedCallback(evt => ApplyPaintToolChange(
-                () => paintSettings.tool = (PaintToolMode)evt.newValue));
-            brushRow.Add(tool);
-
+            BuildBrushButtons(brushRow, toolkitHeaderBindings, false);
+            var recipe = CompactField(new EnumField(paintSettings.mix.Recipe) { name = "brushRecipe" }, 90f);
+            toolkitHeaderBindings.Track(recipe, () => (Enum)paintSettings.mix.Recipe);
+            recipe.RegisterValueChangedCallback(evt => SetBrushRecipe((BrushRecipe)evt.newValue));
+            brushRow.Add(recipe);
             AddPaintColorFields(brushRow);
 
             FloatField size = CompactField(new FloatField("Size"), 76f);
@@ -1598,90 +1597,7 @@ namespace DCFApixels.WhimTex
             brushRow.Add(brushPressure);
             AddPaintInputSettings(brushRow, pressureEnabled: () => paintSettings.dynamics.pressure);
             toolkitCanvasViewHeader.Add(brushRow);
-            AddBlurBrushSettings();
-            AddSmudgeBrushSettings();
             AddHealingSettings();
-        }
-
-        private void AddBlurBrushSettings()
-        {
-            VisualElement row = CreateCanvasSettingsRow();
-            BindCanvasSettingsRow(row, CanvasTool.BlurBrush);
-            FloatField size = CompactField(new FloatField("Size") { value = paintSettings.blurSize }, 88f);
-            size.AddToClassList("whimtex-blur-size");
-            toolkitHeaderBindings.Track(size, () => paintSettings.blurSize);
-            size.RegisterValueChangedCallback(evt => ApplyPaintToolChange(() => paintSettings.blurSize = Mathf.Max(1f, evt.newValue)));
-            row.Add(size);
-            Slider hardness = CompactField(new Slider("Hardness", 0f, 100f)
-            {
-                value = paintSettings.blurHardness * 100f,
-                showInputField = true,
-                tooltip = "Blur brush edge hardness."
-            }, 160f);
-            hardness.AddToClassList("whimtex-blur-hardness");
-            toolkitHeaderBindings.Track(hardness, () => paintSettings.blurHardness * 100f);
-            hardness.RegisterValueChangedCallback(evt => ApplyPaintToolChange(() =>
-                paintSettings.blurHardness = Mathf.Clamp01(evt.newValue * .01f)));
-            row.Add(hardness);
-            AddBrushHeaderPercent(row, "Strength", () => paintSettings.blurStrength,
-                v => paintSettings.blurStrength = v, "Blur amount per stroke.");
-            AddBrushHeaderPercent(row, "Flow", () => paintSettings.blurFlow,
-                v => paintSettings.blurFlow = v, "Blur strength applied by each brush segment.");
-            Toggle pressure = CompactField(new Toggle("Pressure") { value = paintSettings.blurPressure, tooltip = "Use tablet pressure to scale blur strength." }, 86f);
-            pressure.AddToClassList("whimtex-blur-pressure");
-            toolkitHeaderBindings.Track(pressure, () => paintSettings.blurPressure);
-            pressure.RegisterValueChangedCallback(evt => ApplyPaintToolChange(() => paintSettings.blurPressure = evt.newValue));
-            row.Add(pressure);
-            EnumField mode = CompactField(new EnumField(paintSettings.blurSampleMode), 118f);
-            mode.AddToClassList("whimtex-blur-mode");
-            toolkitHeaderBindings.Track(mode, () => (Enum)paintSettings.blurSampleMode);
-            mode.RegisterValueChangedCallback(evt => ApplyPaintToolChange(() => paintSettings.blurSampleMode = (BlurBrushSampleMode)evt.newValue));
-            row.Add(mode);
-            AddPaintInputSettings(row, pressureEnabled: () => paintSettings.blurPressure);
-            toolkitCanvasViewHeader.Add(row);
-        }
-
-        private void AddSmudgeBrushSettings()
-        {
-            VisualElement row = CreateCanvasSettingsRow();
-            row.name = "smudgeBrushSettings";
-            BindCanvasSettingsRow(row, CanvasTool.SmudgeBrush);
-            FloatField size = CompactField(new FloatField("Size"), 88f);
-            size.name = "smudgeSize";
-            size.AddToClassList("whimtex-smudge-size");
-            toolkitHeaderBindings.Track(size, () => paintSettings.smudgeSize);
-            size.RegisterValueChangedCallback(evt => ApplyPaintToolChange(() => paintSettings.smudgeSize = Mathf.Clamp(evt.newValue, 1, 4096)));
-            row.Add(size);
-            Slider hardness = CompactField(new Slider("Hardness", 0, 100) { showInputField = true }, 160f);
-            hardness.name = "smudgeHardness";
-            hardness.AddToClassList("whimtex-smudge-hardness");
-            toolkitHeaderBindings.Track(hardness, () => paintSettings.smudgeHardness * 100);
-            hardness.RegisterValueChangedCallback(evt => ApplyPaintToolChange(() => paintSettings.smudgeHardness = Mathf.Clamp01(evt.newValue * .01f)));
-            row.Add(hardness);
-            AddBrushHeaderPercent(row, "Strength", () => paintSettings.smudgeStrength,
-                v => paintSettings.smudgeStrength = v, "Stretching strength and retention of picked-up pixels when Mixing is enabled.");
-            AddBrushHeaderPercent(row, "Flow", () => paintSettings.smudgeFlow,
-                v => paintSettings.smudgeFlow = v, "How strongly each step stretches and mixes existing pixels.");
-            Slider mixing = CompactField(new Slider("Mixing", 0, 100) { showInputField = true,
-                name = "smudgeMixing", tooltip = "0% stretches details; higher values add cumulative color mixing. 100% uses only color mixing." }, 150f);
-            toolkitHeaderBindings.Track(mixing, () => paintSettings.smudgeMixing * 100);
-            mixing.RegisterValueChangedCallback(evt => ApplyPaintToolChange(() => paintSettings.smudgeMixing = Mathf.Clamp01(evt.newValue * .01f)));
-            row.Add(mixing);
-            Toggle pressure = CompactField(new Toggle("Pressure") { tooltip = "Use tablet pressure to scale Flow." }, 86f);
-            pressure.name = "smudgePressure";
-            pressure.AddToClassList("whimtex-smudge-pressure");
-            toolkitHeaderBindings.Track(pressure, () => paintSettings.smudgePressure);
-            pressure.RegisterValueChangedCallback(evt => ApplyPaintToolChange(() => paintSettings.smudgePressure = evt.newValue));
-            row.Add(pressure);
-            EnumField mode = CompactField(new EnumField(paintSettings.smudgeSampleMode), 118f);
-            mode.name = "smudgeSampleMode";
-            mode.AddToClassList("whimtex-smudge-mode");
-            mode.tooltip = "Sample this layer, this layer and those below, or all visible layers. Only this Drawing layer is changed.";
-            toolkitHeaderBindings.Track(mode, () => (Enum)paintSettings.smudgeSampleMode);
-            mode.RegisterValueChangedCallback(evt => ApplyPaintToolChange(() => paintSettings.smudgeSampleMode = (BlurBrushSampleMode)evt.newValue));
-            row.Add(mode);
-            AddPaintInputSettings(row, pressureEnabled: () => paintSettings.smudgePressure);
-            toolkitCanvasViewHeader.Add(row);
         }
 
         private void AddPencilSettings()
@@ -1735,11 +1651,11 @@ namespace DCFApixels.WhimTex
             toolkitCanvas.SetPencilCursor(canvasTool == CanvasTool.Pencil);
             toolkitCanvas.SetPencilCursorSize(EffectivePencilSize(paintSettings.pencilSize));
             toolkitCanvas.SetDocument(activeDocument.width, activeDocument.height,
-                IsCanvasBrushEnabled || IsCanvasBlurBrushEnabled || IsCanvasSmudgeBrushEnabled ? drawing : null,
+                IsCanvasBrushEnabled ? drawing : null,
                 IsCanvasPaintTool || canvasTool == CanvasTool.HealingBrush ? paintSettings : null);
             toolkitCanvas.SetRoundCursorSize(canvasTool == CanvasTool.VectorBrush ? vectorBrushSize :
                 EffectivePaintSize(canvasTool == CanvasTool.HealingBrush ? paintSettings.healingSize :
-                canvasTool == CanvasTool.BlurBrush ? paintSettings.blurSize : canvasTool == CanvasTool.SmudgeBrush ? paintSettings.smudgeSize : paintSettings.brushSize));
+                StrokeSettings.brushSize));
             RefreshCanvasPointerCursor();
             PresentCanvasFrame();
             RefreshCanvasFooter();
@@ -1787,10 +1703,10 @@ namespace DCFApixels.WhimTex
                     ? "Drag select • Shift add • Alt subtract • Ctrl+C copy • Ctrl+V paste • Ctrl+D deselect"
                     : "Click vertices • Enter/double-click close • Backspace remove vertex • Esc cancel • Ctrl+D deselect",
                 CanvasTool.HealingBrush => "Paint over defect • Release to heal • Esc cancel • [ ] size • Click non-Drawing layer to convert",
-                CanvasTool.SmudgeBrush when IsCanvasToolAvailable(CanvasTool.SmudgeBrush) => "LMB drag to smudge • no color added • Pressure scales Flow • [ ] size",
-                CanvasTool.BlurBrush when IsCanvasToolAvailable(CanvasTool.BlurBrush) => "LMB blur • soft round tip • Pressure scales strength • choose Current Layer or Below Layers",
                 _ when IsCanvasBrushEnabled => canvasTexture != null
-                    ? $"LMB paint • RMB erase • Alt pick color • Shift lines • X colors • [ ] size • {(canvasTool == CanvasTool.Pencil ? paintSettings.pencilSize : paintSettings.brushSize):0.#} px"
+                    ? canvasTool == CanvasTool.Pencil
+                        ? $"LMB pencil • RMB erase • Alt pick color • [ ] size • {paintSettings.pencilSize} px"
+                        : $"LMB {BrushForButton(0).mix.Recipe} • RMB {BrushForButton(1).mix.Recipe} • Alt pick color • Shift lines • X colors • [ ] size • {StrokeSettings.brushSize:0.#} px"
                     : "Rendering canvas stroke…",
                 _ when IsCanvasPaintTool || canvasTool == CanvasTool.Fill => GetSelectedLayer() == null
                     ? "Select a layer to paint or fill • Tool settings are shared"
@@ -1825,18 +1741,18 @@ namespace DCFApixels.WhimTex
             if (HandleHealingDown(evt)) return;
             if (HandleFillPointerDown(evt)) return;
             DrawingLayerBehaviour layer = GetSelectedLayer()?.Behaviour as DrawingLayerBehaviour;
-            if (!(IsCanvasBrushEnabled || IsCanvasBlurBrushEnabled || IsCanvasSmudgeBrushEnabled) || paintingLayer != null || layer == null ||
+            if (!IsCanvasBrushEnabled || paintingLayer != null || layer == null ||
                 (evt.button != 0 && evt.button != 1) || evt.altKey)
                 return;
             if (!toolkitCanvas.contentRect.Contains(evt.localPosition)) return;
 
             Focus();
             toolkitCanvas.Focus();
-            if (canvasTool == CanvasTool.SmudgeBrush && evt.button != 0) return;
-            bool erase = canvasTool != CanvasTool.SmudgeBrush && (evt.button == 1 || paintSettings.tool == PaintToolMode.Eraser);
+            var brush = BrushForButton(evt.button);
+            if (canvasTool == CanvasTool.Brush && (brush.mix.Empty || brush.dynamics.writeChannels == 0 ||
+                brush.dynamics.source == BrushTipSource.HLSL && !brush.dynamics.HasTip)) return;
             paintingMouseButton = evt.button;
             paintingPointerId = evt.pointerId;
-            paintingErase = erase;
             paintingPressure = GetPointerPressure(evt.pointerType, evt.pressure);
             paintingPointerMoved = false;
             canvasPointerPosition = evt.localPosition;
@@ -1857,14 +1773,25 @@ namespace DCFApixels.WhimTex
                 WhimTexProfiler.ActionInput(activeDocument, "brush.input");
                 using var profile = WhimTexProfiler.Measure("brush.begin", activeDocument, layer.Owner);
                 paintingLayer = layer;
-                if (canvasTool == CanvasTool.Brush && !paintSettings.dynamics.DynamicTip) paintSettings.dynamics.seed = Environment.TickCount;
+                var settings = StrokeSettings;
+                paintingRecipe = canvasTool == CanvasTool.Brush ? settings.StrokeRecipe :
+                    paintingMouseButton == 1 || settings.tool == PaintToolMode.Eraser ? BrushRecipe.Erase : BrushRecipe.Paint;
+                if (paintingRecipe is BrushRecipe.Blur or BrushRecipe.Smudge &&
+                    (layer.UsesRepeatedPattern || layer.UsesMirrorPattern && (layer.mirrorAcrossVerticalAxis || layer.mirrorAcrossHorizontalAxis)))
+                    paintingRecipe = BrushRecipe.Mix;
+                paintingErase = paintingRecipe == BrushRecipe.Erase;
+                if (canvasTool == CanvasTool.Brush)
+                {
+                    toolkitCanvas.SetRoundCursorSize(EffectivePaintSize(settings.brushSize));
+                    if (!settings.dynamics.DynamicTip) settings.dynamics.seed = Environment.TickCount;
+                }
                 bool connect = shift && ReferenceEquals(lineAnchorLayer, layer) &&
                                lineAnchorCanvasSize == new Vector2Int(activeDocument.width, activeDocument.height);
                 Vector2 originUv = connect ? lineAnchorUv : startUv;
                 lastPaintingUv = originUv;
                 hasLastPaintingUv = true;
                 Undo.RecordObject(activeDocument, "Paint Stroke");
-                if (canvasTool == CanvasTool.SmudgeBrush) layer.PrepareStroke(activeDocument.width, activeDocument.height, "Paint Stroke");
+                if (paintingRecipe == BrushRecipe.Smudge) layer.PrepareStroke(activeDocument.width, activeDocument.height, "Paint Stroke");
                 else layer.PrepareBufferedStroke(activeDocument.width, activeDocument.height, "Paint Stroke");
                 paintingGpuRecoveryVersion = layer.PaintGpuRecoveryVersion;
                 if (tiledCanvas)
@@ -1877,13 +1804,19 @@ namespace DCFApixels.WhimTex
                         new Vector2(activeDocument.width, activeDocument.height));
                 if (connect && originUv != startUv) layer.SetKnownBrushDirection(initialDelta);
                 else layer.SetInitialBrushDelta(initialDelta);
-                if (canvasTool == CanvasTool.BlurBrush || canvasTool == CanvasTool.SmudgeBrush)
-                    layer.ConfigureStrokeWriteProtection(paintSettings.dynamics.writeChannels);
+                if (paintingRecipe is BrushRecipe.Blur or BrushRecipe.Smudge)
+                    layer.ConfigureStrokeWriteProtection(settings.dynamics.writeChannels);
                 BeginPaintingInput(startUv);
-                if (canvasTool == CanvasTool.BlurBrush)
-                    blurSampleTexture = CaptureRetouchSource(layer, paintSettings.blurSampleMode);
-                hasLastPaintingUv = connect && originUv != startUv && canvasTool != CanvasTool.BlurBrush;
-                if (hasLastPaintingUv && canvasTool == CanvasTool.SmudgeBrush) BeginCanvasSmudge(layer, originUv);
+                if (paintingRecipe == BrushRecipe.Blur)
+                    blurSampleTexture = CaptureRetouchSource(layer, settings.mix.sample);
+                else if (paintingRecipe == BrushRecipe.Mix && settings.mix.Samples)
+                {
+                    var sample = CaptureRetouchSource(layer, settings.mix.sample);
+                    try { layer.BeginBrushSample(sample, settings.mix.blur > 0, tiledCanvas); }
+                    finally { if (sample != null) ProfiledRenderTexture.ReleaseTemporary(sample); }
+                }
+                hasLastPaintingUv = connect && originUv != startUv;
+                if (hasLastPaintingUv && paintingRecipe == BrushRecipe.Smudge) BeginCanvasSmudge(layer, originUv);
                 PaintTowardsLayerPoint(startUv);
                 if (paintingLayer == null) return false;
                 paintingShiftHeld = false;
@@ -1953,14 +1886,14 @@ namespace DCFApixels.WhimTex
                     return;
                 }
                 Vector2 fromUv = hasLastPaintingUv ? lastPaintingUv : pointUv;
-                if (canvasTool == CanvasTool.SmudgeBrush)
+                if (paintingRecipe == BrushRecipe.Smudge)
                 {
                     if (hasLastPaintingUv) SmudgeTowardsLayerPoint(fromUv, pointUv);
                     else BeginCanvasSmudge(paintingLayer, pointUv);
                 }
-                else if (canvasTool == CanvasTool.BlurBrush)
+                else if (paintingRecipe == BrushRecipe.Blur)
                     paintingLayer.BlurSegment(fromUv, pointUv, activeDocument.width, activeDocument.height,
-                        EffectivePaintSize(paintSettings.blurSize), paintSettings.blurHardness, GetBlurStrength(), blurSampleTexture, tiledCanvas, GetAreaSelectionTexture());
+                        EffectivePaintSize(StrokeSettings.brushSize), StrokeSettings.brushHardness, StrokeSettings.mix.blur * RetouchFlow(), blurSampleTexture, tiledCanvas, GetAreaSelectionTexture());
                 else
                     paintingLayer.PaintSegment(fromUv, pointUv, activeDocument.width, activeDocument.height,
                         !hasLastPaintingUv, GetPaintingParameters());
@@ -1980,9 +1913,9 @@ namespace DCFApixels.WhimTex
             RenderTexture previous = RenderTexture.active;
             try
             {
-                sample = CaptureRetouchSource(layer, paintSettings.smudgeSampleMode);
+                sample = CaptureRetouchSource(layer, StrokeSettings.mix.sample);
                 if (!PaintingGpuInterrupted)
-                    layer.BeginSmudgeStroke(point, activeDocument.width, activeDocument.height, EffectivePaintSize(paintSettings.smudgeSize), sample, tiledCanvas, paintSettings.smudgeMixing);
+                    layer.BeginSmudgeStroke(point, activeDocument.width, activeDocument.height, EffectivePaintSize(StrokeSettings.brushSize), sample, tiledCanvas, StrokeSettings.mix.mixing);
             }
             finally
             {
@@ -2000,15 +1933,15 @@ namespace DCFApixels.WhimTex
 
         private void SmudgeTowardsLayerPoint(Vector2 from, Vector2 to)
         {
-            float pressure = paintSettings.smudgePressure ? Mathf.Clamp01(paintingPressure) : 1;
-            paintingLayer.SmudgeSegment(from, to, activeDocument.width, activeDocument.height, paintSettings.smudgeHardness,
-                paintSettings.smudgeStrength, paintSettings.smudgeFlow * pressure, GetAreaSelectionTexture());
+            var settings = StrokeSettings;
+            paintingLayer.SmudgeSegment(from, to, activeDocument.width, activeDocument.height, settings.brushHardness,
+                settings.mix.smudge, RetouchFlow(), GetAreaSelectionTexture());
         }
 
-        private float GetBlurStrength()
+        private float RetouchFlow()
         {
-            float pressure = paintSettings.blurPressure ? Mathf.Clamp01(paintingPressure) : 1f;
-            return Mathf.Clamp01(paintSettings.blurStrength * paintSettings.blurFlow * pressure);
+            var dynamics = StrokeSettings.dynamics;
+            return Mathf.Clamp01(dynamics.opacity * dynamics.flow * dynamics.FlowPressure(paintingPressure));
         }
 
         private static float GetPointerPressure(string pointerType, float value) => BrushPressureBinding.EvaluateCurve(
@@ -2105,7 +2038,9 @@ namespace DCFApixels.WhimTex
                 visible,
                 visible && vectorBrush ? vectorManipulator?.BrushCursorPosition(localPosition) ?? localPosition :
                 visible ? GetCanvasPaintPosition(localPosition, paintingShiftHeld, canvasPointerControl, updateConstraint: false) : localPosition,
-                vectorBrush ? vectorManipulator?.IsBrushErasing == true : canvasTool != CanvasTool.HealingBrush && canvasTool != CanvasTool.SmudgeBrush && (paintingLayer != null ? paintingErase : paintSettings.tool == PaintToolMode.Eraser));
+                vectorBrush ? vectorManipulator?.IsBrushErasing == true : canvasTool != CanvasTool.HealingBrush &&
+                    (paintingLayer != null ? paintingErase : canvasTool == CanvasTool.Brush
+                        ? paintSettings.mix.Recipe == BrushRecipe.Erase : paintSettings.tool == PaintToolMode.Eraser));
             MouseCursor transformCursor = !panning && canvasPointerInside && IsCanvasTransformEnabled
                 ? canvasTransformManipulator?.GetCursor(localPosition, alt) ?? MouseCursor.Pan
                 : MouseCursor.Pan;
@@ -2301,16 +2236,11 @@ namespace DCFApixels.WhimTex
             if (!decrease && !increase)
                 return;
 
-            float currentSize = canvasTool == CanvasTool.Pencil ? paintSettings.pencilSize :
-                canvasTool == CanvasTool.BlurBrush ? paintSettings.blurSize : canvasTool == CanvasTool.SmudgeBrush ? paintSettings.smudgeSize : paintSettings.brushSize;
+            float currentSize = canvasTool == CanvasTool.Pencil ? paintSettings.pencilSize : paintSettings.brushSize;
             float step = PaintToolSettings.GetSizeShortcutStep(currentSize);
             float nextSize = Mathf.Max(1f, Mathf.Round(currentSize + (increase ? step : -step)));
             if (canvasTool == CanvasTool.Pencil)
                 ApplyPaintToolChange(() => paintSettings.pencilSize = Mathf.Clamp(Mathf.RoundToInt(nextSize), 1, 4096));
-            else if (canvasTool == CanvasTool.BlurBrush)
-                ApplyPaintToolChange(() => paintSettings.blurSize = nextSize);
-            else if (canvasTool == CanvasTool.SmudgeBrush)
-                ApplyPaintToolChange(() => paintSettings.smudgeSize = Mathf.Clamp(nextSize, 1, 4096));
             else
                 ApplyPaintToolChange(() => paintSettings.brushSize = nextSize);
             WhimTexUI.ConsumeEvent(evt);

@@ -20,8 +20,37 @@ namespace DCFApixels.WhimTex
         internal readonly bool StandardColorInputs;
         internal readonly float Pressure;
         internal readonly int WriteChannels;
-        internal bool StampBlend => Dynamics?.BlendsEachStamp(Erase) == true;
-        internal bool PressureOpacity => Dynamics?.PressureOpacity == true;
+        internal readonly BrushMix Mix;
+        internal readonly float PaintAlpha;
+        internal readonly RenderTexture Sample;
+        internal readonly bool SampleInCanvasSpace;
+
+        internal PaintStrokeParameters WithSample(RenderTexture texture, bool canvas)
+            => new PaintStrokeParameters(this, texture, canvas);
+
+        private PaintStrokeParameters(PaintStrokeParameters source, RenderTexture texture, bool canvas)
+        {
+            this = source;
+            Sample = texture;
+            SampleInCanvasSpace = canvas;
+        }
+        internal bool StampBlend => Mix != null || Dynamics?.BlendsEachStamp(Erase) == true;
+        internal bool PressureOpacity => Mix == null && Dynamics?.PressureOpacity == true;
+
+        internal PaintStrokeParameters WithMix(BrushMix mix, BrushRecipe recipe)
+            => new PaintStrokeParameters(this, mix, recipe);
+
+        private PaintStrokeParameters(PaintStrokeParameters source, BrushMix mix, BrushRecipe recipe)
+        {
+            this = source;
+            Mix = recipe == BrushRecipe.Mix ? mix : null;
+            var color = source.Color;
+            PaintAlpha = Mathf.Clamp01(color.a);
+            if (Mix != null) color.a = 1;
+            else color.a *= recipe == BrushRecipe.Erase ? mix.erase : mix.paint;
+            Color = color;
+        }
+
 
         internal static Vector2 SnapPencilCenter(Vector2 uv, int width, int height, float size)
         {
@@ -88,6 +117,10 @@ namespace DCFApixels.WhimTex
             bool pixelPerfect = false, PencilShape shape = PencilShape.Circle, BrushDynamics dynamics = null, bool standardColorInputs = false,
             float pixelScale = 1f)
         {
+            Mix = null;
+            PaintAlpha = 1;
+            Sample = null;
+            SampleInCanvasSpace = false;
             Color = color;
             float scaledSize = Mathf.Max(1f, size) * pixelScale;
             Size = pixelPerfect ? Mathf.Max(1f, Mathf.Round(scaledSize)) : Mathf.Max(.0001f, scaledSize);

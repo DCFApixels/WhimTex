@@ -38,6 +38,11 @@ All notable changes to WhimTex are documented in this file.
 
 ### Added
 
+- Brush now combines Paint, Erase, Blur and Smudge. Set up independent left
+  and right mouse brushes in Canvas View or Brushes, with separate tips, colors,
+  dynamics and presets. Mix amounts and the sampling source travel with presets.
+  The default pair paints with the left button and erases with the right.
+
 - Streaming storage adds KnownType declarations and an inherited unregistered-type
   policy. Opt-in AssemblyQualifiedName references resolve loaded compatible records;
   missing types retain existing unknown-data behavior. Registered IDs and WTRW 2

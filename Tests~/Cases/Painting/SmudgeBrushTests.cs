@@ -738,16 +738,18 @@ public static class SmudgeBrushTests
             Call(layer, "EnsureTiledSource", doc.width, doc.height);
             Call(window, "SelectOnlyLayer", layer.Id);
             var tool = typeof(WhimTexWindow).GetField("canvasTool", Flags);
-            tool.SetValue(window, Enum.Parse(tool.FieldType, "SmudgeBrush"));
+            tool.SetValue(window, Enum.Parse(tool.FieldType, "Brush"));
             Set(window, "tiledCanvas", false);
             var settings = Get(window, "paintSettings");
-            Set(settings, "smudgeSize", 24f);
-            Set(settings, "smudgeHardness", .8f);
-            Set(settings, "smudgeStrength", 1f);
-            Set(settings, "smudgeFlow", 1f);
-            Set(settings, "smudgePressure", false);
-            Set(settings, "smudgeMixing", mode == TransformTilingMode.Mirror ? .5f : 1f);
-            Set(settings, "smudgeSampleMode", BlurBrushSampleMode.CurrentLayer);
+            var mix = Get(settings, "mix");
+            Set(settings, "brushSize", 24f);
+            Set(settings, "brushHardness", .8f);
+            Set(mix, "paint", 0f); Set(mix, "erase", 0f); Set(mix, "blur", 0f); Set(mix, "smudge", 1f);
+            Set(Get(settings, "dynamics"), "flow", 1f);
+            Set(Get(settings, "dynamics"), "pressure", false);
+            Set(mix, "mixing", mode == TransformTilingMode.Mirror ? .5f : 1f);
+            Set(mix, "sample", BlurBrushSampleMode.CurrentLayer);
+            Set(window, "paintingRecipe", Enum.Parse(Get(window, "paintingRecipe").GetType(), "Smudge"));
 
             var selection = Call(window, "GetAreaSelection");
             var coverage = new byte[doc.width * doc.height];
@@ -812,6 +814,52 @@ public static class SmudgeBrushTests
             var reopened = S.Own(WhimTexDocumentFile.Load(path));
             T.Near(0, Difference(committed, Composite(reopened)), 0, mode + ": TIFF reopen preserves exact signed HDR and selection result");
             S.Destroy(reopened);
+            S.CloseWindow(window);
+        }
+
+        // Route a four-way RMB stroke while the LMB controls are still selected.
+        {
+            var window = Window(out var doc);
+            var layer = Drawing(doc, Split);
+            Call(window, "SelectOnlyLayer", layer.Id);
+            Set(window, "canvasTool", Enum.Parse(Get(window, "canvasTool").GetType(), "Brush"));
+            var right = Call(window, "BrushForButton", 1);
+            var mix = Get(right, "mix");
+            Set(right, "brushSize", 24f); Set(right, "brushColor", Color.green);
+            Set(mix, "paint", .35f); Set(mix, "erase", .2f); Set(mix, "blur", .35f); Set(mix, "smudge", .75f);
+            Set(mix, "sample", BlurBrushSampleMode.CurrentLayer);
+            var dynamics = Get(right, "dynamics");
+            Set(dynamics, "pressure", false); Set(dynamics, "writeChannels", 15);
+            var before = Composite(doc);
+            var selection = Call(window, "GetAreaSelection");
+            var coverage = new byte[doc.width * doc.height];
+            for (int i = 0; i < coverage.Length; i++) if (i % doc.width < 64) coverage[i] = 255;
+            Call(selection, "Set", coverage, Enum.Parse(selection.GetType().GetMethod("Set", Flags).GetParameters()[1].ParameterType, "Replace"));
+            Undo.IncrementCurrentGroup(); int group = Undo.GetCurrentGroup();
+            Undo.RecordObject(doc, "Mixed brush");
+            Call(layer, "PrepareBufferedStroke", doc.width, doc.height, "Mixed brush");
+            Call(layer, "BeginStroke", Start);
+            Call(layer, "BeginBrushSample", null, true, false);
+            Set(window, "paintingMouseButton", 1);
+            Set(window, "paintingRecipe", Enum.Parse(Get(window, "paintingRecipe").GetType(), "Mix"));
+            Set(window, "paintingLayer", layer);
+            Set(window, "hasLastPaintingUv", false);
+            Call(window, "PaintTowardsLayerPoint", Start);
+            Call(window, "PaintTowardsLayerPoint", Finish);
+            var live = Composite(doc);
+            Call(window, "FinishPaintingStroke");
+            Undo.FlushUndoRecordObjects(); Undo.CollapseUndoOperations(group); Undo.IncrementCurrentGroup();
+            var after = Composite(doc);
+            var center = after[32 * doc.width + 54];
+            T.True(center.g > .25 && center.a > 0 && center.a < .99 && center.r > .1, "RMB deposits green, carries red and partially erases");
+            T.True(Get(layer, "brushSample") == null, "Mixed stroke releases the source");
+            for (int i = 0; i < live.Length; i++)
+                if (i % doc.width >= 64 && !after[i].Equals(before[i])) throw new Exception("Mixed stroke escaped the selection");
+            T.Near(0, Difference(live, after), 0, "Mixed live and committed pixels agree");
+            Undo.PerformUndo();
+            T.Near(0, Difference(before, Composite(doc)), 0, "Mixed stroke has one Undo");
+            Undo.PerformRedo();
+            T.Near(0, Difference(after, Composite(doc)), 0, "Mixed stroke has exact Redo");
             S.CloseWindow(window);
         }
 
@@ -890,71 +938,54 @@ public static class SmudgeBrushTests
         return job.Read();
     }
 
-    sealed class IconCapture : ImmediateModeElement
-    {
-        internal Button button;
-        internal EditorWindow owner;
-        internal TaskCompletionSource<string> completion = new TaskCompletionSource<string>();
-        bool done;
-        protected override void ImmediateRepaint()
-        {
-            if (done) return;
-            done = true;
-            Texture2D image = null;
-            try
-            {
-                float scale = EditorGUIUtility.pixelsPerPoint;
-                int height = RenderTexture.active != null ? RenderTexture.active.height : Mathf.RoundToInt(owner.position.height * scale);
-                Rect rect = button.worldBound;
-                int w = Mathf.RoundToInt(rect.width * scale), h = Mathf.RoundToInt(rect.height * scale);
-                image = new Texture2D(w, h, TextureFormat.RGBA32, false);
-                image.ReadPixels(new Rect(Mathf.RoundToInt(rect.x * scale), height - Mathf.RoundToInt(rect.yMax * scale), w, h), 0, 0);
-                image.Apply();
-                completion.TrySetResult(Convert.ToBase64String(image.EncodeToPNG()));
-            }
-            catch (Exception error) { completion.TrySetException(error); }
-            finally { if (image != null) UnityEngine.Object.DestroyImmediate(image); }
-        }
-    }
-
     static async Task ExecuteUi(AsyncFixture job, string id)
     {
-        string icon = null;
+        string comparison = null;
         await FixtureContext.RunAsync(job, async cancellation =>
         {
             var window = Window(out var doc); var layer = Drawing(doc, Split);
             window.ShowUtility(); window.position = new Rect(100, 100, 1100, 700);
             await Task.Delay(250, cancellation);
             Call(window, "SelectOnlyLayer", layer.Id);
-            var button = window.rootVisualElement.Q<Button>("smudgeBrushTool");
-            T.True(button != null && button.childCount == 1, "Smudge button has its own finger icon");
-            PublicInput.Click(button); Call(window, "UpdateToolkitCanvasPresentation");
+            var root = window.rootVisualElement;
+            T.True(root.Q("smudgeBrushTool") == null && root.Q("blurBrushTool") == null, "Only one brush tool");
+            PublicInput.Click(root.Q<Button>("brushTool"));
+            Call(window, "UpdateToolkitCanvasPresentation");
             await Task.Delay(100, cancellation);
-            var row = window.rootVisualElement.Q("smudgeBrushSettings");
-            T.True(row != null && !row.ClassListContains("whimtex-tool-options--hidden"), "Smudge settings row is active");
-            var settings = Get(window, "paintSettings"); var size = row.Q<FloatField>("smudgeSize");
-            float blurBefore = (float)Get(settings, "blurSize");
+            var row = root.Q(className: "whimtex-brush-header");
+            T.True(!row.ClassListContains("whimtex-tool-options--hidden"), "Brush header is active");
+            var left = Get(window, "paintSettings");
+            var right = Get(window, "alternateBrush");
+            var size = row.Q<FloatField>(className: "whimtex-brush-size");
+            float leftSize = (float)Get(left, "brushSize");
+            PublicInput.Click(row.Q<Button>("brushRMB"));
+            T.True(Get(window, "paintSettings") == right, "RMB edits the second brush");
+            var recipe = row.Q<EnumField>("brushRecipe");
+            recipe.value = (Enum)Enum.Parse(recipe.value.GetType(), "Mix");
+            await Task.Delay(100, cancellation);
+            T.True((bool)Get(window, "brushesExpanded"), "Mix opens Brushes");
+            var drawer = root.Q("brushDrawerContent");
             size.value = 24;
-            T.Near(24, (float)Get(settings, "smudgeSize"), 0, "Size field edits Smudge size");
-            T.Near(blurBefore, (float)Get(settings, "blurSize"), 0, "Smudge settings do not overwrite Blur settings");
-            T.True(size.Q(className: "unity-base-field__input").worldBound.width > 30, "Compact Size field has usable input width");
-            T.True(row.Q<Slider>("smudgeHardness") != null && row.Q<Toggle>("smudgePressure") != null && row.Q<EnumField>("smudgeSampleMode") != null,
-                "Hardness, Pressure and source controls exist");
-            var mixing = row.Q<Slider>("smudgeMixing");
+            T.Near(24, (float)Get(right, "brushSize"), 0, "Size edits RMB");
+            T.Near(leftSize, (float)Get(left, "brushSize"), 0, "Editing RMB preserves LMB");
+            T.True(size.Q(className: "unity-base-field__input").worldBound.width > 30, "Usable size input");
+            T.True(drawer.Q<EnumField>("brushSample") != null && row.Q<Toggle>(className: "whimtex-brush-pressure") != null, "Source and pressure controls");
+            var mixing = drawer.Q<Slider>("brushMixing");
             T.True(mixing != null && mixing.showInputField, "Mixing slider has editable percentage");
             mixing.value = 25;
-            T.Near(.25, (float)Get(settings, "smudgeMixing"), 1e-6, "Mixing control updates the actual tool");
-            T.True(Call(typeof(WhimTexWindow), "ParseCanvasTool", "SmudgeBrush").ToString() == "SmudgeBrush", "Smudge is a persistent base tool");
-            var capture = new IconCapture { button = button, owner = window };
-            capture.style.height = 1; window.rootVisualElement.Add(capture); window.Repaint();
-            try
+            T.Near(.25, (float)Get(Get(right, "mix"), "mixing"), 1e-6, "Mixing updates the edited brush");
+            PublicInput.Click(drawer.Q<Button>("brushSmudge"));
+            T.True(recipe.value.ToString() == "Smudge", "Quick choice updates header");
+            foreach (string option in new[] { "Paint", "Erase", "Blur", "Smudge" })
             {
-                if (await Task.WhenAny(capture.completion.Task, Task.Delay(3000, cancellation)) != capture.completion.Task)
-                    throw new TimeoutException("Owned icon capture did not repaint.");
-                icon = await capture.completion.Task;
-                T.True(!string.IsNullOrEmpty(icon), "Actual tool icon captured with public UI APIs");
+                var action = drawer.Q<Button>("brush" + option);
+                T.True(action.worldBound.width >= action.MeasureTextSize(option, 0, VisualElement.MeasureMode.Undefined,
+                    0, VisualElement.MeasureMode.Undefined).x, option + " fits the drawer");
             }
-            finally { capture.RemoveFromHierarchy(); }
+            PublicInput.Click(drawer.Q<Button>("brushLMB"));
+            T.True(Get(window, "paintSettings") == left, "Drawer and header edit the same slots");
+            T.Near(leftSize, size.value, .001, "Restored primary size");
+            Set(window, "paintingMouseButton", 1);
             var canvas = (VisualElement)Get(window, "toolkitCanvas");
             var imageRect = (Rect)canvas.GetType().GetProperty("ImageRect").GetValue(canvas);
             Vector2 View(Vector2 uv) => (Vector2)Call(canvas, "ToView", new Vector2(imageRect.x + uv.x * imageRect.width, imageRect.y + (1 - uv.y) * imageRect.height));
@@ -965,6 +996,7 @@ public static class SmudgeBrushTests
             Call(layer, "SyncPendingSurfaceToTexture");
             T.True(Difference(original, Pixels(layer).GetPixels()) < .001, "Canvas click without dragging does not paint");
             T.True(!(bool)Get(window, "temporaryDocumentDirty"), "A click does not mark the document dirty");
+            Set(window, "paintingMouseButton", 1);
             T.True((bool)Call(window, "TryBeginCanvasStroke", View(Start), false), "Canvas starts another Smudge stroke");
             T.True(Get(layer, "smudgeTransport") != null, "Canvas routes to coupled Smudge, not only the old endpoint");
             Call(window, "PaintTowardsLayerPoint", Finish); Call(window, "FinishPaintingStroke");
@@ -973,17 +1005,52 @@ public static class SmudgeBrushTests
             T.True(Difference(original, Pixels(layer).GetPixels()) > 10, "Canvas movement uses Smudge, not the ordinary Brush");
             double pressureDifference = Difference(original, Pixels(layer).GetPixels());
             var light = Drawing(doc, Split); Call(window, "SelectOnlyLayer", light.Id);
-            Set(settings, "smudgePressure", true); Set(window, "paintingPressure", .2f);
+            Set(window, "paintingMouseButton", 1); Set(Get(right, "dynamics"), "pressure", true); Set(window, "paintingPressure", .2f);
             T.True((bool)Call(window, "TryBeginCanvasStroke", View(Start), false), "Begin low-pressure stroke");
             Call(window, "PaintTowardsLayerPoint", Finish); Call(window, "FinishPaintingStroke");
             Call(light, "SyncPendingSurfaceToTexture");
             T.True(Difference(original, Pixels(light).GetPixels()) < pressureDifference, "Pressure reduces Flow, not color retention");
+
+            // Compare all four actions and a custom mix on the same opaque edge pattern.
+            light.enabled = layer.enabled = false;
+            Color Bands(int x, int y) => (x + y / 3) % 36 < 16 ? new Color(.95f,.31f,.08f) : new Color(.04f,.22f,.45f);
+            var strip = S.Own(new Texture2D(128 * 6, 64, TextureFormat.RGBA32, false, true));
+            Color[] initial = null, painted = null;
+            Set(left, "brushSize", 23f); Set(left, "brushColor", new Color(.35f, 1f, .47f));
+            Set(Get(left, "dynamics"), "pressure", false);
+            for (int i = 0; i < 6; i++)
+            {
+                var demo = Drawing(doc, Bands);
+                Call(window, "SelectOnlyLayer", demo.Id);
+                if (i > 0)
+                {
+                    var mode = new[] { "", "Paint", "Erase", "Blur", "Smudge", "Mix" }[i];
+                    Call(window, "SetBrushRecipe", Enum.Parse(recipe.value.GetType(), mode));
+                    if (i == 5) Set(Get(left, "mix"), "erase", .12f);
+                    Set(window, "paintingMouseButton", 0);
+                    T.True((bool)Call(window, "TryBeginCanvasStroke", View(new Vector2(.14f,.5f)), false), "Start " + mode);
+                    for (int k = 1; k <= 24; k++)
+                        Call(window, "PaintTowardsLayerPoint", new Vector2(.14f + .72f * k / 24, .5f + .17f * Mathf.Sin(k * Mathf.PI / 12)));
+                    Call(window, "FinishPaintingStroke");
+                }
+                var rendered = S.Own(doc.ComposeCanvas());
+                var pixels = rendered.GetPixels();
+                if (i == 0) initial = pixels;
+                else T.True(Difference(initial, pixels) > 1, "Visible brush effect " + i);
+                if (i == 1) painted = pixels;
+                if (i > 1) T.True(Difference(painted, pixels) > 1, "Distinct from painting " + i);
+                strip.SetPixels(i * 128, 0, 128, 64, pixels);
+                S.Destroy(rendered);
+                demo.enabled = false;
+            }
+            strip.Apply();
+            comparison = Convert.ToBase64String(strip.EncodeToPNG());
             S.CloseWindow(window);
         });
         string reply = job.Read();
-        if (icon != null && JsonUtility.FromJson<WhimTex.Tests.TestResult>(reply).status == "passed")
+        if (comparison != null && JsonUtility.FromJson<WhimTex.Tests.TestResult>(reply).status == "passed")
             SessionState.SetString("WhimTex.Tests.UnityC." + id, reply.Substring(0, reply.Length - 1) +
-                ",\"artifacts\":[{\"name\":\"smudge-icon.png\",\"encoding\":\"base64\",\"content\":\"" + icon + "\"}]}" );
+                ",\"artifacts\":[{\"name\":\"brush-mix.png\",\"encoding\":\"base64\",\"content\":\"" + comparison + "\"}]}" );
     }
     public static string Poll(string id) => AsyncFixture.Poll(id);
     public static Task<string> Cancel(string id) => AsyncFixture.Cancel(id);

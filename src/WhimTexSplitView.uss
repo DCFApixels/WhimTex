@@ -807,6 +807,16 @@
     overflow: hidden;
 }
 
+.whimtex-brush-buttons {
+    flex-direction: row;
+    flex-shrink: 0;
+}
+
+.whimtex-brush-button {
+    flex-grow: 1;
+    min-width: 0;
+}
+
 .whimtex-brush-preset-row {
     flex-direction: row;
     flex-shrink: 0;

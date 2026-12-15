@@ -4,6 +4,14 @@ Tool defaults are per-user editor preferences, not document content. Registratio
 `WhimTexWindow.ToolPreferences.cs`; persistence and lifecycle belong to
 `WhimTexUserSettings.ToolPreferenceSession` in `src/WhimTexUserSettings.Tools.cs`.
 
+## Brush buttons
+
+The primary and secondary brushes use the same paint codec in separate sections
+(`paint` and `paintRight`). Each button also owns its preset path and snapshot.
+The editor selection is local. Resolve the button once at pointer down and keep
+its settings through release or cancellation. The mix belongs to the brush preset.
+Palette colors and input smoothing belong to the button.
+
 ## Ownership and storage
 
 - Each window keeps its own values and owned brush resources. Register each section with

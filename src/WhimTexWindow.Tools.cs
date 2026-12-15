@@ -20,13 +20,29 @@ namespace DCFApixels.WhimTex
         private const KeyCode CanvasToolToggleKey = KeyCode.Q;
         [NonSerialized] private CanvasTool canvasTransformReturnTool = CanvasTool.None;
         [NonSerialized] private PaintToolSettings paintSettings = new PaintToolSettings();
+        [NonSerialized] private PaintToolSettings alternateBrush = PaintToolSettings.RightBrush();
+        [NonSerialized] private bool editingRightBrush;
+        [NonSerialized] private BrushRecipe paintingRecipe;
+
+        private PaintToolSettings BrushForButton(int button) =>
+            (button == 1) == editingRightBrush ? paintSettings : alternateBrush;
+
+        private PaintToolSettings StrokeSettings => canvasTool == CanvasTool.Brush && paintingMouseButton >= 0
+            ? BrushForButton(paintingMouseButton) : paintSettings;
+
+        private void SwitchBrushEditor()
+        {
+            (paintSettings, alternateBrush) = (alternateBrush, paintSettings);
+            editingRightBrush = !editingRightBrush;
+            brushStrokePreviewDirty = true;
+            RefreshBrushPresetButton();
+        }
+
         [NonSerialized] private bool conversionPromptOpen;
         [NonSerialized] private RenderTexture blurSampleTexture;
         [NonSerialized] private float paintingPressure = 1f;
         [NonSerialized] private Button canvasNoneButton;
         [NonSerialized] private Button canvasBrushButton;
-        [NonSerialized] private Button canvasBlurBrushButton;
-        [NonSerialized] private Button canvasSmudgeBrushButton;
         [NonSerialized] private Button canvasPencilButton;
         [NonSerialized] private Button canvasTransformButton;
         [NonSerialized] private Button canvasFillButton;
@@ -37,7 +53,7 @@ namespace DCFApixels.WhimTex
         [NonSerialized] private Button canvasPolygonSelectButton;
         private ScrollView canvasToolScroll;
 
-        private bool IsCanvasPaintTool => canvasTool == CanvasTool.Brush || canvasTool == CanvasTool.BlurBrush || canvasTool == CanvasTool.SmudgeBrush || canvasTool == CanvasTool.Pencil;
+        private bool IsCanvasPaintTool => canvasTool == CanvasTool.Brush || canvasTool == CanvasTool.Pencil;
         private bool HasCanvasLayers
         {
             get
@@ -49,11 +65,6 @@ namespace DCFApixels.WhimTex
             }
         }
         private bool IsCanvasBrushEnabled => (canvasTool == CanvasTool.Brush || canvasTool == CanvasTool.Pencil) &&
-            (canvasTool != CanvasTool.Brush || paintSettings.dynamics.source != BrushTipSource.HLSL || paintSettings.dynamics.HasTip) &&
-            GetSelectedLayer()?.Behaviour is DrawingLayerBehaviour layer && !WhimTexApi.IsLayerContentLocked(activeDocument, layer);
-        private bool IsCanvasBlurBrushEnabled => canvasTool == CanvasTool.BlurBrush &&
-            GetSelectedLayer()?.Behaviour is DrawingLayerBehaviour layer && !WhimTexApi.IsLayerContentLocked(activeDocument, layer);
-        private bool IsCanvasSmudgeBrushEnabled => canvasTool == CanvasTool.SmudgeBrush &&
             GetSelectedLayer()?.Behaviour is DrawingLayerBehaviour layer && !WhimTexApi.IsLayerContentLocked(activeDocument, layer);
         private bool IsCanvasFillEnabled => canvasTool == CanvasTool.Fill && GetSelectedLayer()?.Behaviour is DrawingLayerBehaviour layer && !WhimTexApi.IsLayerContentLocked(activeDocument, layer);
 
@@ -67,8 +78,9 @@ namespace DCFApixels.WhimTex
 
         private static CanvasTool ParseCanvasTool(string value)
         {
-            return Enum.TryParse(value, out CanvasTool tool) && Enum.IsDefined(typeof(CanvasTool), tool) && IsBaseCanvasTool(tool)
-                ? tool : CanvasTool.None;
+            if (!Enum.TryParse(value, out CanvasTool tool) || !Enum.IsDefined(typeof(CanvasTool), tool) || !IsBaseCanvasTool(tool))
+                return CanvasTool.None;
+            return tool is CanvasTool.BlurBrush or CanvasTool.SmudgeBrush ? CanvasTool.Brush : tool;
         }
 
         private void RestoreBrushTipAfterReload()
@@ -80,7 +92,7 @@ namespace DCFApixels.WhimTex
                 EditorApplication.delayCall += RestoreBrushTipAfterReload;
                 return;
             }
-            if (paintSettings == null || !paintSettings.TryRestoreBrushTip()) return;
+            if (!(paintSettings.TryRestoreBrushTip() | alternateBrush.TryRestoreBrushTip())) return;
             brushSettingsBindings?.Refresh();
             UpdateToolkitCanvasPresentation();
         }
@@ -106,11 +118,15 @@ namespace DCFApixels.WhimTex
 
         private PaintStrokeParameters GetPaintingParameters()
         {
+            var settings = StrokeSettings;
             PaintStrokeParameters parameters = canvasTool == CanvasTool.Pencil
                 ? paintSettings.GetScaledPencilParameters(paintingErase, GetPaintingColor(), CurrentPaintingPixelScale)
-                : paintSettings.GetScaledStrokeParameters(paintingErase, GetPaintingColor(), CurrentPaintingPixelScale);
-            if (canvasTool == CanvasTool.Brush && paintSettings.dynamics != null && paintSettings.dynamics.pressure)
-                parameters = parameters.WithPressure(paintingPressure);
+                : settings.GetScaledStrokeParameters(paintingErase, GetPaintingColor(), CurrentPaintingPixelScale);
+            if (canvasTool == CanvasTool.Brush)
+            {
+                if (settings.dynamics.pressure) parameters = parameters.WithPressure(paintingPressure);
+                parameters = parameters.WithMix(settings.mix, paintingRecipe);
+            }
             if (tiledCanvas) parameters = parameters.WithCanvasWrap();
             return parameters.WithSelectionMask(GetAreaSelectionTexture());
         }
@@ -122,7 +138,7 @@ namespace DCFApixels.WhimTex
                 WhimTexUI.ConsumeEvent(evt);
                 return true;
             }
-            bool painting = (IsCanvasPaintTool && (evt.button == 0 || evt.button == 1 && canvasTool != CanvasTool.SmudgeBrush)) ||
+            bool painting = (IsCanvasPaintTool && (evt.button == 0 || evt.button == 1)) ||
                 canvasTool == CanvasTool.HealingBrush && evt.button == 0;
             bool filling = canvasTool == CanvasTool.Fill && evt.button == 0;
             if ((!painting && !filling) || evt.altKey || activeDocument == null ||
@@ -223,11 +239,7 @@ namespace DCFApixels.WhimTex
             canvasNoneButton = CreateCanvasToolButton("noTool", CanvasTool.None,
                 "Layer Select (V). Click visible pixels or Vector geometry to select a layer, or drag a guide to move it. Click a selected group again to select inside it. Shift toggles selection; Ctrl bypasses guides and selects nested layers directly. Click empty space to deselect. Use Transform (T) to move, scale or rotate.");
             canvasBrushButton = CreateCanvasToolButton("brushTool", CanvasTool.Brush,
-                "Brush (B). Paint on the selected Drawing layer. Choose Brush/Eraser in the header; RMB temporarily erases.");
-            canvasBlurBrushButton = CreateCanvasToolButton("blurBrushTool", CanvasTool.BlurBrush,
-                "Blur Brush. Paint a soft circular blur on the selected Drawing layer. Choose the current layer or the layers below as the sample.");
-            canvasSmudgeBrushButton = CreateCanvasToolButton("smudgeBrushTool", CanvasTool.SmudgeBrush,
-                "Smudge Brush. Drag to carry existing pixels along the stroke. Writes only the selected Drawing layer; a click without movement does not paint.");
+                "Brush (B). Set up independent LMB and RMB brushes in Brushes. Alt picks color, Shift draws a line.");
             canvasPencilButton = CreateCanvasToolButton("pencilTool", CanvasTool.Pencil,
                 "Pencil (P). Paint crisp pixels with a Circle, Square or Diamond tip. RMB temporarily erases; [ and ] change size.");
             canvasFillButton = CreateCanvasToolButton("fillTool", CanvasTool.Fill,
@@ -271,8 +283,6 @@ namespace DCFApixels.WhimTex
             toolbar.Add(canvasTextButton);
             toolbar.Add(canvasBrushButton);
             toolbar.Add(canvasPencilButton);
-            toolbar.Add(canvasBlurBrushButton);
-            toolbar.Add(canvasSmudgeBrushButton);
             canvasHealingButton = CreateCanvasToolButton("healingBrushTool", CanvasTool.HealingBrush,
                 "Healing Brush. Paint over a defect, then release to reconstruct it from nearby pixels. Esc cancels. Writes only the selected Drawing layer.");
             toolbar.Add(canvasHealingButton);
@@ -418,18 +428,11 @@ namespace DCFApixels.WhimTex
                 canvasBrushButton.EnableInClassList("whimtex-tool-button--unavailable", !(selected?.Behaviour is DrawingLayerBehaviour));
                 canvasBrushButton.EnableInClassList("whimtex-tool-button--selected", displayedTool == CanvasTool.Brush);
             }
-            if (canvasBlurBrushButton != null)
-            {
-                canvasBlurBrushButton.EnableInClassList("whimtex-tool-button--unavailable", !(selected?.Behaviour is DrawingLayerBehaviour));
-                canvasBlurBrushButton.EnableInClassList("whimtex-tool-button--selected", displayedTool == CanvasTool.BlurBrush);
-            }
             if (canvasPencilButton != null)
             {
                 canvasPencilButton.EnableInClassList("whimtex-tool-button--unavailable", !(selected?.Behaviour is DrawingLayerBehaviour));
                 canvasPencilButton.EnableInClassList("whimtex-tool-button--selected", displayedTool == CanvasTool.Pencil);
             }
-            canvasSmudgeBrushButton?.EnableInClassList("whimtex-tool-button--unavailable", !(selected?.Behaviour is DrawingLayerBehaviour));
-            canvasSmudgeBrushButton?.EnableInClassList("whimtex-tool-button--selected", displayedTool == CanvasTool.SmudgeBrush);
             canvasHealingButton?.EnableInClassList("whimtex-tool-button--unavailable", !(selected?.Behaviour is DrawingLayerBehaviour));
             canvasHealingButton?.EnableInClassList("whimtex-tool-button--selected", displayedTool == CanvasTool.HealingBrush);
             if (canvasTransformButton != null)

@@ -20,11 +20,12 @@ namespace DCFApixels.WhimTex
                 {
                     if(HasPendingImageUrl){ShowNotification(new GUIContent("Wait for the current image download."));return true;}
                     if(!EditorUtility.DisplayDialog("Download Brush Tip","Download a brush texture from "+new Uri(url).Host+"?","Download","Cancel"))return true;
-                    string snapshot=JsonUtility.ToJson(paintSettings);
+                    var target = paintSettings;
+                    string snapshot=JsonUtility.ToJson(target);
                     bool adopted=false;
                     BeginImageUrlDownload(activeDocument,url,texture=>
                     {
-                        if(snapshot!=JsonUtility.ToJson(paintSettings))
+                        if(target != paintSettings || snapshot!=JsonUtility.ToJson(paintSettings))
                             throw new InvalidOperationException("The brush changed during download. Paste again to replace it.");
                         if((long)texture.width*texture.height>16*1024*1024)
                             throw new InvalidOperationException("Brush texture exceeds 16 megapixels.");

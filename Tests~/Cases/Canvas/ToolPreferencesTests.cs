@@ -107,8 +107,8 @@ public static class ToolPreferencesTests
             UnityEngine.Object.DestroyImmediate(second); windows.Remove(second);
 
             var paint = Get(first, "paintSettings");
-            Set(paint, "pencilSize", 9); Set(paint, "pencilShape", 2); Set(paint, "blurFlow", .29f);
-            Set(paint, "smudgeMixing", .41f); Set(paint, "healingSearch", 101); Set(paint, "fillContiguous", false);
+            Set(paint, "pencilSize", 9); Set(paint, "pencilShape", 2); Set(Get(paint, "mix"), "blur", .29f);
+            Set(Get(paint, "mix"), "mixing", .41f); Set(paint, "healingSearch", 101); Set(paint, "fillContiguous", false);
             Set(paint, "secondaryBrushColor", new Color(.1f, .2f, .3f, .4f));
             var dynamics = Get(paint, "dynamics"); Set(dynamics, "writeChannels", 5);
             Set(Get(dynamics, "pressureSize"), "enabled", true);
@@ -132,7 +132,11 @@ public static class ToolPreferencesTests
             Set(first, "vectorFillColor", new Color(.3f, .5f, 1.7f, .6f)); Set(first, "canvasGuidesSnap", false); Set(first, "uvLineOpacity", .38f);
             Set(first, "canvasGuidesHidden", true); Set(first, "canvasGuidesLocked", true);
             Set(first, "uvLineColor", new Color(.2f, .7f, .9f, .6f)); Set(first, "brushStrokePreviewScale", .5f);
-            Set(first, "selectedBrushPreset", prefix + "preset.sebrush"); Set(first, "selectedBrushPresetSnapshot", "F26-snapshot");
+            Set(paint, "Preset", prefix + "preset.sebrush"); Set(paint, "PresetSnapshot", "F26-snapshot");
+            var secondary = Get(first, "alternateBrush");
+            Set(secondary, "brushSize", 19f);
+            Set(Get(secondary, "mix"), "smudge", .65f);
+            Set(secondary, "Preset", "Right.sebrush");
             Set(first, "commentFilter", 4);
             Set(first, "canvasTransformReturnTool", 23);
             Set(first, "lastBaseCanvasTool", 17); Set(first, "canvasTool", 14); // A temporary FX tool must not become the startup tool.
@@ -150,9 +154,13 @@ public static class ToolPreferencesTests
             foreach (var section in expectedSections)
                 t.Equal(section.Value, restoredSections[section.Key], "Complete section roundtrip: " + section.Key);
             paint = Get(reopened, "paintSettings");
+            secondary = Get(reopened, "alternateBrush");
+            t.Equal(19f, (float)Get(secondary, "brushSize"), "RMB size survives reload");
+            t.Equal(.65f, (float)Get(Get(secondary, "mix"), "smudge"), "RMB mix survives reload");
+            t.Equal("Right.sebrush", (string)Get(secondary, "Preset"), "RMB preset survives reload");
             t.Equal(173f, (float)Get(paint, "brushSize"), "Brush restored after destroy/recreate");
-            t.Equal(9, (int)Get(paint, "pencilSize"), "Pencil restored"); t.Near(.29, (float)Get(paint, "blurFlow"), .00001, "Blur restored");
-            t.Near(.41, (float)Get(paint, "smudgeMixing"), .00001, "Smudge restored"); t.Equal(101, (int)Get(paint, "healingSearch"), "Healing restored");
+            t.Equal(9, (int)Get(paint, "pencilSize"), "Pencil restored"); t.Near(.29, (float)Get(Get(paint, "mix"), "blur"), .00001, "Blur restored");
+            t.Near(.41, (float)Get(Get(paint, "mix"), "mixing"), .00001, "Smudge restored"); t.Equal(101, (int)Get(paint, "healingSearch"), "Healing restored");
             t.True(!(bool)Get(paint, "fillContiguous"), "Fill restored"); t.Equal(5, (int)Get(Get(paint, "dynamics"), "writeChannels"), "Write channels restored");
             t.True((bool)Get(Get(Get(paint, "dynamics"), "pressureSize"), "enabled"), "Pressure binding restored");
             Call(reopened, "RestoreBrushTipAfterReload"); t.True(tip == (Texture2D)Get(Get(paint, "dynamics"), "tip"), "GUID/local-ID asset restored without import or mutation");

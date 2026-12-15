@@ -30,7 +30,7 @@ namespace DCFApixels.WhimTex
             if (paintingLayer != null && paintingPointerId != pointerId) return;
             if (!ReferenceEquals(brushPointerDocument, activeDocument)) brushPointerMotion = default;
             brushPointerDocument = activeDocument;
-            float visibleBrushSize = EffectivePaintSize(paintSettings.brushSize) * toolkitCanvas.ImageRect.width / activeDocument.width;
+            float visibleBrushSize = EffectivePaintSize(StrokeSettings.brushSize) * toolkitCanvas.ImageRect.width / activeDocument.width;
             brushPointerMotion.Observe(position, pointerId, visibleBrushSize);
         }
 
@@ -56,12 +56,12 @@ namespace DCFApixels.WhimTex
             var size = new Vector2(activeDocument.width, activeDocument.height);
             var transform = paintingLayer.Owner.PixelCanvasTransform;
             paintingSmoother.MoveScaled(Vector2.Scale(transform.Map(sourceUv, size), size), paintingPressure,
-                paintSettings.smoothing, CurrentPaintingPixelScale, exact);
+                StrokeSettings.smoothing, CurrentPaintingPixelScale, exact);
             paintingPressure = paintingSmoother.Pressure;
             Vector2 FilteredUv() => transform.Unmap(paintingSmoother.Position / size, size);
             Vector2 point = FilteredUv();
             if (float.IsFinite(point.x) && float.IsFinite(point.y)) PaintTowardsLayerPoint(point);
-            if (!finish || !paintSettings.smoothing.finishStroke || exact || !hasLastPaintingUv) return;
+            if (!finish || !StrokeSettings.smoothing.finishStroke || exact || !hasLastPaintingUv) return;
             paintingSmoother.Finish(true);
             paintingPressure = paintingSmoother.Pressure;
             point = FilteredUv();

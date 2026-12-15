@@ -18,7 +18,7 @@ context.case('BrushPresets original assertions and branches', async () => {
       assert.ok(drawer.includes(`AddBrushPercent(scroll, "${label}", () => paintSettings.dynamics.${member}, v => paintSettings.dynamics.${member} = v`));
     for (const member of ['brushSize', 'brushHardness', 'brushSpacing'])
       assert.ok(drawer.includes(`paintSettings.${member}`), `Preset setting accessible in drawer: ${member}`);
-    const dynamics = read('src/BrushDynamics.cs').split('internal sealed class BrushDynamics')[1].split('[NonSerialized]')[0];
+    const dynamics = read('src/BrushDynamics.cs').split('internal sealed partial class BrushDynamics')[1].split('[NonSerialized]')[0];
     for (const [, member] of dynamics.matchAll(/public (?:float|int|bool|Gradient|Texture2D|Brush\w+|BlendMode) (\w+)/g)) {
       if (member === 'seed') continue; // Per-stroke runtime value, refreshed automatically when painting starts.
       // Channel protection is edited in the shared paint header, not the brush drawer.
@@ -46,13 +46,14 @@ context.case('BrushPresets original assertions and branches', async () => {
     
     const apply=new Function('settings','preset','tip','path',
       'with(settings){'+body(settings,'ApplyPreset').replaceAll('string.Empty','""')+'}');
-    const current={BrushTipSource:{Standard:0,HLSL:2},brushSize:12,brushHardness:.9,brushSpacing:.1,dynamics:{},ownedPresetTip:{},
+    const current={mix:null,BrushTipSource:{Standard:0,HLSL:2},brushSize:12,brushHardness:.9,brushSpacing:.1,dynamics:{},ownedPresetTip:{},
       hlslTextureReferences:[],clipboardTipId:'',
       brushTipGuid:'old',brushTipLocalId:22,brushTipPresetPath:'old-file',brushColor:'red',secondaryBrushColor:'blue',
       tool:'Eraser',pencilSize:7,fillTolerance:42,ReleasePresetTip(){this.ownedPresetTip=null;}};
     const sdfStops=[{time:.2,color:[1,0,0,0]},{time:.7,color:[0,0,1,1]}];
-    const preset={size:46,hardness:.3,spacing:.6,parameterTextures:[],dynamics:{source:0,DynamicTip:false,angleOffset:90,opacity:.4,flow:.2,flipX:.5,flipY:1,tipSdf:true,proceduralMode:1,blendApplication:1,tipGradient:sdfStops}};
+    const preset={mix:{paint:.35,smudge:.65,Normalize(){}},size:46,hardness:.3,spacing:.6,parameterTextures:[],dynamics:{source:0,DynamicTip:false,angleOffset:90,opacity:.4,flow:.2,flipX:.5,flipY:1,tipSdf:true,proceduralMode:1,blendApplication:1,tipGradient:sdfStops}};
     const tip={}; apply(current,preset,tip,'/library/Brushes/test.sebrush');
+    assert.equal(current.mix,preset.mix);
     assert.equal(current.brushSize,46); assert.equal(current.brushHardness,.3); assert.equal(current.brushSpacing,.6);
     assert.equal(current.dynamics,preset.dynamics); assert.equal(current.dynamics.tip,tip);
     assert.equal(current.dynamics.flipX,.5); assert.equal(current.dynamics.flipY,1);
@@ -68,14 +69,14 @@ context.case('BrushPresets original assertions and branches', async () => {
     // Reference binary framing, not execution of the C# codec or Unity texture upload.
     const magic=Number(library.match(/Magic = (0x[\da-f]+)/i)[1]);
     const int=value=>{const b=Buffer.alloc(4);b.writeInt32LE(value);return b;};
-    function encode(meta,pixels=Buffer.alloc(0),version=1) {
+    function encode(meta,pixels=Buffer.alloc(0),version=2) {
       const json=Buffer.from(JSON.stringify(meta));
       return gzipSync(Buffer.concat([int(magic),int(version),int(json.length),json,int(pixels.length),pixels]));
     }
     function decode(compressed) {
       const data=gunzipSync(compressed); let p=0;
       const integer=()=>{const v=data.readInt32LE(p);p+=4;return v;};
-      assert.equal(integer(),magic); assert.equal(integer(),1);
+      assert.equal(integer(),magic); assert.equal(integer(),2);
       const size=integer();assert.ok(size>=2&&size<=512*1024);
       const meta=JSON.parse(data.subarray(p,p+size));p+=size;
       const bytes=integer();assert.equal(bytes,tipBytes(meta.width,meta.height,meta.srgb));
@@ -87,7 +88,7 @@ context.case('BrushPresets original assertions and branches', async () => {
       const pixels=Buffer.from(Array.from({length:tipBytes(3,5,srgb)},(_,i)=>i%256));
       assert.deepEqual(decode(encode(meta,pixels)),{meta,pixels});
     }
-    assert.throws(()=>decode(encode({width:0,height:0},Buffer.alloc(0),2)));
+    assert.throws(()=>decode(encode({width:0,height:0},Buffer.alloc(0),1)));
     assert.throws(()=>decode(encode({width:3,height:5,srgb:true},Buffer.alloc(2))));
     assert.throws(()=>decode(encode({width:0,height:0},Buffer.alloc(1))));
     assert.ok(library.includes('Path.Combine(WhimTexUserSettings.PresetsFolder, "Brushes")'));

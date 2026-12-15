@@ -8,8 +8,8 @@ namespace DCFApixels.WhimTex
 {
     public sealed partial class WhimTexWindow
     {
-        [SerializeField] private string selectedBrushPreset;
-        [SerializeField] private string selectedBrushPresetSnapshot;
+        private string selectedBrushPreset { get => paintSettings.Preset; set => paintSettings.Preset = value; }
+        private string selectedBrushPresetSnapshot { get => paintSettings.PresetSnapshot; set => paintSettings.PresetSnapshot = value; }
         [NonSerialized] private Button brushPresetButton;
 
         private static string GetDraggedBrushPresetPath()
@@ -112,6 +112,7 @@ namespace DCFApixels.WhimTex
                 ApplyPaintToolChange(() => paintSettings.ApplyPreset(preset, tip, path));
                 selectedBrushPreset = path;
                 selectedBrushPresetSnapshot = BrushPresetSnapshot();
+                SaveToolPreferences();
                 RefreshBrushPresetButton();
             }
             catch (Exception exception)
@@ -155,6 +156,7 @@ namespace DCFApixels.WhimTex
                 }
                 selectedBrushPreset = path;
                 selectedBrushPresetSnapshot = BrushPresetSnapshot();
+                SaveToolPreferences();
                 RefreshBrushPresetButton();
                 ShowNotification(new GUIContent("Brush preset saved."));
             }

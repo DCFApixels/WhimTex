@@ -173,7 +173,7 @@ namespace DCFApixels.WhimTex
 
         private Color GetPaintingColor()
         {
-            return WhimTexColorInputs.DisplayColor(paintSettings.brushColor);
+            return WhimTexColorInputs.DisplayColor(StrokeSettings.brushColor);
         }
 
         private void UpdateChannelCanvas()

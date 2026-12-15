@@ -37,7 +37,7 @@ In settings dropdowns with two choices, a short left-click switches to the other
 | :--- | :--- |
 | `[` / `]` · `X` | Resize brush/pencil · swap colors. |
 | Hold `Alt`, click/drag with Brush, Pencil or Fill | Pick a visible color anywhere on screen; release `Alt` to return to the tool. |
-| `RMB` with Brush/Pencil | Temporarily erase. |
+| `RMB` with Brush/Pencil | Use the right brush (Erase by default). Pencil always erases. |
 | `U` · `Shift`-drag with Shape | Shape tool · equal proportions / 45° line angles. |
 | `C` · `Enter` / `Escape` with Crop | Crop in its current Scale/Resize mode · apply / reset the preview (cancel the current drag first). |
 | `Shift`-drag a Crop corner | Preserve the frame's proportions. |

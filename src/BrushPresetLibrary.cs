@@ -20,6 +20,7 @@ namespace DCFApixels.WhimTex
         internal sealed class Preset
         {
             public float size = 32f, hardness = .8f, spacing = .16f;
+            public BrushMix mix = new BrushMix();
             public BrushDynamics dynamics = new BrushDynamics();
             public List<BrushParameterTextureReference> parameterTextures = new List<BrushParameterTextureReference>();
             public int width, height;
@@ -34,7 +35,7 @@ namespace DCFApixels.WhimTex
             dynamics.tip = null;
             dynamics.Normalize();
             return new Preset { size = settings.brushSize, hardness = settings.brushHardness,
-                spacing = settings.brushSpacing, dynamics = dynamics,
+                spacing = settings.brushSpacing, dynamics = dynamics, mix = settings.mix,
                 parameterTextures = BrushParameterTextureReference.Capture(settings.dynamics.hlslParameters) };
         }
 

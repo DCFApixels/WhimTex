@@ -229,6 +229,7 @@ namespace DCFApixels.WhimTex
             CancelCanvasZoomGesture();
             FinishCanvasTransform();
             FinishPaintingStroke();
+            if (tool != CanvasTool.Brush && editingRightBrush) SwitchBrushEditor();
             temporaryShaderTarget = null;
             temporaryDocument = null;
             temporaryLayerId = null;

@@ -39,6 +39,21 @@ If the GPU loses stroke data before Unity can read it, WhimTex reports which str
 
 The document's [Pixel Scale](preview.md#crop-extend-or-scale-the-canvas) multiplies brush sizes without changing their entered values or presets. Size 3 with Pixel Scale 2 paints at 6 canvas pixels. Changing the multiplier affects new strokes; existing painted pixels remain in their source texture until the image is scaled.
 
+## Two brushes on one mouse
+
+Press **B**. Use **LMB** or **RMB** in the header or **Brushes** to choose which brush to edit.
+Drag with either mouse button to use its brush immediately. Left paints and right erases by default.
+Each button remembers its color, tip, size, smoothing, pressure settings and preset between sessions.
+
+Choose **Paint**, **Erase**, **Blur** or **Smudge** for a single action.
+Choose **Mix** to open **Brushes** with a wet brush. Adjust the four amounts to combine actions.
+Try **Paint 35%**, **Smudge 65%**, **Blur 15%** and **Erase 0%** to pull color into a stroke.
+Raise **Erase** to let the layer below show through. Above 100% combined, the amounts act as relative weights.
+At zero on all four sliders, the brush leaves no mark. **↺** in Mix resets just that button's mix.
+
+**Sample** picks the source for Blur and Smudge. The striped preview shows how a stroke crosses colors.
+Mixed brushes blend at each stamp. For a simple round Blur or Smudge, Opacity and Flow both affect each step.
+
 ## Shape the stroke
 
 | Control | What it changes |
@@ -79,7 +94,7 @@ for its tip. Zoom in to see its exact pixel outline.
 
 ## Steady the path and protect channels
 
-The shared controls in each tool's Canvas View header row apply to **Brush, Pencil, Blur Brush and Smudge Brush**.
+The shared controls in each tool's Canvas View header row apply to **Brush and Pencil**.
 **Smoothing → None** follows the pointer directly (default). **Smooth** reduces small deviations;
 **Stabilizer** lets the brush follow behind a rope. **Distance (px)** sets the filter distance or rope
 length in canvas pixels: larger values steady the path more but add delay. Zoom does not change it.
@@ -187,7 +202,7 @@ name a new preset; the selector menu also offers **Overwrite Selected…** and
 selecting it. Changes are not saved automatically.
 
 Presets include Size, Hardness, procedural Mode, Gradient, Spacing, Opacity, Flow, texture tip, Stamps and Color
-settings. Your palette colors, Brush/Eraser mode, Pencil/Fill settings and layer symmetry
+settings, including the mix and sample source. Your palette colors, Pencil/Fill settings and layer symmetry
 stay unchanged. The preview updates when you select a preset.
 
 In **Window tab ⋮ → User Settings… → Presets**, choose **Presets Folder** with **…**
@@ -216,7 +231,7 @@ Hold `Alt` in WhimTex to use the screen eyedropper; the outlined center pixel in
 Click or drag with the left mouse button to pick, then release `Alt` to return to your tool.
 You can sample across the screen, including other Unity windows and other applications. The eyedropper picks the visible color,
 including Post FX, EV and the transparency checkerboard, rather than the original HDR value. Brush alpha stays unchanged.
-With Brush or Pencil, hold the right mouse button to erase, or choose erasing in the tool options.
+Set **Erase** on either Brush button. With Pencil, the right mouse button always erases.
 
 Brush and fill settings follow you between layers. [Symmetry](symmetry.md) is set separately for each Drawing layer.
 
@@ -234,13 +249,11 @@ Blur softens existing pixels, including pixels painted beyond the Drawing layer'
 
 ## Smudge Brush
 
-Choose the **finger icon** and drag to stretch existing pixels along the stroke.
-A click without movement does not paint. Smudge uses a round tip and does not add
-the selected painting color.
+Choose **Smudge** in Brush and drag to pull pixels along the stroke. A click alone leaves no mark. With a plain round tip, these controls shape the result.
 
 - **Size / Hardness** set the diameter and edge softness; `[` / `]` change Size.
 - **Mixing** balances stretching and color mixing. At 0%, details stretch without cumulative color blur. Higher values mix colors more; 100% uses only color mixing. The default is 25%.
-- **Strength** controls the amount of stretching and, when Mixing is enabled, how long the picked-up image is retained. At 100%, the carried patch stays unchanged; lower values gradually pick up the painted result.
+- **Smudge** controls the amount of stretching and, when Mixing is enabled, how long the picked-up image is retained. At 100%, the carried patch stays unchanged; lower values gradually pick up the painted result.
 - **Flow** controls the amount applied at each step. **Pressure** scales Flow with tablet pressure.
 - **Current Layer** samples raw Drawing pixels. **Below Layers** includes the active layer and the visible layers below it in its group; **All Layers** samples the visible composition.
 
@@ -250,7 +263,6 @@ with Below Layers to keep the original intact. Sampled FX become pixels in the
 stroke; painting back onto a layer with those FX can apply them again.
 
 Each drag is one Undo step. **Tiled** wraps strokes across canvas edges.
-Smudge settings are independent of Blur Brush; brush presets and symmetry do not apply.
 
 ## Healing Brush
 

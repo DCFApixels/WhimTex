@@ -98,6 +98,52 @@ Shader "Hidden/WhimTex/PaintBrush"
             float _CoverageMask;
             float3 _MaskRow0, _MaskRow1, _MaskRow2;
 
+            sampler2D _MixSource;
+            float _MixEnabled, _Mixing;
+            float4 _MixAmounts;
+            float2 _MixDrag;
+            float3 _MixRow0, _MixRow1, _MixRow2;
+
+            float4 Pickup(float2 canvas, float lod)
+            {
+                float3 p = float3(canvas, 1);
+                float w = dot(_MixRow2, p);
+                if (abs(w) < 1e-8) return 0;
+                float2 uv = float2(dot(_MixRow0,p), dot(_MixRow1,p)) / w;
+                if (_CanvasWrap < .5 && (any(uv < 0) || any(uv > 1))) return 0;
+                return tex2Dlod(_MixSource, float4(uv, 0, lod));
+            }
+
+            float4 MixBrush(float4 before, float3 ink, float alpha, float2 canvas, float size)
+            {
+                // Premultiplied targets share one coverage mask. Erase contributes transparent black.
+                float4 weights = _MixAmounts;
+                float4 target = 0;
+                if (weights.x > 0)
+                    target = CompositeBrushPixel(before, float4(ink, 1), 1, _StampBlendMode, 0, _TipStandard) * weights.x;
+                if (weights.z > 0)
+                {
+                    float lod = log2(max(1.0, size * .18));
+                    float2 radius = max(1.0, size * .09) / _CanvasSize;
+                    float2 d = float2(radius.x, -radius.y);
+                    target += (Pickup(canvas + radius, lod) + Pickup(canvas - radius, lod)
+                             + Pickup(canvas + d, lod) + Pickup(canvas - d, lod)) * (.25 * weights.z);
+                }
+                if (weights.w > 0)
+                {
+                    // A stationary finger never deposits pixels. Blend the carried image with the trail.
+                    if (dot(_MixDrag, _MixDrag) == 0) weights.w = 0;
+                    else
+                    {
+                        float4 carried = Pickup(canvas - _MixDrag, 0);
+                        float4 trail = .5 * (Pickup(canvas - _MixDrag * .333, 0) + Pickup(canvas - _MixDrag * .667, 0));
+                        target += lerp(carried, trail, _Mixing) * weights.w;
+                    }
+                }
+                float total = dot(weights, float4(1, 1, 1, 1));
+                return before + (target - before * total) * (alpha / max(1.0, total));
+            }
+
             float4 SdfTipGradient(float value)
             {
                 float u = saturate(value) * (1.0 - _BrushSdfGradient_TexelSize.x) + .5 * _BrushSdfGradient_TexelSize.x;
@@ -284,6 +330,9 @@ Shader "Hidden/WhimTex/PaintBrush"
                 float alpha = saturate(color.a * coverage);
                 if (alpha <= 0.0) discard;
                 if (_CoverageMask > .5) return float4(1, 1, 1, alpha);
+                if (_MixEnabled > .5)
+                    return MixBrush(tex2D(_Backdrop, input.canvasUv * _BackdropTransform.xy + _BackdropTransform.zw),
+                        color.rgb, alpha, documentUv, brushSize);
                 float4 stamp = float4(color.rgb * alpha, alpha);
                 if (_PressureOpacity > .5)
                 {

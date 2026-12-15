@@ -31,6 +31,22 @@ namespace DCFApixels.WhimTex
                 GL.Clear(false, true, parameters.Erase ? HdrUtility.Decode(new Color(.65f, .65f, .65f, 1f)) : Color.clear);
                 tipStroke = new PaintStrokeBuffer(surface);
                 tipStroke.Reset(parameters.StampBlend, parameters.PressureOpacity);
+                if (parameters.Mix?.Samples == true)
+                {
+                    // A few hard transitions make sampling and dragging visible even with zero paint.
+                    var bands = new Texture2D(12, 1, TextureFormat.RGBA32, false, true)
+                        { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.HideAndDontSave };
+                    try
+                    {
+                        for (int x = 0; x < bands.width; x++)
+                            bands.SetPixel(x, 0, x % 3 == 0 ? new Color(.05f, .26f, .39f) :
+                                x % 3 == 1 ? new Color(.035f, .043f, .06f) : new Color(.85f, .36f, .09f));
+                        bands.Apply();
+                        Graphics.Blit(bands, surface);
+                        BeginBrushSample(null, parameters.Mix.blur > 0, false);
+                    }
+                    finally { Object.DestroyImmediate(bands); }
+                }
                 Vector2 from = BrushPreviewPoint(0f, width, height, marginScale);
                 BeginStroke(from);
                 const int segments = 96;

@@ -175,7 +175,7 @@ static System.Threading.CancellationToken Cancellation;
         var settings = root.Q("canvasToolSettings");
         var toolType = type.GetNestedType("CanvasTool", System.Reflection.BindingFlags.NonPublic);
         var setTool = type.GetMethod("SetCanvasTool", flags);
-        string[] tools = { "None", "Transform", "Zoom", "Shape", "RectangleSelect", "PolygonSelect", "Fill", "Pencil", "Brush", "BlurBrush", "SmudgeBrush", "HealingBrush" };
+        string[] tools = { "None", "Transform", "Zoom", "Shape", "RectangleSelect", "PolygonSelect", "Fill", "Pencil", "Brush", "HealingBrush" };
         for (int index = first; index < first + count; index++)
         {
             string tool = tools[index];
@@ -209,52 +209,50 @@ static System.Threading.CancellationToken Cancellation;
                 T.Equal(1, visible, tool + ": exactly one settings row");
                 CheckDropdownWidths(toolbar, settings, tool);
             }
-            string pressureClass = tool == "Brush" ? "whimtex-brush-pressure" :
-                tool == "BlurBrush" ? "whimtex-blur-pressure" :
-                tool == "SmudgeBrush" ? "whimtex-smudge-pressure" : null;
+            string pressureClass = tool == "Brush" ? "whimtex-brush-pressure" : null;
             if (pressureClass != null)
                 await CheckPressureSettings(window, settings.Q<Toggle>(className: pressureClass), tool);
         }
         if (!dynamic) { window.DiscardChanges(); return; }
-        setTool.Invoke(window, new object[] { Enum.Parse(toolType, "SmudgeBrush") });
-        var smudge = settings.Q("smudgeBrushSettings");
+        setTool.Invoke(window, new object[] { Enum.Parse(toolType, "Brush") });
+        var brushRow = settings.Q(className: "whimtex-brush-header");
         var future = new Slider("Long future parameter label", 0, 100) { value = 40 };
-        smudge.Add(future);
+        brushRow.Add(future);
         type.GetMethod("RefreshToolkitInterface", flags).Invoke(window, new object[] { true });
         settings.style.width = wideWidth;
         window.Repaint();
         await WhimTex.Tests.UnityA.UnityAAsync.Delay(200, Cancellation);
-        await WaitForLayout(window, smudge, false);
-        CheckRow(smudge, "Dynamically added parameter");
+        await WaitForLayout(window, brushRow, false);
+        CheckRow(brushRow, "Dynamically added parameter");
         T.True(future.showInputField, "New sliders receive numeric input automatically");
         future.label = "Short";
         window.Repaint();
         await WhimTex.Tests.UnityA.UnityAAsync.Delay(200, Cancellation);
-        await WaitForLayout(window, smudge, false);
-        CheckRow(smudge, "Changed label text");
-        var source = smudge.Q<EnumField>(className: "whimtex-smudge-mode");
+        await WaitForLayout(window, brushRow, false);
+        CheckRow(brushRow, "Changed label text");
+        var source = brushRow.Q<EnumField>("brushRecipe");
         Enum previous = source.value;
         foreach (Enum choice in Enum.GetValues(previous.GetType()))
         {
             source.SetValueWithoutNotify(choice);
             window.Repaint();
             await WhimTex.Tests.UnityA.UnityAAsync.Delay(100, Cancellation);
-            T.Near(118, source.worldBound.width, .6, "Source dropdown width does not change with its text");
+            T.Near(90, source.worldBound.width, .6, "Source dropdown width does not change with its text");
         }
         source.SetValueWithoutNotify(previous);
         settings.style.width = 600;
         window.Repaint();
         await WhimTex.Tests.UnityA.UnityAAsync.Delay(250, Cancellation);
-        await WaitForLayout(window, smudge, true);
-        CheckRow(smudge, "Dynamically added slider in compact row");
-        T.True(smudge.ClassListContains("whimtex-canvas-header-row--compact"), "Insufficient width hides tracks");
+        await WaitForLayout(window, brushRow, true);
+        CheckRow(brushRow, "Dynamically added slider in compact row");
+        T.True(brushRow.ClassListContains("whimtex-canvas-header-row--compact"), "Insufficient width hides tracks");
         var number = future.Q<TextField>(className: "unity-base-slider__text-field");
         number.value = "73";
         T.Near(73, future.value, .01, "Numeric slider editing works with its track hidden");
         float beforeDrag = future.value;
         DragLabel(future.labelElement);
         T.True(future.value != beforeDrag, "Slider value changes by dragging its own label with track hidden");
-        var size = smudge.Q<FloatField>("smudgeSize");
+        var size = brushRow.Q<FloatField>(className: "whimtex-brush-size");
         beforeDrag = size.value;
         DragLabel(size.labelElement);
         T.True(size.value != beforeDrag, "Numeric fields retain native label dragging");
@@ -262,27 +260,27 @@ static System.Threading.CancellationToken Cancellation;
         settings.style.width = toolbar.style.width = wideWidth;
         window.Repaint();
         await WhimTex.Tests.UnityA.UnityAAsync.Delay(250, Cancellation);
-        await WaitForLayout(window, smudge, false);
+        await WaitForLayout(window, brushRow, false);
         float expanded = 0;
-        foreach (var child in smudge.Children())
-            if (Visible(child, smudge)) expanded += child.worldBound.width + child.resolvedStyle.marginLeft + child.resolvedStyle.marginRight;
+        foreach (var child in brushRow.Children())
+            if (Visible(child, brushRow)) expanded += child.worldBound.width + child.resolvedStyle.marginLeft + child.resolvedStyle.marginRight;
         settings.style.width = expanded + 7;
         window.Repaint();
         await WhimTex.Tests.UnityA.UnityAAsync.Delay(250, Cancellation);
-        await WaitForLayout(window, smudge, true);
-        T.True(smudge.ClassListContains("whimtex-canvas-header-row--compact"), "Just below measured expanded width hides tracks");
+        await WaitForLayout(window, brushRow, true);
+        T.True(brushRow.ClassListContains("whimtex-canvas-header-row--compact"), "Just below measured expanded width hides tracks");
         for (int frame = 0; frame < 20; frame++)
         {
             settings.style.width = expanded + 8 + (frame % 2 == 0 ? -.25f : .25f);
             window.Repaint();
             await WhimTex.Tests.UnityA.UnityAAsync.Delay(25, Cancellation);
-            T.True(smudge.ClassListContains("whimtex-canvas-header-row--compact"), "Boundary does not flicker, frame " + frame);
+            T.True(brushRow.ClassListContains("whimtex-canvas-header-row--compact"), "Boundary does not flicker, frame " + frame);
         }
         settings.style.width = expanded + 20;
         window.Repaint();
         await WhimTex.Tests.UnityA.UnityAAsync.Delay(250, Cancellation);
-        await WaitForLayout(window, smudge, false);
-        T.True(!smudge.ClassListContains("whimtex-canvas-header-row--compact"), "Tracks restore beyond measured width and hysteresis");
+        await WaitForLayout(window, brushRow, false);
+        T.True(!brushRow.ClassListContains("whimtex-canvas-header-row--compact"), "Tracks restore beyond measured width and hysteresis");
         settings.style.width = wideWidth;
         window.Repaint();
         await WhimTex.Tests.UnityA.UnityAAsync.Delay(150, Cancellation);
@@ -295,14 +293,14 @@ static System.Threading.CancellationToken Cancellation;
                 .Append(" inline=").Append(element.style.width).AppendLine();
             foreach (var child in element.Children()) Dump(child, depth + 1);
         }
-        Dump(toolbar, 0); Dump(smudge, 0);
+        Dump(toolbar, 0); Dump(brushRow, 0);
         File.WriteAllText(Path.Combine(Scope.Temp, "canvas-header-fields.txt"), dump.ToString());
         future.RemoveFromHierarchy();
         var outside = new FloatField("Outside header"); root.Add(outside);
         await WhimTex.Tests.UnityA.UnityAAsync.Delay(150, Cancellation);
         T.True(outside.labelElement.resolvedStyle.minWidth.value > 0, "Ordinary fields outside header retain the Editor label style");
-        var shared = smudge;
-        T.True(shared.Q("strokeSmoothing") != null, "Shared paint settings are inline with Smudge settings");
+        var shared = brushRow;
+        T.True(shared.Q("strokeSmoothing") != null, "Shared paint settings are inline with Brush settings");
         var smoothing = shared.Q<EnumField>("strokeSmoothing");
         foreach (string name in new[] { "None", "Smooth", "Stabilizer" })
         {
@@ -525,7 +523,7 @@ public static string StartLiveHeader(string runId) => WhimTex.Tests.UnityA.Unity
 static string StartHeaders(string runId, int first, int count, bool dynamic) => WhimTex.Tests.UnityA.UnityAAsync.Start(runId, (context, cancellation) => WhimTex.Tests.UnityA.UnityAScope.RunOwnedAsync(async scope => { T = context; Scope = scope; Cancellation = cancellation; try { await BodyAllHeaders(first, count, dynamic); } finally { T = null; Scope = null; } }));
 public static string StartAllHeaders(string runId) => StartHeaders(runId, 0, 4, false);
 public static string StartPaintHeaders(string runId) => StartHeaders(runId, 4, 4, false);
-public static string StartBrushHeaders(string runId) => StartHeaders(runId, 8, 4, true);
+public static string StartBrushHeaders(string runId) => StartHeaders(runId, 8, 2, true);
 public static string Poll(string runId) => WhimTex.Tests.UnityA.UnityAAsync.Poll(runId);
 public static System.Threading.Tasks.Task<string> Cancel(string runId) => WhimTex.Tests.UnityA.UnityAAsync.Cancel(runId);
 public static System.Threading.Tasks.Task<string> Cleanup(string runId) => WhimTex.Tests.UnityA.UnityAAsync.Cleanup(runId);

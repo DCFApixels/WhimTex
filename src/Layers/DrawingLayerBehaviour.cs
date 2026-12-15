@@ -477,6 +477,7 @@ namespace DCFApixels.WhimTex
                 if (includeStart) ClearFirstBrush();
             }
             if (parameters.WriteChannels == 0) return;
+            if (includeStart) pickupCenters?.Clear();
             if (color.a <= 0f || parameters.Dynamics != null && (parameters.Dynamics.opacity <= 0f || parameters.Dynamics.flow <= 0f))
                 return;
             parameters.Dynamics?.EnsureHlsl();
@@ -541,6 +542,11 @@ namespace DCFApixels.WhimTex
             {
                 paintSurfaceDirty = true;
                 unchecked { paintSurfaceRevision++; }
+            }
+            if (parameters.Mix?.Samples == true)
+            {
+                ValidatePaintTexture(brushSample);
+                parameters = parameters.WithSample(brushSample, sampleInCanvasSpace);
             }
             Rect bounds = PaintBrushRenderer.Draw(paintSurface, stamps, parameters,
                 new Vector2Int(outputWidth, outputHeight), patternCenter, Owner.PixelCanvasTransform,
@@ -1292,6 +1298,7 @@ namespace DCFApixels.WhimTex
         internal struct PaintStamp : IEquatable<PaintStamp>
         {
             public BrushStampContext dynamicContext;
+            public Vector2 drag;
             public float size;
             public float rotation;
             public int flip;
@@ -1355,7 +1362,16 @@ namespace DCFApixels.WhimTex
                 bool dynamic = dynamics?.DynamicTip == true;
                 Material material = dynamic ? dynamics.hlslProgram.DynamicMaterial : WhimTexMaterials.PaintBrush;
                 if (material == null) return default;
-                bool variation = dynamics?.PerStamp == true;
+                var mix = brush.Mix;
+                bool variation = mix != null || dynamics?.PerStamp == true;
+                material.SetFloat("_MixEnabled", mix != null ? 1 : 0);
+                if (mix != null)
+                {
+                    material.SetTexture("_MixSource", brush.Sample);
+                    material.SetVector("_MixAmounts", new Vector4(mix.paint * brush.PaintAlpha, mix.erase, mix.blur, mix.smudge));
+                    material.SetFloat("_Mixing", mix.mixing);
+                    (brush.SampleInCanvasSpace ? ProjectiveMatrix.Identity : canvasToSource).SetShader(material, "_MixRow");
+                }
                 bool stampBlend = brush.StampBlend, pressureOpacity = brush.PressureOpacity;
                 bool sequential = stampBlend || pressureOpacity;
                 // Only Healing clips individual dabs. Drawing applies selection once during composition.
@@ -1437,6 +1453,7 @@ namespace DCFApixels.WhimTex
                     {
                         if (i == 0 || sequential) BeginBrushMesh(tiles);
                         PaintStamp stamp = stamps[i];
+                        if (mix != null) material.SetVector("_MixDrag", stamp.drag);
                         float size = variation ? stamp.size : brush.Size;
                         Color ink = variation ? HdrUtility.DecodePaintColor(stamp.color) : color;
                         if (variation && standard) ink = HdrUtility.Saturate(ink);
@@ -1471,6 +1488,7 @@ namespace DCFApixels.WhimTex
                     material.SetFloat("_BlendOperation", (float)UnityEngine.Rendering.BlendOp.Add);
                     material.SetFloat("_StampBlendEnabled", 0f);
                     material.SetFloat("_PressureOpacity", 0f);
+                    if (mix != null) material.SetTexture("_MixSource", null);
                     material.SetTexture("_StrokeBase", null);
                     material.SetTexture("_Backdrop", null);
                 }

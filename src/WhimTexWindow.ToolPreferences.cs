@@ -19,8 +19,26 @@ namespace DCFApixels.WhimTex
             toolPreferences?.Dispose();
             toolPreferences = new WhimTexUserSettings.ToolPreferenceSession(store);
             var preferences = toolPreferences;
-            preferences.Register("paint", () => paintSettings, ReplacePaintPreferences, () => new PaintToolSettings(),
-                encode: value => value.EncodePreferences(), decode: PaintToolSettings.DecodePreferences);
+            RegisterBrush(0, "paint", "brushPreset", () => new PaintToolSettings());
+            RegisterBrush(1, "paintRight", "rightBrushPreset", PaintToolSettings.RightBrush);
+
+            void RegisterBrush(int button, string key, string presetKey, Func<PaintToolSettings> defaults)
+            {
+                preferences.Register(key, () => BrushForButton(button), value =>
+                {
+                    var old = BrushForButton(button);
+                    value.Preset = old.Preset;
+                    value.PresetSnapshot = old.PresetSnapshot;
+                    old.ReleasePresetTip();
+                    if (old == paintSettings) paintSettings = value;
+                    else alternateBrush = value;
+                    brushStrokePreviewDirty = true;
+                }, defaults, encode: value => value.EncodePreferences(), decode: PaintToolSettings.DecodePreferences);
+                preferences.Register(presetKey, () => BrushForButton(button).Preset,
+                    value => BrushForButton(button).Preset = value, () => (string)null);
+                preferences.Register(presetKey + "Snapshot", () => BrushForButton(button).PresetSnapshot,
+                    value => BrushForButton(button).PresetSnapshot = value, () => (string)null);
+            }
             preferences.Register("activeTool", () => lastBaseCanvasTool, value => canvasTool = lastBaseCanvasTool = value,
                 () => CanvasTool.None, encode: value => value.ToString(), decode: ParseCanvasTool, refresh: false);
             preferences.Register("returnTool", () => canvasTransformReturnTool, value => canvasTransformReturnTool = value,
@@ -75,8 +93,6 @@ namespace DCFApixels.WhimTex
             preferences.Register("cropMode", () => canvasCropMode, value => canvasCropMode = value, () => CanvasCropMode.Resize,
                 value => Enum.IsDefined(typeof(CanvasCropMode), value) ? value : CanvasCropMode.Resize);
             preferences.Register("cropAutoPixelScale", () => canvasCropAutoPixelScale, value => canvasCropAutoPixelScale = value, () => true);
-            preferences.Register("brushPreset", () => selectedBrushPreset, value => selectedBrushPreset = value, () => (string)null);
-            preferences.Register("brushPresetSnapshot", () => selectedBrushPresetSnapshot, value => selectedBrushPresetSnapshot = value, () => (string)null);
             preferences.Register("brushPreviewScale", () => brushStrokePreviewScale, value => brushStrokePreviewScale = value, () => 1f,
                 ClampBrushPreviewScale);
             preferences.Register("guideHidden", () => canvasGuidesHidden, value => canvasGuidesHidden = value, () => false);
@@ -88,14 +104,6 @@ namespace DCFApixels.WhimTex
                 value => ShapeLayerBehaviour.Limit(value, 0, 1, .65f));
             preferences.Restored = RefreshToolPreferenceControls;
             gradientHandlesSelectedManually = false; previousCanvasTool = null; canvasToolToggleKeyHeld = false;
-        }
-
-        private void ReplacePaintPreferences(PaintToolSettings value)
-        {
-            paintSettings?.ReleasePresetTip(); paintSettings = value;
-            paintSettings.dynamics ??= new BrushDynamics(); paintSettings.dynamics.Normalize();
-            paintSettings.smoothing ??= new StrokeSmoothingSettings(); paintSettings.smoothing.Normalize();
-            brushStrokePreviewDirty = true;
         }
 
         private void SaveToolPreferences() => toolPreferences?.ScheduleSave();

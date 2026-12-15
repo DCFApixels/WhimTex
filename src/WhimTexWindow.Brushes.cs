@@ -36,12 +36,14 @@ namespace DCFApixels.WhimTex
             brushDrawerContent = new VisualElement { name = "brushDrawerContent" };
             brushDrawerContent.AddToClassList("whimtex-canvas-drawer-content");
             brushDrawer.Add(brushDrawerContent);
+            BuildBrushButtons(brushDrawerContent, brushSettingsBindings, true);
             BuildBrushPresetControls(brushDrawerContent);
             var scroll = new ScrollView(ScrollViewMode.Vertical);
             scroll.AddToClassList("whimtex-post-fx-settings");
             brushDrawerContent.Add(scroll);
             panel.Add(brushDrawer);
 
+            BuildBrushMixer(scroll);
             scroll.Add(CreateBrushSectionHeader("Tip", () => paintSettings.ResetBrushTip(),
                 "Reset Tip: use a procedural brush in Hardness mode, clear the texture, use Alpha, disable texture SDF and restore the default gradient. Size and Hardness are unchanged."));
             BuildBrushSourceControls(scroll);
@@ -227,7 +229,7 @@ namespace DCFApixels.WhimTex
             EnumDropdown.Attach<BlendMode>(blend, choiceText: mode => mode.ToString());
             blend.RegisterValueChangedCallback(evt => ApplyPaintToolChange(() => paintSettings.dynamics.blend = (BlendMode)Enum.Parse(typeof(BlendMode), evt.newValue)));
             brushSettingsBindings.Track(blend, () => paintSettings.dynamics.blend.ToString());
-            brushSettingsBindings.Add(() => blend.SetEnabled(paintSettings.tool != PaintToolMode.Eraser));
+            brushSettingsBindings.Add(() => blend.SetEnabled(paintSettings.mix.paint > 0));
             scroll.Add(blend);
             var application = WhimTexUI.ConfigureField(new DropdownField("Apply Blend",
                 new System.Collections.Generic.List<string> { "Per Stroke", "Per Stamp" }, (int)paintSettings.dynamics.blendApplication)
@@ -236,11 +238,92 @@ namespace DCFApixels.WhimTex
             });
             application.RegisterValueChangedCallback(evt => ApplyPaintToolChange(() => paintSettings.dynamics.blendApplication =
                 evt.newValue == "Per Stamp" ? BrushBlendApplication.Stamp : BrushBlendApplication.Stroke));
-            brushSettingsBindings.Track(application, () => paintSettings.dynamics.blendApplication == BrushBlendApplication.Stamp ? "Per Stamp" : "Per Stroke");
-            brushSettingsBindings.Add(() => application.SetEnabled(paintSettings.tool != PaintToolMode.Eraser));
+            brushSettingsBindings.Track(application, () => paintSettings.mix.Recipe == BrushRecipe.Mix || paintSettings.dynamics.blendApplication == BrushBlendApplication.Stamp ? "Per Stamp" : "Per Stroke");
+            brushSettingsBindings.Add(() => application.SetEnabled(paintSettings.mix.Recipe == BrushRecipe.Paint));
             scroll.Add(application);
             BuildBrushStrokePreview(brushDrawerContent);
             brushSettingsBindings.Refresh(true);
+        }
+
+        private void BuildBrushButtons(VisualElement parent, WhimTexUI.ValueBindings bindings, bool drawer)
+        {
+            var row = new VisualElement { name = "brushButtons" };
+            row.AddToClassList(drawer ? "whimtex-brush-preset-row" : "whimtex-brush-buttons");
+            parent.Add(row);
+            Add(0, "LMB");
+            Add(1, "RMB");
+
+            void Add(int button, string label)
+            {
+                var choice = new Button(() =>
+                {
+                    if (editingRightBrush == (button == 1)) return;
+                    FinishPaintingStroke();
+                    SwitchBrushEditor();
+                    toolkitHeaderBindings.Refresh(true);
+                    brushSettingsBindings.Refresh(true);
+                    UpdateToolkitCanvasPresentation();
+                }) { name = "brush" + label, text = label };
+                choice.AddToClassList("whimtex-brush-button");
+                row.Add(choice);
+                bindings.Add(() =>
+                {
+                    choice.EnableInClassList("whimtex-channel-button--enabled", editingRightBrush == (button == 1));
+                    if (drawer) choice.text = label + "  " + BrushForButton(button).mix.Recipe;
+                });
+            }
+        }
+
+        private void SetBrushRecipe(BrushRecipe mode)
+        {
+            ApplyPaintToolChange(() =>
+            {
+                var mix = BrushMix.Create(mode);
+                mix.sample = paintSettings.mix.sample;
+                mix.mixing = paintSettings.mix.mixing;
+                paintSettings.mix = mix;
+            });
+            if (mode == BrushRecipe.Mix && !brushesExpanded)
+            {
+                brushesExpanded = true;
+                postFxExpanded = uvExpanded = commentsExpanded = false;
+                RefreshPostFxPanel();
+            }
+        }
+
+        private void BuildBrushMixer(VisualElement scroll)
+        {
+            scroll.Add(CreateBrushSectionHeader("Mix", () => paintSettings.mix = BrushMix.Create(
+                editingRightBrush ? BrushRecipe.Erase : BrushRecipe.Paint), "Restore the default mix for this button."));
+            var actions = new VisualElement();
+            actions.AddToClassList("whimtex-brush-buttons");
+            foreach (var mode in new[] { BrushRecipe.Paint, BrushRecipe.Erase, BrushRecipe.Blur, BrushRecipe.Smudge })
+            {
+                var button = new Button(() => SetBrushRecipe(mode)) { text = mode.ToString(), name = "brush" + mode };
+                button.AddToClassList("whimtex-brush-button");
+                actions.Add(button);
+                brushSettingsBindings.Add(() => button.EnableInClassList("whimtex-channel-button--enabled", paintSettings.mix.Recipe == mode));
+            }
+            scroll.Add(actions);
+            AddBrushPercent(scroll, "Paint", () => paintSettings.mix.paint, v => paintSettings.mix.paint = v, "");
+            AddBrushPercent(scroll, "Erase", () => paintSettings.mix.erase, v => paintSettings.mix.erase = v, "");
+            AddBrushPercent(scroll, "Blur", () => paintSettings.mix.blur, v => paintSettings.mix.blur = v, "");
+            AddBrushPercent(scroll, "Smudge", () => paintSettings.mix.smudge, v => paintSettings.mix.smudge = v, "");
+            var mixing = AddBrushPercent(scroll, "Mixing", () => paintSettings.mix.mixing, v => paintSettings.mix.mixing = v,
+                "Mix carried pixels with nearby colors.");
+            mixing.name = "brushMixing";
+            var sample = WhimTexUI.ConfigureField(new EnumField("Sample", paintSettings.mix.sample) { name = "brushSample" });
+            sample.RegisterValueChangedCallback(e => ApplyPaintToolChange(() => paintSettings.mix.sample = (BlurBrushSampleMode)e.newValue));
+            scroll.Add(sample);
+            brushSettingsBindings.Track(sample, () => (Enum)paintSettings.mix.sample);
+            var empty = new Label("Increase at least one amount to paint.");
+            scroll.Add(empty);
+            brushSettingsBindings.Add(() =>
+            {
+                mixing.EnableInClassList("whimtex-brush-setting--hidden", paintSettings.mix.smudge == 0);
+                sample.EnableInClassList("whimtex-brush-setting--hidden", !paintSettings.mix.Samples);
+                empty.EnableInClassList("whimtex-brush-setting--hidden", !paintSettings.mix.Empty);
+            });
         }
 
         private VisualElement CreateBrushSectionHeader(string title, Action reset, string tooltip)

@@ -98,10 +98,11 @@ namespace DCFApixels.WhimTex
                 }
                 brushStrokePreviewLayer ??= new DrawingLayerBehaviour();
                 float size = Mathf.Max(1f, Mathf.Clamp(paintSettings.brushSize * 2f, 2f, 56f) * brushStrokePreviewScale);
-                bool erase = paintSettings.tool == PaintToolMode.Eraser;
+                bool erase = paintSettings.mix.Recipe == BrushRecipe.Erase;
                 var parameters = new PaintStrokeParameters(WhimTexColorInputs.DisplayColor(paintSettings.brushColor),
                     size, paintSettings.brushHardness, paintSettings.brushSpacing, erase, dynamics: paintSettings.dynamics,
-                    standardColorInputs: !WhimTexColorInputs.Hdr);
+                    standardColorInputs: !WhimTexColorInputs.Hdr)
+                    .WithMix(paintSettings.mix, paintSettings.mix.Samples ? BrushRecipe.Mix : paintSettings.mix.Recipe);
                 brushStrokePreviewLayer.RenderBrushPreview(brushStrokePreviewTexture, parameters, brushStrokePreviewMaterial);
                 brushStrokePreview.image = brushStrokePreviewTexture;
                 brushStrokePreview.MarkDirtyRepaint();

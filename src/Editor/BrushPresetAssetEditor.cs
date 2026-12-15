@@ -63,8 +63,10 @@ namespace DCFApixels.WhimTex
                 display.SetFloat("_Exposure", 1f); display.SetFloat("_Debug", 0f);
                 surface = ProfiledRenderTexture.GetTemporary(width, height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Default);
                 float size = Mathf.Clamp(preset.size * 2f, 2f, Mathf.Min(56f, height * .3f));
+                var mix = preset.mix ?? new BrushMix();
                 var parameters = new PaintStrokeParameters(Color.white, size, preset.hardness, preset.spacing,
-                    false, dynamics: preset.dynamics, standardColorInputs: false);
+                    mix.Recipe == BrushRecipe.Erase, dynamics: preset.dynamics, standardColorInputs: false)
+                    .WithMix(mix, mix.Samples ? BrushRecipe.Mix : mix.Recipe);
                 layer.RenderBrushPreview(surface, parameters, display, marginScale: projectThumbnail ? .6f : 1f);
                 RenderTexture.active = surface;
                 result = new Texture2D(width, outputHeight, TextureFormat.RGBA32, false)

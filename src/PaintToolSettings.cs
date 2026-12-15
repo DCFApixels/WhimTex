@@ -6,6 +6,43 @@ using UnityEngine;
 
 namespace DCFApixels.WhimTex
 {
+    internal enum BrushRecipe { Paint, Erase, Blur, Smudge, Mix }
+
+    [Serializable]
+    internal sealed class BrushMix
+    {
+        public float paint = 1f, erase, blur, smudge, mixing = .25f;
+        public BlurBrushSampleMode sample;
+
+        internal bool Samples => blur > 0 || smudge > 0;
+        internal bool Empty => !Samples && paint <= 0 && erase <= 0;
+        internal BrushRecipe Recipe => (paint, erase, blur, smudge) switch
+        {
+            (> 0, 0, 0, 0) => BrushRecipe.Paint,
+            (0, > 0, 0, 0) => BrushRecipe.Erase,
+            (0, 0, > 0, 0) => BrushRecipe.Blur,
+            (0, 0, 0, > 0) => BrushRecipe.Smudge,
+            _ => BrushRecipe.Mix
+        };
+
+        internal static BrushMix Create(BrushRecipe recipe) => recipe switch
+        {
+            BrushRecipe.Erase => new BrushMix { paint = 0, erase = 1 },
+            BrushRecipe.Blur => new BrushMix { paint = 0, blur = 1 },
+            BrushRecipe.Smudge => new BrushMix { paint = 0, smudge = .8f },
+            BrushRecipe.Mix => new BrushMix { paint = .35f, smudge = .65f, blur = .15f },
+            _ => new BrushMix()
+        };
+
+        internal void Normalize()
+        {
+            static float Unit(float value) => float.IsFinite(value) ? Mathf.Clamp01(value) : 0;
+            paint = Unit(paint); erase = Unit(erase); blur = Unit(blur);
+            smudge = Unit(smudge); mixing = Unit(mixing);
+            if (!Enum.IsDefined(typeof(BlurBrushSampleMode), sample)) sample = BlurBrushSampleMode.CurrentLayer;
+        }
+    }
+
     [Serializable]
     internal sealed class PaintToolSettings
     {
@@ -77,21 +114,28 @@ namespace DCFApixels.WhimTex
         public int fillTolerance = 32;
         public bool fillAntialias = true;
         public int fillExpand;
-        public float blurSize = 32f;
-        public float blurHardness = 0.8f;
-        public float blurStrength = 1f;
-        // Blur is applied per brush segment, so this setting is a flow rather than
-        // a whole-stroke opacity cap.
-        public float blurFlow = 1f;
-        public bool blurPressure = true;
-        public BlurBrushSampleMode blurSampleMode = BlurBrushSampleMode.CurrentLayer;
-        public float smudgeSize = 32f;
-        public float smudgeHardness = .8f;
-        public float smudgeStrength = .8f;
-        public float smudgeMixing = .25f;
-        public float smudgeFlow = 1f;
-        public bool smudgePressure = true;
-        public BlurBrushSampleMode smudgeSampleMode = BlurBrushSampleMode.CurrentLayer;
+        public BrushMix mix = new BrushMix();
+        internal string Preset, PresetSnapshot;
+
+        internal static PaintToolSettings RightBrush() => new PaintToolSettings
+        {
+            mix = BrushMix.Create(BrushRecipe.Erase)
+        };
+
+        // Keep the native Gaussian and pixel transport paths for plain round retouching.
+        internal BrushRecipe StrokeRecipe
+        {
+            get
+            {
+                var recipe = mix.Recipe;
+                if (recipe is not (BrushRecipe.Smudge or BrushRecipe.Blur)) return recipe;
+                return dynamics.HasTip || dynamics.UsesSdfGradient || dynamics.sizeJitter > 0 ||
+                       dynamics.scatter > 0 || dynamics.HasTint || dynamics.PressureOpacity ||
+                       dynamics.pressure && dynamics.pressureSize.enabled || !Mathf.Approximately(brushSpacing, .16f)
+                    ? BrushRecipe.Mix : recipe;
+            }
+        }
+
         public float healingSize = 32f;
         public float healingHardness = .8f;
         public int healingSearch = 64;
@@ -128,6 +172,7 @@ namespace DCFApixels.WhimTex
                 throw new FormatException("Expected paint settings.");
             WhimTexUserSettings.ValidateGradientPreferences(data);
             var settings = new PaintToolSettings(); JsonUtility.FromJsonOverwrite(json, settings);
+            settings.mix ??= new BrushMix(); settings.mix.Normalize();
             settings.dynamics ??= new BrushDynamics(); settings.dynamics.tip = null; settings.dynamics.Normalize();
             settings.smoothing ??= new StrokeSmoothingSettings(); settings.smoothing.Normalize();
             settings.hlslTextureReferences ??= new System.Collections.Generic.List<BrushParameterTextureReference>();
@@ -173,6 +218,8 @@ namespace DCFApixels.WhimTex
             if (preset.dynamics.source == BrushTipSource.HLSL && BrushTipProgram.ReadDynamic(preset.dynamics.hlslCode))
                 preset.dynamics.EnsureHlsl();
             ReleasePresetTip();
+            mix = preset.mix ?? new BrushMix();
+            mix.Normalize();
             brushSize = preset.size;
             brushHardness = preset.hardness;
             brushSpacing = preset.spacing;
