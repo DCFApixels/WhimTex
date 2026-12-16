@@ -878,11 +878,7 @@
 }
 .whimtex-brush-library-filters > DropdownField { flex-grow: 1; flex-basis: 91px; min-width: 0; }
 .whimtex-brush-library-filters > ToolbarSearchField { flex-grow: 1; flex-basis: 86px; min-width: 0; }
-#brushFolderEditor {
-    flex-direction: row; flex-shrink: 0; align-items: center; margin: 0 4px 4px 4px;
-}
-#brushFolderName { flex-grow: 1; flex-shrink: 1; min-width: 0; }
-#brushFolderEditor > Button { flex-shrink: 0; }
+#brushItemName { margin: 0; min-width: 0; }
 #brushFolderPath.whimtex-brush-drop, #brushFolderPath .whimtex-brush-drop, #brushLibraryList .whimtex-brush-drop {
     background-color: #2e619e; color: white;
 }
@@ -907,7 +903,7 @@
 .whimtex-brush-library-choice > .whimtex-layer-action-icon { margin: 0 8px; }
 .whimtex-brush-library-empty { margin: 0; padding: 8px; white-space: normal; }
 #brushLibraryList { flex-grow: 1; flex-shrink: 1; min-height: 0; }
-#newBrushFolder, #brushLibraryMenu { flex-shrink: 0; min-width: 24px; }
+#refreshBrushLibrary, #newBrushFolder, #brushLibraryMenu { flex-shrink: 0; min-width: 24px; }
 #newBrushFolder { padding: 0; align-items: center; justify-content: center; }
 .whimtex-brush-library-row {
     flex-direction: row;

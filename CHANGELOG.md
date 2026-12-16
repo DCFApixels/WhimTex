@@ -43,7 +43,9 @@ All notable changes to WhimTex are documented in this file.
   Filter by Paint, Erase, Blur, Smudge or Mix, search names and folders, or
   revisit favorites and the last 12 brushes.
 - Create nested brush folders next to Save As or by right-clicking empty space
-  in the list. New folders stay visible when empty. Save into the open folder
+  in the list. Each folder appears immediately with a unique name selected
+  for editing. Press Enter or click away to rename it, or press Esc to keep
+  the suggested name. New folders stay visible when empty. Save into the open folder
   or drag brushes and folders within a library. Moves keep mouse assignments,
   favorites and recent history. Dragging a built-in brush creates a copy.
 - Click a folder in the Brush Library path to jump to it. On narrow panels,
@@ -51,6 +53,15 @@ All notable changes to WhimTex are documented in this file.
   The window remembers the scroll position for each folder and brush type.
   On return, a fading outline marks the folder you left. Hold a drag over a
   folder for 0.6 seconds to open it, or drop onto a folder in the path.
+- Brush Library detects external changes to personal folders and presets,
+  and refreshes project brushes after import. It keeps unchanged visible previews
+  and defers list updates during a stroke, drag or rename. The ↻ button in the
+  footer rescans both sources. When the library identifies an external rename,
+  it keeps mouse assignments, favorites, recent entries and the open folder.
+- Brush Library row menus rename folders and brushes in place. Built-in and
+  package brushes support local names and Reset Name. Open in Explorer opens
+  a folder or reveals a preset file. Delete Folder previews the contents before
+  confirmation and protects folders with unrelated files.
 - Left-click or right-click a stroke to assign it to that mouse button.
   A mouse icon next to the star shows both assignments. Click either preset
   above the filters to find and highlight its row. Only filters hiding that

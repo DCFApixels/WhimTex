@@ -241,7 +241,7 @@ namespace DCFApixels.WhimTex
             CancelImageUrlPaste();
             uvMap = null; uvCachedMesh = null; uvCachedDocument = null;
             WhimTexApi.CloseLiveSession(agentSessionId, activeDocument);
-            brushLibrary?.SetOpen(false);
+            brushLibrary?.ShutdownLibrary();
             ReleaseBrushStrokePreview();
             EditorApplication.delayCall -= RestoreBrushTipAfterReload;
             EditorApplication.projectChanged -= RestoreBrushTipAfterReload;

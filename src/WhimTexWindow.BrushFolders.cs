@@ -12,8 +12,9 @@ namespace DCFApixels.WhimTex
         private sealed partial class BrushLibraryView
         {
             private readonly Button newFolder = new Button { name = "newBrushFolder" };
-            private readonly VisualElement folderEditor = new VisualElement { name = "brushFolderEditor" };
-            private readonly TextField folderName = new TextField { name = "brushFolderName" };
+            private readonly TextField itemName = new TextField { name = "brushItemName" };
+            private Row editingRow;
+            private bool renameOnReveal;
 
             private string FolderHere => currentFolder ?? (category.value == "Project" ? "Project/Assets" : "User");
             private static bool ProjectFolder(string path) => Inside(path, "Project/Assets");
@@ -109,20 +110,80 @@ namespace DCFApixels.WhimTex
                 OpenFolder(Entry.Location(path), true);
             }
 
-            private void BuildFolderEditor()
+            private void BuildNameEditor()
             {
-                folderEditor.Add(folderName);
-                folderEditor.Add(new Button(CreateFolder) { name = "createBrushFolder", text = "Create" });
-                folderEditor.Add(new Button(CancelFolder) { name = "cancelBrushFolder", text = "Cancel" });
-                folderEditor.RegisterCallback<KeyDownEvent>(evt =>
+                itemName.RegisterCallback<KeyDownEvent>(evt =>
                 {
-                    if (evt.keyCode == KeyCode.Escape) CancelFolder();
-                    else if (evt.keyCode == KeyCode.Return || evt.keyCode == KeyCode.KeypadEnter) CreateFolder();
+                    if (evt.keyCode == KeyCode.Escape) CancelRename(true);
+                    else if (evt.keyCode == KeyCode.Return || evt.keyCode == KeyCode.KeypadEnter) CommitRename(true);
                     else return;
-                    evt.StopPropagation();
+                    evt.StopImmediatePropagation();
                 }, TrickleDown.TrickleDown);
-                Add(folderEditor);
-                CancelFolder();
+                itemName.RegisterCallback<FocusOutEvent>(evt =>
+                {
+                    if (evt.relatedTarget is VisualElement target && (target == itemName || itemName.Contains(target))) return;
+                    CommitRename(false);
+                }, TrickleDown.TrickleDown);
+                itemName.RegisterCallback<PointerDownEvent>(evt => evt.StopPropagation());
+            }
+
+            private static string ExplorerAction => Application.platform == RuntimePlatform.WindowsEditor ? "Open in Explorer" :
+                Application.platform == RuntimePlatform.OSXEditor ? "Open in Finder" : "Open in File Manager";
+
+            private static string FolderOnDisk(string folder)
+            {
+                if (CanWrite(folder)) return DirectoryPath(folder);
+                return folder.StartsWith("Project/Packages/", StringComparison.Ordinal)
+                    ? PresetLibraryPaths.PhysicalPath(folder.Substring("Project/".Length)) : null;
+            }
+
+            private static string ItemPath(Entry entry) => entry.IsFolder ? FolderOnDisk(entry.folder) :
+                entry.create == null ? entry.id : null;
+
+            private void OpenInExplorer(string path, bool folder)
+            {
+                try
+                {
+                    if (folder && Directory.Exists(path)) EditorUtility.OpenWithDefaultApp(path);
+                    else if (!folder && File.Exists(path)) EditorUtility.RevealInFinder(path);
+                    else throw new IOException("The item no longer exists.");
+                }
+                catch (Exception error) { owner.ShowNotification(new GUIContent(error.Message)); }
+            }
+
+            private GenericMenu ItemMenu(Entry entry)
+            {
+                var menu = new GenericMenu();
+                if (!entry.IsFolder)
+                {
+                    bool left = owner.BrushForButton(0).Preset == entry.id;
+                    bool right = owner.BrushForButton(1).Preset == entry.id;
+                    if (left || !right)
+                        menu.AddItem(new GUIContent(left ? "Edit Brush (Left)" : "Assign to Left and Edit"), false,
+                            () => EditBrush(entry, false));
+                    if (right || !left)
+                        menu.AddItem(new GUIContent(right ? "Edit Brush (Right)" : "Assign to Right and Edit"), false,
+                            () => EditBrush(entry, true));
+                    menu.AddSeparator("");
+                }
+
+                bool writable = CanWrite(entry.folder);
+                if (!entry.IsFolder || writable)
+                    menu.AddItem(new GUIContent("Rename"), false, () => BeginRename(entry));
+                else menu.AddDisabledItem(new GUIContent("Rename"));
+                if (!writable && !entry.IsFolder && entry.title != Path.GetFileNameWithoutExtension(entry.id))
+                    menu.AddItem(new GUIContent("Reset Name"), false, () => SetAlias(entry, null));
+
+                string path = ItemPath(entry);
+                if (entry.IsFolder ? Directory.Exists(path) : File.Exists(path))
+                    menu.AddItem(new GUIContent(ExplorerAction), false, () => OpenInExplorer(path, entry.IsFolder));
+                if (entry.IsFolder)
+                {
+                    menu.AddSeparator("");
+                    if (writable) menu.AddItem(new GUIContent("Delete Folder…"), false, () => AskDeleteFolder(entry));
+                    else menu.AddDisabledItem(new GUIContent("Delete Folder…"));
+                }
+                return menu;
             }
 
             private void BuildFolderMenu(ContextualMenuPopulateEvent evt)
@@ -132,61 +193,131 @@ namespace DCFApixels.WhimTex
                     hit is Scroller || hit.GetFirstAncestorOfType<Scroller>() != null) return;
                 evt.menu.AppendAction("New Folder", _ => BeginFolder(),
                     newFolder.enabledSelf ? DropdownMenuAction.Status.Normal : DropdownMenuAction.Status.Disabled);
+                if (!FlatList && (currentFolder != null || category.value is "User" or "Project"))
+                {
+                    string path = FolderOnDisk(FolderHere);
+                    if (Directory.Exists(path)) evt.menu.AppendAction(ExplorerAction, _ => OpenInExplorer(path, true));
+                }
             }
 
             private void BeginFolder()
             {
-                folderName.value = "New Folder";
-                folderEditor.RemoveFromClassList("whimtex-hidden");
-                folderName.schedule.Execute(() =>
-                {
-                    if (folderEditor.ClassListContains("whimtex-hidden")) return;
-                    folderName.Focus();
-                    folderName.SelectAll();
-                });
-            }
-
-            private void CancelFolder() => folderEditor.AddToClassList("whimtex-hidden");
-
-            private void CreateFolder()
-            {
                 if (!newFolder.enabledSelf) return;
-                string name = folderName.value.Trim();
+                CommitRename(false);
                 try
                 {
-                    if (name.Length == 0 || name.StartsWith(".") || name.EndsWith(".") || name.EndsWith("~") ||
-                        name.EndsWith(".meta", StringComparison.OrdinalIgnoreCase) || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ||
-                        name.IndexOfAny("/\\:".ToCharArray()) >= 0)
-                        throw new IOException("Enter a valid folder name without a path.");
-
                     string root = FolderHere;
                     string parent = DirectoryPath(root);
-                    string path = Path.Combine(parent, name);
+                    string path = Path.Combine(parent, "New Folder");
+                    for (int i = 2; NameTaken(path); i++) path = Path.Combine(parent, $"New Folder ({i})");
                     CheckPath(path, root);
-                    CheckAvailable(path);
                     string assetPath = PresetLibraryPaths.AssetPath(path);
                     if (assetPath == null) Directory.CreateDirectory(path);
                     else
                     {
                         string parentAsset = assetPath.Substring(0, assetPath.LastIndexOf('/'));
                         if (!AssetDatabase.IsValidFolder(parentAsset) ||
-                            string.IsNullOrEmpty(AssetDatabase.CreateFolder(parentAsset, name)))
+                            string.IsNullOrEmpty(AssetDatabase.CreateFolder(parentAsset, Path.GetFileName(path))))
                             throw new IOException("Could not create this folder in Assets.");
                     }
 
                     RememberFolder(path);
                     owner.SaveToolPreferences();
-                    CancelFolder();
                     recipe.SetValueWithoutNotify(recipe.choices[0]);
-                    Reload();
-                    int index = results.FindIndex(e => e.IsFolder && e.folder == root + "/" + name);
-                    if (index >= 0)
-                    {
-                        restoreY = null;
-                        list.ScrollToItem(index);
-                    }
+                    PublishEdit(path, folder: true);
+                    BeginRename(FindFolder(path));
                 }
                 catch (Exception error) { owner.ShowNotification(new GUIContent(error.Message)); }
+            }
+
+            private Entry FindFolder(string path)
+            {
+                string folder = BrushPresetLibrary.LibraryPath(path);
+                return results.Find(e => e.IsFolder && e.folder == folder);
+            }
+
+            private void BeginRename(Entry entry)
+            {
+                if (entry == null || !results.Contains(entry) || entry.IsFolder && !CanWrite(entry.folder)) return;
+                StartLocator(entry);
+                renameOnReveal = true;
+            }
+
+            private void SetAlias(Entry entry, string name)
+            {
+                owner.brushHistory.SetName(entry.id, name);
+                RefreshAfterEdit(entry, entry.id);
+            }
+
+            private void RefreshAfterEdit(Entry entry, string path)
+            {
+                owner.SaveToolPreferences();
+                owner.RefreshBrushPresetButton();
+                if (CanWrite(entry.folder)) PublishEdit(path, ItemPath(entry), entry.IsFolder);
+                else ShowIndex();
+                var renamed = entry.IsFolder ? FindFolder(path) : entries.Find(e => e.id == path);
+                if (renamed != null && results.Contains(renamed)) StartLocator(renamed);
+            }
+
+            private void EditName(Row row)
+            {
+                editingRow = row;
+                itemName.SetValueWithoutNotify(row.item.title);
+                row.menu.SetEnabled(false);
+                row.title.AddToClassList("whimtex-hidden");
+                row.title.parent.Insert(0, itemName);
+            }
+
+            private void CancelRename(bool releaseFocus = false)
+            {
+                if (editingRow == null) return;
+                editingRow.title.RemoveFromClassList("whimtex-hidden");
+                editingRow.menu.SetEnabled(true);
+                editingRow = null;
+                if (renameOnReveal) ClearLocator();
+                if (releaseFocus) list.Focus();
+                itemName.RemoveFromHierarchy();
+            }
+
+            private void CommitRename(bool retryOnError)
+            {
+                if (editingRow == null) return;
+                var entry = editingRow.item;
+                string name = itemName.value.Trim();
+                if (name.Length == 0 || name == entry.title) { CancelRename(retryOnError); return; }
+                try
+                {
+                    if (name.StartsWith(".") || name.EndsWith(".") || name.EndsWith("~") ||
+                        name.EndsWith(".meta", StringComparison.OrdinalIgnoreCase) || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ||
+                        name.IndexOfAny("/\\:".ToCharArray()) >= 0)
+                        throw new IOException("Enter a valid name without a path.");
+
+                    if (!CanWrite(entry.folder))
+                    {
+                        if (entry.IsFolder) throw new IOException("This folder is read-only.");
+                        if (entries.Exists(e => e != entry && e.folder == entry.folder &&
+                            string.Equals(e.title, name, StringComparison.OrdinalIgnoreCase)))
+                            throw new IOException("A brush with this name already exists.");
+                        CancelRename(retryOnError);
+                        SetAlias(entry, name);
+                        return;
+                    }
+
+                    string source = ItemPath(entry);
+                    if (!entry.IsFolder) name += Path.GetExtension(source);
+                    string path = Path.Combine(Path.GetDirectoryName(source), name);
+                    CheckPath(path, entry.folder);
+                    CheckAvailable(path);
+                    MoveItem(entry, source, path);
+                    CancelRename(retryOnError);
+                    RefreshAfterEdit(entry, path);
+                }
+                catch (Exception error)
+                {
+                    owner.ShowNotification(new GUIContent(error.Message));
+                    if (retryOnError) itemName.SelectAll();
+                    else CancelRename();
+                }
             }
 
             private void RememberFolder(string path)
@@ -197,10 +328,11 @@ namespace DCFApixels.WhimTex
                 if (!folders.Contains(path)) folders.Add(path);
             }
 
+            private static bool NameTaken(string path) => Directory.Exists(path) || File.Exists(path) || File.Exists(path + ".meta");
+
             private static void CheckAvailable(string path)
             {
-                if (Directory.Exists(path) || File.Exists(path) || File.Exists(path + ".meta"))
-                    throw new IOException("An item with this name already exists.");
+                if (NameTaken(path)) throw new IOException("An item with this name already exists.");
             }
 
             private static void CheckPath(string path, string folder)
@@ -214,19 +346,99 @@ namespace DCFApixels.WhimTex
             }
 
             // Project folders may contain unrelated assets. Never move those with a brush.
-            private static void CheckBrushFolder(string path)
+            private static (int brushes, int folders, int backups) CheckBrushFolder(string path)
             {
+                int brushes = 0, folders = 0, backups = 0;
                 foreach (string child in Directory.EnumerateFileSystemEntries(path))
                 {
                     var attributes = File.GetAttributes(child);
                     if ((attributes & FileAttributes.ReparsePoint) != 0)
                         throw new IOException("This folder contains a link.");
-                    if ((attributes & FileAttributes.Directory) != 0) CheckBrushFolder(child);
-                    else if (!child.EndsWith(".sebrush", StringComparison.OrdinalIgnoreCase) &&
-                             !child.EndsWith(".sebrush.bak", StringComparison.OrdinalIgnoreCase) &&
-                             !(child.EndsWith(".meta", StringComparison.OrdinalIgnoreCase) && PresetLibraryPaths.AssetPath(child) != null))
-                        throw new IOException("Only folders containing exclusively brushes can be moved.");
+                    if ((attributes & FileAttributes.Directory) != 0)
+                    {
+                        var sub = CheckBrushFolder(child);
+                        brushes += sub.brushes;
+                        folders += 1 + sub.folders;
+                        backups += sub.backups;
+                    }
+                    else if (child.EndsWith(".sebrush", StringComparison.OrdinalIgnoreCase)) brushes++;
+                    else if (child.EndsWith(".sebrush.bak", StringComparison.OrdinalIgnoreCase)) backups++;
+                    else if (!(child.EndsWith(".meta", StringComparison.OrdinalIgnoreCase) && PresetLibraryPaths.AssetPath(child) != null &&
+                        (File.Exists(child[..^5]) || Directory.Exists(child[..^5]))))
+                        throw new IOException("This folder contains files other than brush presets.");
                 }
+                return (brushes, folders, backups);
+            }
+
+            private void AskDeleteFolder(Entry entry)
+            {
+                try
+                {
+                    DeleteFolder(entry, message => EditorUtility.DisplayDialog("Delete Brush Folder", message, "Delete", "Cancel"));
+                }
+                catch (Exception error) { owner.ShowNotification(new GUIContent(error.Message)); }
+            }
+
+            private void DeleteFolder(Entry entry, Func<string, bool> confirm)
+            {
+                if (!entry.IsFolder || !CanWrite(entry.folder) || !results.Contains(entry)) return;
+                string source = ItemPath(entry);
+                CheckPath(source, entry.folder);
+                var count = CheckBrushFolder(source);
+                string asset = PresetLibraryPaths.AssetPath(source);
+                string recovery = Path.Combine(WhimTexUserSettings.PresetsFolder, "Deleted Brushes~");
+                string action = asset != null ? "Move to the system trash?" : "Move to " + recovery + "?";
+                if (!confirm($"{source}\n\nBrushes: {count.brushes}   Subfolders: {count.folders}   Backups: {count.backups}\n\n{action}")) return;
+
+                CheckPath(source, entry.folder);
+                if (source != ItemPath(entry) || count != CheckBrushFolder(source))
+                    throw new IOException("The folder changed. Review its contents and try again.");
+
+                string[] tips = new string[2];
+                if (asset != null)
+                {
+                    // Active texture tips must remain restorable after their project preset goes to trash.
+                    for (int i = 0; i < tips.Length; i++)
+                    {
+                        string tip = owner.BrushForButton(i).brushTipPresetPath;
+                        if (string.IsNullOrEmpty(tip) || !PresetLibraryPaths.IsInside(tip, source)) continue;
+                        string cache = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                            "WhimTex", "BrushTips");
+                        Directory.CreateDirectory(cache);
+                        tips[i] = Path.Combine(cache, Guid.NewGuid().ToString("N") + ".sebrush");
+                        File.Copy(tip, tips[i]);
+                    }
+                    if (!AssetDatabase.MoveAssetToTrash(asset)) throw new IOException("Unity could not move this folder to the trash.");
+                    PresetLibraryPaths.InvalidateProjectFiles();
+                }
+                else
+                {
+                    string destination = Path.Combine(recovery, entry.title + " " + Guid.NewGuid().ToString("N"));
+                    Directory.CreateDirectory(recovery);
+                    Directory.Move(source, destination);
+                    for (int i = 0; i < tips.Length; i++)
+                    {
+                        string tip = owner.BrushForButton(i).brushTipPresetPath;
+                        if (!string.IsNullOrEmpty(tip) && PresetLibraryPaths.IsInside(tip, source))
+                            tips[i] = Path.Combine(destination, Path.GetRelativePath(source, tip));
+                    }
+                }
+                bool Removed(string path) => !string.IsNullOrEmpty(path) && Path.IsPathRooted(path) &&
+                    (path == source || PresetLibraryPaths.IsInside(path, source));
+                var history = owner.brushHistory;
+                history.folders.RemoveAll(Removed);
+                history.favorites.RemoveAll(Removed);
+                history.recent.RemoveAll(Removed);
+                for (int i = 0; i < tips.Length; i++)
+                {
+                    var brush = owner.BrushForButton(i);
+                    if (Removed(brush.Preset)) brush.Preset = brush.PresetSnapshot = null;
+                    if (tips[i] != null) brush.brushTipPresetPath = tips[i];
+                }
+                RememberFolder(Path.GetDirectoryName(source));
+                owner.SaveToolPreferences();
+                owner.RefreshBrushPresetButton();
+                PublishEdit(null, source, true);
             }
 
             private static bool CanDrop(Entry item, string target)
@@ -243,7 +455,7 @@ namespace DCFApixels.WhimTex
                 if (!CanDrop(item, target)) return;
                 string directory = DirectoryPath(target);
                 if (!Directory.Exists(directory)) throw new IOException("Destination folder no longer exists.");
-                string source = item.IsFolder ? DirectoryPath(item.folder) : item.id;
+                string source = ItemPath(item);
                 string path = Path.Combine(directory, item.create != null ? item.title + ".sebrush" : Path.GetFileName(source));
                 CheckPath(path, target);
                 CheckAvailable(path);
@@ -253,28 +465,30 @@ namespace DCFApixels.WhimTex
                     settings.ApplyPreset(item.create(), null, item.id);
                     BrushPresetLibrary.Save(path, settings, false);
                 }
-                else
-                {
-                    CheckPath(source, item.folder);
-                    if (item.IsFolder) CheckBrushFolder(source);
-                    else if (!source.EndsWith(".sebrush", StringComparison.OrdinalIgnoreCase))
-                        throw new IOException("Only brush presets can be moved.");
-                    string asset = PresetLibraryPaths.AssetPath(source);
-                    if (asset != null)
-                    {
-                        string error = AssetDatabase.MoveAsset(asset, PresetLibraryPaths.AssetPath(path));
-                        if (!string.IsNullOrEmpty(error)) throw new IOException(error);
-                        PresetLibraryPaths.InvalidateProjectFiles();
-                    }
-                    else if (item.IsFolder) Directory.Move(source, path);
-                    else File.Move(source, path);
-                    UpdatePaths(source, path);
-                    RememberFolder(Path.GetDirectoryName(source));
-                    if (item.IsFolder) RememberFolder(path);
-                }
+                else MoveItem(item, source, path);
                 owner.SaveToolPreferences();
                 owner.RefreshBrushPresetButton();
-                Reload();
+                PublishEdit(path, source, item.IsFolder);
+            }
+
+            private void MoveItem(Entry item, string source, string path)
+            {
+                CheckPath(source, item.folder);
+                if (item.IsFolder) CheckBrushFolder(source);
+                else if (!source.EndsWith(".sebrush", StringComparison.OrdinalIgnoreCase))
+                    throw new IOException("Only brush presets can be moved.");
+                string asset = PresetLibraryPaths.AssetPath(source);
+                if (asset != null)
+                {
+                    string error = AssetDatabase.MoveAsset(asset, PresetLibraryPaths.AssetPath(path));
+                    if (!string.IsNullOrEmpty(error)) throw new IOException(error);
+                    PresetLibraryPaths.InvalidateProjectFiles();
+                }
+                else if (item.IsFolder) Directory.Move(source, path);
+                else File.Move(source, path);
+                UpdatePaths(source, path);
+                RememberFolder(Path.GetDirectoryName(source));
+                if (item.IsFolder) RememberFolder(path);
             }
 
             private readonly Label dragLabel = new Label { name = "brushDragLabel", pickingMode = PickingMode.Ignore, enableRichText = false };
@@ -296,6 +510,7 @@ namespace DCFApixels.WhimTex
                 {
                     if (evt.button != 0 || pressed != null || FlatList) return;
                     var element = evt.target as VisualElement;
+                    if (element == itemName || element != null && itemName.Contains(element)) return;
                     var row = element?.GetFirstAncestorOfType<Row>();
                     if (row?.item == null || (element != row.choose && !row.choose.Contains(element))) return;
                     if (row.item.create == null && !CanWrite(row.item.folder)) return;

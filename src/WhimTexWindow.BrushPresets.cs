@@ -62,7 +62,7 @@ namespace DCFApixels.WhimTex
         private void RefreshBrushPresetButton()
         {
             if (brushPresetButton == null || paintSettings == null) return;
-            string name = string.IsNullOrEmpty(selectedBrushPreset) ? "Custom Brush" : Path.GetFileNameWithoutExtension(selectedBrushPreset);
+            string name = string.IsNullOrEmpty(selectedBrushPreset) ? "Custom Brush" : brushHistory.Name(selectedBrushPreset);
             if (!string.IsNullOrEmpty(selectedBrushPreset) && selectedBrushPresetSnapshot != BrushPresetSnapshot()) name += " *";
             brushPresetButton.text = name + "  ›";
             brushLibrary?.RefreshSelection();
@@ -136,7 +136,7 @@ namespace DCFApixels.WhimTex
             {
                 string folder = brushLibrary?.SaveDirectory(project) ?? (project ? Application.dataPath : BrushPresetLibrary.Folder);
                 Directory.CreateDirectory(folder);
-                string name = string.IsNullOrEmpty(selectedBrushPreset) ? "Brush" : Path.GetFileNameWithoutExtension(selectedBrushPreset);
+                string name = string.IsNullOrEmpty(selectedBrushPreset) ? "Brush" : brushHistory.Name(selectedBrushPreset);
                 string path = EditorUtility.SaveFilePanel("Save Brush Preset", folder, name, BrushPresetLibrary.Extension);
                 if (!string.IsNullOrEmpty(path)) SaveBrushPreset(path);
             }
@@ -158,7 +158,7 @@ namespace DCFApixels.WhimTex
                     SavePaintToolSettings();
                 }
                 RememberBrushPreset(path);
-                brushLibrary?.Reload();
+                brushLibrary?.PublishEdit(path);
                 ShowNotification(new GUIContent("Brush preset saved."));
             }
             catch (Exception exception) { ShowBrushPresetError(exception); }

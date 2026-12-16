@@ -948,6 +948,7 @@
       "smudge-transformed-selection",
       "smudge-tiled-retouch",
       "smudge-ui",
+      "brush-library-sync-v2",
       "effect-cache-fingerprints",
       "unity-a-owned-window-journal-unity-v2",
       "entry-contract",
@@ -1978,6 +1979,7 @@
       "smudge-transformed-selection",
       "smudge-tiled-retouch",
       "smudge-ui",
+      "brush-library-sync-v2",
       "effect-cache-fingerprints",
       "display-channels-v2",
       "frozen-files-v2",
@@ -3974,6 +3976,7 @@
       "smudge-transformed-selection",
       "smudge-tiled-retouch",
       "smudge-ui",
+      "brush-library-sync-v2",
       "brush-dynamics-math-v2",
       "brush-flip-v2",
       "brush-presets-v2",
@@ -21828,6 +21831,57 @@
           "$runId"
         ],
         "pollMs": 100
+      },
+      "cancel": {
+        "entry": "SmudgeBrushTests.Cancel",
+        "args": [
+          "$runId"
+        ]
+      },
+      "cleanup": {
+        "entry": "SmudgeBrushTests.Cleanup",
+        "args": [
+          "$runId"
+        ]
+      }
+    },
+    {
+      "id": "brush-library-sync-v2",
+      "file": "Tests~/Cases/Painting/SmudgeBrushTests.cs",
+      "runner": "run_script",
+      "entry": "SmudgeBrushTests.StartLibrary",
+      "args": [
+        "$runId"
+      ],
+      "category": "regression",
+      "timeoutMs": 60000,
+      "effects": [
+        "temp-files",
+        "user-state",
+        "windows"
+      ],
+      "groups": [
+        "painting",
+        "canvas"
+      ],
+      "prerequisites": "Idle graphical Test6.6 Editor; reviewed case and framework.",
+      "setup": "Use an owned drawer and temporary personal library for editing, dragging, external changes and preview reuse.",
+      "teardown": "Joined Cancel/Cleanup drains worker and destroys only GUID-owned resources; FixtureScope restores preferences/focus.",
+      "result": {
+        "kind": "structured"
+      },
+      "supportFiles": [
+        "Tests~/Framework/TestApi.cs",
+        "Tests~/Framework/Unity/UnityCFixture.cs",
+        "Tests~/Cases/Painting/PaintTileHistoryTests.cs"
+      ],
+      "reviewFiles": [],
+      "async": {
+        "entry": "SmudgeBrushTests.Poll",
+        "args": [
+          "$runId"
+        ],
+        "pollMs": 1500
       },
       "cancel": {
         "entry": "SmudgeBrushTests.Cancel",

@@ -214,9 +214,21 @@ Use **⋮** on the row to edit either assignment or assign a new preset and edit
   The window remembers the scroll position for each folder and brush type.
   On return, the folder you left is briefly outlined.
 - Click the folder with a plus sign to the left of **Save As…**, or right-click empty space
-  in the list and select **New Folder**. Enter a name and press **Enter**. Press **Esc** to cancel.
+  in the list and select **New Folder**. The folder appears immediately with its name
+  selected in the list. Type a name and press **Enter** or click elsewhere to apply it.
+  Press **Esc** to keep the suggested name (**New Folder**, **New Folder (2)** and so on).
   At the root, **All** creates a user folder and **Project** creates one in **Assets**.
   Folders created here stay visible when empty. **Save As…** starts in the open subfolder.
+- Choose **⋮ → Rename** on a brush or folder to edit its name in the list.
+  Built-in and package brushes keep their original files and get a local display name.
+  Choose **Reset Name** to restore the original. **Open in Explorer** opens the folder
+  or selects the preset file on Windows.
+- The library picks up external changes to personal brushes and folders, including empty
+  folders. Project presets update after Unity imports them. Click **↻** at the bottom
+  to rescan manually. Updates wait until you finish painting, dragging or renaming.
+- **⋮ → Delete Folder…** shows the path and contents before you confirm.
+  Personal folders move to `Deleted Brushes~` beside `Brushes`. Project folders go to
+  the system trash. Folders containing unrelated files are protected.
 - Drag a brush or folder onto a folder in the list or path. Hold it there for 0.6 seconds
   to open the folder, then move to a subfolder to go deeper. Release to drop.
   Moves stay within the same source. Dragging a built-in brush creates a copy.

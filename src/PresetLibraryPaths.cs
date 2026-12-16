@@ -35,11 +35,13 @@ namespace DCFApixels.WhimTex
                 ? "Assets/" + full.Substring(Path.GetFullPath(Application.dataPath).Length + 1).Replace('\\', '/') : null;
         }
 
+        internal static string[] ProjectPaths => projectPaths ??= AssetDatabase.GetAllAssetPaths();
+
         internal static IEnumerable<string> ProjectFiles(string extension)
         {
-            projectPaths ??= AssetDatabase.GetAllAssetPaths();
-            foreach (string path in projectPaths)
-                if (path.EndsWith("." + extension, StringComparison.OrdinalIgnoreCase)) yield return path;
+            string suffix = "." + extension;
+            foreach (string path in ProjectPaths)
+                if (path.EndsWith(suffix, StringComparison.OrdinalIgnoreCase)) yield return path;
         }
 
         internal static IEnumerable<string> UserFiles(string folder, string extension)

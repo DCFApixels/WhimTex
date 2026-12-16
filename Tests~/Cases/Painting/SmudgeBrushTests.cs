@@ -938,7 +938,14 @@ public static class SmudgeBrushTests
         return job.Read();
     }
 
-    static async Task ExecuteUi(AsyncFixture job, string id)
+    public static string StartLibrary(string id)
+    {
+        var job = AsyncFixture.Create(id);
+        job.Worker = ExecuteUi(job, id, true);
+        return job.Read();
+    }
+
+    static async Task ExecuteUi(AsyncFixture job, string id, bool libraryOnly = false)
     {
         string comparison = null;
         await FixtureContext.RunAsync(job, async cancellation =>
@@ -954,6 +961,14 @@ public static class SmudgeBrushTests
             PublicInput.Click(root.Q<Button>("brushTool"));
             Call(window, "UpdateToolkitCanvasPresentation");
             await Task.Delay(100, cancellation);
+            if (libraryOnly)
+            {
+                PublicInput.Click(root.Q<Button>("brushLibraryTab"));
+                await Task.Delay(250, cancellation);
+                await CheckFolderEditing(window, root.Q("brushLibrary"), cancellation);
+                S.CloseWindow(window);
+                return;
+            }
             var row = root.Q(className: "whimtex-brush-header");
             T.True(!row.ClassListContains("whimtex-tool-options--hidden"), "Brush header is active");
             var left = Get(window, "paintSettings");
@@ -1084,6 +1099,8 @@ public static class SmudgeBrushTests
             T.Equal(item.Item2, list.itemsSource.Count, "Exact built-in brush filter " + item.Item1);
         }
 
+        // Wait for the first real snapshot before injecting in-memory fixtures.
+        await WaitForLibrary(library, cancellation);
         // Exercise the same on-disk header lookup without creating project assets or changing the user's library.
         string prefix = "whimtex-filter-" + Guid.NewGuid().ToString("N");
         var entries = (System.Collections.IList)Get(library, "entries");
@@ -1136,7 +1153,7 @@ public static class SmudgeBrushTests
                 "Folder with filtered descendant count: " + folder);
             T.True(first.Q<Image>().resolvedStyle.display == DisplayStyle.None &&
                 first.parent.Q("favoriteBrush").resolvedStyle.display == DisplayStyle.None &&
-                first.parent.Q("brushRowMenu").resolvedStyle.display == DisplayStyle.None, "Folder rows have no stroke or preset controls");
+                first.parent.Q("brushRowMenu").resolvedStyle.display == DisplayStyle.Flex, "Folder has a menu without stroke or favorite controls");
             PublicInput.Click(first);
         }
         await Enter(prefix, 2);
@@ -1398,9 +1415,20 @@ public static class SmudgeBrushTests
         T.True(sample == null && list.itemsSource.Count == 0, "Closing releases preview textures and list contents");
         PublicInput.Click(tab);
         T.True((bool)Get(window, "brushLibraryExpanded"), "Right rail reopens the library");
-        await CheckFolderEditing(window, library, cancellation);
         PublicInput.Click(tab);
         T.True(!(bool)Get(window, "brushLibraryExpanded"), "Right rail closes the library");
+    }
+
+    static async Task WaitForLibrary(VisualElement library, System.Threading.CancellationToken cancellation,
+        Func<bool> ready = null, string message = "Catalog settled")
+    {
+        for (int i = 0; i < 100; ++i)
+        {
+            await Task.Delay(50, cancellation);
+            if (Get(library, "scanning") == null && Get(Get(library, "watch"), "pending") == null &&
+                (ready == null || ready())) return;
+        }
+        throw new Exception(message);
     }
 
     static async Task CheckFolderEditing(WhimTexWindow window, VisualElement library, System.Threading.CancellationToken cancellation)
@@ -1454,22 +1482,57 @@ public static class SmudgeBrushTests
             finally { library.UnregisterCallback<ContextualMenuPopulateEvent>(Capture); }
             return action;
         }
-        async Task Create(string name, bool viaMenu = false)
+        async Task<TextField> BeginFolder(string expected, bool viaMenu = false)
         {
             if (viaMenu)
             {
                 await Task.Delay(120, cancellation);
                 var action = RightClick(library.Q(className: "whimtex-brush-library-empty").worldBound.center);
                 T.True(action != null, "Empty folder message offers New Folder");
-                action.Execute();
+                InLibrary(() => action.Execute());
             }
-            else PublicInput.Click(addFolder);
-            await Task.Delay(100, cancellation);
-            var field = library.Q<TextField>("brushFolderName");
-            T.True(field.worldBound.width > 30 && library.Q("cancelBrushFolder").worldBound.xMax <= library.worldBound.xMax,
-                "Narrow folder input and actions stay inside the drawer");
-            field.value = name;
-            InLibrary(() => PublicInput.Click(library.Q<Button>("createBrushFolder")));
+            else InLibrary(() => PublicInput.Click(addFolder));
+            string current = (string)Get(library, "currentFolder") ?? "User";
+            string path = Path.Combine(root, current.Substring(4).TrimStart('/'), expected);
+            T.True(Directory.Exists(path), "Folder already exists before editing: " + path);
+            return await WaitForName(expected, true);
+        }
+        async Task<TextField> WaitForName(string expected, bool folder)
+        {
+            for (int i = 0; i < 45; ++i)
+            {
+                await Task.Delay(25, cancellation);
+                var field = list.Q<TextField>("brushItemName");
+                if (field == null || !(field.worldBound.width > 0) ||
+                    Mathf.Abs(field.cursorIndex - field.selectIndex) != expected.Length) continue;
+                T.Equal(expected, field.value, "Available name selected for editing");
+                var button = field.GetFirstAncestorOfType<Button>();
+                T.True(button?.name == (folder ? "openBrushFolder" : "chooseBrush") && field.worldBound.width > 30 &&
+                    field.worldBound.xMax <= button.worldBound.xMax + 1 && field.worldBound.xMin >= button.worldBound.xMin - 1 &&
+                    field.parent.Q<Label>().resolvedStyle.display == DisplayStyle.None,
+                    "Inline editor replaces just the title and fits the narrow row");
+                return field;
+            }
+            var input = (TextField)Get(library, "itemName");
+            throw new Exception($"Inline name not selected for {expected}: '{input.value}' attached={input.panel != null}, " +
+                $"selection={input.cursorIndex}/{input.selectIndex}, focus={input.focusController?.focusedElement}, " +
+                $"pending={Get(library, "renameOnReveal")}, scroll={list.Q<ScrollView>().scrollOffset.y}, bounds={input.worldBound}");
+        }
+        void Finish(TextField field, string name, KeyCode key = KeyCode.Return)
+        {
+            InLibrary(() =>
+            {
+                field.value = name;
+                using var evt = KeyDownEvent.GetPooled('\0', key, EventModifiers.None);
+                evt.target = field;
+                field.SendEvent(evt);
+            });
+        }
+        async Task Create(string name, bool viaMenu = false)
+        {
+            var field = await BeginFolder("New Folder", viaMenu);
+            Finish(field, name);
+            T.True(field.parent == null, "Enter closes the inline editor");
             await Task.Delay(120, cancellation);
         }
         Event BeginDrag(Button from, Button to)
@@ -1503,6 +1566,9 @@ public static class SmudgeBrushTests
         }
         Button Folder(int index) => list.GetRootElementForIndex(index).Q<Button>("openBrushFolder");
         library.style.width = 240;
+        // Leave empty space below the single row for the context menu test.
+        list.style.flexGrow = 0;
+        list.style.height = 150;
         category.value = "User";
         InLibrary(() => Call(library, "Reload"));
         await Create("Pens");
@@ -1511,7 +1577,10 @@ public static class SmudgeBrushTests
         T.True(addFolder.parent == save.parent && string.IsNullOrEmpty(addFolder.text) && icon.worldBound.width > 0 &&
             addFolder.worldBound.Contains(icon.worldBound.center) && addFolder.worldBound.xMax <= save.worldBound.xMin &&
             Mathf.Abs(addFolder.worldBound.center.y - save.worldBound.center.y) <= 1, "Folder icon precedes Save As in the narrow footer");
-        T.True(RightClick(list.Q<ScrollView>().contentViewport.worldBound.center) != null, "Space below the first row offers New Folder");
+        var viewport = list.Q<ScrollView>().contentViewport;
+        await WaitForLibrary(library, cancellation);
+        T.True(RightClick(viewport.worldBound.center) != null,
+            $"Space below the first row offers New Folder: {viewport.worldBound}, {library.panel.Pick(viewport.worldBound.center)}, items: {list.itemsSource.Count}");
         string pens = Path.Combine(root, "Pens");
         T.True(Directory.Exists(pens) && list.itemsSource.Count == 1 && Folder(0) != null, "Empty new folder is immediately available");
         InLibrary(() => Call(library, "Reload"));
@@ -1528,7 +1597,7 @@ public static class SmudgeBrushTests
         var recent = (System.Collections.IList)Get(history, "recent");
         favorites.Add(source);
         recent.Add(source);
-        var brush = Get(window, "paintSettings");
+        var brush = Call(window, "BrushForButton", 0);
         Set(brush, "Preset", source);
         Set(brush, "brushTipPresetPath", source);
         Set(brush, "PresetSnapshot", "saved-data\n" + source);
@@ -1576,7 +1645,7 @@ public static class SmudgeBrushTests
             Call(library, "Drop", hard, "User");
         });
         await Task.Delay(170, cancellation);
-        var fromRoot = list.GetRootElementForIndex(1).Q<Button>("chooseBrush");
+        var fromRoot = list.GetRootElementForIndex(list.itemsSource.Count - 1).Q<Button>("chooseBrush");
         double began = EditorApplication.timeSinceStartup;
         var hold = BeginDrag(fromRoot, Folder(0));
         async Task WaitForFolder(string expected)
@@ -1606,6 +1675,205 @@ public static class SmudgeBrushTests
                 "Releasing in the opened folder completes the drop");
         }
         finally { Call(library, "CancelDrag"); }
+        string ink = Path.Combine(root, "Other", "Pens", "Ink");
+        var first = await BeginFolder("New Folder");
+        InLibrary(() => addFolder.Focus());
+        T.True(first.parent == null && Directory.Exists(Path.Combine(ink, "New Folder")), "Blur keeps the suggested name");
+        var second = await BeginFolder("New Folder (2)");
+        Finish(second, "Abandoned", KeyCode.Escape);
+        T.True(second.parent == null && Directory.Exists(Path.Combine(ink, "New Folder (2)")) &&
+            !Directory.Exists(Path.Combine(ink, "Abandoned")), "Escape discards only the draft name");
+        var third = await BeginFolder("New Folder (3)");
+        Finish(third, "New Folder");
+        T.True(third.parent != null && Directory.Exists(Path.Combine(ink, "New Folder (3)")),
+            "Duplicate name keeps the new folder editable");
+        Finish(third, "../Invalid");
+        T.True(third.parent != null && !Directory.Exists(Path.Combine(root, "Other", "Pens", "Invalid")),
+            "A name cannot escape the current folder");
+        InLibrary(() => { third.value = "Markers"; addFolder.Focus(); });
+        T.True(third.parent == null && Directory.Exists(Path.Combine(ink, "Markers")) &&
+            !Directory.Exists(Path.Combine(ink, "New Folder (3)")), "Blur applies the edited name");
+        var reused = await BeginFolder("New Folder (3)");
+        Finish(reused, "   ");
+        InLibrary(() => Call(library, "Reload"));
+        T.True(Directory.Exists(Path.Combine(ink, "New Folder (3)")) && list.itemsSource.Count == 5,
+            "A blank name keeps the default and all new folders survive a refresh");
+        string occupied = Path.Combine(ink, "New Folder (4)");
+        File.WriteAllText(occupied, "keep");
+        var nextFree = await BeginFolder("New Folder (5)");
+        T.True(viewport.worldBound.Contains(nextFree.worldBound.center) && File.ReadAllText(occupied) == "keep",
+            "Scroll to the new row and skip file collisions");
+        Finish(nextFree, nextFree.value);
+        T.True(nextFree.parent == null && Directory.Exists(Path.Combine(ink, "New Folder (5)")),
+            "Enter accepts the suggested name unchanged");
+
+        object Find(string name)
+        {
+            foreach (var e in list.itemsSource) if ((string)Get(e, "title") == name) return e;
+            throw new Exception("Missing library item " + name);
+        }
+        async Task Rename(string before, string after)
+        {
+            var entry = Find(before);
+            Call(library, "BeginRename", entry);
+            Finish(await WaitForName(before, Get(entry, "id") == null), after);
+            await Task.Delay(100, cancellation);
+        }
+        await Rename("Markers", "Samples");
+        string samples = Path.Combine(ink, "Samples");
+        T.True(Directory.Exists(samples) && !Directory.Exists(Path.Combine(ink, "Markers")), "Existing folder renamed");
+        InLibrary(() =>
+        {
+            var folder = Find("Samples");
+            T.Equal(4, ((GenericMenu)Call(library, "ItemMenu", folder)).GetItemCount(), "Folder has rename, explorer and delete actions");
+            T.Equal(samples, (string)Call(library, "ItemPath", folder), "Explorer targets the folder itself");
+            Call(library, "Drop", hard, "User/Other/Pens/Ink/Samples");
+        });
+        Call(library, "OpenFolder", "User/Other/Pens/Ink/Samples", false);
+        await Task.Delay(120, cancellation);
+        string original = Path.Combine(samples, "Hard Round.sebrush");
+        string renamed = Path.Combine(samples, "Ink Line.sebrush");
+        byte[] saved = File.ReadAllBytes(original);
+        var otherSlot = Call(window, "BrushForButton", 1);
+        Set(brush, "Preset", original);
+        Set(otherSlot, "Preset", original);
+        Set(brush, "brushTipPresetPath", original);
+        Set(brush, "PresetSnapshot", "saved\n" + original);
+        favorites.Add(original);
+        recent.Add(original);
+        await Rename("Hard Round", "Ink Line");
+        T.True(!File.Exists(original) && File.Exists(renamed) &&
+            Convert.ToBase64String(saved) == Convert.ToBase64String(File.ReadAllBytes(renamed)), "Rename preserves preset bytes and extension");
+        T.True((string)Get(brush, "Preset") == renamed && (string)Get(otherSlot, "Preset") == renamed &&
+            (string)Get(brush, "PresetSnapshot") == "saved\n" + renamed && favorites.Contains(renamed) && recent.Contains(renamed),
+            "Renaming a preset preserves both assignments, saved state and history");
+        T.Equal(renamed, (string)Call(library, "ItemPath", Find("Ink Line")), "Explorer targets the renamed preset");
+        PublicInput.Click(up);
+        await Rename("Samples", "Library");
+        string dir = Path.Combine(ink, "Library");
+        string finalPath = Path.Combine(dir, "Ink Line.sebrush");
+        T.True(File.Exists(finalPath) && (string)Get(brush, "Preset") == finalPath && favorites.Contains(finalPath),
+            "Folder rename remaps nested brush paths");
+        InLibrary(() =>
+        {
+            var target = Find("Library");
+            string prompt = null;
+            Call(library, "DeleteFolder", target, (Func<string, bool>)(text => { prompt = text; return false; }));
+            T.True(File.Exists(finalPath) && prompt.Contains(dir) && prompt.Contains("Brushes: 1"), "Cancel keeps all files");
+            Call(library, "DeleteFolder", target, (Func<string, bool>)(_ => true));
+            T.True(!Directory.Exists(dir) && !favorites.Contains(finalPath) && !recent.Contains(finalPath) &&
+                Get(brush, "Preset") == null && Get(otherSlot, "Preset") == null && File.Exists((string)Get(brush, "brushTipPresetPath")) &&
+                (float)Get(brush, "brushSize") == size, "Recoverable deletion detaches presets and keeps active settings and tips");
+        });
+        PublicInput.Click(up);
+        InLibrary(() =>
+        {
+            bool blocked = false;
+            try { Call(library, "DeleteFolder", Find("Ink"), (Func<string, bool>)(_ => true)); }
+            catch (TargetInvocationException ex) when (ex.InnerException is IOException) { blocked = true; }
+            T.True(blocked && File.ReadAllText(occupied) == "keep", "Folders with unrelated files are protected");
+        });
+        category.value = "Built-in";
+        await Rename("Hard Round", "Round Alias");
+        var alias = Find("Round Alias");
+        T.True((string)Get(alias, "id") == "Built-in/Hard Round" && Call(library, "ItemPath", alias) == null,
+            "Built-in rename leaves its identity intact and has no explorer path");
+        InLibrary(() => Call(library, "SetAlias", alias, null));
+        T.True(Find("Hard Round") != null, "Reset name restores the original built-in label");
+
+        category.value = "User";
+        var refresh = library.Q<Button>("refreshBrushLibrary");
+        T.True(refresh.worldBound.width > 0 && refresh.worldBound.xMax <= addFolder.worldBound.xMin + 1 &&
+            save.worldBound.xMax <= library.worldBound.xMax, "Refresh fits the narrow footer next to New Folder");
+        InLibrary(() => PublicInput.Click(refresh));
+        await WaitForLibrary(library, cancellation);
+        bool Has(string name)
+        {
+            foreach (var e in list.itemsSource) if ((string)Get(e, "title") == name) return true;
+            return false;
+        }
+        T.True(Has("Third"), "Manual rescan includes empty external folders");
+        string external = Path.Combine(root, "External");
+        Directory.CreateDirectory(external);
+        await WaitForLibrary(library, cancellation, () => Has("External"), "External empty folder was not discovered");
+        Call(library, "OpenFolder", "User/External", false);
+        string a = Path.Combine(external, "A.sebrush");
+        File.WriteAllBytes(a, data);
+        Texture Preview(int i) => list.GetRootElementForIndex(i)?.Q<Button>("chooseBrush")?.Q<Image>()?.image;
+        await WaitForLibrary(library, cancellation, () => Has("A") && Preview(0) != null, "New preset did not render");
+        var originalPreview = Preview(0);
+        var unchanged = Find("A");
+        Call(library, "BeginRename", unchanged);
+        var edit = await WaitForName("A", false);
+        string bulk = Path.Combine(external, "Bulk");
+        await Task.Run(() =>
+        {
+            Directory.CreateDirectory(bulk);
+            for (int i = 0; i < 300; i++)
+            {
+                cancellation.ThrowIfCancellationRequested();
+                File.WriteAllBytes(Path.Combine(bulk, i + ".sebrush"), data);
+            }
+        }, cancellation);
+        await Task.Delay(520, cancellation);
+        T.True(edit.parent != null && !Has("Bulk"), "A burst of notifications leaves inline editing alone");
+        Finish(edit, "A", KeyCode.Escape);
+        await WaitForLibrary(library, cancellation, () => Has("Bulk") && (int)Get(Find("Bulk"), "count") == 300,
+            "Bulk copy did not settle at 300 presets");
+        T.True(Find("A") == unchanged && originalPreview != null && Preview(1) == originalPreview,
+            "Folder insertion keeps the unchanged preview, even when the row shifts");
+        File.SetLastWriteTimeUtc(a, File.GetLastWriteTimeUtc(a).AddSeconds(5));
+        await WaitForLibrary(library, cancellation, () => Has("A") && Find("A") != unchanged && Preview(1) != null,
+            "A modified brush needs a fresh entry and preview");
+        T.True(originalPreview == null, "Stale preview released");
+        favorites.Add(a);
+        recent.Add(a);
+        Set(brush, "Preset", a);
+        Set(otherSlot, "Preset", a);
+        string b = Path.Combine(external, "B.sebrush");
+        File.Move(a, b);
+        await WaitForLibrary(library, cancellation, () => Has("B") && !Has("A"), "External file rename");
+        T.True(favorites.Contains(b) && recent.Contains(b) && (string)Get(brush, "Preset") == b &&
+            (string)Get(otherSlot, "Preset") == b, "External rename follows favorites, recent and both slots");
+        string renamedDir = Path.Combine(root, "Renamed");
+        Directory.Move(external, renamedDir);
+        string renamedBrush = Path.Combine(renamedDir, "B.sebrush");
+        await WaitForLibrary(library, cancellation, () => (string)Get(library, "currentFolder") == "User/Renamed" &&
+            Has("B") && favorites.Contains(renamedBrush), "External folder rename follows an open folder");
+        var tab = window.rootVisualElement.Q<Button>("brushLibraryTab");
+        PublicInput.Click(tab);
+        File.Delete(renamedBrush);
+        await Task.Delay(410, cancellation);
+        T.True(list.itemsSource.Count == 0, "Notifications do not populate a closed drawer");
+        PublicInput.Click(tab);
+        await WaitForLibrary(library, cancellation, () => !Has("B") && Has("Bulk"), "Reopen consumes external deletion");
+        var watcher = Get(library, "watch");
+        string[] none = Array.Empty<string>();
+        Call(library, "ProjectChanged", new[] { "Assets/Unrelated.txt" }, none, none, none);
+        T.True(Get(watcher, "pending") == null, "Unrelated project imports do not rescan brushes");
+        Call(library, "ProjectChanged", none, new[] { "Assets/Removed.sebrush" }, none, none);
+        T.True(Get(watcher, "pending") != null, "Project preset deletion reaches the catalog");
+        await WaitForLibrary(library, cancellation);
+
+        // Replay import notifications on this owned catalog only. Use an existing
+        // asset without touching the project, triggering reimport or changing its GUID.
+        string asset = Array.Find(AssetDatabase.GetAllAssetPaths(), candidate =>
+            candidate.StartsWith("Assets/", StringComparison.Ordinal) &&
+            candidate.EndsWith(".sebrush", StringComparison.OrdinalIgnoreCase) && File.Exists(candidate));
+        if (asset == null) return;
+        string projectFile = Path.GetFullPath(asset);
+        System.Collections.IDictionary Files() => (System.Collections.IDictionary)Get(Get(library, "index"), "files");
+        T.True(Files().Contains(projectFile), "Initial project snapshot contains the preset");
+        category.value = "Project";
+        object initialIndex = Get(library, "index");
+        Set(library, "index", Activator.CreateInstance(initialIndex.GetType(), Flags, null, new object[] { null }, null));
+        Call(library, "ProjectChanged", new[] { asset }, none, none, none);
+        await WaitForLibrary(library, cancellation, () => Files().Contains(projectFile), "Import adds a project preset");
+        var imported = Files()[projectFile];
+        T.True(Files().Count == 1, "Only the imported path is indexed on an incremental notification");
+        Call(library, "ProjectChanged", new[] { asset }, none, none, none);
+        await WaitForLibrary(library, cancellation);
+        T.True(Files()[projectFile] == imported, "An unchanged reimport reuses the cached entry");
     }
 
     public static string Poll(string id) => AsyncFixture.Poll(id);

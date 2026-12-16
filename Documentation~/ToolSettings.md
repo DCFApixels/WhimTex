@@ -31,7 +31,23 @@ over a valid folder for 0.6 seconds opens it. Move again to go deeper. Preset li
 navigate to the containing folder. Search, Favorites and Recent list matches
 across folders. Folder rows have no preview textures.
 
-New Folder creates a directory on disk. The brush library preference also tracks
+Brush Library monitors personal files and empty subfolders with a file system
+watcher and receives project preset changes from Unity's asset importer.
+It batches notifications for 300 ms and checks the affected paths in the
+background. A closed drawer defers updates until reopened. The list keeps
+unchanged visible previews and waits for a stroke, drag or rename to finish
+before applying external changes. Use ↻ in the footer or Refresh in the menu
+to rescan both sources. Renames update both mouse assignments, favorites,
+recent entries and the open folder. When the file system reports deletion and
+creation separately, the library matches only unique pairs in the same batch
+using creation time plus size and modification time for files. If the match
+is ambiguous, the previous assignments stay unchanged.
+
+New Folder immediately creates the first available directory in the sequence
+`New Folder`, `New Folder (2)`, `New Folder (3)` and selects its name in the row.
+Enter or loss of focus applies a valid new name. Esc or an empty name keeps
+the original directory. A collision on Enter leaves the field open for correction.
+The brush library preference also tracks
 folders created here and folders emptied by a move, so they remain available
 as destinations. Creating a folder under All defaults to the user library.
 Drops move presets and brush folders within one source, preserving both slots,
@@ -39,9 +55,17 @@ tip paths, snapshots, favorites and recent history. Project moves use
 `AssetDatabase.MoveAsset`. Built-ins are copied to new presets. Package paths,
 collisions, links and folders containing other file types are excluded from moves.
 
+Row menus rename writable folders and presets using the same path checks as
+dragging. The preset extension is retained. Built-in and package brush names
+are local overrides keyed by the original preset ID. Reset Name clears the override.
+Open in Explorer uses the physical folder or selects the preset file.
+Delete Folder checks the full subtree before and after confirmation. Project
+folders go to the system trash. Personal folders move to `Deleted Brushes~`
+beside `Brushes`. Both active brushes keep their current settings and tip data.
+
 The type filter uses the preset's saved `BrushMix.Recipe`. Combined actions match
 `Mix` only. File types are read from the compressed settings in small batches
-when needed and cached until the library closes or refreshes. Unreadable presets
+when needed and cached until the preset changes. Unreadable presets
 remain visible under All Types. The type filter applies together with the source
 and text search.
 
