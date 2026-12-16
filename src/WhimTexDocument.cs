@@ -749,9 +749,9 @@ namespace DCFApixels.WhimTex
                 BeginDiagnostics(outputWidth, outputHeight);
                 var stack = new HashSet<Layer>();
                 int index = painting == null ? -1 : layers.IndexOf(painting);
+                int bottom = int.MaxValue;
                 if (index >= 0)
-                    accumulator = PaintBackdrop(index, stack, outputWidth, outputHeight, scaleMultiplier);
-                int bottom = accumulator == null ? int.MaxValue : index;
+                    accumulator = PaintBackdrop(index, stack, outputWidth, outputHeight, scaleMultiplier, out bottom);
                 accumulator ??= GetClearRenderTexture(outputWidth, outputHeight);
                 CompositeLayers(layers, ref accumulator, outputWidth, outputHeight, scaleMultiplier, stack, lastIndex: bottom);
                 EndDiagnostics();

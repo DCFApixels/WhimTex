@@ -270,33 +270,56 @@ namespace DCFApixels.WhimTex
             }
         }
 
-        // Split only the root stack, away from clipping chains and pending insertions.
-        // Inputs with their own dependencies or evaluation state stay on the normal path.
-        internal ulong PaintBackdropStamp(int index, int w, int h)
+        // Walk up from the bottom. A live input can stop reuse without invalidating
+        // the static stack underneath it. Only commit a cut between complete chains.
+        internal ulong PaintBackdropStamp(int index, int w, int h, out int lastIndex)
         {
+            lastIndex = int.MaxValue;
             var layers = document.layers;
-            if (index == layers.Count - 1 || layers[index].clippingMask || !layers[index].enabled ||
+            if (index == layers.Count - 1 || !layers[index].enabled ||
                 (long)w * h * BackdropBytesPerPixel > BudgetBytes ||
                 (SystemInfo.copyTextureSupport & UnityEngine.Rendering.CopyTextureSupport.Basic) == 0 ||
                 layers.Exists(layer => layer?.Behaviour is PendingLayerBehaviour)) return 0;
             ulong hash = Mix(14695981039346656037UL, (ulong)QualitySettings.activeColorSpace);
+            hash = Mix(Mix(hash, (uint)document.width), (uint)document.height);
+            hash = RenderFingerprint.Float(hash, document.GetPixelScale());
+            ulong backdrop = 0;
             bool visible = false;
-            for (int i = index + 1; i < layers.Count; i++)
+            for (int i = layers.Count - 1; i > index; i--)
             {
                 Layer layer = layers[i];
-                if (layer == null || layer.clippingMask) return 0;
-                if (!layer.enabled || layer.opacity <= 0) continue;
-                if (layer.HasEnabledFx) return 0;
-                if (layer.Behaviour is DrawingLayerBehaviour drawing && !drawing.HasBufferedStroke)
+                if (layer == null) break;
+                // Even a hidden clipping row isolates a pass-through base.
+                if (!layer.enabled || layer.opacity <= 0)
+                    hash = Mix(hash, layer.clippingMask ? 1UL : 0UL);
+                else
                 {
-                    hash = MixTexture(hash, layer.SamplingSource);
-                    hash = Mix(hash, drawing.PaintSurfaceRevision);
+                    ulong stamp = PaintLayerStamp(layer);
+                    if (stamp == 0 || timeDependents.Contains(layer)) break;
+                    hash = Mix(hash, stamp);
+                    visible = true;
                 }
-                else if (layer.Behaviour is not ColorFillLayerBehaviour { mode: ColorFillLayerBehaviour.FillMode.Color }) return 0;
-                hash = LayerInputSettings(layer, Mix(hash, layer.transformCache.version));
-                visible = true;
+                if (visible && layers[i - 1]?.clippingMask != true)
+                {
+                    backdrop = hash == 0 ? 1 : hash;
+                    lastIndex = i - 1;
+                }
             }
-            return visible ? hash : 0;
+            return backdrop;
+        }
+
+        // Keep the common paint stack free of full layer serialization.
+        private ulong PaintLayerStamp(Layer layer)
+        {
+            if (layer.HasEnabledFx || layer.clippingMask) return Stamp(layer);
+            ulong hash = layer.transformCache.version;
+            if (layer.Behaviour is DrawingLayerBehaviour drawing)
+            {
+                if (drawing == liveDrawing || drawing.HasBufferedStroke) return 0;
+                hash = Mix(MixTexture(hash, layer.SamplingSource), drawing.PaintSurfaceRevision);
+            }
+            else if (layer.Behaviour is not ColorFillLayerBehaviour) return Stamp(layer);
+            return LayerInputSettings(layer, hash);
         }
 
         private ulong BelowStamp(Layer consumer, bool inheritBackdrop = false)
@@ -323,10 +346,8 @@ namespace DCFApixels.WhimTex
             return hash == 0 ? 1 : hash;
         }
 
-        private static bool CanCacheFx(ShaderFX fxEntry)
-        {
-            return fxEntry is ShaderFX fx && (!fx.Active || !fx.UsesUnityTimeInputs);
-        }
+        private static bool CanCacheFx(ShaderFX fx) =>
+            !fx.Active || !fx.UsesUnityTimeInputs && !fx.LastCompileFailed;
 
         internal ulong Stamp(Layer layer)
         {
@@ -350,7 +371,7 @@ namespace DCFApixels.WhimTex
                 // Thumbnail snapshots may explicitly capture their current result.
                 if (!snapshotShaders && layer.fx != null)
                     foreach (var fxEntry in layer.fx)
-                        if (fxEntry != null && (!CanCacheFx(fxEntry) || distanceInputs && fxEntry.Active && fxEntry.LastCompileFailed))
+                        if (fxEntry != null && !CanCacheFx(fxEntry))
                             return stamps[layer] = 0;
                 ulong dependencies = 14695981039346656037UL;
                 if (layer?.AsGroup() is Layer group && group.layers != null)
@@ -426,7 +447,7 @@ namespace DCFApixels.WhimTex
                         if (fxEntry is ShaderFX shaderFX)
                         {
                             hash = Mix(hash, shaderFX.RenderCacheStamp());
-                            foreach (var parameter in shaderFX.Parameters)
+                            foreach (var parameter in ShaderProgramStorage.StoredTextureParameters(shaderFX.Program))
                             {
                                 if (parameter?.textureValue != null) hash = MixTexture(hash, parameter.textureValue);
                                 if (parameter?.textureArrayValue != null) hash = MixTexture(hash, parameter.textureArrayValue);
@@ -459,7 +480,7 @@ namespace DCFApixels.WhimTex
                     hash = Mix(hash, (ulong)texture.wrapModeV);
                 }
                 if (layer.Behaviour is DrawingLayerBehaviour drawing)
-                    hash = Mix(hash, drawing.PaintSurfaceRevision);
+                    hash = Mix(Mix(hash, drawing.PaintSurfaceRevision), drawing.PaintGpuRecoveryVersion);
                 return stamps[layer] = hash == 0 ? 1 : hash;
             }
             finally { visiting.Remove(layer); }
@@ -568,13 +589,13 @@ namespace DCFApixels.WhimTex
             return true;
         }
 
-        // Stroke-local snapshots use the same LRU and budget, but rent both targets from Unity's pool.
+        // The root starts with empty diagnostics, so all approximations so far belong to this snapshot.
         internal void StorePaintBackdrop(string key, ulong stamp, float scale, RenderTexture pixels, RenderTexture errors)
         {
             if (pixels.format != RenderTextureFormat.ARGBHalf || errors.format != RenderTextureFormat.ARGB32) return;
             using var profile = WhimTexProfiler.Measure("cache.store");
             if (entries.TryGetValue(key, out var old)) Remove(old);
-            var entry = new Entry { key = key, stamp = stamp, scale = scale, temporary = true,
+            var entry = new Entry { key = key, stamp = stamp, scale = scale, temporary = true, approximate = NeedsRefinement,
                 bytes = (long)pixels.width * pixels.height * BackdropBytesPerPixel, used = ++clock };
             TrimToBudget(entry.bytes);
             try

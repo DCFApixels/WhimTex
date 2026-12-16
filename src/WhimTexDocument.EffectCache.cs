@@ -124,15 +124,15 @@ namespace DCFApixels.WhimTex
             finally { effectCache = previous; interactiveEffects = previousQuality; publishingLayerPreview = previousPublishing; }
         }
 
-        private RenderTexture PaintBackdrop(int index, HashSet<Layer> stack, int w, int h, float scale)
+        private RenderTexture PaintBackdrop(int index, HashSet<Layer> stack, int w, int h, float scale, out int lastIndex)
         {
-            ulong stamp = effectCache.PaintBackdropStamp(index, w, h);
+            ulong stamp = effectCache.PaintBackdropStamp(index, w, h, out lastIndex);
             if (stamp == 0) return null;
             stamp = RenderFingerprint.Matrix(stamp, viewportToCanvas);
             Layer painting = layers[index];
             string key = painting.Id + EffectRenderCache.PaintBackdropSuffix;
             // At the root the error target is still empty, so the backdrop owns every error so far.
-            if (effectCache.TryGet(key, stamp, w, h, scale, false, true, out var pixels, out var errors, out _))
+            if (effectCache.TryGet(key, stamp, w, h, scale, interactiveEffects, true, out var pixels, out var errors, out _))
             {
                 var copy = HdrUtility.Temporary(w, h);
                 try
@@ -144,9 +144,10 @@ namespace DCFApixels.WhimTex
                 catch { ProfiledRenderTexture.ReleaseTemporary(copy); throw; }
             }
 
-            var backdrop = RenderBackdropBefore(painting, stack, w, h, scale);
+            var backdrop = GetClearRenderTexture(w, h);
             try
             {
+                CompositeLayers(layers, ref backdrop, w, h, scale, stack, firstIndex: lastIndex + 1);
                 effectCache.StorePaintBackdrop(key, stamp, scale, backdrop, numericErrors);
                 return backdrop;
             }

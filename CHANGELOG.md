@@ -1280,11 +1280,12 @@ All notable changes to WhimTex are documented in this file.
 - Canvas View repositions the current frame while its margins cover the view at
   the same sampling step. It updates the exact crop when navigation stops.
   Brush input now requests the next editor update without a separate 30 Hz cap.
-- With a painting tool selected on a top-level Drawing layer, Canvas View reuses
-  unchanged Drawing and solid Fill layers below it across strokes. The snapshot
-  keeps HDR pixels and the numeric error mask together within the effect cache
-  budget. Disabled FX allow reuse. Groups, clipping chains and enabled effects
-  below use normal composition.
+- When painting on a top-level Drawing layer, Canvas View reuses the static
+  part of the stack below it across strokes, including groups, clipping chains,
+  procedural layers and FX. Changes to referenced inputs invalidate the snapshot.
+  Animated layers and effects that read the live stroke redraw together with
+  their clipping chains. HDR pixels and numeric error masks share the existing
+  effect cache budget. Interactive blur and sharpening still refine after input.
 - Painting reuses layer transforms during input. Finishing a stroke skips
   document structure checks for pixel-only changes. Reading a synchronized
   Drawing no longer waits for other layers' pending Undo transfers.

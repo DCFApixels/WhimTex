@@ -141,9 +141,9 @@ public static class CanvasViewportRenderTests
         var settings = Activator.CreateInstance(Type("PaintToolSettings"), true);
         var mask = typeof(WhimTexDocument).GetProperty("NumericErrorMask", F);
         int Hits() => (int)cache.GetType().GetProperty("Hits", F).GetValue(cache);
-        Color[] Render(object region, DrawingLayerBehaviour live)
+        Color[] Render(object region, DrawingLayerBehaviour live, IDisposable frameCache = null, bool interactive = true)
         {
-            var result = (RenderTexture)Call(doc, "RenderCanvasViewport", region, cache, true, live);
+            var result = (RenderTexture)Call(doc, "RenderCanvasViewport", region, frameCache ?? cache, interactive, live);
             try { return Read(result); }
             finally { RenderTexture.ReleaseTemporary(result); }
         }
@@ -230,11 +230,115 @@ public static class CanvasViewportRenderTests
             baseLayer.channelMapping[0] = ChannelMappingSource.OneMinusG;
             CompareFresh("Remapping channels");
             baseLayer.clippingMask = true;
-            CompareFresh("Clipping uses normal composition");
+            CompareFresh("Clipping onto the background");
             baseLayer.clippingMask = false;
             baseLayer.enabled = false;
             CompareFresh("Hiding the source");
             baseLayer.enabled = true;
+
+            // A single lower root ensures a hit covers the group, not just a simpler layer below it.
+            var outer = new Layer(new GroupLayerBehaviour());
+            var inner = new Layer(new GroupLayerBehaviour());
+            var noise = new NoiseLayerBehaviour();
+            var gradient = new GradientLayerBehaviour();
+            var clipped = new Layer(gradient) { clippingMask = true, opacity = .5f };
+            inner.children.Add(clipped);
+            inner.children.Add(new Layer(noise) { opacity = .13f });
+            outer.children.Add(inner);
+            outer.children.Add(baseLayer);
+            baseLayer.transform.rotation = 0; baseLayer.opacity = 1; baseLayer.channelMapping = default;
+            doc.layers[1] = outer;
+            var hidden = doc.layers[2]; hidden.enabled = false;
+            Call(doc, "NormalizeModel");
+            region = Region(new RectInt(7, 9, 155, 111));
+
+            object Backdrop() => ((System.Collections.IDictionary)cache.GetType().GetField("entries", F).GetValue(cache))[paint.Id + "/paint-below"];
+            long Used(object e) => e == null ? 0 : (long)e.GetType().GetField("used", F).GetValue(e);
+            void CheckReuse(object snapshot, long lastUsed, string reason)
+            {
+                if ((SystemInfo.copyTextureSupport & UnityEngine.Rendering.CopyTextureSupport.Basic) != 0)
+                    t.True(ReferenceEquals(snapshot, Backdrop()) && Used(snapshot) > lastUsed, reason);
+            }
+            Color[] CheckBackdrop(string reason, bool stable = true)
+            {
+                var a = Render(region, painting);
+                var m = Read((RenderTexture)mask.GetValue(doc));
+                var snapshot = Backdrop(); long used = Used(snapshot);
+                var b = Render(region, painting);
+                if (stable) CheckReuse(snapshot, used, reason + " reuses the complete backdrop");
+                t.True(m.AsSpan().SequenceEqual(Read((RenderTexture)mask.GetValue(doc))), reason + " restores diagnostics");
+                using var fresh = (IDisposable)Activator.CreateInstance(Type("EffectRenderCache"), true);
+                var expected = Render(region, null, fresh);
+                t.True(a.AsSpan().SequenceEqual(expected) && b.AsSpan().SequenceEqual(expected), reason + " matches fresh HDR output");
+                t.True(m.AsSpan().SequenceEqual(Read((RenderTexture)mask.GetValue(doc))), reason + " matches fresh diagnostics");
+                return b;
+            }
+
+            // The fixed sample lets a mark at (.25,.5) affect even the opposite corner.
+            var sampler = Fx(doc, "// @param texture2D _Map\nfloat4 ApplyFX(PinnedUV uv,float4 color){return float4(color.rg,SampleTexture(_Map,float2(.25,.5)).a,color.a);}");
+            ShaderFX animated = null;
+            try
+            {
+                clipped.fx.Add(sampler);
+                var map = ((System.Collections.Generic.IReadOnlyList<ShaderParameter>)typeof(ShaderFX).GetProperty("Parameters", F).GetValue(sampler))[0];
+                map.textureSource = ShaderTextureSource.Layer; map.textureLayerId = hidden.Id;
+                // First material binding copies the edited layer reference to the working parameter.
+                Render(region, null);
+                var initial = CheckBackdrop("Nested group with clipping and FX");
+                t.True(initial[0].r > 1 && initial[0].g < 0 && Array.Exists(Read((RenderTexture)mask.GetValue(doc)), c => c.r != 0),
+                    "The complex backdrop contains signed HDR and numeric errors");
+                noise.seed++;
+                var changed = CheckBackdrop("Editing nested noise");
+                t.True(!initial.AsSpan().SequenceEqual(changed), "Noise edit changes the image");
+                gradient.gradientType = GradientLayerBehaviour.GradientType.Radial;
+                var radial = CheckBackdrop("Changing a clipped gradient");
+                t.True(!changed.AsSpan().SequenceEqual(radial), "Gradient edit changes the image");
+                background.color = new Color(0, 1, 0, .25f);
+                t.True(radial[0].b != CheckBackdrop("Editing a hidden FX input")[0].b, "Hidden input affects the visible stack");
+
+                animated = Fx(doc, "float4 ApplyFX(PinnedUV uv,float4 color){return float4(color.rgb,_WhimTexTime);}");
+                hidden.fx.Add(animated);
+                Color[] At(double time)
+                {
+                    using var scope = (IDisposable)Call(doc, "EvaluateAtTime", time);
+                    return CheckBackdrop("Animated FX at " + time, false);
+                }
+                t.True(At(.125)[0].b != At(.875)[0].b, "Advancing time changes the sampled alpha");
+
+                map.textureLayerId = paint.Id;
+                var pending = CheckBackdrop("Reading the live Drawing", false);
+                Call(painting, "PaintPoint", new Vector2(.25f, .5f), w, h, Call(settings, "GetStrokeParameters", false, (Color?)null));
+                t.True(pending[0].b != CheckBackdrop("Updating the live Drawing", false)[0].b, "A pending mark changes distant FX output");
+
+                clipped.fx.Clear();
+                hidden.enabled = true;
+                doc.layers.Remove(hidden); doc.layers.Insert(1, hidden);
+                Call(doc, "NormalizeModel");
+                var early = At(.25);
+                var retained = Backdrop(); long last = Used(retained);
+                t.True(early[0].g != At(.75)[0].g, "The animated layer above the static group is redrawn");
+                CheckReuse(retained, last, "The static group stays cached across animation frames");
+                hidden.clippingMask = true;
+                var masked = At(.25);
+                t.True(!masked.AsSpan().SequenceEqual(At(.75)), "Animated clipping and its base stay in one render pass");
+                hidden.enabled = false;
+                CheckBackdrop("Hidden clipping still isolates the group");
+            }
+            finally
+            {
+                clipped.fx.Clear(); hidden.fx.Clear();
+                Object.DestroyImmediate(sampler); if (animated != null) Object.DestroyImmediate(animated);
+            }
+            doc.layers[1] = new Layer(new BlurLayerBehaviour { radius = 60, inputMode = EffectInputMode.AllBelow });
+            Call(doc, "NormalizeModel");
+            bool NeedsRefinement() => (bool)cache.GetType().GetProperty("NeedsRefinement", F).GetValue(cache);
+            Render(region, painting);
+            Render(region, painting);
+            t.True(NeedsRefinement(), "A cached interactive blur still requests refinement");
+            var settled = Render(region, painting, interactive: false);
+            t.True(!NeedsRefinement(), "The settled frame replaces the approximate backdrop");
+            using (var fresh = (IDisposable)Activator.CreateInstance(Type("EffectRenderCache"), true))
+                t.True(settled.AsSpan().SequenceEqual(Render(region, null, fresh, false)), "Refined backdrop matches a fresh full quality render");
             cache.GetType().GetProperty("BudgetBytes", F).SetValue(cache, 1L);
             Render(region, painting);
             t.Equal(0L, (long)cache.GetType().GetProperty("Bytes", F).GetValue(cache), "Insufficient cache budget bypasses the snapshot");
