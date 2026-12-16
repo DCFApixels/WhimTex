@@ -50,6 +50,7 @@ Choose **Mix** to open **Brushes** with a wet brush. Adjust the four amounts to 
 Try **Paint 35%**, **Smudge 65%**, **Blur 15%** and **Erase 0%** to pull color into a stroke.
 Raise **Erase** to let the layer below show through. Above 100% combined, the amounts act as relative weights.
 At zero on all four sliders, the brush leaves no mark. **↺** in Mix resets just that button's mix.
+The palette color’s alpha affects **Paint** only. **Erase** works even with a fully transparent color.
 
 **Sample** picks the source for Blur and Smudge. The striped preview shows how a stroke crosses colors.
 Mixed brushes blend at each stamp. For a simple round Blur or Smudge, Opacity and Flow both affect each step.
@@ -226,6 +227,8 @@ Use **⋮** on the row to edit either assignment or assign a new preset and edit
 - The library picks up external changes to personal brushes and folders, including empty
   folders. Project presets update after Unity imports them. Click **↻** at the bottom
   to rescan manually. Updates wait until you finish painting, dragging or renaming.
+- If a preview fails, click **↻** to retry. **Unsupported v1** indicates an older preset format.
+  If a custom tip is missing, restore it or reset **Tip** before painting or saving.
 - **⋮ → Delete Folder…** shows the path and contents before you confirm.
   Personal folders move to `Deleted Brushes~` beside `Brushes`. Project folders go to
   the system trash. Folders containing unrelated files are protected.
@@ -245,6 +248,14 @@ Use **⋮** on the row to edit either assignment or assign a new preset and edit
 **Save As…** saves a new preset. Open **⋮** to rescan the list (**Refresh**), open the
 folder (**Open Brushes Folder**) or replace a file (**Overwrite Selected…**).
 An asterisk next to the name in **Brushes** marks unsaved adjustments. Changes are not saved automatically.
+If another editor or window changes the file, **Save As…** keeps both versions.
+Choose **Cancel** to review the changes or **Overwrite** to replace the file.
+
+Moving a preset while WhimTex is closed preserves both button assignments,
+favorites and history when the library finds a unique match. A new file made
+with **Save As…** gets its own ID. If several copies match, select the one you want.
+The library unpacks thumbnails in the background. Round **Blur** and **Smudge**
+show their canvas effects on colored stripes.
 
 Presets include Size, Hardness, procedural Mode, Gradient, Spacing, Opacity, Flow, texture tip, Stamps and Color
 settings, including the mix and sample source. Your palette colors, Pencil/Fill settings and layer symmetry

@@ -38,6 +38,17 @@ All notable changes to WhimTex are documented in this file.
 
 ### Added
 
+- Brush Library restores mouse assignments, favorites and recent entries after
+  a preset moves while the editor is closed. New presets carry a stable ID.
+  Existing v2 files without an ID are matched by content. If several copies
+  match, choose one manually. **Save As…** gives a new file its own ID.
+- If a selected preset changed on disk, saving offers **Save As…**, **Cancel**
+  or **Overwrite**. A second change during confirmation stops the overwrite
+  and preserves the existing file and backup.
+- Brush Library decompresses visible preset tips in the background. The drawer
+  and preset thumbnails now use the canvas Gaussian blur and smudge transport
+  for plain round retouching brushes.
+
 - Open Brush Library from the right toolbar in Canvas View or the preset name
   in Brushes. Browse 11 built-in brushes alongside user and project presets.
   Filter by Paint, Erase, Blur, Smudge or Mix, search names and folders, or
@@ -2065,6 +2076,19 @@ All notable changes to WhimTex are documented in this file.
 - Agent APIs, JSON schemas and authoring references cover the new layer/tool settings, comments and profiling. Shared FX parameter edits validate declared values and source dependencies; render probes support TIFF/JSON and return explicit image paths and linear-channel diagnostics.
 
 ### Fixed
+
+- Brush previews keep the same background brightness across Blur, Smudge
+  and mixed brushes regardless of the previous render pass.
+- Painting with a preset no longer marks it as edited. Erase now works at
+  full palette transparency, including when used on its own. Missing custom
+  tips block painting and saving until the tip is restored or reset.
+- Brush Library updates Recent immediately and keeps the current button active
+  if a preset cannot load. Unsupported presets show their file version.
+  Refresh retries failed previews without repeatedly decoding unchanged imports.
+  Reopening the library picks up missed changes in personal folders.
+- Brush folder deletion stops if the contents change during confirmation.
+  Moves and saves reject paths through linked user folders. Renames keep
+  favorites and recent choices free of duplicates.
 
 - In Tiled view, round brush strokes crossing an edge no longer leave faint
   marks halfway across the canvas or gaps in wide strokes.

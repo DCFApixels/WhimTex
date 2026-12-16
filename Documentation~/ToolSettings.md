@@ -10,13 +10,19 @@ The primary and secondary brushes use the same paint codec in separate sections
 (`paint` and `paintRight`). Each button also owns its preset path and snapshot.
 The editor selection is local. Resolve the button once at pointer down and keep
 its settings through release or cancellation. The mix belongs to the brush preset.
-Palette colors and input smoothing belong to the button.
+Palette colors and input smoothing belong to the button. Only Paint uses the
+palette alpha. Stroke randomness stays on the drawing layer during a stroke,
+so using a brush leaves the preset snapshot unchanged. If a referenced tip is
+unavailable, restore the source or reset Tip before painting or saving.
 
 The `brushLibrary` preference stores favorites and up to 12 recent choices across both
 buttons. Saved brushes use the preset path and built-ins use `Built-in/<name>`.
 Left and right clicks on a stroke assign that button and select it for editing.
 Keyboard activation uses the current editing slot. One mouse icon can show both
-assignments. Each assignment creates independent settings. The two links above
+assignments. Each assignment creates independent settings. Each button remembers the
+SHA-256 digest of the selected file. Overwriting compares it with the current
+file and offers Save As, Cancel or Overwrite on a conflict. WhimTex verifies
+the approved digest again before replacing the file and keeping its backup. The two links above
 the filters locate the corresponding preset and preserve the editing slot.
 Only filters hiding the preset are cleared. Editing an assigned brush through
 its row menu keeps any unsaved adjustments. Dynamic HLSL is compiled only on
@@ -34,14 +40,32 @@ across folders. Folder rows have no preview textures.
 Brush Library monitors personal files and empty subfolders with a file system
 watcher and receives project preset changes from Unity's asset importer.
 It batches notifications for 300 ms and checks the affected paths in the
-background. A closed drawer defers updates until reopened. The list keeps
+background. Reopening the drawer shows cached rows immediately and checks
+personal files in the background to recover missed notifications. The list keeps
 unchanged visible previews and waits for a stroke, drag or rename to finish
 before applying external changes. Use ↻ in the footer or Refresh in the menu
-to rescan both sources. Renames update both mouse assignments, favorites,
+to rescan both sources and retry failed reads. Unchanged incremental imports
+reuse cached entries. Recent reorders immediately on a successful assignment.
+Renames update both mouse assignments, favorites,
 recent entries and the open folder. When the file system reports deletion and
 creation separately, the library matches only unique pairs in the same batch
 using creation time plus size and modification time for files. If the match
 is ambiguous, the previous assignments stay unchanged.
+
+New files carry a GUID in the optional v2 settings field `presetId`. An
+overwrite keeps the destination ID. The library stores a path and ID for
+each assigned, favorite or recent preset. When a path disappears, a unique
+matching ID can restore it across sessions or after a delayed move. For v2
+files without IDs the library uses the SHA-256 digest of the compressed bytes
+until the next save. Reading a library never rewrites the files. Identical
+copies with a missing original need a manual selection.
+
+Visible file rows share one background decode slot per library. Recycling a row
+cancels the read. The editor creates and releases textures and renders the
+stroke. Round Smudge uses the same pixel transport as the canvas. Round Blur
+samples a frozen Gaussian with the same mask and strength per step. Other
+mixes use the stamp renderer. Colored stripes stand in for the sample source,
+so the thumbnail is independent of the open document.
 
 New Folder immediately creates the first available directory in the sequence
 `New Folder`, `New Folder (2)`, `New Folder (3)` and selects its name in the row.
@@ -59,7 +83,8 @@ Row menus rename writable folders and presets using the same path checks as
 dragging. The preset extension is retained. Built-in and package brush names
 are local overrides keyed by the original preset ID. Reset Name clears the override.
 Open in Explorer uses the physical folder or selects the preset file.
-Delete Folder checks the full subtree before and after confirmation. Project
+Delete Folder compares the paths, file sizes and timestamps throughout the
+subtree before and after confirmation and cancels on a mismatch. Project
 folders go to the system trash. Personal folders move to `Deleted Brushes~`
 beside `Brushes`. Both active brushes keep their current settings and tip data.
 

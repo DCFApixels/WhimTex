@@ -25,8 +25,10 @@ namespace DCFApixels.WhimTex
             // File system callbacks only enqueue paths. Unity objects are accessed on the editor thread.
             private sealed class Changes
             {
-                internal bool full, probe;
+                internal bool full, probe, overflow;
                 internal string[] projectPaths;
+                internal Dictionary<string, string> links;
+                internal readonly List<(string path, string id)> learned = new();
                 internal int cursor;
                 internal readonly HashSet<string> paths = new(StringComparer.Ordinal);
                 internal readonly List<(string from, string to)> moves = new();
@@ -52,13 +54,16 @@ namespace DCFApixels.WhimTex
                     {
                         if (disposed) return;
                         pending ??= new Changes();
-                        if (path == null || pending.paths.Count >= 2048)
+                        if (old != null && pending.moves.Count < 2048) pending.moves.Add((old, path));
+                        // Refresh must not discard pending delete/create pairs used for rename detection.
+                        if (path == null) pending.full = true;
+                        else if (pending.paths.Count >= 2048)
                         {
                             pending.full = true;
                             pending.paths.Clear();
+                            pending.overflow = true;
                         }
-                        if (old != null && pending.moves.Count < 2048) pending.moves.Add((old, path));
-                        if (!pending.full)
+                        else if (!pending.overflow)
                         {
                             pending.paths.Add(path);
                             if (old != null) pending.paths.Add(old);
@@ -159,7 +164,7 @@ namespace DCFApixels.WhimTex
                     foreach (string key in removed) files.Remove(key);
                 }
 
-                internal void Put(string path, string label, bool folder, BrushIndex previous = null, FileSystemInfo info = null)
+                internal void Put(string path, string label, bool folder, BrushIndex previous = null, FileSystemInfo info = null, bool retryFailed = false)
                 {
                     info ??= folder ? new DirectoryInfo(path) : new FileInfo(path);
                     if (!info.Exists) { files.Remove(path); return; }
@@ -167,7 +172,7 @@ namespace DCFApixels.WhimTex
                     long modified = folder ? 0 : info.LastWriteTimeUtc.Ticks;
                     long length = folder ? 0 : ((FileInfo)info).Length;
                     if (previous != null && previous.files.TryGetValue(path, out var entry) &&
-                        entry.IsFolder == folder && entry.created == created && entry.modified == modified && entry.length == length)
+                        (!retryFailed || !entry.readFailed) && entry.IsFolder == folder && entry.created == created && entry.modified == modified && entry.length == length)
                         files[path] = entry;
                     else files[path] = new Entry(path, label, folder, created, modified, length);
                 }
@@ -196,6 +201,39 @@ namespace DCFApixels.WhimTex
                     }
                 }
 
+                // A move while the editor was closed has no filesystem event. Inspect
+                // other headers only when a tracked path disappeared. Copies can have the
+                // same ID, so a non-unique match must never choose a destination.
+                private void ResolveLinks(Watch watch, Changes batch, BrushIndex prior)
+                {
+                    if (batch.links == null) return;
+                    var missing = new Dictionary<string, string>();
+                    foreach (var pair in batch.links)
+                    {
+                        if (watch.Stopped) return;
+                        if (files.ContainsKey(pair.Key))
+                        {
+                            if (batch.full && pair.Value == null && BrushPresetLibrary.TryIdentity(pair.Key) is string id)
+                                batch.learned.Add((pair.Key, id));
+                        }
+                        else if (pair.Value != null && !missing.TryAdd(pair.Value, pair.Key)) missing[pair.Value] = null;
+                    }
+                    if (missing.Count == 0) return;
+                    var matches = new Dictionary<string, string>();
+                    foreach (var file in files.Values)
+                    {
+                        if (watch.Stopped) return;
+                        // During live edits only new paths can complete a split delete/create.
+                        if (file.IsFolder || prior != null && prior.files.ContainsKey(file.id)) continue;
+                        string id = file.presetId ?? BrushPresetLibrary.TryIdentity(file.id);
+                        if (id != null && missing.ContainsKey(id) && !matches.TryAdd(id, file.id)) matches[id] = null;
+                    }
+                    foreach (var pair in matches)
+                        if (pair.Value != null && missing[pair.Key] is string from &&
+                            (!batch.links.TryGetValue(pair.Value, out var known) || known == null))
+                            batch.moves.Add((from, pair.Value));
+                }
+
                 internal static BrushIndex Scan(Watch watch, Changes batch, BrushIndex prior)
                 {
                     bool reconnect = watch.Connect();
@@ -215,7 +253,7 @@ namespace DCFApixels.WhimTex
                                 if (watch.Stopped) return;
                                 if ((child.Attributes & FileAttributes.ReparsePoint) != 0) continue;
                                 if ((child.Attributes & FileAttributes.Directory) != 0) Visit(child.FullName);
-                                else if (IsBrush(child.Name)) next.Put(child.FullName, Label(child.FullName), false, prior, child);
+                                else if (IsBrush(child.Name)) next.Put(child.FullName, Label(child.FullName), false, prior, child, batch.full);
                             }
                         }
                         catch (DirectoryNotFoundException) { } // Moved during enumeration.
@@ -223,25 +261,36 @@ namespace DCFApixels.WhimTex
                     }
                     string Label(string path) => "User/" + path.Substring(root.Length + 1).Replace('\\', '/');
 
-                    if (reconnect && !batch.full) next.Forget(root);
-                    if (batch.full || reconnect) Visit(root);
+                    string prefix = root + Path.DirectorySeparatorChar;
+                    bool rescanUser = reconnect || batch.paths.Contains(root);
+                    if (rescanUser && !batch.full) next.Forget(root);
+                    if (batch.full || rescanUser) Visit(root);
                     else foreach (string path in batch.paths)
                     {
                         if (watch.Stopped) return prior;
-                        if (!path.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.Ordinal)) continue;
+                        if (!path.StartsWith(prefix, StringComparison.Ordinal)) continue;
+                        // A directory event already scans all of its descendants.
+                        string parent = Path.GetDirectoryName(path);
+                        if (batch.paths.Contains(parent)) continue;
                         if (prior.files.TryGetValue(path, out var existing) && existing.IsFolder) next.Forget(path);
                         else next.files.Remove(path);
+                        if (BrushPresetLibrary.ThroughLink(parent, root)) continue;
                         if (Directory.Exists(path)) Visit(path);
-                        else if (IsBrush(path) && File.Exists(path) && (File.GetAttributes(path) & FileAttributes.ReparsePoint) == 0)
-                            next.Put(path, Label(path), false, prior);
+                        else if (IsBrush(path))
+                        {
+                            var file = new FileInfo(path);
+                            if (file.Exists && (file.Attributes & FileAttributes.ReparsePoint) == 0)
+                                next.Put(path, Label(path), false, prior, file);
+                        }
                     }
                     foreach (var pair in batch.assets)
                     {
                         if (watch.Stopped) return prior;
                         if (pair.Value == null) next.files.Remove(pair.Key);
-                        else if (!pair.Key.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.Ordinal))
-                            next.Put(pair.Key, "Project/" + pair.Value, Directory.Exists(pair.Key), prior);
+                        else if (!pair.Key.StartsWith(prefix, StringComparison.Ordinal))
+                            next.Put(pair.Key, "Project/" + pair.Value, Directory.Exists(pair.Key), prior, retryFailed: batch.full);
                     }
+                    next.ResolveLinks(watch, batch, batch.full || rescanUser ? null : prior);
                     if (next.files.Count == prior.files.Count)
                     {
                         bool equal = true;
@@ -264,6 +313,40 @@ namespace DCFApixels.WhimTex
             private bool retry;
             private bool Busy => pressed != null || editingRow != null || renameOnReveal || owner.paintingLayer != null;
 
+            private bool restoringLinks;
+
+            private Dictionary<string, string> TrackedPaths()
+            {
+                var history = owner.brushHistory;
+                var paths = new Dictionary<string, string>();
+                void Add(string path)
+                {
+                    if (!string.IsNullOrEmpty(path) && Path.IsPathRooted(path))
+                        paths[path] = index.files.TryGetValue(path, out var entry) ? entry.presetId : null;
+                }
+                Add(owner.paintSettings.Preset);
+                Add(owner.alternateBrush.Preset);
+                foreach (string path in history.favorites) Add(path);
+                foreach (string path in history.recent) Add(path);
+                if (history.links != null)
+                    foreach (var link in history.links)
+                        if (link != null && !string.IsNullOrEmpty(link.path) && paths.ContainsKey(link.path))
+                            paths[link.path] = link.id;
+                return paths;
+            }
+
+            private void RestoreLinks()
+            {
+                if (watch != null) return;
+                foreach (var pair in TrackedPaths())
+                {
+                    if (pair.Value != null && File.Exists(pair.Key)) continue;
+                    restoringLinks = true;
+                    OpenIndex();
+                    break;
+                }
+            }
+
             private void OpenIndex()
             {
                 if (watch == null)
@@ -273,7 +356,13 @@ namespace DCFApixels.WhimTex
                     AssemblyReloadEvents.beforeAssemblyReload += ShutdownLibrary;
                     CheckLibraryRoot();
                 }
-                else ShowIndex();
+                else
+                {
+                    ShowIndex();
+                    // A directory rename can lose subsequent notifications. Reconcile personal
+                    // files in the background without rescanning project assets on each open.
+                    watch.Push(watch.root);
+                }
                 monitor.Resume();
             }
 
@@ -293,6 +382,8 @@ namespace DCFApixels.WhimTex
 
             internal void ShutdownLibrary()
             {
+                restoringLinks = false;
+                monitor.Pause();
                 SetOpen(false);
                 BrushLibraryPostprocessor.Changes -= ProjectChanged;
                 WhimTexUserSettings.Changed -= CheckLibraryRoot;
@@ -334,35 +425,50 @@ namespace DCFApixels.WhimTex
 
             private void PollLibrary()
             {
-                if (!open || watch == null || Busy || EditorApplication.isUpdating || EditorApplication.isCompiling) return;
+                if ((!open && !restoringLinks) || watch == null || Busy || EditorApplication.isUpdating || EditorApplication.isCompiling) return;
                 if (scan != null)
                 {
                     if (!scan.IsCompleted) return;
                     var task = scan;
                     var finished = scanning;
-                    bool stale = index != scanBase;
+                    var error = task.Exception?.GetBaseException();
+                    bool unchanged = error == null && task.Result == scanBase;
+                    bool stale = !unchanged && index != scanBase;
                     scan = null;
                     scanning = null;
                     scanBase = null;
-                    if (task.IsFaulted || stale)
+                    if (error != null || stale)
                     {
                         // Local edits may have won the race. Never replace a newer snapshot.
-                        if (!task.IsFaulted || !retry)
+                        if (error == null || !retry)
                         {
                             foreach (var move in finished.moves) watch.Push(move.to, move.from);
                             watch.Push(null);
                         }
-                        else Debug.LogWarning("WhimTex brush library: " + task.Exception.GetBaseException().Message);
-                        retry = task.IsFaulted;
+                        else
+                        {
+                            restoringLinks = false;
+                            if (!open) monitor.Pause();
+                            Debug.LogWarning("WhimTex brush library: " + error.Message);
+                        }
+                        retry = error != null;
                         return;
                     }
                     retry = false;
-                    if (task.Result != index)
+                    restoringLinks = false;
+                    foreach (var link in finished.learned) owner.brushHistory.Track(link.path, link.id);
+                    if (finished.learned.Count > 0)
+                    {
+                        owner.PruneBrushLinks();
+                        owner.SaveToolPreferences();
+                    }
+                    if (!unchanged || finished.links != null && finished.moves.Count > 0)
                     {
                         FollowMoves(finished, task.Result);
                         index = task.Result;
-                        ShowIndex();
+                        if (open) ShowIndex();
                     }
+                    if (!open) { monitor.Pause(); return; }
                 }
                 if (scanning == null)
                 {
@@ -373,6 +479,7 @@ namespace DCFApixels.WhimTex
                         batch = new Changes { probe = true };
                     }
                     nextProbe = EditorApplication.timeSinceStartup + 3;
+                    if (!batch.probe) batch.links = TrackedPaths();
                     if (batch.full)
                     {
                         batch.projectPaths = PresetLibraryPaths.ProjectPaths;
@@ -454,18 +561,21 @@ namespace DCFApixels.WhimTex
                     var (from, to) = batch.moves[i];
                     destinations[from] = destinations.TryGetValue(to, out string last) ? last : to;
                 }
-                bool changed = false;
+                bool changed = false, restoreTip = false;
                 foreach (var (from, to) in destinations)
                 {
                     string source = Path.IsPathRooted(from) ? from : PresetLibraryPaths.PhysicalPath(from);
                     string dest = Path.IsPathRooted(to) ? to : PresetLibraryPaths.PhysicalPath(to);
-                    if (!index.files.TryGetValue(source, out var old) && !index.projectFolders.Contains(from)) continue;
+                    bool recovered = batch.links != null && batch.links.TryGetValue(source, out string key) &&
+                        key != null && owner.brushHistory.links?.Exists(l => l.path == source && l.id == key) == true;
+                    if (!index.files.TryGetValue(source, out var old) && !index.projectFolders.Contains(from) && !recovered) continue;
                     if (!next.files.TryGetValue(dest, out var item) && !next.projectFolders.Contains(to)) continue;
                     string parent = Path.GetDirectoryName(from);
                     if (parent != null && destinations.ContainsKey(parent)) continue;
                     UpdatePaths(source, dest);
+                    restoreTip |= recovered && old == null;
                     changed = true;
-                    if (old != null && !old.IsFolder) continue;
+                    if (recovered || old != null && !old.IsFolder) continue;
                     string previous = old?.folder ?? "Project/" + from;
                     string current = item?.folder ?? "Project/" + to;
                     if (currentFolder != null && Inside(currentFolder, previous))
@@ -475,6 +585,7 @@ namespace DCFApixels.WhimTex
                     }
                 }
                 if (!changed) return;
+                if (restoreTip) owner.RestoreBrushTipAfterReload();
                 owner.SaveToolPreferences();
                 owner.RefreshBrushPresetButton();
             }

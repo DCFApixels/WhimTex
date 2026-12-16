@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
 using UnityEditor;
 using UnityEditor.UIElements;
 using UnityEngine;
@@ -24,6 +26,18 @@ namespace DCFApixels.WhimTex
             [Serializable] public sealed class Alias { public string id, name; }
             public List<Alias> aliases = new List<Alias>();
 
+            [Serializable] public sealed class Link { public string path, id; }
+            public List<Link> links = new();
+
+            internal void Track(string path, string id)
+            {
+                if (string.IsNullOrEmpty(id)) return;
+                links ??= new();
+                var link = links.Find(l => l.path == path);
+                if (link == null) links.Add(new Link { path = path, id = id });
+                else link.id = id;
+            }
+
             internal string Name(string id) => aliases?.Find(a => a.id == id)?.name ?? Path.GetFileNameWithoutExtension(id);
 
             internal void SetName(string id, string name)
@@ -32,6 +46,12 @@ namespace DCFApixels.WhimTex
                 aliases.RemoveAll(a => a.id == id);
                 if (name != null && name != Path.GetFileNameWithoutExtension(id)) aliases.Add(new Alias { id = id, name = name });
             }
+        }
+
+        private void PruneBrushLinks()
+        {
+            brushHistory.links?.RemoveAll(l => l.path != paintSettings.Preset && l.path != alternateBrush.Preset &&
+                !brushHistory.favorites.Contains(l.path) && !brushHistory.recent.Contains(l.path));
         }
 
         private void ShowBrushLibrary(bool show)
@@ -48,6 +68,8 @@ namespace DCFApixels.WhimTex
                 internal readonly string id, title, folder;
                 internal readonly Func<BrushPresetLibrary.Preset> create;
                 internal string recipeName;
+                internal volatile string presetId;
+                internal volatile bool readFailed;
 
                 internal readonly long created, modified, length;
                 internal readonly string diskPath;
@@ -68,6 +90,7 @@ namespace DCFApixels.WhimTex
                     folder = source.folder;
                     title = name;
                     recipeName = source.recipeName;
+                    presetId = source.presetId;
                     create = source.create;
                 }
 
@@ -88,6 +111,7 @@ namespace DCFApixels.WhimTex
                     catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException)
                     {
                         // Unreadable presets remain accessible in All Types.
+                        readFailed = true;
                         recipeName = string.Empty;
                     }
                 }
@@ -222,6 +246,7 @@ namespace DCFApixels.WhimTex
                 BuildFolderDrag();
                 monitor = schedule.Execute(PollLibrary).Every(75);
                 monitor.Pause();
+                RegisterCallback<AttachToPanelEvent>(_ => RestoreLinks());
                 RegisterCallback<DetachFromPanelEvent>(_ => ShutdownLibrary());
             }
 
@@ -358,9 +383,11 @@ namespace DCFApixels.WhimTex
 
             private void EditBrush(Entry item, bool right)
             {
-                if (!owner.SelectBrushSlot(right)) return;
-                if (owner.selectedBrushPreset != item.id) owner.LoadBrushPreset(item.id, item.create);
-                if (owner.selectedBrushPreset != item.id) return;
+                if (owner.BrushForButton(right ? 1 : 0).Preset == item.id)
+                {
+                    if (!owner.SelectBrushSlot(right)) return;
+                }
+                else if (!owner.LoadBrushPreset(item.id, item.create, right)) return;
                 owner.brushesExpanded = true;
                 owner.RefreshPostFxPanel();
             }
@@ -379,7 +406,7 @@ namespace DCFApixels.WhimTex
                 }
                 else
                 {
-                    monitor.Pause();
+                    if (!restoringLinks) monitor.Pause();
                     SavePosition();
                     CancelRename();
                     CancelDrag();
@@ -459,6 +486,11 @@ namespace DCFApixels.WhimTex
                 "Recent" => owner.brushHistory.recent.Contains(entry.id),
                 _ => Inside(entry.folder, category.value)
             };
+
+            internal void RefreshRecent()
+            {
+                if (open && category.value == "Recent") Filter();
+            }
 
             internal void Filter()
             {
@@ -591,6 +623,33 @@ namespace DCFApixels.WhimTex
                 foreach (var row in bound) row.RefreshSelection();
             }
 
+            // One in-flight payload per library bounds memory even with very large tips.
+            private Task<(BrushPresetLibrary.Payload data, Exception error)> decoding;
+            private CancellationTokenSource cancelDecode;
+            private Row decodingRow;
+
+            private void CancelPreview(Row row)
+            {
+                if (row != decodingRow) return;
+                decodingRow = null;
+                cancelDecode.Cancel();
+                cancelDecode.Dispose();
+                cancelDecode = null;
+                decoding = null;
+            }
+
+            private void StartPreview(Row row, string path)
+            {
+                cancelDecode = new CancellationTokenSource();
+                var token = cancelDecode.Token;
+                decodingRow = row;
+                decoding = Task.Run<(BrushPresetLibrary.Payload, Exception)>(() =>
+                {
+                    try { return (BrushPresetLibrary.ReadPayload(path, token), null); }
+                    catch (Exception error) { return (null, error); }
+                });
+            }
+
             private void RenderNext()
             {
                 if (!open || owner.paintingLayer != null || EditorApplication.isUpdating || EditorApplication.isCompiling) return;
@@ -604,10 +663,20 @@ namespace DCFApixels.WhimTex
                     return;
                 }
                 UpdateLocator();
+                if (decoding != null)
+                {
+                    if (!decoding.IsCompleted) return;
+                    var result = decoding.Result;
+                    var ready = decodingRow;
+                    CancelPreview(ready);
+                    ready.Render(result.data, result.error);
+                    return;
+                }
                 foreach (var row in bound)
                     if (row.pending)
                     {
-                        row.Render();
+                        if (row.item.create == null) StartPreview(row, row.item.id);
+                        else row.Render();
                         return;
                     }
                 if (destination == null && !restoreY.HasValue) previews.Pause();
@@ -616,7 +685,7 @@ namespace DCFApixels.WhimTex
             private void Activate(Entry selected, bool right)
             {
                 if (selected.IsFolder) OpenFolder(selected.folder);
-                else if (owner.SelectBrushSlot(right)) owner.LoadBrushPreset(selected.id, selected.create);
+                else owner.LoadBrushPreset(selected.id, selected.create, right);
             }
 
             private sealed class Row : VisualElement
@@ -747,19 +816,27 @@ namespace DCFApixels.WhimTex
                 {
                     if (item == null || item.IsFolder) return;
                     var favorites = view.owner.brushHistory.favorites;
-                    if (!favorites.Remove(item.id)) favorites.Add(item.id);
+                    if (!favorites.Remove(item.id))
+                    {
+                        favorites.Add(item.id);
+                        if (item.create == null)
+                            view.owner.brushHistory.Track(item.id, item.presetId ?? BrushPresetLibrary.TryIdentity(item.id));
+                    }
+                    else view.owner.PruneBrushLinks();
                     view.owner.SaveToolPreferences();
                     if (view.category.value == "Favorites") view.Filter();
                     else RefreshSelection();
                 }
 
-                internal void Render()
+                internal void Render(BrushPresetLibrary.Payload data = null, Exception failure = null)
                 {
                     pending = false;
                     Texture2D tip = null;
                     try
                     {
-                        var preset = item.create != null ? item.create() : BrushPresetLibrary.Load(item.id, out tip);
+                        if (failure != null) throw failure;
+                        var preset = item.create != null ? item.create() : BrushPresetLibrary.Materialize(item.id, data, out tip);
+                        item.presetId = preset.presetId;
                         preset.dynamics.tip = tip;
                         preset.mix?.Normalize();
                         item.recipeName = (preset.mix?.Recipe ?? BrushRecipe.Paint).ToString();
@@ -778,7 +855,9 @@ namespace DCFApixels.WhimTex
                     catch (Exception error)
                     {
                         ReleasePreview();
-                        detail.text = "Preview unavailable";
+                        item.readFailed = true;
+                        detail.text = error is BrushPresetLibrary.UnsupportedVersionException unsupported
+                            ? $"Unsupported v{unsupported.version}" : "Preview unavailable";
                         choose.tooltip = item.id + "\n" + error.Message;
                     }
                     finally
@@ -789,6 +868,7 @@ namespace DCFApixels.WhimTex
 
                 internal void ReleasePreview()
                 {
+                    view.CancelPreview(this);
                     pending = false;
                     sample.image = null;
                     if (preview != null) DestroyImmediate(preview);

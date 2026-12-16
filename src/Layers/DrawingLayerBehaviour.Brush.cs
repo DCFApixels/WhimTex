@@ -79,6 +79,9 @@ namespace DCFApixels.WhimTex
             return delta;
         }
 
+        // Interactive variation belongs to the stroke. Presets, previews and scripted strokes keep their seed.
+        internal void RandomizeBrushStamps() => brushRandomState = unchecked((uint)Environment.TickCount);
+
         // Known paths (API/preview/Shift lines) do not borrow pointer history or need a provisional dab.
         internal void SetKnownBrushDirection(Vector2 deltaPixels)
         {

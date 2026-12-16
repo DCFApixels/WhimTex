@@ -34,6 +34,10 @@ namespace DCFApixels.WhimTex
             Sample = texture;
             SampleInCanvasSpace = canvas;
         }
+        internal BrushRecipe PreviewRecipe => Mix != null
+            ? PaintToolSettings.ResolveRecipe(Mix, Dynamics, spacingFraction)
+            : Erase ? BrushRecipe.Erase : BrushRecipe.Paint;
+
         internal bool StampBlend => Mix != null || Dynamics?.BlendsEachStamp(Erase) == true;
         internal bool PressureOpacity => Mix == null && Dynamics?.PressureOpacity == true;
 
@@ -46,8 +50,8 @@ namespace DCFApixels.WhimTex
             Mix = recipe == BrushRecipe.Mix ? mix : null;
             var color = source.Color;
             PaintAlpha = Mathf.Clamp01(color.a);
-            if (Mix != null) color.a = 1;
-            else color.a *= recipe == BrushRecipe.Erase ? mix.erase : mix.paint;
+            // Only the paint component uses the palette's alpha, also in single-action mode.
+            color.a = Mix != null ? 1f : recipe == BrushRecipe.Erase ? mix.erase : PaintAlpha * mix.paint;
             Color = color;
         }
 

@@ -71,6 +71,7 @@ namespace DCFApixels.WhimTex
         [NonSerialized] private bool ownsHlslProgram;
         [NonSerialized] private Texture2D ownedHlslTip;
         [NonSerialized] private BrushSequenceState sequence;
+        internal float RetouchFlow(float pressure) => Mathf.Clamp01(opacity * flow * FlowPressure(pressure));
         internal bool DynamicTip => source == BrushTipSource.HLSL && hlslProgram?.IsDynamic == true;
         internal bool HasTip => tip != null || DynamicTip;
         internal BrushSequenceState Sequence => sequence ??= new BrushSequenceState();
@@ -262,7 +263,7 @@ namespace DCFApixels.WhimTex
 
         // Stable dimensions: scatter angle/radius, size, rotation, tint, flip X/Y.
         internal float SampleRandom(ref uint state, uint stampIndex, int dimension) => randomAlgorithm == BrushRandomAlgorithm.Sobol
-            ? Sobol.Sample(stampIndex, dimension, unchecked((uint)seed)) : Random01(ref state);
+            ? Sobol.Sample(stampIndex, dimension, state) : Random01(ref state);
 
         // Initialized only when Sobol is first used; no per-stamp buffers or allocations.
         private static class Sobol

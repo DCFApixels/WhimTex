@@ -9,6 +9,28 @@ namespace DCFApixels.WhimTex
     {
         private static readonly Vector4[] BlurBrushKernel = new Vector4[GaussianKernel.Capacity];
 
+        private static Material ConfigureBlurKernel(float size, float pixelScale)
+        {
+            float radius = Mathf.Max(pixelScale, size * .5f);
+            BlurBrushKernel[0] = new Vector4(Mathf.Max(pixelScale, radius * .15f), .12f, 0, 0);
+            BlurBrushKernel[1] = new Vector4(Mathf.Max(2 * pixelScale, radius * .30f), .10f, 0, 0);
+            BlurBrushKernel[2] = new Vector4(Mathf.Max(3 * pixelScale, radius * .45f), .08f, 0, 0);
+            BlurBrushKernel[3] = new Vector4(Mathf.Max(4 * pixelScale, radius * .60f), .06f, 0, 0);
+            BlurBrushKernel[4] = new Vector4(Mathf.Max(5 * pixelScale, radius * .80f), .04f, 0, 0);
+            var blur = WhimTexMaterials.GaussianBlur;
+            GaussianKernel.Upload(blur, .2f, 5, BlurBrushKernel);
+            blur.SetInt("_Edges", 1);
+            return blur;
+        }
+
+        private static int BlurIntervals(float distance, float size)
+        {
+            float spacing = Mathf.Max(1f, size * .2f);
+            if (!float.IsFinite(distance) || distance / spacing > 32768)
+                throw new ArgumentException("Blur stroke segment is too long.");
+            return Mathf.Max(1, Mathf.CeilToInt(distance / spacing));
+        }
+
         internal void BlurSegment(Vector2 fromSourceUv, Vector2 toSourceUv, int outputWidth, int outputHeight,
             float size, float hardness, float strength, RenderTexture sample, bool tiled = false, Texture selection = null)
         {
@@ -37,10 +59,7 @@ namespace DCFApixels.WhimTex
                 Vector2 toCanvas = matrix.Point(toSourceUv);
                 var canvasSize = new Vector2(outputWidth, outputHeight);
                 float distance = Vector2.Distance(fromCanvas * canvasSize, toCanvas * canvasSize);
-                float spacing = Mathf.Max(1f, size * .2f);
-                if (!float.IsFinite(distance) || distance / spacing > 32768)
-                    throw new ArgumentException("Blur stroke segment is too long.");
-                int count = Mathf.Max(1, Mathf.CeilToInt(distance / spacing));
+                int count = BlurIntervals(distance, size);
                 var min = new Vector2(float.PositiveInfinity, float.PositiveInfinity);
                 var max = -min;
                 for (int i = 0; i <= count; i++)
@@ -69,15 +88,7 @@ namespace DCFApixels.WhimTex
                 if ((long)(right - left) * (top - bottom) > 268435456)
                     throw new ArgumentException("Blur stroke covers too many pixels.");
 
-                float pixelScale = Owner.GetPixelScale(), radius = Mathf.Max(pixelScale, size * .5f);
-                BlurBrushKernel[0] = new Vector4(Mathf.Max(pixelScale, radius * .15f), .12f, 0, 0);
-                BlurBrushKernel[1] = new Vector4(Mathf.Max(2 * pixelScale, radius * .30f), .10f, 0, 0);
-                BlurBrushKernel[2] = new Vector4(Mathf.Max(3 * pixelScale, radius * .45f), .08f, 0, 0);
-                BlurBrushKernel[3] = new Vector4(Mathf.Max(4 * pixelScale, radius * .60f), .06f, 0, 0);
-                BlurBrushKernel[4] = new Vector4(Mathf.Max(5 * pixelScale, radius * .80f), .04f, 0, 0);
-                var blur = WhimTexMaterials.GaussianBlur;
-                GaussianKernel.Upload(blur, .2f, 5, BlurBrushKernel);
-                blur.SetInt("_Edges", 1);
+                var blur = ConfigureBlurKernel(size, Owner.GetPixelScale());
                 int hx = Mathf.CeilToInt(BlurBrushKernel[4].x * TiledSourceWidth / outputWidth) + 2;
                 int hy = Mathf.CeilToInt(BlurBrushKernel[4].x * TiledSourceHeight / outputHeight) + 2;
                 // Non-binary repeated frames retain the native raster grid for exact edge interpolation.

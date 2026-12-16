@@ -97,30 +97,48 @@ namespace DCFApixels.WhimTex
             catch (Exception exception) { ShowBrushPresetError(exception); }
         }
 
-        private void LoadBrushPreset(string path, Func<BrushPresetLibrary.Preset> create = null)
+        private bool LoadBrushPreset(string path, Func<BrushPresetLibrary.Preset> create = null, bool? right = null)
         {
             Texture2D tip = null;
+            BrushPresetLibrary.Preset preset = null;
             try
             {
-                var preset = create != null ? create() : BrushPresetLibrary.Load(path, out tip);
+                preset = create != null ? create() : BrushPresetLibrary.Load(path, out tip);
+                // Prepare fallible resources before changing the active button.
+                if (preset.dynamics.source == BrushTipSource.HLSL && BrushTipProgram.ReadDynamic(preset.dynamics.hlslCode))
+                    preset.dynamics.EnsureHlsl();
+                if (right.HasValue && !SelectBrushSlot(right.Value)) return false;
                 ApplyPaintToolChange(() => paintSettings.ApplyPreset(preset, tip, path));
-                RememberBrushPreset(path);
+                RememberBrushPreset(path, preset);
+                return true;
             }
             catch (Exception exception)
             {
-                if (tip != null && paintSettings.dynamics.tip != tip) DestroyImmediate(tip);
                 ShowBrushPresetError(exception);
+                return false;
+            }
+            finally
+            {
+                if (preset != null && paintSettings.dynamics != preset.dynamics)
+                {
+                    preset.dynamics.ReleaseHlsl();
+                    if (tip != null) DestroyImmediate(tip);
+                }
             }
         }
 
-        private void RememberBrushPreset(string path)
+        private void RememberBrushPreset(string path, BrushPresetLibrary.Preset preset)
         {
+            paintSettings.PresetRevision = preset.revision;
+            brushHistory.Track(path, preset.presetId);
             selectedBrushPreset = path;
             selectedBrushPresetSnapshot = BrushPresetSnapshot();
             var recent = brushHistory.recent;
             recent.Remove(path);
             recent.Insert(0, path);
             if (recent.Count > 12) recent.RemoveRange(12, recent.Count - 12);
+            PruneBrushLinks();
+            brushLibrary?.RefreshRecent();
             SaveToolPreferences();
             RefreshBrushPresetButton();
         }
@@ -148,16 +166,25 @@ namespace DCFApixels.WhimTex
             try
             {
                 path = BrushPresetLibrary.ValidateDestination(path);
-                bool overwrite = File.Exists(path);
-                if (overwrite && !EditorUtility.DisplayDialog("Overwrite Brush Preset",
-                    "Replace '" + Path.GetFileNameWithoutExtension(path) + "' with the current brush? A .bak copy will be kept.", "Overwrite", "Cancel")) return;
-                BrushPresetLibrary.Save(path, paintSettings, overwrite);
+                string current = File.Exists(path) ? BrushPresetLibrary.Revision(path) : null;
+                string name = Path.GetFileNameWithoutExtension(path);
+                if (paintSettings.HasPresetConflict(path, current))
+                {
+                    int choice = EditorUtility.DisplayDialogComplex("Brush Changed on Disk",
+                        $"'{name}' changed since you selected it. Save a separate copy to keep both versions.",
+                        "Save As…", "Cancel", "Overwrite");
+                    if (choice == 0) SaveBrushPresetAs(PresetLibraryPaths.AssetPath(path) != null);
+                    if (choice != 2) return;
+                }
+                else if (current != null && !EditorUtility.DisplayDialog("Overwrite Brush Preset",
+                    $"Replace '{name}' with the current brush? A .bak copy will be kept.", "Overwrite", "Cancel")) return;
+                var preset = BrushPresetLibrary.SaveChecked(path, paintSettings, current);
                 if (!string.IsNullOrEmpty(paintSettings.brushTipPresetPath))
                 {
                     paintSettings.brushTipPresetPath = path;
                     SavePaintToolSettings();
                 }
-                RememberBrushPreset(path);
+                RememberBrushPreset(path, preset);
                 brushLibrary?.PublishEdit(path);
                 ShowNotification(new GUIContent("Brush preset saved."));
             }

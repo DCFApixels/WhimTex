@@ -29,6 +29,7 @@ namespace DCFApixels.WhimTex
                     var old = BrushForButton(button);
                     value.Preset = old.Preset;
                     value.PresetSnapshot = old.PresetSnapshot;
+                    value.PresetRevision = old.PresetRevision;
                     old.ReleasePresetTip();
                     if (old == paintSettings) paintSettings = value;
                     else alternateBrush = value;
@@ -38,6 +39,8 @@ namespace DCFApixels.WhimTex
                     value => BrushForButton(button).Preset = value, () => (string)null);
                 preferences.Register(presetKey + "Snapshot", () => BrushForButton(button).PresetSnapshot,
                     value => BrushForButton(button).PresetSnapshot = value, () => (string)null);
+                preferences.Register(presetKey + "Revision", () => BrushForButton(button).PresetRevision,
+                    value => BrushForButton(button).PresetRevision = value, () => (string)null);
             }
             preferences.Register("brushLibrary", () => brushHistory, value => brushHistory = value,
                 () => new BrushLibraryHistory());

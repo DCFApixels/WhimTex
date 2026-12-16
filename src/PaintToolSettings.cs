@@ -14,6 +14,8 @@ namespace DCFApixels.WhimTex
         public float paint = 1f, erase, blur, smudge, mixing = .25f;
         public BlurBrushSampleMode sample;
 
+        internal BrushMix Copy() => (BrushMix)MemberwiseClone();
+
         internal bool Samples => blur > 0 || smudge > 0;
         internal bool Empty => !Samples && paint <= 0 && erase <= 0;
         internal BrushRecipe Recipe => (paint, erase, blur, smudge) switch
@@ -61,6 +63,9 @@ namespace DCFApixels.WhimTex
         [NonSerialized] private Texture2D ownedPresetTip;
         public string clipboardTipId;
         [NonSerialized] private bool tipRestoreFailed;
+
+        internal bool MissingTip => !dynamics.HasTip && (dynamics.source == BrushTipSource.HLSL ||
+            !string.IsNullOrEmpty(brushTipGuid) || !string.IsNullOrEmpty(brushTipPresetPath) || !string.IsNullOrEmpty(clipboardTipId));
 
         internal void SetTipSource(BrushTipSource source)
         {
@@ -115,7 +120,10 @@ namespace DCFApixels.WhimTex
         public bool fillAntialias = true;
         public int fillExpand;
         public BrushMix mix = new BrushMix();
-        internal string Preset, PresetSnapshot;
+        internal string Preset, PresetSnapshot, PresetRevision;
+
+        internal bool HasPresetConflict(string path, string revision) =>
+            Preset == path && !string.IsNullOrEmpty(PresetRevision) && PresetRevision != revision;
 
         internal static PaintToolSettings RightBrush() => new PaintToolSettings
         {
@@ -123,17 +131,16 @@ namespace DCFApixels.WhimTex
         };
 
         // Keep the native Gaussian and pixel transport paths for plain round retouching.
-        internal BrushRecipe StrokeRecipe
+        internal BrushRecipe StrokeRecipe => ResolveRecipe(mix, dynamics, brushSpacing);
+
+        internal static BrushRecipe ResolveRecipe(BrushMix mix, BrushDynamics dynamics, float brushSpacing)
         {
-            get
-            {
-                var recipe = mix.Recipe;
-                if (recipe is not (BrushRecipe.Smudge or BrushRecipe.Blur)) return recipe;
-                return dynamics.HasTip || dynamics.UsesSdfGradient || dynamics.sizeJitter > 0 ||
-                       dynamics.scatter > 0 || dynamics.HasTint || dynamics.PressureOpacity ||
-                       dynamics.pressure && dynamics.pressureSize.enabled || !Mathf.Approximately(brushSpacing, .16f)
-                    ? BrushRecipe.Mix : recipe;
-            }
+            var recipe = mix.Recipe;
+            if (recipe is not (BrushRecipe.Smudge or BrushRecipe.Blur)) return recipe;
+            return dynamics.HasTip || dynamics.UsesSdfGradient || dynamics.sizeJitter > 0 ||
+                   dynamics.scatter > 0 || dynamics.HasTint || dynamics.PressureOpacity ||
+                   dynamics.pressure && dynamics.pressureSize.enabled || !Mathf.Approximately(brushSpacing, .16f)
+                ? BrushRecipe.Mix : recipe;
         }
 
         public float healingSize = 32f;

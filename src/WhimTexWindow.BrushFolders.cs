@@ -340,23 +340,30 @@ namespace DCFApixels.WhimTex
                 string root = ProjectFolder(folder) ? Application.dataPath : BrushPresetLibrary.Folder;
                 if (!CanWrite(folder) || !PresetLibraryPaths.IsInside(path, root))
                     throw new IOException("This location is read-only.");
-                for (string part = path; PresetLibraryPaths.IsInside(part, root); part = Path.GetDirectoryName(part))
-                    if ((Directory.Exists(part) || File.Exists(part)) && (File.GetAttributes(part) & FileAttributes.ReparsePoint) != 0)
-                        throw new IOException("Cannot move brushes through a link.");
+                if (BrushPresetLibrary.ThroughLink(path, root)) throw new IOException("Cannot move brushes through a link.");
             }
 
             // Project folders may contain unrelated assets. Never move those with a brush.
-            private static (int brushes, int folders, int backups) CheckBrushFolder(string path)
+            private static (int brushes, int folders, int backups) CheckBrushFolder(string path,
+                Dictionary<string, (long created, long modified, long size)> inventory = null, bool verify = false)
             {
                 int brushes = 0, folders = 0, backups = 0;
-                foreach (string child in Directory.EnumerateFileSystemEntries(path))
+                foreach (var item in new DirectoryInfo(path).EnumerateFileSystemInfos())
                 {
-                    var attributes = File.GetAttributes(child);
+                    string child = item.FullName;
+                    var attributes = item.Attributes;
                     if ((attributes & FileAttributes.ReparsePoint) != 0)
                         throw new IOException("This folder contains a link.");
+                    if (inventory != null)
+                    {
+                        var stamp = (item.CreationTimeUtc.Ticks, item.LastWriteTimeUtc.Ticks, item is FileInfo file ? file.Length : -1L);
+                        if (!verify) inventory.Add(child, stamp);
+                        else if (!inventory.Remove(child, out var original) || original != stamp)
+                            throw new IOException("The folder changed. Review its contents and try again.");
+                    }
                     if ((attributes & FileAttributes.Directory) != 0)
                     {
-                        var sub = CheckBrushFolder(child);
+                        var sub = CheckBrushFolder(child, inventory, verify);
                         brushes += sub.brushes;
                         folders += 1 + sub.folders;
                         backups += sub.backups;
@@ -384,14 +391,17 @@ namespace DCFApixels.WhimTex
                 if (!entry.IsFolder || !CanWrite(entry.folder) || !results.Contains(entry)) return;
                 string source = ItemPath(entry);
                 CheckPath(source, entry.folder);
-                var count = CheckBrushFolder(source);
+                var inventory = new Dictionary<string, (long, long, long)>(StringComparer.Ordinal);
+                var created = Directory.GetCreationTimeUtc(source);
+                var count = CheckBrushFolder(source, inventory);
                 string asset = PresetLibraryPaths.AssetPath(source);
                 string recovery = Path.Combine(WhimTexUserSettings.PresetsFolder, "Deleted Brushes~");
                 string action = asset != null ? "Move to the system trash?" : "Move to " + recovery + "?";
                 if (!confirm($"{source}\n\nBrushes: {count.brushes}   Subfolders: {count.folders}   Backups: {count.backups}\n\n{action}")) return;
 
                 CheckPath(source, entry.folder);
-                if (source != ItemPath(entry) || count != CheckBrushFolder(source))
+                if (source != ItemPath(entry) || created != Directory.GetCreationTimeUtc(source) ||
+                    count != CheckBrushFolder(source, inventory, true) || inventory.Count != 0)
                     throw new IOException("The folder changed. Review its contents and try again.");
 
                 string[] tips = new string[2];
@@ -429,10 +439,11 @@ namespace DCFApixels.WhimTex
                 history.folders.RemoveAll(Removed);
                 history.favorites.RemoveAll(Removed);
                 history.recent.RemoveAll(Removed);
+                history.links?.RemoveAll(link => Removed(link.path));
                 for (int i = 0; i < tips.Length; i++)
                 {
                     var brush = owner.BrushForButton(i);
-                    if (Removed(brush.Preset)) brush.Preset = brush.PresetSnapshot = null;
+                    if (Removed(brush.Preset)) brush.Preset = brush.PresetSnapshot = brush.PresetRevision = null;
                     if (tips[i] != null) brush.brushTipPresetPath = tips[i];
                 }
                 RememberFolder(Path.GetDirectoryName(source));
@@ -647,11 +658,29 @@ namespace DCFApixels.WhimTex
                     value != null && value.StartsWith(prefix, StringComparison.Ordinal) ? path + value.Substring(source.Length) : value;
                 void RemapList(List<string> paths)
                 {
-                    for (int i = 0; i < paths.Count; i++) paths[i] = Remap(paths[i]);
+                    for (int i = 0; i < paths.Count; i++)
+                    {
+                        string moved = Remap(paths[i]);
+                        if (moved == paths[i]) continue;
+                        // A deleted preset may still have its destination in Favorites or Recent.
+                        int existing = paths.IndexOf(moved);
+                        paths[i] = moved;
+                        if (existing >= 0) paths.RemoveAt(Math.Max(i, existing));
+                        if (existing >= 0 && existing < i) i--;
+                    }
                 }
                 RemapList(owner.brushHistory.recent);
                 RemapList(owner.brushHistory.favorites);
                 RemapList(owner.brushHistory.folders);
+                if (owner.brushHistory.links != null)
+                {
+                    var links = owner.brushHistory.links;
+                    foreach (var link in links) link.path = Remap(link.path);
+                    var used = new HashSet<string>();
+                    links.RemoveAll(link => !used.Add(link.path));
+                }
+                if (owner.brushHistory.aliases != null)
+                    foreach (var alias in owner.brushHistory.aliases) alias.id = Remap(alias.id);
                 for (int i = 0; i < 2; i++)
                 {
                     var brush = owner.BrushForButton(i);

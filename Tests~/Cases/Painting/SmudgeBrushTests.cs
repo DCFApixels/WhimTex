@@ -1033,6 +1033,7 @@ public static class SmudgeBrushTests
             Color Bands(int x, int y) => (x + y / 3) % 36 < 16 ? new Color(.95f,.31f,.08f) : new Color(.04f,.22f,.45f);
             var strip = S.Own(new Texture2D(128 * 6, 64, TextureFormat.RGBA32, false, true));
             Color[] initial = null, painted = null;
+            string beforeStroke = null;
             Set(left, "brushSize", 23f); Set(left, "brushColor", new Color(.35f, 1f, .47f));
             Set(Get(left, "dynamics"), "pressure", false);
             for (int i = 0; i < 6; i++)
@@ -1043,7 +1044,10 @@ public static class SmudgeBrushTests
                 {
                     var mode = new[] { "", "Paint", "Erase", "Blur", "Smudge", "Mix" }[i];
                     Call(window, "SetBrushRecipe", Enum.Parse(recipe.value.GetType(), mode));
+                    if (i == 2) Set(left, "brushColor", Color.clear);
+                    if (i == 3) Set(left, "brushColor", new Color(.35f, 1f, .47f));
                     if (i == 5) Set(Get(left, "mix"), "erase", .12f);
+                    beforeStroke = (string)Call(window, "BrushPresetSnapshot");
                     Set(window, "paintingMouseButton", 0);
                     T.True((bool)Call(window, "TryBeginCanvasStroke", View(new Vector2(.14f,.5f)), false), "Start " + mode);
                     for (int k = 1; k <= 24; k++)
@@ -1052,6 +1056,8 @@ public static class SmudgeBrushTests
                 }
                 var rendered = S.Own(doc.ComposeCanvas());
                 var pixels = rendered.GetPixels();
+                if (i > 0) T.Equal(beforeStroke, (string)Call(window, "BrushPresetSnapshot"), "Stroke preserves preset " + i);
+                if (i == 2) T.True(Difference(initial, pixels) > 1, "Eraser works with a transparent palette color");
                 if (i == 0) initial = pixels;
                 else T.True(Difference(initial, pixels) > 1, "Visible brush effect " + i);
                 if (i == 1) painted = pixels;
@@ -1098,6 +1104,61 @@ public static class SmudgeBrushTests
             recipeFilter.value = item.Item1;
             T.Equal(item.Item2, list.itemsSource.Count, "Exact built-in brush filter " + item.Item1);
         }
+
+        var previewSurface = S.Temporary(RenderTexture.GetTemporary(192, 64, 0, RenderTextureFormat.ARGB32));
+        var sampledPreview = S.Temporary(RenderTexture.GetTemporary(192, 64, 0, RenderTextureFormat.ARGBHalf, RenderTextureReadWrite.Linear));
+        Color[] PreviewPixels(object preset, float flow, bool? initialWrite = null)
+        {
+            Set(Get(preset, "dynamics"), "flow", flow);
+            var active = RenderTexture.active;
+            bool srgb = GL.sRGBWrite;
+            try
+            {
+                GL.sRGBWrite = initialWrite ?? previewSurface.sRGB;
+                bool before = GL.sRGBWrite;
+                T.True((bool)Call(typeof(BrushPresetAssetEditor), "RenderStroke", preset, previewSurface, false), "GPU preview rendered");
+                T.True(RenderTexture.active == active && GL.sRGBWrite == before, "Thumbnail restores caller render state");
+                // Sample the thumbnail like the UI. Reading its raw sRGB bytes hides conversion errors.
+                GL.sRGBWrite = false;
+                Graphics.Blit(previewSurface, sampledPreview);
+                return ReadSurface(sampledPreview).GetPixels();
+            }
+            finally { RenderTexture.active = active; GL.sRGBWrite = srgb; }
+        }
+        var samples = new System.Collections.Generic.List<string>();
+        float maxError = 0;
+        foreach (var entry in list.itemsSource)
+        {
+            string title = (string)Get(entry, "title");
+            if (title != "Blur" && title != "Smudge" && title != "Wet Paint") continue;
+            var preset = ((Delegate)Get(entry, "create")).DynamicInvoke();
+            var background = PreviewPixels(preset, 0);
+            var painted = PreviewPixels(preset, 1);
+            T.True(Difference(background, painted) > 1, title + " makes a visible mark");
+            var otherState = PreviewPixels(preset, 1, false);
+            // The first row is outside every dab. Check the centers of all three bands.
+            samples.Add($"{title} {painted[8]} / {otherState[8]}");
+            var bands = new[] { new Color(.05f, .26f, .39f), new Color(.035f, .043f, .06f), new Color(.85f, .36f, .09f) };
+            for (int j = 0; j < bands.Length; j++)
+            {
+                Color expected = QualitySettings.activeColorSpace == ColorSpace.Linear ? bands[j] : bands[j].gamma;
+                int x = 8 + 16 * j;
+                for (int c = 0; c < 4; c++)
+                {
+                    maxError = Mathf.Max(maxError, Mathf.Abs(painted[x][c] - expected[c]));
+                    maxError = Mathf.Max(maxError, Mathf.Abs(otherState[x][c] - expected[c]));
+                }
+            }
+            if (title == "Smudge")
+            {
+                Set(Get(preset, "mix"), "mixing", 1f);
+                T.True(Difference(painted, PreviewPixels(preset, 1)) > 1, "Transport changes with mixing");
+            }
+            T.True(Difference(background, PreviewPixels(preset, 0)) < .01, "No carry leaked between thumbnails");
+        }
+
+        T.True(samples.Count == 3 && maxError < .01f, "Unpainted preview bands must retain color regardless of GL.sRGBWrite. " +
+            string.Join(", ", samples) + " max error " + maxError);
 
         // Wait for the first real snapshot before injecting in-memory fixtures.
         await WaitForLibrary(library, cancellation);
@@ -1415,6 +1476,10 @@ public static class SmudgeBrushTests
         T.True(sample == null && list.itemsSource.Count == 0, "Closing releases preview textures and list contents");
         PublicInput.Click(tab);
         T.True((bool)Get(window, "brushLibraryExpanded"), "Right rail reopens the library");
+        category.value = "Recent";
+        T.True(list.itemsSource.Count == 2 && (string)Get(list.itemsSource[1], "title") == "Hard Round", "Recent starts in selection order");
+        Call(library, "Activate", list.itemsSource[1], false);
+        T.Equal("Hard Round", (string)Get(list.itemsSource[0], "title"), "Recent updates immediately without changing filters");
         PublicInput.Click(tab);
         T.True(!(bool)Get(window, "brushLibraryExpanded"), "Right rail closes the library");
     }
@@ -1592,6 +1657,20 @@ public static class SmudgeBrushTests
         string moved = Path.Combine(pens, "Ink", "Hard Round.sebrush");
         T.True(File.Exists(source), "A built-in can be copied into the library");
         byte[] data = File.ReadAllBytes(source);
+        var storage = typeof(WhimTexWindow).Assembly.GetType("DCFApixels.WhimTex.BrushPresetLibrary", true);
+        var detached = Activator.CreateInstance(Get(window, "paintSettings").GetType(), true);
+        var snapshot = Call(storage, "Capture", detached);
+        Set(Get(detached, "mix"), "paint", .32f);
+        T.Near(1, (float)Get(Get(snapshot, "mix"), "paint"), 0, "Captured mix is independent of later edits");
+        Set(detached, "clipboardTipId", "unavailable");
+        InLibrary(() =>
+        {
+            bool blocked = false;
+            try { Call(storage, "Save", source, detached, true); }
+            catch (TargetInvocationException ex) when (ex.InnerException is IOException) { blocked = true; }
+            T.True(blocked && !File.Exists(source + ".bak") && Convert.ToBase64String(data) == Convert.ToBase64String(File.ReadAllBytes(source)),
+                "Missing clipboard tip cannot overwrite a preset");
+        });
         var history = Get(window, "brushHistory");
         var favorites = (System.Collections.IList)Get(history, "favorites");
         var recent = (System.Collections.IList)Get(history, "recent");
@@ -1760,6 +1839,20 @@ public static class SmudgeBrushTests
             string prompt = null;
             Call(library, "DeleteFolder", target, (Func<string, bool>)(text => { prompt = text; return false; }));
             T.True(File.Exists(finalPath) && prompt.Contains(dir) && prompt.Contains("Brushes: 1"), "Cancel keeps all files");
+            string replacement = Path.Combine(dir, "Different.sebrush");
+            bool blocked = false;
+            try
+            {
+                Call(library, "DeleteFolder", target, (Func<string, bool>)(_ =>
+                {
+                    File.Move(finalPath, replacement);
+                    return true;
+                }));
+            }
+            catch (TargetInvocationException ex) when (ex.InnerException is IOException) { blocked = true; }
+            T.True(blocked && File.Exists(replacement) && (string)Get(brush, "Preset") == finalPath,
+                "Changing one filename without changing the count cancels deletion and preserves assignments");
+            File.Move(replacement, finalPath);
             Call(library, "DeleteFolder", target, (Func<string, bool>)(_ => true));
             T.True(!Directory.Exists(dir) && !favorites.Contains(finalPath) && !recent.Contains(finalPath) &&
                 Get(brush, "Preset") == null && Get(otherSlot, "Preset") == null && File.Exists((string)Get(brush, "brushTipPresetPath")) &&
@@ -1831,10 +1924,11 @@ public static class SmudgeBrushTests
         Set(brush, "Preset", a);
         Set(otherSlot, "Preset", a);
         string b = Path.Combine(external, "B.sebrush");
+        favorites.Add(b);
         File.Move(a, b);
         await WaitForLibrary(library, cancellation, () => Has("B") && !Has("A"), "External file rename");
-        T.True(favorites.Contains(b) && recent.Contains(b) && (string)Get(brush, "Preset") == b &&
-            (string)Get(otherSlot, "Preset") == b, "External rename follows favorites, recent and both slots");
+        T.True(favorites.Contains(b) && favorites.IndexOf(b) == favorites.Count - 1 && recent.Contains(b) && (string)Get(brush, "Preset") == b &&
+            (string)Get(otherSlot, "Preset") == b, $"External rename follows favorites, recent and both slots. Favorite {favorites.IndexOf(b)}/{favorites.Count}, recent {recent.Contains(b)}, left {Get(brush, "Preset")}, right {Get(otherSlot, "Preset")}, live history {history == Get(window, "brushHistory")}");
         string renamedDir = Path.Combine(root, "Renamed");
         Directory.Move(external, renamedDir);
         string renamedBrush = Path.Combine(renamedDir, "B.sebrush");
@@ -1845,15 +1939,93 @@ public static class SmudgeBrushTests
         File.Delete(renamedBrush);
         await Task.Delay(410, cancellation);
         T.True(list.itemsSource.Count == 0, "Notifications do not populate a closed drawer");
-        PublicInput.Click(tab);
-        await WaitForLibrary(library, cancellation, () => !Has("B") && Has("Bulk"), "Reopen consumes external deletion");
         var watcher = Get(library, "watch");
+        Call(watcher, "Take"); // Simulate a dropped notification after the directory rename.
+        PublicInput.Click(tab);
+        await WaitForLibrary(library, cancellation, () => !Has("B") && Has("Bulk"), "Reopen recovers a missed deletion");
         string[] none = Array.Empty<string>();
         Call(library, "ProjectChanged", new[] { "Assets/Unrelated.txt" }, none, none, none);
         T.True(Get(watcher, "pending") == null, "Unrelated project imports do not rescan brushes");
         Call(library, "ProjectChanged", none, new[] { "Assets/Removed.sebrush" }, none, none);
         T.True(Get(watcher, "pending") != null, "Project preset deletion reaches the catalog");
         await WaitForLibrary(library, cancellation);
+
+        // Save, overwrite, stale writer, and a closed-editor move with no watcher.
+        string identityPath = Path.Combine(root, "Identity.sebrush");
+        string elsewhere = Path.Combine(root, "Other.sebrush");
+        string separatePath = Path.Combine(root, "Copy.sebrush");
+        string stableId = null;
+        var identitySettings = Activator.CreateInstance(brush.GetType(), true);
+        var testTip = S.Own(new Texture2D(256, 256, TextureFormat.RGBA32, false, true));
+        var dots = new Color32[256 * 256];
+        for (int i = 0; i < dots.Length; i++) dots[i] = new Color32((byte)i, (byte)(i / 256), 128, 255);
+        testTip.SetPixels32(dots);
+        testTip.Apply();
+        Set(Get(identitySettings, "dynamics"), "tip", testTip);
+        InLibrary(() =>
+        {
+            Call(storage, "Save", identityPath, identitySettings, false);
+            stableId = (string)Call(storage, "Identity", identityPath);
+            T.True(Guid.TryParseExact(stableId, "N", out _), "A new brush gets an embedded ID");
+            string rev = (string)Call(storage, "Revision", identityPath);
+            Set(identitySettings, "Preset", identityPath);
+            Set(identitySettings, "PresetRevision", rev);
+            T.True(!(bool)Call(identitySettings, "HasPresetConflict", identityPath, rev), "Unchanged file has no conflict");
+            Call(storage, "Save", separatePath, identitySettings, false);
+            T.True((string)Call(storage, "Identity", separatePath) != stableId, "Save As gets an independent ID");
+            Set(identitySettings, "brushSize", 79f);
+            Call(storage, "SaveChecked", identityPath, identitySettings, rev);
+            T.Equal(stableId, (string)Call(storage, "Identity", identityPath), "Overwrite preserves ID");
+            string diskRevision = (string)Call(storage, "Revision", identityPath);
+            T.True((bool)Call(identitySettings, "HasPresetConflict", identityPath, diskRevision), "External edit conflicts with the original slot");
+            bool refused = false;
+            try { Call(storage, "SaveChecked", identityPath, identitySettings, rev); }
+            catch (TargetInvocationException ex) when (ex.InnerException is IOException) { refused = true; }
+            T.True(refused && (string)Call(storage, "Revision", identityPath) == diskRevision &&
+                (string)Call(storage, "Revision", identityPath + ".bak") == rev, "Stale write preserves file and backup");
+        });
+        var payload = await Task.Run(() => Call(storage, "ReadPayload", identityPath, cancellation, false), cancellation);
+        T.True((string)Get(payload, "settings") != null && ((byte[])Get(payload, "pixels")).Length == 256 * 256 * 8, "Worker decoded a managed half-float tip");
+        var materialize = new object[] { identityPath, payload, null };
+        Call(storage, "Materialize", materialize);
+        var tipResult = S.Own((Texture2D)materialize[2]);
+        T.True(tipResult.width == 256 && tipResult.height == 256, "Editor thread created the decoded texture");
+        bool cancelled = false;
+        try { Call(storage, "ReadPayload", identityPath, new System.Threading.CancellationToken(true), false); }
+        catch (TargetInvocationException ex) when (ex.InnerException is OperationCanceledException) { cancelled = true; }
+        T.True(cancelled, "An unbound row cancels decoding");
+        Call(library, "ShutdownLibrary");
+        Set(brush, "Preset", identityPath);
+        Set(otherSlot, "Preset", identityPath);
+        favorites.Add(identityPath);
+        recent.Add(identityPath);
+        Call(history, "Track", identityPath, stableId);
+        var restoredHistory = JsonUtility.FromJson(JsonUtility.ToJson(history), history.GetType());
+        Set(window, "brushHistory", restoredHistory);
+        File.Move(identityPath, elsewhere);
+        File.Copy(elsewhere, Path.Combine(root, "Duplicate.sebrush"));
+        InLibrary(() => Call(library, "RestoreLinks"));
+        await WaitForLibrary(library, cancellation);
+        T.Equal(identityPath, (string)Get(brush, "Preset"), "Ambiguous offline copies are never chosen arbitrarily");
+        File.Delete(Path.Combine(root, "Duplicate.sebrush"));
+        Call(library, "ShutdownLibrary");
+        InLibrary(() => Call(library, "RestoreLinks"));
+        await WaitForLibrary(library, cancellation, () => (string)Get(brush, "Preset") == elsewhere, "Restore offline move");
+        T.True((string)Get(otherSlot, "Preset") == elsewhere &&
+            ((System.Collections.IList)Get(restoredHistory, "favorites")).Contains(elsewhere) &&
+            ((System.Collections.IList)Get(restoredHistory, "recent")).Contains(elsewhere), "Offline move follows both slots and history");
+        InLibrary(() => Call(library, "SetOpen", true));
+        await WaitForLibrary(library, cancellation);
+
+        string transit = Path.Combine(temp, "Transit.sebrush");
+        string finalBrush = Path.Combine(root, "Final.sebrush");
+        File.Move(elsewhere, transit);
+        await WaitForLibrary(library, cancellation, () => !((System.Collections.IDictionary)Get(Get(library, "index"), "files")).Contains(elsewhere),
+            "First half of split move");
+        File.Move(transit, finalBrush);
+        await WaitForLibrary(library, cancellation, () => (string)Get(brush, "Preset") == finalBrush, "Stable ID across two batches");
+        T.True((string)Get(otherSlot, "Preset") == finalBrush && ((System.Collections.IList)Get(restoredHistory, "favorites")).Contains(finalBrush),
+            "Delayed creation restores matching assignments");
 
         // Replay import notifications on this owned catalog only. Use an existing
         // asset without touching the project, triggering reimport or changing its GUID.
@@ -1870,10 +2042,14 @@ public static class SmudgeBrushTests
         Call(library, "ProjectChanged", new[] { asset }, none, none, none);
         await WaitForLibrary(library, cancellation, () => Files().Contains(projectFile), "Import adds a project preset");
         var imported = Files()[projectFile];
+        Set(imported, "readFailed", true);
         T.True(Files().Count == 1, "Only the imported path is indexed on an incremental notification");
         Call(library, "ProjectChanged", new[] { asset }, none, none, none);
         await WaitForLibrary(library, cancellation);
-        T.True(Files()[projectFile] == imported, "An unchanged reimport reuses the cached entry");
+        T.True(Files()[projectFile] == imported, "An unchanged reimport reuses the cached entry even after a failed read");
+        InLibrary(() => PublicInput.Click(refresh));
+        await WaitForLibrary(library, cancellation, () => Files().Contains(projectFile) && Files()[projectFile] != imported,
+            "An explicit refresh retries failed reads");
     }
 
     public static string Poll(string id) => AsyncFixture.Poll(id);

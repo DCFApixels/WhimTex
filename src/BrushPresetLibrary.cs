@@ -3,6 +3,8 @@ using System.IO;
 using System.IO.Compression;
 using System.Collections.Generic;
 using System.Text;
+using System.Security.Cryptography;
+using System.Threading;
 using UnityEngine;
 
 namespace DCFApixels.WhimTex
@@ -19,6 +21,8 @@ namespace DCFApixels.WhimTex
         [Serializable]
         internal sealed class Preset
         {
+            public string presetId;
+            [NonSerialized] internal string revision;
             public float size = 32f, hardness = .8f, spacing = .16f;
             public BrushMix mix = new BrushMix();
             public BrushDynamics dynamics = new BrushDynamics();
@@ -35,7 +39,7 @@ namespace DCFApixels.WhimTex
             dynamics.tip = null;
             dynamics.Normalize();
             return new Preset { size = settings.brushSize, hardness = settings.brushHardness,
-                spacing = settings.brushSpacing, dynamics = dynamics, mix = settings.mix,
+                spacing = settings.brushSpacing, dynamics = dynamics, mix = settings.mix?.Copy() ?? new BrushMix(),
                 parameterTextures = BrushParameterTextureReference.Capture(settings.dynamics.hlslParameters) };
         }
 
@@ -74,12 +78,67 @@ namespace DCFApixels.WhimTex
             return label;
         }
 
+        private static string Digest(Stream file)
+        {
+            using var hash = SHA256.Create();
+            return Convert.ToBase64String(hash.ComputeHash(file));
+        }
+
+        internal static string Revision(string path)
+        {
+            using var file = File.OpenRead(path);
+            return Digest(file);
+        }
+
+        // Read only the header for identified presets. Older v2 files can be
+        // recognized by their exact contents without modifying the user's files.
+        internal static string Identity(string path)
+        {
+            using var file = File.OpenRead(path);
+            using var zip = new GZipStream(file, CompressionMode.Decompress, true);
+            using var reader = new BinaryReader(zip);
+            string id = DiskHeader.Parse(ReadSettings(reader)).presetId;
+            if (Guid.TryParseExact(id, "N", out var guid)) return guid.ToString("N");
+            file.Position = 0;
+            return Digest(file);
+        }
+
+        private sealed class DiskHeader
+        {
+            public string presetId { get; set; }
+            public int width { get; set; }
+            public int height { get; set; }
+            public bool srgb { get; set; }
+
+            internal static DiskHeader Parse(string text)
+            {
+                using var reader = new Newtonsoft.Json.JsonTextReader(new StringReader(text));
+                return Newtonsoft.Json.JsonSerializer.Create().Deserialize<DiskHeader>(reader)
+                    ?? throw new IOException("Missing brush settings.");
+            }
+        }
+
+        internal static string TryIdentity(string path)
+        {
+            try { return Identity(path); }
+            catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException or
+                Newtonsoft.Json.JsonException or ArgumentException) { return null; }
+        }
+
         internal static void Save(string path, PaintToolSettings settings, bool overwrite)
         {
+            SaveChecked(path, settings, overwrite && File.Exists(path) ? Revision(path) : null);
+        }
+
+        internal static Preset SaveChecked(string path, PaintToolSettings settings, string expectedRevision)
+        {
             path = ValidateDestination(path);
-            if (settings.dynamics.tip == null && (!string.IsNullOrEmpty(settings.brushTipGuid) || !string.IsNullOrEmpty(settings.brushTipPresetPath)))
-                throw new IOException("The brush tip is unavailable. Restore it or explicitly clear Texture before saving the preset.");
+            bool overwrite = expectedRevision != null;
+            if (settings.MissingTip)
+                throw new IOException("The brush tip is unavailable. Restore it or reset Tip before saving the preset.");
             Preset preset = Capture(settings);
+            string previousId = overwrite ? TryIdentity(path) : null;
+            preset.presetId = Guid.TryParseExact(previousId, "N", out var id) ? id.ToString("N") : Guid.NewGuid().ToString("N");
             byte[] pixels = CaptureTip(settings.dynamics.tip, preset);
             byte[] json = Encoding.UTF8.GetBytes(JsonUtility.ToJson(preset));
             if (json.Length > MaxJsonBytes) throw new IOException("Brush settings are too large.");
@@ -95,26 +154,54 @@ namespace DCFApixels.WhimTex
                     writer.Write(json.Length); writer.Write(json);
                     writer.Write(pixels.Length); writer.Write(pixels);
                 }
+                preset.revision = Revision(temporary);
                 if (File.Exists(path))
                 {
                     if (!overwrite) throw new IOException("A preset with this name already exists.");
+                    if (Revision(path) != expectedRevision)
+                        throw new IOException("The preset changed again. Review it before saving.");
                     File.Replace(temporary, path, path + ".bak");
                 }
-                else File.Move(temporary, path);
+                else
+                {
+                    if (overwrite) throw new IOException("The preset was removed before it could be saved.");
+                    File.Move(temporary, path);
+                }
             }
             finally { if (File.Exists(temporary)) File.Delete(temporary); }
             PresetLibraryPaths.ImportSavedFile(path);
+            return preset;
         }
 
         internal static string ValidateDestination(string path)
         {
-            return PresetLibraryPaths.ValidateDestination(path, Folder, Extension);
+            string full = PresetLibraryPaths.ValidateDestination(path, Folder, Extension);
+            string root = PresetLibraryPaths.IsInside(full, Folder) ? Folder : Application.dataPath;
+            if (ThroughLink(full, root)) throw new IOException("Cannot save brushes through a link.");
+            return full;
+        }
+
+        // Callers supply a normalized path inside root. Do not follow linked ancestors.
+        internal static bool ThroughLink(string path, string root)
+        {
+            for (string part = path; part != null && part.Length >= root.Length; part = Path.GetDirectoryName(part))
+                if ((Directory.Exists(part) || File.Exists(part)) && (File.GetAttributes(part) & FileAttributes.ReparsePoint) != 0)
+                    return true;
+            return false;
+        }
+
+        internal sealed class UnsupportedVersionException : IOException
+        {
+            internal readonly int version;
+            internal UnsupportedVersionException(int version)
+                : base($"Unsupported brush preset version {version}. Expected version {Version}.") => this.version = version;
         }
 
         private static string ReadSettings(BinaryReader reader)
         {
-            if (reader.ReadInt32() != Magic || reader.ReadInt32() != Version)
-                throw new IOException("Unsupported brush preset format or version.");
+            if (reader.ReadInt32() != Magic) throw new IOException("Unsupported brush preset format.");
+            int version = reader.ReadInt32();
+            if (version != Version) throw new UnsupportedVersionException(version);
             int jsonLength = reader.ReadInt32();
             if (jsonLength < 2 || jsonLength > MaxJsonBytes) throw new IOException("Invalid brush settings length.");
             return Encoding.UTF8.GetString(ReadExactly(reader, jsonLength));
@@ -134,42 +221,86 @@ namespace DCFApixels.WhimTex
             return header.mix?.Recipe ?? BrushRecipe.Paint;
         }
 
-        internal static Preset Load(string path, out Texture2D tip)
+        // Worker payload owns managed bytes only. All object creation and asset
+        // lookups are deferred until the requesting row is still bound on the editor thread.
+        internal sealed class Payload
+        {
+            internal string settings, revision;
+            internal byte[] pixels;
+        }
+
+        internal static Payload ReadPayload(string path, CancellationToken cancellation, bool trackRevision = false)
+        {
+            cancellation.ThrowIfCancellationRequested();
+            using var file = new FileStream(path, FileMode.Open, FileAccess.Read,
+                trackRevision ? FileShare.Read : FileShare.Read | FileShare.Delete);
+            var data = new Payload();
+            if (trackRevision)
+            {
+                data.revision = Digest(file);
+                file.Position = 0;
+            }
+            using var zip = new GZipStream(file, CompressionMode.Decompress);
+            using var reader = new BinaryReader(zip);
+            data.settings = ReadSettings(reader);
+            int bytes = reader.ReadInt32();
+            var header = DiskHeader.Parse(data.settings);
+            if (bytes != TipByteCount(header.width, header.height, header.srgb)) throw new IOException("Invalid brush tip length.");
+            cancellation.ThrowIfCancellationRequested();
+            data.pixels = bytes == 0 ? Array.Empty<byte>() : new byte[bytes];
+            for (int offset = 0; offset < bytes;)
+            {
+                cancellation.ThrowIfCancellationRequested();
+                int read = zip.Read(data.pixels, offset, Math.Min(65536, bytes - offset));
+                if (read == 0) throw new EndOfStreamException("The brush preset is incomplete.");
+                offset += read;
+            }
+            if (zip.ReadByte() != -1) throw new IOException("Unexpected data after the brush preset.");
+            return data;
+        }
+
+        internal static Preset Load(string path, out Texture2D tip) =>
+            Materialize(path, ReadPayload(path, default, true), out tip);
+
+        internal static Preset Materialize(string path, Payload data, out Texture2D tip)
         {
             tip = null;
-            using (var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
-            using (var zip = new GZipStream(file, CompressionMode.Decompress))
-            using (var reader = new BinaryReader(zip))
+            Preset preset = JsonUtility.FromJson<Preset>(data.settings);
+            if (preset == null || preset.dynamics == null) throw new IOException("Missing brush settings.");
+            preset.revision = data.revision;
+            if (!Guid.TryParseExact(preset.presetId, "N", out var guid)) preset.presetId = data.revision;
+            else preset.presetId = guid.ToString("N");
+            preset.mix ??= new BrushMix();
+            preset.mix.Normalize();
+            preset.dynamics.tip = null;
+            preset.dynamics.Normalize();
+            BrushParameterTextureReference.Restore(preset.dynamics.hlslParameters, preset.parameterTextures);
+            preset.size = FiniteRange(preset.size, 1f, 4096f);
+            preset.hardness = FiniteRange(preset.hardness, 0f, 1f);
+            preset.spacing = FiniteRange(preset.spacing, DrawingLayerBehaviour.MinimumBrushSpacing, DrawingLayerBehaviour.MaximumBrushSpacing);
+            byte[] raw = data.pixels;
+            int bytes = raw.Length;
+            if (bytes != TipByteCount(preset.width, preset.height, preset.srgb)) throw new IOException("Invalid brush tip length.");
+            if (bytes == 0)
             {
-                Preset preset = JsonUtility.FromJson<Preset>(ReadSettings(reader));
-                if (preset == null || preset.dynamics == null) throw new IOException("Missing brush settings.");
-                preset.dynamics.tip = null;
-                preset.dynamics.Normalize();
-                BrushParameterTextureReference.Restore(preset.dynamics.hlslParameters, preset.parameterTextures);
-                preset.size = FiniteRange(preset.size, 1f, 4096f);
-                preset.hardness = FiniteRange(preset.hardness, 0f, 1f);
-                preset.spacing = FiniteRange(preset.spacing, DrawingLayerBehaviour.MinimumBrushSpacing, DrawingLayerBehaviour.MaximumBrushSpacing);
-                int bytes = reader.ReadInt32();
-                int expected = TipByteCount(preset.width, preset.height, preset.srgb);
-                if (bytes != expected) throw new IOException("Invalid brush tip length.");
-                byte[] raw = ReadExactly(reader, bytes);
-                if (reader.BaseStream.ReadByte() != -1) throw new IOException("Unexpected data after the brush preset.");
-                if (bytes == 0) return preset;
-                if (!Enum.IsDefined(typeof(FilterMode), preset.filter) || !Enum.IsDefined(typeof(TextureWrapMode), preset.wrapU) ||
-                    !Enum.IsDefined(typeof(TextureWrapMode), preset.wrapV)) throw new IOException("Invalid tip sampling settings.");
-                try
-                {
-                    tip = new Texture2D(preset.width, preset.height, preset.srgb ? TextureFormat.RGBA32 : TextureFormat.RGBAHalf, false, !preset.srgb)
-                    {
-                        name = Path.GetFileNameWithoutExtension(path) + " Tip", hideFlags = HideFlags.HideAndDontSave,
-                        filterMode = preset.filter, wrapModeU = preset.wrapU, wrapModeV = preset.wrapV
-                    };
-                    tip.LoadRawTextureData(raw);
-                    tip.Apply(false, true);
-                    return preset;
-                }
-                catch { if (tip != null) UnityEngine.Object.DestroyImmediate(tip); tip = null; throw; }
+                if (preset.dynamics.source == BrushTipSource.HLSL && !BrushTipProgram.ReadDynamic(preset.dynamics.hlslCode))
+                    throw new IOException("The preset is missing its baked brush tip.");
+                return preset;
             }
+            if (!Enum.IsDefined(typeof(FilterMode), preset.filter) || !Enum.IsDefined(typeof(TextureWrapMode), preset.wrapU) ||
+                !Enum.IsDefined(typeof(TextureWrapMode), preset.wrapV)) throw new IOException("Invalid tip sampling settings.");
+            try
+            {
+                tip = new Texture2D(preset.width, preset.height, preset.srgb ? TextureFormat.RGBA32 : TextureFormat.RGBAHalf, false, !preset.srgb)
+                {
+                    name = Path.GetFileNameWithoutExtension(path) + " Tip", hideFlags = HideFlags.HideAndDontSave,
+                    filterMode = preset.filter, wrapModeU = preset.wrapU, wrapModeV = preset.wrapV
+                };
+                tip.LoadRawTextureData(raw);
+                tip.Apply(false, true);
+                return preset;
+            }
+            catch { if (tip != null) UnityEngine.Object.DestroyImmediate(tip); tip = null; throw; }
         }
 
         private static int TipByteCount(int width, int height, bool srgb)

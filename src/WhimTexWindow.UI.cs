@@ -1749,8 +1749,15 @@ namespace DCFApixels.WhimTex
             Focus();
             toolkitCanvas.Focus();
             var brush = BrushForButton(evt.button);
-            if (canvasTool == CanvasTool.Brush && (brush.mix.Empty || brush.dynamics.writeChannels == 0 ||
-                brush.dynamics.source == BrushTipSource.HLSL && !brush.dynamics.HasTip)) return;
+            if (canvasTool == CanvasTool.Brush)
+            {
+                if (brush.mix.Empty || brush.dynamics.writeChannels == 0 || brush.dynamics.opacity <= 0 || brush.dynamics.flow <= 0) return;
+                if (brush.MissingTip)
+                {
+                    ShowNotification(new GUIContent("Brush tip unavailable. Restore it or reset Tip before painting."));
+                    return;
+                }
+            }
             paintingMouseButton = evt.button;
             paintingPointerId = evt.pointerId;
             paintingPressure = GetPointerPressure(evt.pointerType, evt.pressure);
@@ -1781,10 +1788,7 @@ namespace DCFApixels.WhimTex
                     paintingRecipe = BrushRecipe.Mix;
                 paintingErase = paintingRecipe == BrushRecipe.Erase;
                 if (canvasTool == CanvasTool.Brush)
-                {
                     toolkitCanvas.SetRoundCursorSize(EffectivePaintSize(settings.brushSize));
-                    if (!settings.dynamics.DynamicTip) settings.dynamics.seed = Environment.TickCount;
-                }
                 bool connect = shift && ReferenceEquals(lineAnchorLayer, layer) &&
                                lineAnchorCanvasSize == new Vector2Int(activeDocument.width, activeDocument.height);
                 Vector2 originUv = connect ? lineAnchorUv : startUv;
@@ -1798,6 +1802,8 @@ namespace DCFApixels.WhimTex
                     layer.BeginTiledStroke(originUv, activeDocument.width, activeDocument.height);
                 else
                     layer.BeginStroke(originUv);
+                if (canvasTool == CanvasTool.Brush && !settings.dynamics.DynamicTip)
+                    layer.RandomizeBrushStamps();
                 Vector2 initialDelta = InitialBrushDeltaPixels();
                 if (connect && originUv != startUv && canvasTool == CanvasTool.Brush)
                     initialDelta = Vector2.Scale(MapLayerToDocumentUv(startUv, layer) - MapLayerToDocumentUv(originUv, layer),
@@ -1938,11 +1944,7 @@ namespace DCFApixels.WhimTex
                 settings.mix.smudge, RetouchFlow(), GetAreaSelectionTexture());
         }
 
-        private float RetouchFlow()
-        {
-            var dynamics = StrokeSettings.dynamics;
-            return Mathf.Clamp01(dynamics.opacity * dynamics.flow * dynamics.FlowPressure(paintingPressure));
-        }
+        private float RetouchFlow() => StrokeSettings.dynamics.RetouchFlow(paintingPressure);
 
         private static float GetPointerPressure(string pointerType, float value) => BrushPressureBinding.EvaluateCurve(
             WhimTexUserSettings.TabletPressureCurve, BrushPressureInput.Read(pointerType, value));
