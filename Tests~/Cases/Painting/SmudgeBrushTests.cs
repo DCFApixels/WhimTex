@@ -1045,6 +1045,7 @@ public static class SmudgeBrushTests
             }
             strip.Apply();
             comparison = Convert.ToBase64String(strip.EncodeToPNG());
+            await CheckLibrary(window, cancellation);
             S.CloseWindow(window);
         });
         string reply = job.Read();
@@ -1052,6 +1053,125 @@ public static class SmudgeBrushTests
             SessionState.SetString("WhimTex.Tests.UnityC." + id, reply.Substring(0, reply.Length - 1) +
                 ",\"artifacts\":[{\"name\":\"brush-mix.png\",\"encoding\":\"base64\",\"content\":\"" + comparison + "\"}]}" );
     }
+    static async Task CheckLibrary(WhimTexWindow window, System.Threading.CancellationToken cancellation)
+    {
+        var root = window.rootVisualElement;
+        var library = root.Q("brushLibrary");
+        var drawer = root.Q("brushDrawerContent");
+        var tab = root.Q<Button>("brushLibraryTab");
+        var left = Get(window, "paintSettings");
+        var right = Get(window, "alternateBrush");
+        var before = JsonUtility.ToJson(left);
+        T.True(library.resolvedStyle.display == DisplayStyle.None, "Library starts closed");
+        PublicInput.Click(drawer.Q<Button>("openBrushLibrary"));
+        library.style.width = 240;
+        var category = library.Q<DropdownField>("brushLibraryFilter");
+        var search = library.Q<UnityEditor.UIElements.ToolbarSearchField>("brushLibrarySearch");
+        var list = library.Q<ListView>("brushLibraryList");
+        category.value = "Built-in";
+        await Task.Delay(150, cancellation);
+        T.True(library.resolvedStyle.display != DisplayStyle.None && !((bool)Get(window, "brushesExpanded")), "Preset picker opens a separate drawer");
+        T.True(list.itemsSource.Count >= 11 && list.worldBound.height > 48, "Built-in strokes fill the list");
+        T.True(category.worldBound.xMax <= search.worldBound.xMin + 1 && search.worldBound.width > 60 &&
+            search.worldBound.xMax <= library.worldBound.xMax, "Narrow filter and search fit");
+        search.value = "  wEt paInt  ";
+        await Task.Delay(100, cancellation);
+        T.Equal(1, list.itemsSource.Count, "Search trims text and ignores case");
+        Button Pick() => list.Q<Button>("chooseBrush");
+        var pick = Pick();
+        var star = list.Q<Button>("favoriteBrush");
+        void CheckStarCenter(Button favorite)
+        {
+            var icon = favorite.Q(className: "whimtex-tool-icon").worldBound;
+            var target = favorite.worldBound;
+            var row = favorite.parent.worldBound;
+            T.True(icon.width > 0 && icon.height > 0 && target.Contains(icon.center), "Star is inside the click target");
+            T.True(Mathf.Abs(icon.center.x - target.center.x) <= 1 && Mathf.Abs(icon.center.y - row.center.y) <= 1,
+                $"Star centered horizontally in button and vertically in row. Icon {icon}, button {target}, row {row}");
+        }
+        CheckStarCenter(star);
+        var label = pick.Q<Label>();
+        T.True(label.text == "Wet Paint" && label.worldBound.width >= label.MeasureTextSize(label.text, 0,
+            VisualElement.MeasureMode.Undefined, 0, VisualElement.MeasureMode.Undefined).x, "Narrow preset name is readable");
+        T.True(star.worldBound.xMax <= library.worldBound.xMax && pick.worldBound.xMax <= star.worldBound.xMin + 1, "Favorite target stays in row");
+        var image = pick.Q<Image>();
+        for (int i = 0; i < 30 && image.image == null; i++) await Task.Delay(50, cancellation);
+        T.True(image.image is RenderTexture rt && rt.IsCreated(), "Stroke preview rendered on GPU");
+        if (!star.ClassListContains("whimtex-brush-library-star--on")) PublicInput.Click(star);
+        category.value = "Favorites";
+        T.Equal(1, list.itemsSource.Count, "Favorite filter combines with search");
+        T.Equal(before, JsonUtility.ToJson(left), "Browsing and starring preserve brush state");
+        void Assign(Button target, int button)
+        {
+            var input = new Event { button = button, mousePosition = target.worldBound.center, clickCount = 1, type = EventType.MouseDown };
+            using (var down = PointerDownEvent.GetPooled(input)) { down.target = target; target.SendEvent(down); }
+            input.type = EventType.MouseUp;
+            using (var up = PointerUpEvent.GetPooled(input)) { up.target = target; target.SendEvent(up); }
+        }
+        await Task.Delay(100, cancellation);
+        pick = Pick();
+        Assign(pick, 1);
+        T.Equal("Built-in/Wet Paint", (string)Get(right, "Preset"), "Preset assigned to right slot");
+        T.Equal(before, JsonUtility.ToJson(left), "RMB choice leaves LMB untouched");
+        T.Equal("RMB  Wet Paint", library.Q<Button>("brushRMB").text, "Library shows the assigned preset on the correct slot");
+        T.True(pick.parent.ClassListContains("whimtex-brush-library-row--selected"), "Selected brush highlighted");
+        var rightMix = Get(right, "mix");
+        Assign(pick, 0);
+        T.Equal("Built-in/Wet Paint", (string)Get(left, "Preset"), "Left click assigns LMB even while editing RMB");
+        T.True(Get(right, "mix") == rightMix, "Left click preserves the right brush instance");
+        await Task.Delay(100, cancellation);
+        CheckStarCenter(list.Q<Button>("favoriteBrush"));
+        var lmb = pick.Q<Label>("assignedLMB");
+        var rmb = pick.Q<Label>("assignedRMB");
+        T.True(lmb.worldBound.width > 0 && rmb.worldBound.width > 0 && lmb.worldBound.xMax <= rmb.worldBound.xMin &&
+            rmb.worldBound.xMax <= pick.worldBound.xMax, "Shared preset shows both slot labels without overlap");
+        T.True(lmb.resolvedStyle.backgroundColor != rmb.resolvedStyle.backgroundColor, "Slot badges have distinct colors");
+        T.True(Get(left, "dynamics") != Get(right, "dynamics") && Get(left, "mix") != Get(right, "mix"), "Two slots have independent preset instances");
+        PublicInput.Click(list.Q<Button>("favoriteBrush"));
+        T.Equal(0, list.itemsSource.Count, "Removing a favorite updates the list");
+        category.value = "Recent";
+        T.Equal(1, list.itemsSource.Count, "Recent brushes are unique");
+        search.value = "unknown-no-brush-170923";
+        T.Equal(0, list.itemsSource.Count, "Search can have no results");
+        category.value = "Built-in";
+        library.style.width = StyleKeyword.Null;
+        search.value = "Round";
+        await Task.Delay(100, cancellation);
+        var hard = list.GetRootElementForIndex(0).Q<Button>("chooseBrush");
+        var soft = list.GetRootElementForIndex(1).Q<Button>("chooseBrush");
+        Assign(soft, 1);
+        Assign(hard, 0);
+        bool BadgesReady(Button choice, string visible, string hidden) =>
+            choice.Q(visible).resolvedStyle.display == DisplayStyle.Flex && choice.Q(hidden).resolvedStyle.display == DisplayStyle.None;
+        for (int i = 0; i < 30; ++i)
+        {
+            await Task.Delay(50, cancellation);
+            if (BadgesReady(hard, "assignedLMB", "assignedRMB") && BadgesReady(soft, "assignedRMB", "assignedLMB") &&
+                hard.parent.resolvedStyle.backgroundColor != soft.parent.resolvedStyle.backgroundColor) break;
+        }
+        CheckStarCenter(hard.parent.Q<Button>("favoriteBrush"));
+        CheckStarCenter(soft.parent.Q<Button>("favoriteBrush"));
+        T.Equal("Built-in/Hard Round", (string)Get(left, "Preset"), "Left click loads hard round");
+        T.Equal("Built-in/Soft Round", (string)Get(right, "Preset"), "Right click loads soft round");
+        T.True(hard.parent.ClassListContains("whimtex-brush-library-row--selected") &&
+            soft.parent.ClassListContains("whimtex-brush-library-row--selected") &&
+            hard.parent.resolvedStyle.backgroundColor != soft.parent.resolvedStyle.backgroundColor, "Both assigned strokes highlighted independently");
+        T.True(BadgesReady(hard, "assignedLMB", "assignedRMB") && BadgesReady(soft, "assignedRMB", "assignedLMB"),
+            "Recycled rows show only their assigned slot");
+        PublicInput.Click(library.Q<Button>("brushRMB"));
+        T.True(Get(window, "paintSettings") == right, "Slot controls still switch the brush editor");
+        PublicInput.Click(hard);
+        T.Equal("Built-in/Hard Round", (string)Get(right, "Preset"), "Keyboard activation uses the editing slot");
+        var sample = hard.Q<Image>().image;
+        PublicInput.Click(library.Q<Button>("editBrush"));
+        T.True((bool)Get(window, "brushesExpanded") && !(bool)Get(window, "brushLibraryExpanded"), "Edit opens settings");
+        T.True(sample == null && list.itemsSource.Count == 0, "Closing releases preview textures and list contents");
+        PublicInput.Click(tab);
+        T.True((bool)Get(window, "brushLibraryExpanded"), "Right rail reopens the library");
+        PublicInput.Click(tab);
+        T.True(!(bool)Get(window, "brushLibraryExpanded"), "Right rail closes the library");
+    }
+
     public static string Poll(string id) => AsyncFixture.Poll(id);
     public static Task<string> Cancel(string id) => AsyncFixture.Cancel(id);
     public static Task<string> Cleanup(string id) => AsyncFixture.Cleanup(id);

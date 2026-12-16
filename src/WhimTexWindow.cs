@@ -138,7 +138,7 @@ namespace DCFApixels.WhimTex
             ReleasePostFx();
             postFxEnabled = false;
             postFxExpanded = false;
-            brushesExpanded = false;
+            brushLibraryExpanded = brushesExpanded = false;
             commentsExpanded = false;
             uvEnabled = uvExpanded = false;
             uvLineColor = new Color(.35f, .85f, 1f, 1f);
@@ -241,6 +241,7 @@ namespace DCFApixels.WhimTex
             CancelImageUrlPaste();
             uvMap = null; uvCachedMesh = null; uvCachedDocument = null;
             WhimTexApi.CloseLiveSession(agentSessionId, activeDocument);
+            brushLibrary?.SetOpen(false);
             ReleaseBrushStrokePreview();
             EditorApplication.delayCall -= RestoreBrushTipAfterReload;
             EditorApplication.projectChanged -= RestoreBrushTipAfterReload;

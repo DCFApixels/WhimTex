@@ -12,6 +12,14 @@ The editor selection is local. Resolve the button once at pointer down and keep
 its settings through release or cancellation. The mix belongs to the brush preset.
 Palette colors and input smoothing belong to the button.
 
+The `brushLibrary` preference stores favorites and up to 12 recent choices across both
+buttons. Saved brushes use the preset path and built-ins use `Built-in/<name>`.
+Left and right clicks on a stroke assign that button and select it for editing.
+Keyboard activation uses the current editing slot. Both slot labels can appear on a
+single preset. Each assignment creates independent settings. Filtering and browsing leave both
+buttons untouched. Dynamic HLSL is compiled only on selection. Stroke previews live
+on visible library rows and are released when the rows or drawer close.
+
 ## Ownership and storage
 
 - Each window keeps its own values and owned brush resources. Register each section with

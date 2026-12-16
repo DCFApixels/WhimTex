@@ -39,6 +39,8 @@ namespace DCFApixels.WhimTex
                 preferences.Register(presetKey + "Snapshot", () => BrushForButton(button).PresetSnapshot,
                     value => BrushForButton(button).PresetSnapshot = value, () => (string)null);
             }
+            preferences.Register("brushLibrary", () => brushHistory, value => brushHistory = value,
+                () => new BrushLibraryHistory());
             preferences.Register("activeTool", () => lastBaseCanvasTool, value => canvasTool = lastBaseCanvasTool = value,
                 () => CanvasTool.None, encode: value => value.ToString(), decode: ParseCanvasTool, refresh: false);
             preferences.Register("returnTool", () => canvasTransformReturnTool, value => canvasTransformReturnTool = value,
@@ -114,6 +116,7 @@ namespace DCFApixels.WhimTex
             shapeToolIcon?.SetKind(shapeToolSettings.kind);
             gradientCreationToolIcon?.SetGradientType(gradientCreationSettings.type);
             RefreshCanvasToolToolbar(); toolkitHeaderBindings.Refresh(); brushSettingsBindings?.Refresh();
+            brushLibrary?.Filter();
             RefreshBrushPresetButton(); RefreshCanvasGuidesButton(); RefreshCanvasGuides();
             ApplyCommentFilter();
             uvOverlay?.MarkDirtyRepaint(); RefreshCanvasPointerCursor();

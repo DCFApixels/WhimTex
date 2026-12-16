@@ -137,6 +137,8 @@ public static class ToolPreferencesTests
             Set(secondary, "brushSize", 19f);
             Set(Get(secondary, "mix"), "smudge", .65f);
             Set(secondary, "Preset", "Right.sebrush");
+            ((List<string>)Get(Get(first, "brushHistory"), "favorites")).Add("Built-in/Soft Round");
+            ((List<string>)Get(Get(first, "brushHistory"), "recent")).Add("Built-in/Wet Paint");
             Set(first, "commentFilter", 4);
             Set(first, "canvasTransformReturnTool", 23);
             Set(first, "lastBaseCanvasTool", 17); Set(first, "canvasTool", 14); // A temporary FX tool must not become the startup tool.
@@ -158,6 +160,8 @@ public static class ToolPreferencesTests
             t.Equal(19f, (float)Get(secondary, "brushSize"), "RMB size survives reload");
             t.Equal(.65f, (float)Get(Get(secondary, "mix"), "smudge"), "RMB mix survives reload");
             t.Equal("Right.sebrush", (string)Get(secondary, "Preset"), "RMB preset survives reload");
+            t.True(((List<string>)Get(Get(reopened, "brushHistory"), "favorites")).Contains("Built-in/Soft Round"), "Brush favorites restored");
+            t.True(((List<string>)Get(Get(reopened, "brushHistory"), "recent")).Contains("Built-in/Wet Paint"), "Brush history restored");
             t.Equal(173f, (float)Get(paint, "brushSize"), "Brush restored after destroy/recreate");
             t.Equal(9, (int)Get(paint, "pencilSize"), "Pencil restored"); t.Near(.29, (float)Get(Get(paint, "mix"), "blur"), .00001, "Blur restored");
             t.Near(.41, (float)Get(Get(paint, "mix"), "mixing"), .00001, "Smudge restored"); t.Equal(101, (int)Get(paint, "healingSearch"), "Healing restored");

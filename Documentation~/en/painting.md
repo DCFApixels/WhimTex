@@ -194,12 +194,24 @@ replace the current brush without changing layers. See the [brush contract and e
 ### Brush presets
 
 Project `.sebrush` files appear as brush assets with stroke thumbnails in the Project window.
-Select one to see a larger preview in the Inspector. Drag the asset anywhere into WhimTex to choose the brush, or use the brush preset menu. Dropping a brush does not create a layer or switch tools.
+Select one to see a larger preview in the Inspector. Drag the asset anywhere into WhimTex to choose the brush, or open **Brush Library**. Dropping a brush does not create a layer or switch tools.
 
-Choose a saved brush from the selector at the top of **Brushes**. Use **Save As…** to
-name a new preset; the selector menu also offers **Overwrite Selected…** and
-**Open Brushes Folder**. An asterisk means you have changed the brush since saving or
-selecting it. Changes are not saved automatically.
+Click the three strokes on the right edge of Canvas View or the preset name in **Brushes**.
+In **Brush Library**, left-click a stroke or name to assign it to the left mouse button.
+Right-click to assign it to the right button. Try left-clicking **Wet Paint** and right-clicking
+**Soft Eraser**. Blue **LMB** and orange **RMB** labels show the assignments. A brush can have both.
+Use the **LMB** and **RMB** buttons at the top to choose which brush to edit.
+**Edit Brush** opens the settings for the selected brush.
+
+- Search by brush name or folder. Change **All** to **Built-in** for 11 starter brushes,
+  **User** for your own library or **Project** for shared brushes.
+- Click a star to add a brush to **Favorites**. **Recent** keeps the last 12 brushes you
+  selected or saved. The latest choice moves to the top when you reopen the list.
+- **Dynamic HLSL** brushes show a stroke in **Brushes** after selection.
+
+**Save As…** saves a new preset. Open **⋮** to rescan the list (**Refresh**), open the
+folder (**Open Brushes Folder**) or replace a file (**Overwrite Selected…**).
+An asterisk next to the name in **Brushes** marks unsaved adjustments. Changes are not saved automatically.
 
 Presets include Size, Hardness, procedural Mode, Gradient, Spacing, Opacity, Flow, texture tip, Stamps and Color
 settings, including the mix and sample source. Your palette colors, Pencil/Fill settings and layer symmetry
@@ -217,8 +229,8 @@ image/Static tip; a Dynamic tip keeps its code instead. Copy the preset to anoth
 Brushes folder without importing the original texture. Overwriting keeps the previous file as `.sebrush.bak`; to restore it, rename that
 backup to a different name ending in `.sebrush`.
 
-The selector also finds `.sebrush` files anywhere in the project's **Assets** or installed
-packages. Use **Save to Project…** in the selector menu, or copy a preset into an Assets
+The library also finds `.sebrush` files anywhere in the project's **Assets** or installed
+packages. Choose **⋮ → Save to Project…** in the library, or copy a preset into an Assets
 folder to share it with the project. **User** and **Project** keep the two sources distinct;
 subfolders are supported. Presets supplied by packages can be used, but save your changes
 as a new user or project preset.

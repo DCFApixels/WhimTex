@@ -15,7 +15,7 @@ namespace DCFApixels.WhimTex
         {
             var root = new VisualElement();
             WhimTexUI.ApplyWindowStyles(root);
-            root.Add(new HelpBox("Drag this preset into WhimTex to choose the brush, or select it from the Project section of the brush preset menu.", HelpBoxMessageType.Info));
+            root.Add(new HelpBox("Drag this preset into WhimTex to choose the brush, or select it in Brush Library under Project.", HelpBoxMessageType.Info));
             if (inspectorPreview != null) DestroyImmediate(inspectorPreview);
             inspectorPreview = RenderPreview(512, 192, false);
             if (inspectorPreview != null)
@@ -41,6 +41,36 @@ namespace DCFApixels.WhimTex
             return RenderPreview(side, side, true);
         }
 
+        internal static bool RenderStroke(BrushPresetLibrary.Preset preset, RenderTexture surface, bool projectThumbnail = false)
+        {
+            var previous = RenderTexture.active;
+            bool srgb = GL.sRGBWrite;
+            Material display = null;
+            var layer = new DrawingLayerBehaviour();
+            try
+            {
+                var source = WhimTexMaterials.DisplayChannels;
+                if (source == null || !source.shader.isSupported) return false;
+                display = new Material(source) { hideFlags = HideFlags.HideAndDontSave };
+                display.SetVector("_Channels", Vector4.one);
+                display.SetFloat("_Exposure", 1f); display.SetFloat("_Debug", 0f);
+                float size = Mathf.Clamp(preset.size * 2f, 2f, Mathf.Min(56f, surface.height * .3f));
+                var mix = preset.mix ?? new BrushMix();
+                var parameters = new PaintStrokeParameters(Color.white, size, preset.hardness, preset.spacing,
+                    mix.Recipe == BrushRecipe.Erase, dynamics: preset.dynamics, standardColorInputs: false)
+                    .WithMix(mix, mix.Samples ? BrushRecipe.Mix : mix.Recipe);
+                layer.RenderBrushPreview(surface, parameters, display, marginScale: projectThumbnail ? .6f : 1f);
+                return true;
+            }
+            finally
+            {
+                layer.ReleaseTransientResources();
+                if (display != null) DestroyImmediate(display);
+                RenderTexture.active = previous;
+                GL.sRGBWrite = srgb;
+            }
+        }
+
         private Texture2D RenderPreview(int width, int height, bool projectThumbnail)
         {
             var preset = ((BrushPresetAsset)target).preset;
@@ -49,25 +79,13 @@ namespace DCFApixels.WhimTex
             var previous = RenderTexture.active;
             bool srgb = GL.sRGBWrite;
             RenderTexture surface = null;
-            Material display = null;
             Texture2D result = null;
-            var layer = new DrawingLayerBehaviour();
             try
             {
                 int outputHeight = height;
                 if (projectThumbnail) height = Mathf.Max(8, Mathf.RoundToInt(width * .375f));
-                var source = WhimTexMaterials.DisplayChannels;
-                if (source == null || !source.shader.isSupported) return null;
-                display = new Material(source) { hideFlags = HideFlags.HideAndDontSave };
-                display.SetVector("_Channels", Vector4.one);
-                display.SetFloat("_Exposure", 1f); display.SetFloat("_Debug", 0f);
                 surface = ProfiledRenderTexture.GetTemporary(width, height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Default);
-                float size = Mathf.Clamp(preset.size * 2f, 2f, Mathf.Min(56f, height * .3f));
-                var mix = preset.mix ?? new BrushMix();
-                var parameters = new PaintStrokeParameters(Color.white, size, preset.hardness, preset.spacing,
-                    mix.Recipe == BrushRecipe.Erase, dynamics: preset.dynamics, standardColorInputs: false)
-                    .WithMix(mix, mix.Samples ? BrushRecipe.Mix : mix.Recipe);
-                layer.RenderBrushPreview(surface, parameters, display, marginScale: projectThumbnail ? .6f : 1f);
+                if (!RenderStroke(preset, surface, projectThumbnail)) return null;
                 RenderTexture.active = surface;
                 result = new Texture2D(width, outputHeight, TextureFormat.RGBA32, false)
                     { name = target.name + " Preview", hideFlags = HideFlags.HideAndDontSave };
@@ -96,8 +114,6 @@ namespace DCFApixels.WhimTex
             }
             finally
             {
-                layer.ReleaseTransientResources();
-                if (display != null) DestroyImmediate(display);
                 RenderTexture.active = previous;
                 GL.sRGBWrite = srgb;
                 if (surface != null) ProfiledRenderTexture.ReleaseTemporary(surface);

@@ -255,23 +255,32 @@ namespace DCFApixels.WhimTex
 
             void Add(int button, string label)
             {
-                var choice = new Button(() =>
-                {
-                    if (editingRightBrush == (button == 1)) return;
-                    FinishPaintingStroke();
-                    SwitchBrushEditor();
-                    toolkitHeaderBindings.Refresh(true);
-                    brushSettingsBindings.Refresh(true);
-                    UpdateToolkitCanvasPresentation();
-                }) { name = "brush" + label, text = label };
+                var choice = new Button(() => SelectBrushSlot(button == 1))
+                    { name = "brush" + label, text = label, enableRichText = false };
                 choice.AddToClassList("whimtex-brush-button");
                 row.Add(choice);
                 bindings.Add(() =>
                 {
                     choice.EnableInClassList("whimtex-channel-button--enabled", editingRightBrush == (button == 1));
-                    if (drawer) choice.text = label + "  " + BrushForButton(button).mix.Recipe;
+                    if (!drawer) return;
+                    var brush = BrushForButton(button);
+                    string preset = parent is BrushLibraryView ? System.IO.Path.GetFileNameWithoutExtension(brush.Preset) : null;
+                    choice.text = label + "  " + (string.IsNullOrEmpty(preset) ? brush.mix.Recipe.ToString() : preset);
                 });
             }
+        }
+
+        private bool SelectBrushSlot(bool right)
+        {
+            if (canvasTool != CanvasTool.Brush) SetCanvasTool(CanvasTool.Brush);
+            if (canvasTool != CanvasTool.Brush) return false;
+            if (editingRightBrush == right) return true;
+            FinishPaintingStroke();
+            SwitchBrushEditor();
+            toolkitHeaderBindings.Refresh(true);
+            brushSettingsBindings.Refresh(true);
+            UpdateToolkitCanvasPresentation();
+            return true;
         }
 
         private void SetBrushRecipe(BrushRecipe mode)

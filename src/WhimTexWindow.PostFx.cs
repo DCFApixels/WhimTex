@@ -50,6 +50,9 @@ namespace DCFApixels.WhimTex
             tabs.AddToClassList("whimtex-canvas-view-drawer-tabs");
             workspace.Add(tabs);
             BuildBrushTab(tabs);
+            brushLibraryTab = CreateCanvasDrawerTab("brushLibraryTab", "Brush Library",
+                new CanvasPreviewPanelIcon(CanvasPreviewPanelIcon.Kind.BrushLibrary), () => ShowBrushLibrary(!brushLibraryExpanded));
+            tabs.Add(brushLibraryTab);
             BuildCommentTab(tabs);
             postFxTab = CreateCanvasDrawerTab("postFxTab",
                 "Post FX — show or hide settings. Closing this panel keeps Post FX enabled.",
@@ -63,6 +66,8 @@ namespace DCFApixels.WhimTex
             BuildUvTab(tabs);
             BuildLightsTab(tabs);
             BuildBrushDrawer(panel);
+            brushLibrary = new BrushLibraryView(this);
+            panel.Add(brushLibrary);
             BuildCommentDrawer(panel);
             BuildUvDrawer(panel);
             BuildLightsDrawer(panel);
@@ -205,8 +210,12 @@ namespace DCFApixels.WhimTex
             if (commentsExpanded) brushesExpanded = postFxExpanded = uvExpanded = false;
             else if (brushesExpanded) postFxExpanded = uvExpanded = false;
             else if (postFxExpanded) uvExpanded = false;
+            if (brushesExpanded || commentsExpanded || uvExpanded || postFxExpanded || lightsExpanded)
+                brushLibraryExpanded = false;
             RefreshLightsPanel();
-            postFxOverlay?.EnableInClassList("whimtex-post-fx-overlay--hidden", !brushesExpanded && !commentsExpanded && !postFxExpanded && !uvExpanded && !lightsExpanded);
+            RefreshCanvasDrawerTab(brushLibraryTab, brushLibraryExpanded);
+            brushLibrary?.SetOpen(brushLibraryExpanded);
+            postFxOverlay?.EnableInClassList("whimtex-post-fx-overlay--hidden", !brushLibraryExpanded && !brushesExpanded && !commentsExpanded && !postFxExpanded && !uvExpanded && !lightsExpanded);
             RefreshCanvasDrawerTab(commentTab, commentsExpanded);
             commentDrawer?.EnableInClassList("whimtex-post-fx-drawer--hidden", !commentsExpanded);
             RefreshUvPanel();

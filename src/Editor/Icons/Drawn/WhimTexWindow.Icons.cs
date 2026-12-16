@@ -14,7 +14,7 @@ namespace DCFApixels.WhimTex
     {
         private sealed class CanvasPreviewPanelIcon : VisualElement
         {
-            internal enum Kind { PostFx, Uv, Lights }
+            internal enum Kind { PostFx, Uv, Lights, BrushLibrary }
             private readonly Kind kind;
 
             internal CanvasPreviewPanelIcon(Kind kind)
@@ -38,7 +38,19 @@ namespace DCFApixels.WhimTex
                 painter.lineJoin = LineJoin.Round;
                 painter.lineCap = LineCap.Round;
                 painter.BeginPath();
-                if (kind == Kind.Lights)
+                if (kind == Kind.BrushLibrary)
+                {
+                    for (int i = 0; i < 3; i++)
+                    {
+                        float y = 5 + i * 6;
+                        painter.lineWidth = 1 + i;
+                        painter.BeginPath();
+                        painter.MoveTo(P(3, y));
+                        painter.BezierCurveTo(P(9, y - 5), P(13, y + 5), P(19, y));
+                        painter.Stroke();
+                    }
+                }
+                else if (kind == Kind.Lights)
                 {
                     painter.Arc(P(11, 11), contentRect.width * 4f / 22f, 0, 360);
                     painter.Stroke();

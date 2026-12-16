@@ -185,12 +185,23 @@ Dynamic 可按笔触、印章、累计路径长度或移动方向变化。**Seed
 ### 画笔预设
 
 项目中的 `.sebrush` 文件显示为画笔资源，并在 Project 窗口中带有笔触缩略图。
-选中资源可在 Inspector 中查看大图。将资源拖入 WhimTex 窗口的任意位置即可选择画笔，也可以使用画笔预设菜单。拖入画笔不会创建图层或切换工具。
+选中资源可在 Inspector 中查看大图。将资源拖入 WhimTex 窗口的任意位置即可选择画笔，也可以打开 **Brush Library**。拖入画笔不会创建图层或切换工具。
 
-在 **Brushes** 顶部的选择器中选择一个已保存的画笔。使用 **Save As…** 为
-新预设命名；选择器菜单还提供 **Overwrite Selected…** 和
-**Open Brushes Folder**。星号表示自保存或
-选择以来你已更改过该画笔。更改不会自动保存。
+点击 Canvas View 右侧的三道笔触图标，或点击 **Brushes** 中的预设名称。
+在 **Brush Library** 中，用左键或右键点击笔触或名称，即可将画笔分配给对应的鼠标键。
+例如，左键点击 **Wet Paint**，右键点击 **Soft Eraser**。
+蓝色 **LMB** 和橙色 **RMB** 标签分别表示左键和右键。同一支画笔可以同时显示两个标签。
+用顶部的 **LMB** 和 **RMB** 按钮选择要编辑的画笔。点击 **Edit Brush** 调整当前画笔。
+
+- 输入画笔名或文件夹名进行搜索。在 **All** 下拉菜单中选择 **Built-in** 查看 11 支内置画笔，
+  或选择 **User** 和 **Project** 筛选个人画笔和项目画笔。
+- 点击星形图标将画笔加入 **Favorites**。**Recent** 保留最近选择或保存的 12 支画笔。
+  再次打开列表时，最近选择的画笔会排在首位。
+- 选中 **Dynamic HLSL** 画笔后，可在 **Brushes** 中查看笔触预览。
+
+点击 **Save As…** 保存新预设。打开 **⋮** 菜单可刷新列表（**Refresh**）、
+打开文件夹（**Open Brushes Folder**）或覆盖文件（**Overwrite Selected…**）。
+**Brushes** 中名称旁的星号表示有未保存的调整。更改不会自动保存。
 
 预设包含 Size、Hardness、程序化 Mode、Gradient、Spacing、Opacity、Flow、纹理笔尖、Stamps 和 Color
 设置，还包括 Mix 和采样来源。你的调色板颜色、Pencil/Fill 设置和图层对称
@@ -208,8 +219,8 @@ Dynamic 可按笔触、印章、累计路径长度或移动方向变化。**Seed
 无需导入原始图像。覆盖会保留之前的文件为 `.sebrush.bak`；要恢复它，请将该
 备份重命名为以 `.sebrush` 结尾的其他名称。
 
-该选择器还会在项目的 **Assets** 或已安装
-包中的任何位置查找 `.sebrush` 文件。使用选择器菜单中的 **Save to Project…**，或将预设复制到 Assets
+画笔库还会在项目的 **Assets** 或已安装
+包中的任何位置查找 `.sebrush` 文件。选择画笔库中的 **⋮ → Save to Project…**，或将预设复制到 Assets
 文件夹以与项目共享。**User** 和 **Project** 让两个来源保持区分；
 支持子文件夹。可以使用包提供的预设，但请将你的更改
 保存为新的用户预设或项目预设。
