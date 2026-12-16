@@ -20,6 +20,7 @@ namespace DCFApixels.WhimTex
         {
             public List<string> favorites = new List<string>();
             public List<string> recent = new List<string>();
+            public List<string> folders = new List<string>();
         }
 
         private void ShowBrushLibrary(bool show)
@@ -29,12 +30,41 @@ namespace DCFApixels.WhimTex
             RefreshPostFxPanel();
         }
 
-        private sealed class BrushLibraryView : VisualElement
+        private sealed partial class BrushLibraryView : VisualElement
         {
             private sealed class Entry
             {
                 internal readonly string id, title, folder;
                 internal readonly Func<BrushPresetLibrary.Preset> create;
+                internal string recipeName;
+
+                internal int count;
+                internal bool IsFolder => id == null;
+
+                // The source picker already exposes the roots. Show their contents directly.
+                internal static string Location(string path) =>
+                    path.IndexOf('/') < 0 || path == "Project/Assets" ? null : path;
+
+                internal Entry(string path, string name)
+                {
+                    folder = path;
+                    title = name;
+                }
+
+                internal bool Matches(string query) => string.IsNullOrEmpty(query) ||
+                    title.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    folder.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0;
+
+                internal void ReadRecipe()
+                {
+                    if (recipeName != null) return;
+                    try { recipeName = BrushPresetLibrary.ReadRecipe(id).ToString(); }
+                    catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException)
+                    {
+                        // Unreadable presets remain accessible in All Types.
+                        recipeName = string.Empty;
+                    }
+                }
 
                 internal Entry(string path)
                 {
@@ -50,6 +80,7 @@ namespace DCFApixels.WhimTex
                     id = "Built-in/" + name;
                     title = name;
                     folder = "Built-in";
+                    recipeName = mode.ToString();
                     // Applying a preset transfers ownership of its dynamics to that mouse button.
                     create = () => new BrushPresetLibrary.Preset
                     {
@@ -75,13 +106,20 @@ namespace DCFApixels.WhimTex
             };
 
             private readonly WhimTexWindow owner;
-            private readonly WhimTexUI.ValueBindings slots = new WhimTexUI.ValueBindings();
+            private readonly Label leftName, rightName;
+            private readonly VisualElement frame = new VisualElement { name = "brushLocator", pickingMode = PickingMode.Ignore };
+            private readonly ScrollView scroll;
+            private Entry destination;
+            private double flashStart;
             private readonly List<Entry> entries = new List<Entry>();
             private readonly List<Entry> results = new List<Entry>();
             private readonly List<Row> bound = new List<Row>();
             private readonly ListView list;
-            private readonly Label empty;
-            private readonly DropdownField category;
+            private readonly Label empty, folderPath;
+            private readonly Button parentFolder;
+            private string currentFolder;
+            private readonly DropdownField category, recipe;
+            private readonly Queue<Entry> pendingRecipes = new Queue<Entry>();
             private readonly ToolbarSearchField search;
             private readonly IVisualElementScheduledItem previews;
             private bool open;
@@ -92,23 +130,33 @@ namespace DCFApixels.WhimTex
                 name = "brushLibrary";
                 AddToClassList("whimtex-post-fx-drawer");
                 AddToClassList("whimtex-post-fx-drawer--hidden");
-                AddCanvasDrawerActivationHeader(this, "Brush Library", "brushLibraryTitle",
-                    "editBrush", "Edit Brush", () =>
-                    {
-                        if (owner.canvasTool != CanvasTool.Brush) owner.SetCanvasTool(CanvasTool.Brush);
-                        owner.brushesExpanded = true;
-                        owner.RefreshPostFxPanel();
-                    });
-                owner.BuildBrushButtons(this, slots, true);
+                var title = new Label("Brush Library") { name = "brushLibraryTitle", pickingMode = PickingMode.Ignore };
+                title.AddToClassList("whimtex-canvas-drawer-title");
+                AddCanvasDrawerHeader(this).Add(title);
+                var links = new VisualElement { name = "brushButtons" };
+                links.AddToClassList("whimtex-brush-preset-row");
+                Add(links);
+                leftName = AddLink(links, false);
+                rightName = AddLink(links, true);
 
                 var filters = new VisualElement();
                 filters.AddToClassList("whimtex-brush-library-filters");
                 category = new DropdownField(new List<string> { "All", "Favorites", "Recent", "Built-in", "User", "Project" }, 0)
                     { name = "brushLibraryFilter" };
+                var types = new List<string> { "All Types" };
+                types.AddRange(Enum.GetNames(typeof(BrushRecipe)));
+                recipe = new DropdownField(types, 0) { name = "brushLibraryType" };
                 search = new ToolbarSearchField { name = "brushLibrarySearch" };
                 filters.Add(category);
+                filters.Add(recipe);
                 filters.Add(search);
                 Add(filters);
+                parentFolder = new Button(GoUp) { name = "brushFolderUp" };
+                parentFolder.Add(new Label("←") { pickingMode = PickingMode.Ignore });
+                folderPath = new Label { name = "brushFolderPath", enableRichText = false, pickingMode = PickingMode.Ignore };
+                parentFolder.Add(folderPath);
+                Add(parentFolder);
+                BuildFolderEditor();
                 empty = new Label();
                 empty.AddToClassList("whimtex-brush-library-empty");
                 Add(empty);
@@ -123,18 +171,127 @@ namespace DCFApixels.WhimTex
                     unbindItem = (element, _) => ((Row)element).Unbind(),
                     itemsSource = results
                 };
-                list.Q<ScrollView>().horizontalScrollerVisibility = ScrollerVisibility.Hidden;
+                scroll = list.Q<ScrollView>();
+                scroll.horizontalScrollerVisibility = ScrollerVisibility.Hidden;
                 Add(list);
-                category.RegisterValueChangedCallback(_ => Filter());
+                list.AddManipulator(new ContextualMenuManipulator(BuildFolderMenu));
+                empty.AddManipulator(new ContextualMenuManipulator(BuildFolderMenu));
+                category.RegisterValueChangedCallback(_ => OpenFolder(null));
+                recipe.RegisterValueChangedCallback(_ => Filter());
                 search.RegisterValueChangedCallback(_ => Filter());
                 var footer = new VisualElement();
                 footer.AddToClassList("whimtex-brush-preset-row");
+                newFolder.Add(new LayerActionIcon(LayerActionIcon.Kind.AddFolder));
+                newFolder.clicked += BeginFolder;
+                footer.Add(newFolder);
                 var save = new Button(owner.SaveBrushPresetAs) { text = "Save As…", name = "saveBrushPreset" };
                 save.AddToClassList("whimtex-brush-button");
                 footer.Add(save);
                 footer.Add(new Button(owner.ShowBrushLibraryMenu) { text = "⋮", name = "brushLibraryMenu" });
                 Add(footer);
+                BuildFolderDrag();
                 RegisterCallback<DetachFromPanelEvent>(_ => SetOpen(false));
+            }
+
+            private Label AddLink(VisualElement parent, bool right)
+            {
+                var link = new Button(() => Locate(right)) { name = right ? "brushRMB" : "brushLMB" };
+                link.AddToClassList("whimtex-brush-button");
+                link.AddToClassList("whimtex-channel-button--enabled");
+                var mouse = new BrushMouseIcon();
+                mouse.SetButtons(!right, right);
+                link.Add(mouse);
+                var label = new Label { pickingMode = PickingMode.Ignore, enableRichText = false };
+                link.Add(label);
+                parent.Add(link);
+                return label;
+            }
+
+            private void RefreshLink(Label label, int button)
+            {
+                var brush = owner.BrushForButton(button);
+                bool custom = string.IsNullOrEmpty(brush.Preset);
+                label.text = custom ? brush.mix.Recipe.ToString() : Path.GetFileNameWithoutExtension(brush.Preset);
+                var side = button == 0 ? "left" : "right";
+                label.parent.tooltip = custom ? $"No preset assigned to the {side} mouse button." :
+                    $"Find the {side} mouse button preset: {label.text}";
+            }
+
+            private void Locate(bool right)
+            {
+                string id = owner.BrushForButton(right ? 1 : 0).Preset;
+                var target = entries.Find(item => !item.IsFolder && item.id == id);
+                if (target == null)
+                {
+                    owner.ShowNotification(new GUIContent(string.IsNullOrEmpty(id) ?
+                        "This brush has no assigned preset." : "Preset not found in the library."));
+                    return;
+                }
+
+                frame.RemoveFromHierarchy();
+                frame.EnableInClassList("whimtex-brush-locator--right", right);
+                destination = target;
+                flashStart = 0;
+                frame.style.opacity = 1;
+                if (!results.Contains(target))
+                {
+                    if (!InCategory(target)) category.SetValueWithoutNotify(category.choices[0]);
+                    if (!target.Matches(search.value?.Trim())) search.SetValueWithoutNotify(string.Empty);
+                    if (recipe.index != 0)
+                    {
+                        target.ReadRecipe();
+                        if (target.recipeName != recipe.value) recipe.SetValueWithoutNotify(recipe.choices[0]);
+                    }
+                    if (!FlatList) currentFolder = Entry.Location(target.folder);
+                    RebuildList();
+                }
+                previews.Resume();
+            }
+
+            private void ClearLocator()
+            {
+                destination = null;
+                frame.RemoveFromHierarchy();
+            }
+
+            private void UpdateLocator()
+            {
+                if (destination == null) return;
+                if (flashStart == 0)
+                {
+                    float height = scroll.contentViewport.layout.height;
+                    int index = results.IndexOf(destination);
+                    if (!(height > 0) || index < 0) { ClearLocator(); return; }
+                    float y = (index + .5f) * list.fixedItemHeight - height * .5f;
+                    scroll.scrollOffset = new Vector2(0, Mathf.Clamp(y, 0, scroll.verticalScroller.highValue));
+                }
+
+                // Virtualization may rebind the row after a filter change. Wait for the frame to be
+                // laid out before starting its one-second fade, even on a slow editor update.
+                if (frame.parent == null)
+                {
+                    foreach (var row in bound)
+                        if (row.item == destination) { row.Add(frame); break; }
+                    if (flashStart == 0) return;
+                }
+                if (flashStart == 0)
+                {
+                    if (frame.panel != null && frame.layout.width > 0) flashStart = EditorApplication.timeSinceStartup;
+                    return;
+                }
+
+                float elapsed = (float)(EditorApplication.timeSinceStartup - flashStart);
+                if (elapsed >= 1) ClearLocator();
+                else frame.style.opacity = 1 - Mathf.SmoothStep(0, 1, elapsed);
+            }
+
+            private void EditBrush(Entry item, bool right)
+            {
+                if (!owner.SelectBrushSlot(right)) return;
+                if (owner.selectedBrushPreset != item.id) owner.LoadBrushPreset(item.id, item.create);
+                if (owner.selectedBrushPreset != item.id) return;
+                owner.brushesExpanded = true;
+                owner.RefreshPostFxPanel();
             }
 
             internal void SetOpen(bool value)
@@ -144,16 +301,20 @@ namespace DCFApixels.WhimTex
                 EnableInClassList("whimtex-post-fx-drawer--hidden", !value);
                 if (open)
                 {
-                    slots.Refresh();
+                    RefreshSelection();
                     Reload();
-                    int selected = results.FindIndex(item => item.id == owner.selectedBrushPreset);
+                    int selected = results.FindIndex(item => !item.IsFolder && item.id == owner.selectedBrushPreset);
                     if (selected > 0) list.ScrollToItem(selected);
                 }
                 else
                 {
+                    CancelFolder();
+                    CancelDrag();
+                    ClearLocator();
                     previews.Pause();
                     foreach (var row in bound) row.ReleasePreview();
                     entries.Clear();
+                    pendingRecipes.Clear();
                     results.Clear();
                     list.RefreshItems();
                 }
@@ -166,71 +327,167 @@ namespace DCFApixels.WhimTex
                 try
                 {
                     foreach (string path in BrushPresetLibrary.List()) entries.Add(new Entry(path));
+                    foreach (string path in owner.brushHistory.folders)
+                    {
+                        if (string.IsNullOrEmpty(path) || !Directory.Exists(path)) continue;
+                        if (!PresetLibraryPaths.IsInside(path, BrushPresetLibrary.Folder) &&
+                            !PresetLibraryPaths.IsInside(path, Application.dataPath)) continue;
+                        entries.Add(new Entry(BrushPresetLibrary.LibraryPath(path), Path.GetFileName(path)));
+                    }
                 }
                 catch (Exception error) { Debug.LogWarning("WhimTex brush library: " + error.Message); }
                 entries.AddRange(BuiltIn);
+                while (currentFolder != null && !entries.Exists(e => Inside(e.folder, currentFolder)))
+                    currentFolder = Parent(currentFolder);
                 Filter();
             }
 
+            private bool FlatList => !string.IsNullOrWhiteSpace(search.value) ||
+                category.value == "Favorites" || category.value == "Recent";
+
+            private static bool Inside(string path, string parent) => path == parent ||
+                (path.Length > parent.Length && path[parent.Length] == '/' && path.StartsWith(parent, StringComparison.Ordinal));
+
+            private static string Parent(string path) => Entry.Location(path.Substring(0, path.LastIndexOf('/')));
+
+            private void OpenFolder(string path)
+            {
+                CancelFolder();
+                currentFolder = path;
+                Filter();
+            }
+
+            private void GoUp()
+            {
+                if (currentFolder != null) OpenFolder(Parent(currentFolder));
+            }
+
+            internal string SaveDirectory(bool project)
+            {
+                if (!open || FlatList || currentFolder == null) return null;
+                return project && !ProjectFolder(currentFolder) ? null : DirectoryPath(currentFolder);
+            }
+
+            private bool InCategory(Entry entry) => category.value switch
+            {
+                "All" => true,
+                "Favorites" => owner.brushHistory.favorites.Contains(entry.id),
+                "Recent" => owner.brushHistory.recent.Contains(entry.id),
+                _ => Inside(entry.folder, category.value)
+            };
+
             internal void Filter()
+            {
+                ClearLocator();
+                RebuildList();
+            }
+
+            private void RebuildList()
             {
                 if (!open) return;
                 string query = search.value?.Trim();
                 var history = owner.brushHistory;
+                bool browse = !FlatList;
+                newFolder.SetEnabled(browse && category.value != "Built-in" && CanWrite(FolderHere));
+                if (!newFolder.enabledSelf) CancelFolder();
+                newFolder.tooltip = category.value == "All" && currentFolder == null ? "New Folder (User)" : "New Folder";
+                parentFolder.EnableInClassList("whimtex-hidden", !browse || currentFolder == null);
+                folderPath.text = currentFolder;
+                pendingRecipes.Clear();
                 results.Clear();
+                var folders = new Dictionary<string, Entry>(StringComparer.Ordinal);
                 foreach (var entry in entries)
                 {
-                    bool include = category.value switch
+                    if (entry.IsFolder && (!browse || recipe.index != 0 || currentFolder == entry.folder)) continue;
+                    if (!InCategory(entry) || !entry.Matches(query)) continue;
+                    if (browse && currentFolder != null && !Inside(entry.folder, currentFolder)) continue;
+                    if (recipe.index != 0 && entry.recipeName != recipe.value)
                     {
-                        "All" => true,
-                        "Favorites" => history.favorites.Contains(entry.id),
-                        "Recent" => history.recent.Contains(entry.id),
-                        _ => entry.folder == category.value || entry.folder.StartsWith(category.value + "/", StringComparison.Ordinal)
-                    };
-                    if (include && (string.IsNullOrEmpty(query) ||
-                        entry.title.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0 ||
-                        entry.folder.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0))
+                        if (entry.recipeName == null) pendingRecipes.Enqueue(entry);
+                        continue;
+                    }
+                    if (!browse || Entry.Location(entry.folder) == currentFolder)
+                    {
                         results.Add(entry);
+                        continue;
+                    }
+
+                    // Count matching brushes in the whole subtree, but only show the immediate child.
+                    string path = entry.folder;
+                    int start = currentFolder != null ? currentFolder.Length + 1 :
+                        path.StartsWith("Project/Assets/", StringComparison.Ordinal) ? "Project/Assets/".Length : path.IndexOf('/') + 1;
+                    int end = path.IndexOf('/', start);
+                    if (end >= 0) path = path.Substring(0, end);
+                    if (!folders.TryGetValue(path, out var folder))
+                        folders.Add(path, folder = new Entry(path, path.Substring(start)));
+                    if (!entry.IsFolder) folder.count++;
                 }
+                if (folders.Count > 0)
+                {
+                    var children = new List<Entry>(folders.Values);
+                    children.Sort((a, b) => StringComparer.OrdinalIgnoreCase.Compare(a.title, b.title));
+                    results.InsertRange(0, children);
+                }
+                if (pendingRecipes.Count > 0) previews.Resume();
                 if (category.value == "Recent")
                     results.Sort((a, b) => history.recent.IndexOf(a.id).CompareTo(history.recent.IndexOf(b.id)));
-                empty.text = !string.IsNullOrEmpty(query) ? "No matching brushes." : category.value switch
+                empty.text = pendingRecipes.Count > 0 ? "Reading brush types…" :
+                    recipe.index != 0 || !string.IsNullOrEmpty(query) ? "No matching brushes." : category.value switch
                 {
                     "Favorites" => "Click the star next to a brush to add it here.",
                     "Recent" => "Choose a brush to see it here.",
-                    _ => "No saved brushes in this location."
+                    _ => currentFolder == null ? "No saved brushes in this location." : "This folder is empty."
                 };
                 empty.EnableInClassList("whimtex-hidden", results.Count != 0);
                 list.RefreshItems();
-                if (results.Count > 0) list.ScrollToItem(0);
+                if (destination == null && results.Count > 0) list.ScrollToItem(0);
             }
 
             internal void RefreshSelection()
             {
                 if (!open) return;
-                slots.Refresh();
+                RefreshLink(leftName, 0);
+                RefreshLink(rightName, 1);
                 foreach (var row in bound) row.RefreshSelection();
             }
 
             private void RenderNext()
             {
                 if (!open || EditorApplication.isUpdating || EditorApplication.isCompiling) return;
+                if (pendingRecipes.Count > 0)
+                {
+                    double deadline = EditorApplication.timeSinceStartup + .003;
+                    do { pendingRecipes.Dequeue().ReadRecipe(); }
+                    while (pendingRecipes.Count > 0 && EditorApplication.timeSinceStartup < deadline);
+                    if (pendingRecipes.Count == 0) RebuildList();
+                    return;
+                }
+                UpdateLocator();
                 foreach (var row in bound)
                     if (row.pending)
                     {
                         row.Render();
                         return;
                     }
-                previews.Pause();
+                if (destination == null) previews.Pause();
+            }
+
+            private void Activate(Entry selected, bool right)
+            {
+                if (selected.IsFolder) OpenFolder(selected.folder);
+                else if (owner.SelectBrushSlot(right)) owner.LoadBrushPreset(selected.id, selected.create);
             }
 
             private sealed class Row : VisualElement
             {
                 private readonly BrushLibraryView view;
-                private readonly Button choose, star;
-                private readonly Label title, detail, leftBadge, rightBadge;
+                private readonly Button star, menu;
+                internal readonly Button choose;
+                private readonly LayerActionIcon folderIcon = new LayerActionIcon(LayerActionIcon.Kind.Group);
+                private readonly Label title, detail;
+                private readonly BrushMouseIcon mouse = new BrushMouseIcon { name = "brushAssignment" };
                 private readonly Image sample;
-                private Entry entry;
+                internal Entry item { get; private set; }
                 private RenderTexture preview;
                 internal bool pending;
 
@@ -242,6 +499,7 @@ namespace DCFApixels.WhimTex
                     choose.clickable.activators.Add(new ManipulatorActivationFilter { button = MouseButton.RightMouse });
                     choose.AddToClassList("whimtex-brush-library-choice");
                     sample = new Image { scaleMode = ScaleMode.ScaleToFit, pickingMode = PickingMode.Ignore };
+                    choose.Add(folderIcon);
                     choose.Add(sample);
                     var labels = new VisualElement { pickingMode = PickingMode.Ignore };
                     labels.AddToClassList("whimtex-brush-library-labels");
@@ -249,45 +507,66 @@ namespace DCFApixels.WhimTex
                     detail = new Label { enableRichText = false, pickingMode = PickingMode.Ignore };
                     detail.AddToClassList("whimtex-brush-library-detail");
                     labels.Add(title);
-                    var info = new VisualElement { pickingMode = PickingMode.Ignore };
-                    info.AddToClassList("whimtex-brush-library-info");
-                    info.Add(leftBadge = Badge("LMB"));
-                    info.Add(rightBadge = Badge("RMB"));
-                    info.Add(detail);
-                    labels.Add(info);
+                    labels.Add(detail);
                     choose.Add(labels);
+                    choose.Add(mouse);
                     Add(choose);
                     star = new Button(ToggleFavorite) { name = "favoriteBrush" };
                     star.AddToClassList("whimtex-brush-library-star");
                     star.Add(new ShapeToolIcon(ShapeLayerBehaviour.ShapeKind.Star));
                     Add(star);
+                    menu = CreateLayerMenuButton(ShowMenu);
+                    menu.name = "brushRowMenu";
+                    menu.tooltip = "Edit brush";
+                    Add(menu);
                 }
 
-                private static Label Badge(string text)
+                private void ShowMenu()
                 {
-                    var label = new Label(text) { name = "assigned" + text, pickingMode = PickingMode.Ignore };
-                    label.AddToClassList("whimtex-brush-library-badge");
-                    return label;
+                    var selected = item;
+                    if (selected == null || selected.IsFolder) return;
+                    var menu = new GenericMenu();
+                    bool left = view.owner.BrushForButton(0).Preset == selected.id;
+                    bool right = view.owner.BrushForButton(1).Preset == selected.id;
+                    if (left || !right)
+                        menu.AddItem(new GUIContent(left ? "Edit Brush (Left)" : "Assign to Left and Edit"), false,
+                            () => view.EditBrush(selected, false));
+                    if (right || !left)
+                        menu.AddItem(new GUIContent(right ? "Edit Brush (Right)" : "Assign to Right and Edit"), false,
+                            () => view.EditBrush(selected, true));
+                    menu.ShowAsContext();
                 }
 
                 private void Choose(EventBase evt)
                 {
-                    var selected = entry;
                     bool right = evt switch
                     {
                         IPointerEvent pointer => pointer.button == 1,
                         IMouseEvent mouse => mouse.button == 1,
                         _ => view.owner.editingRightBrush
                     };
-                    if (selected != null && view.owner.SelectBrushSlot(right))
-                        view.owner.LoadBrushPreset(selected.id, selected.create);
+                    if (item != null) view.Activate(item, right);
                 }
 
-                internal void Bind(Entry item)
+                internal void Bind(Entry entry)
                 {
-                    if (entry != null) Unbind();
-                    entry = item;
+                    if (item != null) Unbind();
+                    item = entry;
                     title.text = item.title;
+                    folderIcon.EnableInClassList("whimtex-hidden", !item.IsFolder);
+                    sample.EnableInClassList("whimtex-hidden", item.IsFolder);
+                    star.EnableInClassList("whimtex-hidden", item.IsFolder);
+                    menu.EnableInClassList("whimtex-hidden", item.IsFolder);
+                    choose.name = item.IsFolder ? "openBrushFolder" : "chooseBrush";
+                    if (item.IsFolder)
+                    {
+                        choose.tooltip = item.folder;
+                        detail.text = item.folder.Substring(0, item.folder.IndexOf('/')) + " · " + item.count + (item.count == 1 ? " brush" : " brushes");
+                        EnableInClassList("whimtex-brush-library-row--selected", false);
+                        EnableInClassList("whimtex-brush-library-row--right", false);
+                        mouse.AddToClassList("whimtex-hidden");
+                        return;
+                    }
                     detail.text = item.folder;
                     choose.tooltip = item.folder + "/" + item.title + "\nLeft-click for LMB, right-click for RMB.";
                     view.bound.Add(this);
@@ -298,27 +577,28 @@ namespace DCFApixels.WhimTex
 
                 internal void Unbind()
                 {
+                    if (view.frame.parent == this) view.frame.RemoveFromHierarchy();
                     view.bound.Remove(this);
-                    entry = null;
+                    item = null;
                     ReleasePreview();
                 }
 
                 internal void RefreshSelection()
                 {
-                    bool left = view.owner.BrushForButton(0).Preset == entry.id;
-                    bool right = view.owner.BrushForButton(1).Preset == entry.id;
+                    bool left = view.owner.BrushForButton(0).Preset == item.id;
+                    bool right = view.owner.BrushForButton(1).Preset == item.id;
                     EnableInClassList("whimtex-brush-library-row--selected", left || right);
                     EnableInClassList("whimtex-brush-library-row--right", right && !left);
-                    leftBadge.EnableInClassList("whimtex-hidden", !left);
-                    rightBadge.EnableInClassList("whimtex-hidden", !right);
-                    detail.EnableInClassList("whimtex-hidden", left && right);
-                    star.EnableInClassList("whimtex-brush-library-star--on", view.owner.brushHistory.favorites.Contains(entry.id));
+                    mouse.SetButtons(left, right);
+                    mouse.EnableInClassList("whimtex-hidden", !left && !right);
+                    star.EnableInClassList("whimtex-brush-library-star--on", view.owner.brushHistory.favorites.Contains(item.id));
                 }
 
                 private void ToggleFavorite()
                 {
+                    if (item == null || item.IsFolder) return;
                     var favorites = view.owner.brushHistory.favorites;
-                    if (!favorites.Remove(entry.id)) favorites.Add(entry.id);
+                    if (!favorites.Remove(item.id)) favorites.Add(item.id);
                     view.owner.SaveToolPreferences();
                     if (view.category.value == "Favorites") view.Filter();
                     else RefreshSelection();
@@ -330,8 +610,10 @@ namespace DCFApixels.WhimTex
                     Texture2D tip = null;
                     try
                     {
-                        var preset = entry.create != null ? entry.create() : BrushPresetLibrary.Load(entry.id, out tip);
+                        var preset = item.create != null ? item.create() : BrushPresetLibrary.Load(item.id, out tip);
                         preset.dynamics.tip = tip;
+                        preset.mix?.Normalize();
+                        item.recipeName = (preset.mix?.Recipe ?? BrushRecipe.Paint).ToString();
                         // Browsing a library must not compile a user shader.
                         if (preset.dynamics.source == BrushTipSource.HLSL && (tip == null || BrushTipProgram.ReadDynamic(preset.dynamics.hlslCode)))
                         {
@@ -342,13 +624,13 @@ namespace DCFApixels.WhimTex
                             { name = "Brush Library Preview", hideFlags = HideFlags.HideAndDontSave };
                         if (BrushPresetAssetEditor.RenderStroke(preset, preview)) sample.image = preview;
                         else ReleasePreview();
-                        if (entry.create != null) detail.text = $"{preset.mix.Recipe} · {preset.size:0.#} px";
+                        if (item.create != null) detail.text = $"{preset.mix.Recipe} · {preset.size:0.#} px";
                     }
                     catch (Exception error)
                     {
                         ReleasePreview();
                         detail.text = "Preview unavailable";
-                        choose.tooltip = entry.id + "\n" + error.Message;
+                        choose.tooltip = item.id + "\n" + error.Message;
                     }
                     finally
                     {

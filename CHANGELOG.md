@@ -40,9 +40,16 @@ All notable changes to WhimTex are documented in this file.
 
 - Open Brush Library from the right toolbar in Canvas View or the preset name
   in Brushes. Browse 11 built-in brushes alongside user and project presets.
-  Search names and folders, star favorites or revisit the last 12 brushes.
-  Left-click or right-click a stroke to assign it to that mouse button. Blue
-  LMB and orange RMB badges show both assignments, even on a shared preset.
+  Filter by Paint, Erase, Blur, Smudge or Mix, search names and folders, or
+  revisit favorites and the last 12 brushes.
+- Create nested brush folders next to Save As or by right-clicking empty space
+  in the list. New folders stay visible when empty. Save into the open folder
+  or drag brushes and folders within a library. Moves keep mouse assignments,
+  favorites and recent history. Dragging a built-in brush creates a copy.
+- Left-click or right-click a stroke to assign it to that mouse button.
+  A mouse icon next to the star shows both assignments. Click either preset
+  above the filters to find and highlight its row. Only filters hiding that
+  preset are cleared. Edit brushes from the row menu.
 
 - Brush now combines Paint, Erase, Blur and Smudge. Set up independent left
   and right mouse brushes in Canvas View or Brushes, with separate tips, colors,

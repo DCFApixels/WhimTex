@@ -944,6 +944,8 @@ public static class SmudgeBrushTests
         await FixtureContext.RunAsync(job, async cancellation =>
         {
             var window = Window(out var doc); var layer = Drawing(doc, Split);
+            // The isolated session may have inherited an already active Mix preset from the editor.
+            Call(Get(window, "toolPreferences"), "Reset");
             window.ShowUtility(); window.position = new Rect(100, 100, 1100, 700);
             await Task.Delay(250, cancellation);
             Call(window, "SelectOnlyLayer", layer.Id);
@@ -1066,14 +1068,113 @@ public static class SmudgeBrushTests
         PublicInput.Click(drawer.Q<Button>("openBrushLibrary"));
         library.style.width = 240;
         var category = library.Q<DropdownField>("brushLibraryFilter");
+        var recipeFilter = library.Q<DropdownField>("brushLibraryType");
         var search = library.Q<UnityEditor.UIElements.ToolbarSearchField>("brushLibrarySearch");
         var list = library.Q<ListView>("brushLibraryList");
         category.value = "Built-in";
         await Task.Delay(150, cancellation);
         T.True(library.resolvedStyle.display != DisplayStyle.None && !((bool)Get(window, "brushesExpanded")), "Preset picker opens a separate drawer");
         T.True(list.itemsSource.Count >= 11 && list.worldBound.height > 48, "Built-in strokes fill the list");
-        T.True(category.worldBound.xMax <= search.worldBound.xMin + 1 && search.worldBound.width > 60 &&
-            search.worldBound.xMax <= library.worldBound.xMax, "Narrow filter and search fit");
+        T.True(category.worldBound.xMax <= recipeFilter.worldBound.xMin + 1 && recipeFilter.worldBound.xMax <= library.worldBound.xMax &&
+            recipeFilter.worldBound.yMax <= search.worldBound.yMin + 1 && search.worldBound.width > 150 &&
+            search.worldBound.xMax <= library.worldBound.xMax, "Search wraps under both filters on narrow panels");
+        foreach (var item in new[] { ("Paint", 6), ("Erase", 2), ("Blur", 1), ("Smudge", 1), ("Mix", 1), ("All Types", 11) })
+        {
+            recipeFilter.value = item.Item1;
+            T.Equal(item.Item2, list.itemsSource.Count, "Exact built-in brush filter " + item.Item1);
+        }
+
+        // Exercise the same on-disk header lookup without creating project assets or changing the user's library.
+        string prefix = "whimtex-filter-" + Guid.NewGuid().ToString("N");
+        var entries = (System.Collections.IList)Get(library, "entries");
+        var entryType = entries.GetType().GetGenericArguments()[0];
+        void AddPreset(string name, string mix)
+        {
+            string path = Path.Combine(S.Temp, prefix + name + ".sebrush");
+            using (var file = File.Create(path))
+            using (var gzip = new System.IO.Compression.GZipStream(file, System.IO.Compression.CompressionMode.Compress))
+            using (var writer = new BinaryWriter(gzip))
+            {
+                byte[] json = System.Text.Encoding.UTF8.GetBytes("{\"mix\":" + mix + ",\"dynamics\":{}}");
+                writer.Write(0x42525348); writer.Write(2); writer.Write(json.Length); writer.Write(json); writer.Write(0);
+            }
+            entries.Add(Activator.CreateInstance(entryType, Flags, null, new object[] { path }, null));
+        }
+        AddPreset("-soft", "{\"paint\":0,\"blur\":0.45}");
+        AddPreset("-blend", "{\"paint\":0.3,\"blur\":0.4}");
+        AddPreset("-bad", "{");
+        search.value = prefix;
+        recipeFilter.value = "Blur";
+        category.value = "Project";
+        for (int i = 0; i < 40 && list.itemsSource.Count == 0; i++) await Task.Delay(50, cancellation);
+        T.Equal(1, list.itemsSource.Count, "On-disk presets filtered by saved recipe");
+        T.Equal(prefix + "-soft", (string)Get(list.itemsSource[0], "title"), "Mixed brush excluded from pure Blur");
+        recipeFilter.value = "Mix";
+        T.Equal(1, list.itemsSource.Count, "Saved mixed brush found");
+        T.Equal(prefix + "-blend", (string)Get(list.itemsSource[0], "title"), "Mixed brush identified by its settings");
+        recipeFilter.value = "All Types";
+        T.Equal(3, list.itemsSource.Count, "Unreadable files remain visible with no type filter");
+
+        // Model project and user paths on the temporary presets, without creating or importing Unity assets.
+        var originals = new object[entries.Count];
+        entries.CopyTo(originals, 0);
+        var softFile = originals[originals.Length - 3];
+        var blendFile = originals[originals.Length - 2];
+        entries.Clear();
+        entries.Add(softFile);
+        entries.Add(blendFile);
+        var art = "Project/Assets/" + prefix;
+        Set(softFile, "folder", art + "/Ink/Fine");
+        Set(blendFile, "folder", art + "/Ink wash");
+        search.value = "";
+        var up = library.Q<Button>("brushFolderUp");
+        async Task Enter(string folder, int count)
+        {
+            await Task.Delay(100, cancellation);
+            var first = list.GetRootElementForIndex(0).Q<Button>("openBrushFolder");
+            T.True(first != null && first.Q<Label>().text == folder && (int)Get(list.itemsSource[0], "count") == count,
+                "Folder with filtered descendant count: " + folder);
+            T.True(first.Q<Image>().resolvedStyle.display == DisplayStyle.None &&
+                first.parent.Q("favoriteBrush").resolvedStyle.display == DisplayStyle.None &&
+                first.parent.Q("brushRowMenu").resolvedStyle.display == DisplayStyle.None, "Folder rows have no stroke or preset controls");
+            PublicInput.Click(first);
+        }
+        await Enter(prefix, 2);
+        T.Equal(2, list.itemsSource.Count, "Sibling folders with a common name prefix stay separate");
+        recipeFilter.value = "Blur";
+        T.Equal(1, list.itemsSource.Count, "Type filter hides folders with no matches");
+        await Enter("Ink", 1);
+        await Enter("Fine", 1);
+        await Task.Delay(100, cancellation);
+        T.True(list.itemsSource.Count == 1 && list.itemsSource[0] == softFile &&
+            up.Q<Label>("brushFolderPath").text == art + "/Ink/Fine" && up.worldBound.xMax <= library.worldBound.xMax,
+            "Three levels open to the file with a narrow path bar");
+        T.Equal(Path.GetFullPath(Path.Combine(Application.dataPath, prefix, "Ink", "Fine")),
+            Path.GetFullPath((string)Call(library, "SaveDirectory", false)), "Save As starts in the current project folder");
+        recipeFilter.value = "All Types";
+        search.value = "Ink wash";
+        T.True(list.itemsSource.Count == 1 && list.itemsSource[0] == blendFile, "Search can reach a sibling folder");
+        search.value = "";
+        T.True(list.itemsSource.Count == 1 && list.itemsSource[0] == softFile, "Clearing search returns to the open folder");
+        PublicInput.Click(up);
+        T.Equal(art + "/Ink", (string)Get(library, "currentFolder"), "Back moves up one level");
+        var oldPreset = Get(right, "Preset");
+        Set(right, "Preset", Get(blendFile, "id"));
+        PublicInput.Click(library.Q<Button>("brushRMB"));
+        T.True(list.itemsSource.Count == 1 && list.itemsSource[0] == blendFile &&
+            (string)Get(library, "currentFolder") == art + "/Ink wash", "Slot link enters the assigned folder");
+        Set(right, "Preset", oldPreset);
+        Set(softFile, "folder", "User/" + prefix + "/Ink");
+        category.value = "User";
+        await Enter(prefix, 1);
+        T.True(Call(library, "SaveDirectory", false) != null && Call(library, "SaveDirectory", true) == null,
+            "User subfolder is used only for user saves");
+        PublicInput.Click(up);
+        T.True(Get(library, "currentFolder") == null, "Back at source root");
+        T.Equal(before, JsonUtility.ToJson(left), "Folder navigation never loads a brush");
+        entries.Clear();
+        foreach (var original in originals) entries.Add(original);
+        category.value = "Built-in";
         search.value = "  wEt paInt  ";
         await Task.Delay(100, cancellation);
         T.Equal(1, list.itemsSource.Count, "Search trims text and ignores case");
@@ -1100,6 +1201,10 @@ public static class SmudgeBrushTests
         if (!star.ClassListContains("whimtex-brush-library-star--on")) PublicInput.Click(star);
         category.value = "Favorites";
         T.Equal(1, list.itemsSource.Count, "Favorite filter combines with search");
+        recipeFilter.value = "Paint";
+        T.Equal(0, list.itemsSource.Count, "Favorite also respects action filter");
+        recipeFilter.value = "Mix";
+        T.Equal(1, list.itemsSource.Count, "Favorites, action and search combine");
         T.Equal(before, JsonUtility.ToJson(left), "Browsing and starring preserve brush state");
         void Assign(Button target, int button)
         {
@@ -1113,7 +1218,10 @@ public static class SmudgeBrushTests
         Assign(pick, 1);
         T.Equal("Built-in/Wet Paint", (string)Get(right, "Preset"), "Preset assigned to right slot");
         T.Equal(before, JsonUtility.ToJson(left), "RMB choice leaves LMB untouched");
-        T.Equal("RMB  Wet Paint", library.Q<Button>("brushRMB").text, "Library shows the assigned preset on the correct slot");
+        var goLeft = library.Q<Button>("brushLMB");
+        var goRight = library.Q<Button>("brushRMB");
+        T.Equal("Wet Paint", goRight.Q<Label>().text, "Library shows the assigned preset on the correct slot");
+        T.True(library.Q("editBrush") == null && pick.parent.Q<Button>("brushRowMenu") != null, "Edit belongs to the preset row");
         T.True(pick.parent.ClassListContains("whimtex-brush-library-row--selected"), "Selected brush highlighted");
         var rightMix = Get(right, "mix");
         Assign(pick, 0);
@@ -1121,32 +1229,77 @@ public static class SmudgeBrushTests
         T.True(Get(right, "mix") == rightMix, "Left click preserves the right brush instance");
         await Task.Delay(100, cancellation);
         CheckStarCenter(list.Q<Button>("favoriteBrush"));
-        var lmb = pick.Q<Label>("assignedLMB");
-        var rmb = pick.Q<Label>("assignedRMB");
-        T.True(lmb.worldBound.width > 0 && rmb.worldBound.width > 0 && lmb.worldBound.xMax <= rmb.worldBound.xMin &&
-            rmb.worldBound.xMax <= pick.worldBound.xMax, "Shared preset shows both slot labels without overlap");
-        T.True(lmb.resolvedStyle.backgroundColor != rmb.resolvedStyle.backgroundColor, "Slot badges have distinct colors");
+        bool ShowsButtons(Button choice, bool leftOn, bool rightOn)
+        {
+            var icon = choice.Q("brushAssignment");
+            return (bool)Get(icon, "left") == leftOn && (bool)Get(icon, "right") == rightOn &&
+                icon.resolvedStyle.display == (leftOn || rightOn ? DisplayStyle.Flex : DisplayStyle.None);
+        }
+        var mouse = pick.Q("brushAssignment").worldBound;
+        star = pick.parent.Q<Button>("favoriteBrush");
+        T.True(ShowsButtons(pick, true, true) && mouse.width > 0 && mouse.xMin >= pick.Q<Label>().worldBound.xMax - 1 &&
+            mouse.xMax <= star.worldBound.xMin && Mathf.Abs(mouse.center.y - star.worldBound.center.y) <= 1,
+            "Both assignments share one mouse to the right of the name before the centered star");
+        T.True(goLeft.resolvedStyle.backgroundColor != goRight.resolvedStyle.backgroundColor &&
+            goLeft.ClassListContains("whimtex-channel-button--enabled") && goRight.ClassListContains("whimtex-channel-button--enabled") &&
+            goRight.Q<Label>().worldBound.xMax <= goRight.worldBound.xMax, "Narrow library keeps both links lit with distinct colors");
         T.True(Get(left, "dynamics") != Get(right, "dynamics") && Get(left, "mix") != Get(right, "mix"), "Two slots have independent preset instances");
         PublicInput.Click(list.Q<Button>("favoriteBrush"));
         T.Equal(0, list.itemsSource.Count, "Removing a favorite updates the list");
+        PublicInput.Click(goRight);
+        T.True(category.value == "All" && recipeFilter.value == "Mix" && search.value.Trim() == "wEt paInt",
+            "Only the incompatible favorite filter is removed");
         category.value = "Recent";
-        T.Equal(1, list.itemsSource.Count, "Recent brushes are unique");
+        T.Equal(1, list.itemsSource.Count, "Recent brushes are unique and respect type");
+        recipeFilter.value = "All Types";
         search.value = "unknown-no-brush-170923";
         T.Equal(0, list.itemsSource.Count, "Search can have no results");
         category.value = "Built-in";
         library.style.width = StyleKeyword.Null;
         search.value = "Round";
         await Task.Delay(100, cancellation);
+        T.True(recipeFilter.worldBound.xMax <= search.worldBound.xMin + 1 && search.worldBound.width > 60 &&
+            search.worldBound.xMax <= library.worldBound.xMax, "Standard panel keeps filters and search on one row");
+        list.style.flexGrow = 0;
+        list.style.height = 150;
+        await Task.Delay(100, cancellation);
+        var scroll = list.Q<ScrollView>();
+        async Task<VisualElement> FindFrame(Button button, string name, bool orange)
+        {
+            PublicInput.Click(button);
+            // Wait for layout and the new USS color. A reused frame may still report its previous style.
+            var color = Color.clear;
+            for (int i = 0; i < 30; i++)
+            {
+                await Task.Delay(1, cancellation);
+                var frame = list.Q("brushLocator");
+                if (frame == null || !(frame.worldBound.width > 0 && frame.resolvedStyle.borderTopWidth > 0 &&
+                    frame.resolvedStyle.opacity > 0)) continue;
+                color = frame.resolvedStyle.borderTopColor;
+                if (orange ? color.r <= color.b : color.b <= color.r) continue;
+                T.Equal(name, frame.parent.Q<Button>("chooseBrush").Q<Label>().text, "Frame follows the located preset");
+                return frame;
+            }
+            throw new Exception($"Missing {(orange ? "orange" : "blue")} frame on {name}. Color {color}, scroll {scroll.scrollOffset}");
+        }
+        var flash = await FindFrame(goRight, "Wet Paint", true);
+        T.True(category.value == "Built-in" && string.IsNullOrEmpty(search.value) && scroll.scrollOffset.y > 0 &&
+            Mathf.Abs(flash.worldBound.center.y - scroll.contentViewport.worldBound.center.y) <= 2,
+            $"Offscreen shared preset centered after search clears. Frame {flash.worldBound}, viewport {scroll.contentViewport.worldBound}");
+        await FindFrame(goLeft, "Wet Paint", false);
+        await Task.Delay(1050, cancellation);
+        for (int i = 0; i < 15 && list.Q("brushLocator") != null; i++) await Task.Delay(50, cancellation);
+        T.True(list.Q("brushLocator") == null && scroll.scrollOffset.y > 0, "Temporary frame clears without moving the list");
+        search.value = "Round";
+        await Task.Delay(100, cancellation);
         var hard = list.GetRootElementForIndex(0).Q<Button>("chooseBrush");
         var soft = list.GetRootElementForIndex(1).Q<Button>("chooseBrush");
         Assign(soft, 1);
         Assign(hard, 0);
-        bool BadgesReady(Button choice, string visible, string hidden) =>
-            choice.Q(visible).resolvedStyle.display == DisplayStyle.Flex && choice.Q(hidden).resolvedStyle.display == DisplayStyle.None;
         for (int i = 0; i < 30; ++i)
         {
             await Task.Delay(50, cancellation);
-            if (BadgesReady(hard, "assignedLMB", "assignedRMB") && BadgesReady(soft, "assignedRMB", "assignedLMB") &&
+            if (ShowsButtons(hard, true, false) && ShowsButtons(soft, false, true) &&
                 hard.parent.resolvedStyle.backgroundColor != soft.parent.resolvedStyle.backgroundColor) break;
         }
         CheckStarCenter(hard.parent.Q<Button>("favoriteBrush"));
@@ -1156,20 +1309,191 @@ public static class SmudgeBrushTests
         T.True(hard.parent.ClassListContains("whimtex-brush-library-row--selected") &&
             soft.parent.ClassListContains("whimtex-brush-library-row--selected") &&
             hard.parent.resolvedStyle.backgroundColor != soft.parent.resolvedStyle.backgroundColor, "Both assigned strokes highlighted independently");
-        T.True(BadgesReady(hard, "assignedLMB", "assignedRMB") && BadgesReady(soft, "assignedRMB", "assignedLMB"),
+        T.True(ShowsButtons(hard, true, false) && ShowsButtons(soft, false, true),
             "Recycled rows show only their assigned slot");
-        PublicInput.Click(library.Q<Button>("brushRMB"));
-        T.True(Get(window, "paintSettings") == right, "Slot controls still switch the brush editor");
-        PublicInput.Click(hard);
-        T.Equal("Built-in/Hard Round", (string)Get(right, "Preset"), "Keyboard activation uses the editing slot");
-        var sample = hard.Q<Image>().image;
-        PublicInput.Click(library.Q<Button>("editBrush"));
+        Set(right, "brushSize", 17f);
+        recipeFilter.value = "Erase";
+        await FindFrame(goRight, "Soft Round", true);
+        T.True(recipeFilter.value == "All Types" && category.value == "Built-in" && search.value == "Round",
+            "Only the incompatible type filter is removed");
+        T.True(Get(window, "paintSettings") == left && (float)Get(right, "brushSize") == 17f,
+            "Finding a preset preserves the editing slot and its unsaved adjustments");
+        soft = list.GetRootElementForIndex(1).Q<Button>("chooseBrush");
+        PublicInput.Click(soft);
+        T.Equal("Built-in/Soft Round", (string)Get(left, "Preset"), "Keyboard activation uses the editing slot");
+        var sample = soft.Q<Image>().image;
+        Call(library, "EditBrush", list.itemsSource[1], true);
+        T.True(Get(window, "paintSettings") == right && (float)Get(right, "brushSize") == 17f,
+            "Row edit opens the requested slot without reloading the preset");
         T.True((bool)Get(window, "brushesExpanded") && !(bool)Get(window, "brushLibraryExpanded"), "Edit opens settings");
         T.True(sample == null && list.itemsSource.Count == 0, "Closing releases preview textures and list contents");
         PublicInput.Click(tab);
         T.True((bool)Get(window, "brushLibraryExpanded"), "Right rail reopens the library");
+        await CheckFolderEditing(window, library, cancellation);
         PublicInput.Click(tab);
         T.True(!(bool)Get(window, "brushLibraryExpanded"), "Right rail closes the library");
+    }
+
+    static async Task CheckFolderEditing(WhimTexWindow window, VisualElement library, System.Threading.CancellationToken cancellation)
+    {
+        var list = library.Q<ListView>("brushLibraryList");
+        var category = library.Q<DropdownField>("brushLibraryFilter");
+        var up = library.Q<Button>("brushFolderUp");
+        library.Q<UnityEditor.UIElements.ToolbarSearchField>("brushLibrarySearch").value = "";
+        category.value = "Built-in";
+        var hard = list.itemsSource[0];
+        string temp = Path.GetFullPath(Path.Combine(S.Temp, "library-" + Guid.NewGuid().ToString("N")));
+        string root = Path.Combine(temp, "Brushes");
+        void InLibrary(Action work)
+        {
+            // Never yield with the test folder installed. Restore the preference even if a check fails.
+            const string key = "DCFApixels.WhimTex.PresetsFolder";
+            bool hadKey = EditorPrefs.HasKey(key);
+            string previous = EditorPrefs.GetString(key);
+            try
+            {
+                EditorPrefs.SetString(key, temp);
+                var type = typeof(WhimTexWindow).Assembly.GetType("DCFApixels.WhimTex.BrushPresetLibrary", true);
+                T.Equal(root, (string)type.GetProperty("Folder", Flags).GetValue(null), "Fixture owns the active brush library");
+                work();
+            }
+            finally
+            {
+                if (hadKey) EditorPrefs.SetString(key, previous);
+                else EditorPrefs.DeleteKey(key);
+            }
+        }
+        var addFolder = library.Q<Button>("newBrushFolder");
+        DropdownMenuAction RightClick(Vector2 point)
+        {
+            var target = library.panel.Pick(point);
+            DropdownMenuAction action = null;
+            void Capture(ContextualMenuPopulateEvent evt)
+            {
+                action = evt.menu.MenuItems().Find(item => item is DropdownMenuAction a && a.name == "New Folder") as DropdownMenuAction;
+                evt.menu.MenuItems().Clear();
+                evt.StopImmediatePropagation();
+            }
+            library.RegisterCallback<ContextualMenuPopulateEvent>(Capture);
+            try
+            {
+                var data = new PublicInput.Pointer { button = 1, pressedButtons = 2, position = point };
+                using (var evt = PointerDownEvent.GetPooled(data)) { evt.target = target; target.SendEvent(evt); }
+                data.pressedButtons = 0;
+                using (var evt = PointerUpEvent.GetPooled(data)) { evt.target = target; target.SendEvent(evt); }
+            }
+            finally { library.UnregisterCallback<ContextualMenuPopulateEvent>(Capture); }
+            return action;
+        }
+        async Task Create(string name, bool viaMenu = false)
+        {
+            if (viaMenu)
+            {
+                await Task.Delay(120, cancellation);
+                var action = RightClick(library.Q(className: "whimtex-brush-library-empty").worldBound.center);
+                T.True(action != null, "Empty folder message offers New Folder");
+                action.Execute();
+            }
+            else PublicInput.Click(addFolder);
+            await Task.Delay(100, cancellation);
+            var field = library.Q<TextField>("brushFolderName");
+            T.True(field.worldBound.width > 30 && library.Q("cancelBrushFolder").worldBound.xMax <= library.worldBound.xMax,
+                "Narrow folder input and actions stay inside the drawer");
+            field.value = name;
+            InLibrary(() => PublicInput.Click(library.Q<Button>("createBrushFolder")));
+            await Task.Delay(120, cancellation);
+        }
+        void Drag(Button from, Button to, bool cancel = false)
+        {
+            var input = new Event { button = 0, mousePosition = from.worldBound.center, clickCount = 1, type = EventType.MouseDown };
+            using (var down = PointerDownEvent.GetPooled(input)) { down.target = from; from.SendEvent(down); }
+            input.mousePosition = to.worldBound.center;
+            input.type = EventType.MouseDrag;
+            using (var move = PointerMoveEvent.GetPooled(input)) { move.target = library; library.SendEvent(move); }
+            bool lit = to.ClassListContains("whimtex-brush-drop") || to.parent.ClassListContains("whimtex-brush-drop");
+            if (cancel)
+            {
+                using var key = KeyDownEvent.GetPooled('\0', KeyCode.Escape, EventModifiers.None);
+                key.target = from;
+                from.SendEvent(key);
+            }
+            input.type = EventType.MouseUp;
+            using (var release = PointerUpEvent.GetPooled(input)) { release.target = library; library.SendEvent(release); }
+            T.True(lit && library.Q(className: "whimtex-brush-drop") == null, "Destination lit only during drag");
+        }
+        Button Folder(int index) => list.GetRootElementForIndex(index).Q<Button>("openBrushFolder");
+        library.style.width = 240;
+        category.value = "User";
+        InLibrary(() => Call(library, "Reload"));
+        await Create("Pens");
+        var save = library.Q<Button>("saveBrushPreset");
+        var icon = addFolder.Q(className: "whimtex-layer-action-icon");
+        T.True(addFolder.parent == save.parent && string.IsNullOrEmpty(addFolder.text) && icon.worldBound.width > 0 &&
+            addFolder.worldBound.Contains(icon.worldBound.center) && addFolder.worldBound.xMax <= save.worldBound.xMin &&
+            Mathf.Abs(addFolder.worldBound.center.y - save.worldBound.center.y) <= 1, "Folder icon precedes Save As in the narrow footer");
+        T.True(RightClick(list.Q<ScrollView>().contentViewport.worldBound.center) != null, "Space below the first row offers New Folder");
+        string pens = Path.Combine(root, "Pens");
+        T.True(Directory.Exists(pens) && list.itemsSource.Count == 1 && Folder(0) != null, "Empty new folder is immediately available");
+        InLibrary(() => Call(library, "Reload"));
+        await Task.Delay(120, cancellation);
+        PublicInput.Click(Folder(0));
+        await Create("Ink", viaMenu: true);
+        InLibrary(() => Call(library, "Drop", hard, "User/Pens"));
+        string source = Path.Combine(pens, "Hard Round.sebrush");
+        string moved = Path.Combine(pens, "Ink", "Hard Round.sebrush");
+        T.True(File.Exists(source), "A built-in can be copied into the library");
+        byte[] data = File.ReadAllBytes(source);
+        var history = Get(window, "brushHistory");
+        var favorites = (System.Collections.IList)Get(history, "favorites");
+        var recent = (System.Collections.IList)Get(history, "recent");
+        favorites.Add(source);
+        recent.Add(source);
+        var brush = Get(window, "paintSettings");
+        Set(brush, "Preset", source);
+        Set(brush, "brushTipPresetPath", source);
+        Set(brush, "PresetSnapshot", "saved-data\n" + source);
+        float size = (float)Get(brush, "brushSize");
+        await Task.Delay(150, cancellation);
+        InLibrary(() => Drag(list.GetRootElementForIndex(1).Q<Button>("chooseBrush"), Folder(0), true));
+        T.True(File.Exists(source) && !File.Exists(moved) && (float)Get(brush, "brushSize") == size, "Escape cancels the drag without loading or moving anything");
+        InLibrary(() => Drag(list.GetRootElementForIndex(1).Q<Button>("chooseBrush"), Folder(0)));
+        T.True(!File.Exists(source) && File.Exists(moved) && Convert.ToBase64String(data) == Convert.ToBase64String(File.ReadAllBytes(moved)),
+            "Moving a preset preserves its exact bytes");
+        T.True((string)Get(brush, "Preset") == moved && (string)Get(brush, "brushTipPresetPath") == moved &&
+            (string)Get(brush, "PresetSnapshot") == "saved-data\n" + moved && favorites.Contains(moved) && recent.Contains(moved) &&
+            (float)Get(brush, "brushSize") == size, "Move preserves slot, history, saved state and unsaved adjustments");
+        await Task.Delay(120, cancellation);
+        PublicInput.Click(Folder(0));
+        await Task.Delay(120, cancellation);
+        InLibrary(() => Drag(list.GetRootElementForIndex(0).Q<Button>("chooseBrush"), up));
+        T.True(File.Exists(source) && !File.Exists(moved) && favorites.Contains(source), "Parent bar accepts a drop");
+        T.Equal("User/Pens/Ink", (string)Get(library, "currentFolder"), "Dropping onto the parent keeps the empty folder open");
+        PublicInput.Click(up);
+        PublicInput.Click(up);
+        await Create("Other");
+        T.True((string)Get(list.itemsSource[0], "title") == "Other" && (string)Get(list.itemsSource[1], "title") == "Pens",
+            "Folders ready to move");
+        InLibrary(() => Drag(Folder(1), Folder(0)));
+        string nested = Path.Combine(root, "Other", "Pens", "Hard Round.sebrush");
+        T.True(!Directory.Exists(pens) && File.Exists(nested) && recent.Contains(nested) && favorites.Contains(nested),
+            "Moving a brush folder remaps every descendant");
+        InLibrary(() =>
+        {
+            bool rejected = false;
+            try { Call(library, "Drop", hard, "User/Other/Pens"); }
+            catch (TargetInvocationException e) when (e.InnerException is IOException) { rejected = true; }
+            T.True(rejected && Convert.ToBase64String(data) == Convert.ToBase64String(File.ReadAllBytes(nested)), "No overwrite on collision");
+            var other = list.itemsSource[0];
+            Call(library, "Drop", other, "User/Other/Pens");
+            T.True(File.Exists(nested), "A folder cannot move inside itself");
+            string extra = Path.Combine(root, "Other", "notes.txt");
+            File.WriteAllText(extra, "preserve");
+            Directory.CreateDirectory(Path.Combine(root, "Third"));
+            rejected = false;
+            try { Call(library, "Drop", other, "User/Third"); }
+            catch (TargetInvocationException e) when (e.InnerException is IOException) { rejected = true; }
+            T.True(rejected && File.Exists(nested) && File.ReadAllText(extra) == "preserve", "A folder containing other files cannot be moved");
+        });
     }
 
     public static string Poll(string id) => AsyncFixture.Poll(id);

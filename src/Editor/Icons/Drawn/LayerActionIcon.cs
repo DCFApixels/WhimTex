@@ -10,7 +10,7 @@ namespace DCFApixels.WhimTex
             TextAlignLeft, TextAlignCenter, TextAlignRight, TextJustify, TextAlignTop, TextAlignMiddle, TextAlignBottom,
             StrokeJoinMiter, StrokeJoinRound, StrokeJoinBevel, StrokeCapButt, StrokeCapRound, StrokeCapSquare,
             StrokeInside, StrokeCenter, StrokeOutside,
-            BooleanUnion, BooleanSubtract, BooleanIntersect, BooleanXor, BooleanCombine }
+            BooleanUnion, BooleanSubtract, BooleanIntersect, BooleanXor, BooleanCombine, AddFolder }
 
         private readonly Kind kind;
 
@@ -171,6 +171,7 @@ namespace DCFApixels.WhimTex
                     painter.LineTo(new Vector2(14f, 11f));
                     break;
                 case Kind.Group:
+                case Kind.AddFolder:
                     painter.MoveTo(new Vector2(2f, 13f));
                     painter.LineTo(new Vector2(2f, 3f));
                     painter.LineTo(new Vector2(6f, 3f));
@@ -178,6 +179,13 @@ namespace DCFApixels.WhimTex
                     painter.LineTo(new Vector2(14f, 5f));
                     painter.LineTo(new Vector2(14f, 13f));
                     painter.ClosePath();
+                    if (kind == Kind.AddFolder)
+                    {
+                        painter.MoveTo(new Vector2(8f, 6.75f));
+                        painter.LineTo(new Vector2(8f, 11.25f));
+                        painter.MoveTo(new Vector2(5.75f, 9f));
+                        painter.LineTo(new Vector2(10.25f, 9f));
+                    }
                     break;
                 case Kind.Delete:
                     painter.MoveTo(new Vector2(3f, 4f));

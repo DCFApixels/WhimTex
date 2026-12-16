@@ -851,17 +851,58 @@
     --channel-hover: #ac5622;
     --channel-border: #c07a43;
 }
+#brushLibrary #brushButtons > Button {
+    height: 23px; flex-direction: row; align-items: center; justify-content: flex-start;
+    padding: 0 6px;
+}
+#brushLibrary #brushButtons Label {
+    margin: 0 0 0 6px; padding: 0; min-width: 0;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    color: var(--channel-text);
+}
+.whimtex-brush-mouse { width: 14px; height: 20px; flex-shrink: 0; }
+#brushLibrary #brushButtons .whimtex-brush-mouse { width: 12px; height: 17px; }
+#brushLocator {
+    position: absolute; top: 0; bottom: 0; left: 0; right: 0;
+    border-width: 2px; border-radius: 2px; border-color: #68b9ff;
+}
+#brushLocator.whimtex-brush-locator--right { border-color: #ffa960; }
+#brushRowMenu { margin: 0; width: 18px; align-self: center; }
 .whimtex-brush-library-filters {
     flex-direction: row;
+    flex-wrap: wrap;
     align-items: center;
     flex-shrink: 0;
     margin: 4px;
 }
-.whimtex-brush-library-filters > DropdownField { flex-shrink: 0; min-width: 0; width: 96px; }
-.whimtex-brush-library-filters > ToolbarSearchField { flex-grow: 1; flex-shrink: 1; min-width: 0; }
-.whimtex-brush-library-empty { margin: 8px; white-space: normal; }
+.whimtex-brush-library-filters > DropdownField { flex-grow: 1; flex-basis: 91px; min-width: 0; }
+.whimtex-brush-library-filters > ToolbarSearchField { flex-grow: 1; flex-basis: 86px; min-width: 0; }
+#brushFolderEditor {
+    flex-direction: row; flex-shrink: 0; align-items: center; margin: 0 4px 4px 4px;
+}
+#brushFolderName { flex-grow: 1; flex-shrink: 1; min-width: 0; }
+#brushFolderEditor > Button { flex-shrink: 0; }
+#brushFolderUp.whimtex-brush-drop, #brushLibraryList .whimtex-brush-drop {
+    background-color: #2e619e; color: white;
+}
+#brushDragLabel {
+    position: absolute; max-width: 95%; overflow: hidden; text-overflow: ellipsis;
+    white-space: nowrap; padding: 3px 7px; margin: 0; border-radius: 3px;
+    background-color: #2e619e; color: white;
+}
+#brushFolderUp {
+    flex-direction: row; flex-shrink: 0; justify-content: flex-start; align-items: center;
+    margin: 0 4px 4px 4px;
+}
+#brushFolderPath {
+    min-width: 0; flex-shrink: 1; overflow: hidden; white-space: nowrap;
+    text-overflow: ellipsis; -unity-text-overflow-position: start;
+}
+.whimtex-brush-library-choice > .whimtex-layer-action-icon { margin: 0 8px; }
+.whimtex-brush-library-empty { margin: 0; padding: 8px; white-space: normal; }
 #brushLibraryList { flex-grow: 1; flex-shrink: 1; min-height: 0; }
-#brushLibraryMenu { flex-shrink: 0; min-width: 24px; }
+#newBrushFolder, #brushLibraryMenu { flex-shrink: 0; min-width: 24px; }
+#newBrushFolder { padding: 0; align-items: center; justify-content: center; }
 .whimtex-brush-library-row {
     flex-direction: row;
     align-items: stretch;
@@ -890,20 +931,15 @@
     margin: 0 8px 0 6px; border-radius: 3px; overflow: hidden;
     background-color: #292929;
 }
-.whimtex-brush-library-labels { flex-grow: 1; flex-shrink: 1; flex-basis: 0; min-width: 0; }
-.whimtex-brush-library-info { flex-direction: row; align-items: center; }
-.whimtex-brush-library-badge {
-    flex-shrink: 0; margin: 0 4px 0 0; padding: 0 3px; border-radius: 2px;
-    font-size: 10px; -unity-font-style: bold; color: white; background-color: #2e619e;
-}
-#assignedRMB { background-color: #99491a; }
-.whimtex-brush-library-labels > Label, .whimtex-brush-library-detail {
+.whimtex-brush-library-labels { flex-grow: 1; flex-shrink: 1; flex-basis: 0; min-width: 64px; }
+.whimtex-brush-library-choice > .whimtex-brush-mouse { margin: 0 3px; }
+.whimtex-brush-library-labels > Label {
     -unity-text-align: middle-left;
     margin: 0; padding: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .whimtex-brush-library-detail { min-width: 0; flex-shrink: 1; opacity: 0.72; font-size: 10px; }
 .unity-button.whimtex-brush-library-star {
-    width: 28px; flex-shrink: 0; opacity: 0.55;
+    width: 24px; flex-shrink: 0; opacity: 0.55;
     align-items: center; justify-content: center;
 }
 .whimtex-brush-library-star > .whimtex-tool-icon { width: 18px; height: 18px; }

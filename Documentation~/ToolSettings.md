@@ -15,10 +15,32 @@ Palette colors and input smoothing belong to the button.
 The `brushLibrary` preference stores favorites and up to 12 recent choices across both
 buttons. Saved brushes use the preset path and built-ins use `Built-in/<name>`.
 Left and right clicks on a stroke assign that button and select it for editing.
-Keyboard activation uses the current editing slot. Both slot labels can appear on a
-single preset. Each assignment creates independent settings. Filtering and browsing leave both
-buttons untouched. Dynamic HLSL is compiled only on selection. Stroke previews live
-on visible library rows and are released when the rows or drawer close.
+Keyboard activation uses the current editing slot. One mouse icon can show both
+assignments. Each assignment creates independent settings. The two links above
+the filters locate the corresponding preset and preserve the editing slot.
+Only filters hiding the preset are cleared. Editing an assigned brush through
+its row menu keeps any unsaved adjustments. Dynamic HLSL is compiled only on
+selection. Stroke previews live on visible library rows and are released when
+the rows or drawer close.
+
+The library lists preset subfolders relative to the user Brushes directory and
+project Assets. The path button opens the parent and accepts drops. Preset links
+navigate to the containing folder. Search, Favorites and Recent list matches
+across folders. Folder rows have no preview textures.
+
+New Folder creates a directory on disk. The brush library preference also tracks
+folders created here and folders emptied by a move, so they remain available
+as destinations. Creating a folder under All defaults to the user library.
+Drops move presets and brush folders within one source, preserving both slots,
+tip paths, snapshots, favorites and recent history. Project moves use
+`AssetDatabase.MoveAsset`. Built-ins are copied to new presets. Package paths,
+collisions, links and folders containing other file types are excluded from moves.
+
+The type filter uses the preset's saved `BrushMix.Recipe`. Combined actions match
+`Mix` only. File types are read from the compressed settings in small batches
+when needed and cached until the library closes or refreshes. Unreadable presets
+remain visible under All Types. The type filter applies together with the source
+and text search.
 
 ## Ownership and storage
 

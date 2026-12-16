@@ -52,6 +52,12 @@ namespace DCFApixels.WhimTex
 
         internal static string MenuLabel(string path)
         {
+            string label = LibraryPath(path);
+            return label.Substring(0, label.Length - Path.GetExtension(path).Length);
+        }
+
+        internal static string LibraryPath(string path)
+        {
             string label;
             if (PresetLibraryPaths.IsInside(path, Folder))
                 label = "User/" + Path.GetRelativePath(Folder, path).Replace('\\', '/');
@@ -65,7 +71,7 @@ namespace DCFApixels.WhimTex
                         { assetPath = candidate; break; }
                 label = "Project/" + (assetPath ?? Path.GetFileName(path));
             }
-            return label.Substring(0, label.Length - Path.GetExtension(path).Length);
+            return label;
         }
 
         internal static void Save(string path, PaintToolSettings settings, bool overwrite)
@@ -105,6 +111,29 @@ namespace DCFApixels.WhimTex
             return PresetLibraryPaths.ValidateDestination(path, Folder, Extension);
         }
 
+        private static string ReadSettings(BinaryReader reader)
+        {
+            if (reader.ReadInt32() != Magic || reader.ReadInt32() != Version)
+                throw new IOException("Unsupported brush preset format or version.");
+            int jsonLength = reader.ReadInt32();
+            if (jsonLength < 2 || jsonLength > MaxJsonBytes) throw new IOException("Invalid brush settings length.");
+            return Encoding.UTF8.GetString(ReadExactly(reader, jsonLength));
+        }
+
+        [Serializable]
+        private sealed class RecipeHeader { public BrushMix mix = new BrushMix(); }
+
+        internal static BrushRecipe ReadRecipe(string path)
+        {
+            using var file = File.OpenRead(path);
+            using var zip = new GZipStream(file, CompressionMode.Decompress);
+            using var reader = new BinaryReader(zip);
+            var header = JsonUtility.FromJson<RecipeHeader>(ReadSettings(reader));
+            if (header == null) throw new IOException("Missing brush settings.");
+            header.mix?.Normalize();
+            return header.mix?.Recipe ?? BrushRecipe.Paint;
+        }
+
         internal static Preset Load(string path, out Texture2D tip)
         {
             tip = null;
@@ -112,11 +141,7 @@ namespace DCFApixels.WhimTex
             using (var zip = new GZipStream(file, CompressionMode.Decompress))
             using (var reader = new BinaryReader(zip))
             {
-                if (reader.ReadInt32() != Magic || reader.ReadInt32() != Version)
-                    throw new IOException("Unsupported brush preset format or version.");
-                int jsonLength = reader.ReadInt32();
-                if (jsonLength < 2 || jsonLength > MaxJsonBytes) throw new IOException("Invalid brush settings length.");
-                Preset preset = JsonUtility.FromJson<Preset>(Encoding.UTF8.GetString(ReadExactly(reader, jsonLength)));
+                Preset preset = JsonUtility.FromJson<Preset>(ReadSettings(reader));
                 if (preset == null || preset.dynamics == null) throw new IOException("Missing brush settings.");
                 preset.dynamics.tip = null;
                 preset.dynamics.Normalize();

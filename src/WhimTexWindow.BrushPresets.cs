@@ -134,7 +134,7 @@ namespace DCFApixels.WhimTex
         {
             try
             {
-                string folder = project ? Application.dataPath : BrushPresetLibrary.Folder;
+                string folder = brushLibrary?.SaveDirectory(project) ?? (project ? Application.dataPath : BrushPresetLibrary.Folder);
                 Directory.CreateDirectory(folder);
                 string name = string.IsNullOrEmpty(selectedBrushPreset) ? "Brush" : Path.GetFileNameWithoutExtension(selectedBrushPreset);
                 string path = EditorUtility.SaveFilePanel("Save Brush Preset", folder, name, BrushPresetLibrary.Extension);

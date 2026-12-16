@@ -98,6 +98,8 @@ public static class ToolPreferencesTests
             ((IDisposable)sa).Dispose(); ((IDisposable)sb).Dispose();
 
             var first = Window(true); var second = Window(true);
+            // Give the private store a complete baseline so absent sections cannot inherit live editor presets.
+            foreach (var section in Snapshot(first)) write(section.Key, section.Value);
             // Same tool section, independent fields: no stale wholesale brush overwrite.
             Set(Get(first, "paintSettings"), "brushSize", 173f); Flush(first);
             Set(Get(second, "paintSettings"), "fillTolerance", 71); Flush(second);

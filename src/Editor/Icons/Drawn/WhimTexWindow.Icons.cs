@@ -12,6 +12,60 @@ namespace DCFApixels.WhimTex
 {
     public sealed partial class WhimTexWindow
     {
+        private sealed class BrushMouseIcon : VisualElement
+        {
+            private bool left, right;
+
+            internal BrushMouseIcon()
+            {
+                pickingMode = PickingMode.Ignore;
+                AddToClassList("whimtex-brush-mouse");
+                generateVisualContent += Draw;
+            }
+
+            internal void SetButtons(bool left, bool right)
+            {
+                if (this.left == left && this.right == right) return;
+                this.left = left;
+                this.right = right;
+                MarkDirtyRepaint();
+            }
+
+            private void Draw(MeshGenerationContext context)
+            {
+                var rect = contentRect;
+                if (rect.width < 1 || rect.height < 1) return;
+                Vector2 P(float x, float y) => new Vector2(rect.x + x * rect.width / 14, rect.y + y * rect.height / 20);
+                var pen = context.painter2D;
+                pen.lineWidth = 1;
+                pen.strokeColor = new Color32(184, 190, 196, 255);
+                pen.fillColor = new Color32(32, 35, 39, 255);
+                pen.BeginPath();
+                pen.MoveTo(P(.5f, 7));
+                pen.BezierCurveTo(P(.5f, -1.6f), P(13.5f, -1.6f), P(13.5f, 7));
+                pen.LineTo(P(13.5f, 13));
+                pen.BezierCurveTo(P(13.5f, 21.6f), P(.5f, 21.6f), P(.5f, 13));
+                pen.ClosePath();
+                pen.Fill();
+                pen.Stroke();
+
+                var idle = new Color32(68, 73, 79, 255);
+                DrawButton(1, left ? new Color32(104, 185, 255, 255) : idle);
+                DrawButton(-1, right ? new Color32(255, 169, 96, 255) : idle);
+
+                void DrawButton(int side, Color32 color)
+                {
+                    pen.fillColor = color;
+                    pen.BeginPath();
+                    pen.MoveTo(P(7 - side * 5.5f, 8.5f));
+                    pen.BezierCurveTo(P(7 - side * 5.5f, 5), P(7 - side * 5, 2), P(7 - side * .7f, 1.6f));
+                    pen.LineTo(P(7 - side * .7f, 8.5f));
+                    pen.ClosePath();
+                    pen.Fill();
+                }
+            }
+        }
+
         private sealed class CanvasPreviewPanelIcon : VisualElement
         {
             internal enum Kind { PostFx, Uv, Lights, BrushLibrary }

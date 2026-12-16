@@ -199,12 +199,29 @@ Select one to see a larger preview in the Inspector. Drag the asset anywhere int
 Click the three strokes on the right edge of Canvas View or the preset name in **Brushes**.
 In **Brush Library**, left-click a stroke or name to assign it to the left mouse button.
 Right-click to assign it to the right button. Try left-clicking **Wet Paint** and right-clicking
-**Soft Eraser**. Blue **LMB** and orange **RMB** labels show the assignments. A brush can have both.
-Use the **LMB** and **RMB** buttons at the top to choose which brush to edit.
-**Edit Brush** opens the settings for the selected brush.
+**Soft Eraser**. The mouse icon beside the star shows the left button in blue and the right
+button in orange. Both light up when you assign the same preset to both buttons.
 
-- Search by brush name or folder. Change **All** to **Built-in** for 11 starter brushes,
-  **User** for your own library or **Project** for shared brushes.
+Click a preset name above the filters to scroll to its row and briefly highlight it.
+Only filters hiding that preset are cleared. Your editing selection stays the same.
+Use **⋮** on the row to edit either assignment or assign a new preset and edit it.
+
+- Choose **Built-in** for 11 starter brushes, **User** for your own library or **Project**
+  for shared brushes. **All** shows all three sources.
+- Open a folder to see its brushes and subfolders. Click the path above the list to go up
+  one level. Counts include matching brushes in all subfolders.
+- Click the folder with a plus sign to the left of **Save As…**, or right-click empty space
+  in the list and select **New Folder**. Enter a name and press **Enter**. Press **Esc** to cancel.
+  At the root, **All** creates a user folder and **Project** creates one in **Assets**.
+  Folders created here stay visible when empty. **Save As…** starts in the open subfolder.
+- Drag a brush or folder onto another folder, or onto the path to move it up one level.
+  Moves stay within the same source. Dragging a built-in brush creates a copy.
+  Package presets are read-only. Folders containing unrelated files cannot be moved.
+- Search by brush or folder name across the selected source. Clear the search to return
+  to the open folder. Favorites and recent brushes each use a flat list.
+- Use **All Types** to filter by **Paint**, **Erase**, **Blur**, **Smudge** or **Mix**.
+  A brush with several actions appears under **Mix**. Combine this filter with search,
+  a source, **Favorites** or **Recent**.
 - Click a star to add a brush to **Favorites**. **Recent** keeps the last 12 brushes you
   selected or saved. The latest choice moves to the top when you reopen the list.
 - **Dynamic HLSL** brushes show a stroke in **Brushes** after selection.

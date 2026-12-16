@@ -81,9 +81,11 @@ namespace DCFApixels.WhimTex
             return full;
         }
 
+        internal static void InvalidateProjectFiles() => projectPaths = null;
+
         internal static void ImportSavedFile(string path)
         {
-            projectPaths = null;
+            InvalidateProjectFiles();
             string assetPath = AssetPath(path);
             if (assetPath != null) AssetDatabase.ImportAsset(assetPath);
         }

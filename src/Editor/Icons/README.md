@@ -12,8 +12,8 @@ moving it here does not require rasterizing it or adding a public API.
 | Purpose | Source |
 | --- | --- |
 | Math symbols, noise, pattern, shape, color, filter, normal, channels, logic, texture, code, graph, buffer, time, loop and light | [Drawn/WhimTexIcons.cs](Drawn/WhimTexIcons.cs) |
-| Add, delete, group, eye, alpha, settings, transform, pivot, flip, rotation, text alignment, stroke joins/caps and Boolean operations | [Drawn/LayerActionIcon.cs](Drawn/LayerActionIcon.cs) |
-| Canvas tools, shapes, selection, crop, vector tools, comments, light types and canvas panel buttons | [Drawn/WhimTexWindow.Icons.cs](Drawn/WhimTexWindow.Icons.cs) |
+| Add, delete, group, new folder, eye, alpha, settings, transform, pivot, flip, rotation, text alignment, stroke joins/caps and Boolean operations | [Drawn/LayerActionIcon.cs](Drawn/LayerActionIcon.cs) |
+| Canvas tools, shapes, selection, crop, vector tools, comments, light types, brush mouse buttons and canvas panel buttons | [Drawn/WhimTexWindow.Icons.cs](Drawn/WhimTexWindow.Icons.cs) |
 | Error, warning, info and the buffer cylinder on graph ports | [Drawn/ShaderGraphWindow.Icons.cs](Drawn/ShaderGraphWindow.Icons.cs) |
 | Linked/unlinked fields | [Drawn/WhimTexLinkIcon.cs](Drawn/WhimTexLinkIcon.cs) |
 | Empty layer indicator | [Drawn/WhimTexLayerEmptyIcon.cs](Drawn/WhimTexLayerEmptyIcon.cs) |

@@ -262,10 +262,7 @@ namespace DCFApixels.WhimTex
                 bindings.Add(() =>
                 {
                     choice.EnableInClassList("whimtex-channel-button--enabled", editingRightBrush == (button == 1));
-                    if (!drawer) return;
-                    var brush = BrushForButton(button);
-                    string preset = parent is BrushLibraryView ? System.IO.Path.GetFileNameWithoutExtension(brush.Preset) : null;
-                    choice.text = label + "  " + (string.IsNullOrEmpty(preset) ? brush.mix.Recipe.ToString() : preset);
+                    if (drawer) choice.text = label + "  " + BrushForButton(button).mix.Recipe;
                 });
             }
         }
