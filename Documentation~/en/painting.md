@@ -208,13 +208,17 @@ Use **⋮** on the row to edit either assignment or assign a new preset and edit
 
 - Choose **Built-in** for 11 starter brushes, **User** for your own library or **Project**
   for shared brushes. **All** shows all three sources.
-- Open a folder to see its brushes and subfolders. Click the path above the list to go up
-  one level. Counts include matching brushes in all subfolders.
+- Open a folder to see its brushes and subfolders. Counts include matching brushes in all subfolders.
+  Click a folder in the path above the list to jump to it. **…** reveals hidden levels.
+  The arrow and the mouse Back button go up one level.
+  The window remembers the scroll position for each folder and brush type.
+  On return, the folder you left is briefly outlined.
 - Click the folder with a plus sign to the left of **Save As…**, or right-click empty space
   in the list and select **New Folder**. Enter a name and press **Enter**. Press **Esc** to cancel.
   At the root, **All** creates a user folder and **Project** creates one in **Assets**.
   Folders created here stay visible when empty. **Save As…** starts in the open subfolder.
-- Drag a brush or folder onto another folder, or onto the path to move it up one level.
+- Drag a brush or folder onto a folder in the list or path. Hold it there for 0.6 seconds
+  to open the folder, then move to a subfolder to go deeper. Release to drop.
   Moves stay within the same source. Dragging a built-in brush creates a copy.
   Package presets are read-only. Folders containing unrelated files cannot be moved.
 - Search by brush or folder name across the selected source. Clear the search to return

@@ -24,7 +24,10 @@ selection. Stroke previews live on visible library rows and are released when
 the rows or drawer close.
 
 The library lists preset subfolders relative to the user Brushes directory and
-project Assets. The path button opens the parent and accepts drops. Preset links
+project Assets. Click an ancestor in the path or drop onto it. The arrow and
+mouse Back button go up one level. The window remembers scroll offsets per
+folder and brush type, and briefly outlines the folder you left. Holding a drag
+over a valid folder for 0.6 seconds opens it. Move again to go deeper. Preset links
 navigate to the containing folder. Search, Favorites and Recent list matches
 across folders. Folder rows have no preview textures.
 

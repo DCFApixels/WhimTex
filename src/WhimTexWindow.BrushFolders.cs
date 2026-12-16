@@ -28,6 +28,87 @@ namespace DCFApixels.WhimTex
                 return Path.GetFullPath(Path.Combine(root, relative));
             }
 
+            private readonly VisualElement folderPath = new VisualElement { name = "brushFolderPath" };
+            private readonly Button parentFolder = new Button { name = "brushFolderUp", text = "←" };
+            private string displayedPath;
+            private int displayedCapacity;
+
+            private void BuildFolderPath()
+            {
+                Add(folderPath);
+                parentFolder.clicked += GoUp;
+                folderPath.Add(parentFolder);
+                folderPath.RegisterCallback<GeometryChangedEvent>(_ => RefreshFolderPath());
+                RegisterCallback<PointerDownEvent>(evt =>
+                {
+                    if (evt.button != 3 || pressed != null || currentFolder == null || FlatList) return;
+                    GoUp();
+                    evt.StopImmediatePropagation();
+                }, TrickleDown.TrickleDown);
+            }
+
+            private void RefreshFolderPath()
+            {
+                folderPath.EnableInClassList("whimtex-hidden", FlatList || currentFolder == null);
+                if (FlatList || currentFolder == null) return;
+                int capacity = Mathf.Max(3, Mathf.FloorToInt((folderPath.contentRect.width - parentFolder.layout.width) / 50f));
+                if (displayedPath == currentFolder && displayedCapacity == capacity) return;
+                displayedPath = currentFolder;
+                displayedCapacity = capacity;
+                while (folderPath.childCount > 1) folderPath.RemoveAt(folderPath.childCount - 1);
+
+                var paths = new List<string>();
+                for (string path = currentFolder; path != null; path = Parent(path)) paths.Add(path);
+                paths.Add(paths[paths.Count - 1].Substring(0, paths[paths.Count - 1].LastIndexOf('/')));
+                paths.Reverse();
+                parentFolder.userData = paths[paths.Count - 2];
+                for (int i = 0; i < paths.Count; i++)
+                {
+                    if (i > 0)
+                    {
+                        var separator = new Label("›") { pickingMode = PickingMode.Ignore };
+                        separator.AddToClassList("whimtex-brush-path-separator");
+                        folderPath.Add(separator);
+                    }
+                    if (i == 1 && paths.Count > capacity)
+                    {
+                        int last = paths.Count - capacity + 1;
+                        var more = new Button(() =>
+                        {
+                            var menu = new GenericMenu();
+                            for (int j = 1; j <= last; j++)
+                            {
+                                string ancestor = paths[j];
+                                menu.AddItem(new GUIContent(Path.GetFileName(ancestor)), false, () => VisitAncestor(ancestor));
+                            }
+                            menu.ShowAsContext();
+                        }) { name = "brushFolderMore", text = "…" };
+                        folderPath.Add(more);
+                        i = last;
+                        continue;
+                    }
+
+                    string part = paths[i];
+                    string title = part == "Project/Assets" ? "Project" : Path.GetFileName(part);
+                    TextElement crumb = i == paths.Count - 1
+                        ? new Label { name = "brushCurrentFolder" }
+                        : new Button(() => VisitAncestor(part)) { name = "brushFolderLink" };
+                    crumb.userData = part;
+                    crumb.text = title;
+                    crumb.enableRichText = false;
+                    crumb.tooltip = part;
+                    crumb.AddToClassList("whimtex-brush-path-part");
+                    folderPath.Add(crumb);
+                }
+            }
+
+            private void VisitAncestor(string path)
+            {
+                if (Entry.Location(path) == null && category.value == "All")
+                    category.SetValueWithoutNotify(path == "User" ? "User" : "Project");
+                OpenFolder(Entry.Location(path), true);
+            }
+
             private void BuildFolderEditor()
             {
                 folderEditor.Add(folderName);
@@ -99,7 +180,11 @@ namespace DCFApixels.WhimTex
                     recipe.SetValueWithoutNotify(recipe.choices[0]);
                     Reload();
                     int index = results.FindIndex(e => e.IsFolder && e.folder == root + "/" + name);
-                    if (index >= 0) list.ScrollToItem(index);
+                    if (index >= 0)
+                    {
+                        restoreY = null;
+                        list.ScrollToItem(index);
+                    }
                 }
                 catch (Exception error) { owner.ShowNotification(new GUIContent(error.Message)); }
             }
@@ -198,8 +283,10 @@ namespace DCFApixels.WhimTex
             private Vector2 down, point;
             private VisualElement dropHighlight;
             private IVisualElementScheduledItem dragScroll;
-            private string dropFolder;
-            private bool dragging;
+            private string dropFolder, hoverFolder, openedForDrag;
+            private double hoverStart;
+            private Vector2 openedAt;
+            private bool dragging, waitingForMove;
 
             private void BuildFolderDrag()
             {
@@ -270,23 +357,50 @@ namespace DCFApixels.WhimTex
 
             private void ScrollDrag()
             {
-                if (!dragging || panel == null) return;
+                if (!dragging || panel == null || waitingForMove) return;
                 float speed = LayerDragAutoScrollManipulator.EdgeSpeed(scroll.contentViewport.worldBound, point);
-                if (speed == 0) return;
-                var bar = scroll.verticalScroller;
-                bar.value = LayerDragAutoScrollManipulator.ClampOffset(bar.value + speed * .03f, bar.lowValue, bar.highValue);
+                if (speed != 0)
+                {
+                    var bar = scroll.verticalScroller;
+                    bar.value = LayerDragAutoScrollManipulator.ClampOffset(bar.value + speed * .03f, bar.lowValue, bar.highValue);
+                }
                 UpdateDropTarget();
+                if (hoverFolder == null || EditorApplication.timeSinceStartup - hoverStart < .6) return;
+
+                // The list changes underneath the pointer. Keep the opened folder as the drop
+                // target until the user moves, even if a different child now occupies this spot.
+                openedForDrag = hoverFolder;
+                openedAt = point;
+                waitingForMove = true;
+                hoverFolder = null;
+                SetDropHighlight(null);
+                OpenFolder(Entry.Location(openedForDrag));
+                SetDropHighlight(folderPath);
             }
 
             private void UpdateDropTarget()
             {
+                if (waitingForMove && (point - openedAt).sqrMagnitude < 25) return;
+                waitingForMove = false;
                 var hit = panel.Pick(point);
                 var row = hit?.GetFirstAncestorOfType<Row>();
-                bool up = currentFolder != null && (hit == parentFolder || hit != null && parentFolder.Contains(hit));
-                string target = up ? currentFolder.Substring(0, currentFolder.LastIndexOf('/')) :
+                var link = hit as Button ?? hit?.GetFirstAncestorOfType<Button>();
+                bool crumb = link != null && link.parent == folderPath;
+                string target = crumb ? link.userData as string :
                     row?.item?.IsFolder == true ? row.item.folder : null;
                 dropFolder = CanDrop(pressed, target) ? target : null;
-                SetDropHighlight(dropFolder == null ? null : up ? parentFolder : row);
+                if (hoverFolder != dropFolder)
+                {
+                    hoverFolder = dropFolder;
+                    hoverStart = EditorApplication.timeSinceStartup;
+                }
+                if (target == null && openedForDrag != null && hit != null &&
+                    (list == hit || list.Contains(hit) || hit == empty || folderPath.Contains(hit)))
+                {
+                    dropFolder = openedForDrag;
+                    SetDropHighlight(folderPath);
+                }
+                else SetDropHighlight(dropFolder == null ? null : crumb ? link : row);
             }
 
             private void SetDropHighlight(VisualElement element)
@@ -303,7 +417,8 @@ namespace DCFApixels.WhimTex
                 pointer = -1;
                 pressed = null;
                 dragging = false;
-                dropFolder = null;
+                dropFolder = hoverFolder = openedForDrag = null;
+                waitingForMove = false;
                 SetDropHighlight(null);
                 dragScroll?.Pause();
                 dragLabel.AddToClassList("whimtex-hidden");

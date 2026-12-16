@@ -46,6 +46,11 @@ All notable changes to WhimTex are documented in this file.
   in the list. New folders stay visible when empty. Save into the open folder
   or drag brushes and folders within a library. Moves keep mouse assignments,
   favorites and recent history. Dragging a built-in brush creates a copy.
+- Click a folder in the Brush Library path to jump to it. On narrow panels,
+  **…** lists hidden levels. The mouse Back button goes up one level.
+  The window remembers the scroll position for each folder and brush type.
+  On return, a fading outline marks the folder you left. Hold a drag over a
+  folder for 0.6 seconds to open it, or drop onto a folder in the path.
 - Left-click or right-click a stroke to assign it to that mouse button.
   A mouse icon next to the star shows both assignments. Click either preset
   above the filters to find and highlight its row. Only filters hiding that

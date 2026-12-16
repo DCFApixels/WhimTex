@@ -1146,9 +1146,11 @@ public static class SmudgeBrushTests
         await Enter("Ink", 1);
         await Enter("Fine", 1);
         await Task.Delay(100, cancellation);
-        T.True(list.itemsSource.Count == 1 && list.itemsSource[0] == softFile &&
-            up.Q<Label>("brushFolderPath").text == art + "/Ink/Fine" && up.worldBound.xMax <= library.worldBound.xMax,
-            "Three levels open to the file with a narrow path bar");
+        var trail = library.Q("brushFolderPath");
+        var current = trail.Q<Label>("brushCurrentFolder");
+        T.True(list.itemsSource.Count == 1 && list.itemsSource[0] == softFile && current.text == "Fine" &&
+            (string)current.userData == art + "/Ink/Fine" && current.worldBound.xMax <= library.worldBound.xMax &&
+            current.worldBound.width > 0, "Three levels open to the file with a narrow path bar");
         T.Equal(Path.GetFullPath(Path.Combine(Application.dataPath, prefix, "Ink", "Fine")),
             Path.GetFullPath((string)Call(library, "SaveDirectory", false)), "Save As starts in the current project folder");
         recipeFilter.value = "All Types";
@@ -1169,8 +1171,75 @@ public static class SmudgeBrushTests
         await Enter(prefix, 1);
         T.True(Call(library, "SaveDirectory", false) != null && Call(library, "SaveDirectory", true) == null,
             "User subfolder is used only for user saves");
-        PublicInput.Click(up);
-        T.True(Get(library, "currentFolder") == null, "Back at source root");
+        // Scroll two separate levels of a virtualized list with the same filter.
+        string path = "User/" + prefix;
+        string inner = path + "/Set05";
+        void AddFolder(string parent, string name)
+        {
+            entries.Add(Activator.CreateInstance(entryType, Flags, null, new object[] { parent + "/" + name, name }, null));
+        }
+        for (int i = 0; i < 12; ++i)
+        {
+            AddFolder(path, "Set" + i.ToString("00"));
+            AddFolder(inner, "Inside" + i.ToString("00"));
+        }
+        AddFolder(inner + "/Inside04/First/Second/Third", "Leaf");
+        var foldersView = list.Q<ScrollView>();
+        list.style.height = 150;
+        list.style.flexGrow = 0;
+        Call(library, "Filter");
+        await Task.Delay(150, cancellation);
+        foldersView.scrollOffset = new Vector2(0, 250);
+        await Task.Delay(150, cancellation);
+        Button FolderAt(int index) => list.GetRootElementForIndex(index).Q<Button>("openBrushFolder");
+        T.Equal("Set05", FolderAt(6).Q<Label>().text, "Virtualized destination is visible");
+        PublicInput.Click(FolderAt(6));
+        await Task.Delay(150, cancellation);
+        foldersView.scrollOffset = new Vector2(0, 116);
+        await Task.Delay(120, cancellation);
+        var back = new PublicInput.Pointer { button = 3, pressedButtons = 8, position = foldersView.worldBound.center };
+        using (var evt = PointerDownEvent.GetPooled(back)) { evt.target = list; list.SendEvent(evt); }
+        back.pressedButtons = 0;
+        using (var evt = PointerUpEvent.GetPooled(back)) { evt.target = list; list.SendEvent(evt); }
+        T.Equal(path, (string)Get(library, "currentFolder"), "Side button goes up one level");
+        async Task CheckReturn(string folder, float offset)
+        {
+            for (int i = 0; i < 40; i++)
+            {
+                await Task.Delay(20, cancellation);
+                var frame = list.Q("brushLocator");
+                if (frame == null || !(frame.resolvedStyle.opacity > 0 && frame.resolvedStyle.borderTopWidth > 0)) continue;
+                var button = frame.parent.Q<Button>("openBrushFolder");
+                if (button == null || button.Q<Label>().text != folder) continue;
+                T.True(Mathf.Abs(foldersView.scrollOffset.y - offset) < 1.5f,
+                    $"Folder {folder} restored scroll {offset}, actual {foldersView.scrollOffset.y}");
+                return;
+            }
+            throw new Exception("Missing return highlight on " + folder);
+        }
+        await CheckReturn("Set05", 250);
+        PublicInput.Click(FolderAt(6));
+        await Task.Delay(160, cancellation);
+        T.True(Mathf.Abs(foldersView.scrollOffset.y - 116) < 1.5f, $"Child keeps independent scroll {foldersView.scrollOffset.y}");
+        search.value = "unmatched-folder-query";
+        search.value = "";
+        await Task.Delay(150, cancellation);
+        T.True(Mathf.Abs(foldersView.scrollOffset.y - 116) < 1.5f, "Search leaves the folder position intact");
+        PublicInput.Click(FolderAt(4));
+        await Task.Delay(120, cancellation);
+        var ancestor = trail.Query<Button>("brushFolderLink").ToList().Find(b => (string)b.userData == path);
+        T.True(ancestor != null && ancestor.worldBound.width > 0, "Intermediate ancestor is clickable");
+        PublicInput.Click(ancestor);
+        await CheckReturn("Set05", 250);
+        Call(library, "OpenFolder", inner + "/Inside04/First/Second/Third", false);
+        await Task.Delay(150, cancellation);
+        T.True(trail.Q<Button>("brushFolderMore") != null && trail.Q<Label>("brushCurrentFolder").worldBound.xMax <=
+            library.worldBound.xMax, "Long narrow paths have an overflow menu and visible leaf");
+        PublicInput.Click(trail.Q<Button>("brushFolderLink"));
+        T.True(Get(library, "currentFolder") == null, "Root crumb jumps directly to source root");
+        await CheckReturn(prefix, 0);
+        list.style.height = StyleKeyword.Null;
+        list.style.flexGrow = StyleKeyword.Null;
         T.Equal(before, JsonUtility.ToJson(left), "Folder navigation never loads a brush");
         entries.Clear();
         foreach (var original in originals) entries.Add(original);
@@ -1403,13 +1472,25 @@ public static class SmudgeBrushTests
             InLibrary(() => PublicInput.Click(library.Q<Button>("createBrushFolder")));
             await Task.Delay(120, cancellation);
         }
-        void Drag(Button from, Button to, bool cancel = false)
+        Event BeginDrag(Button from, Button to)
         {
             var input = new Event { button = 0, mousePosition = from.worldBound.center, clickCount = 1, type = EventType.MouseDown };
             using (var down = PointerDownEvent.GetPooled(input)) { down.target = from; from.SendEvent(down); }
             input.mousePosition = to.worldBound.center;
             input.type = EventType.MouseDrag;
             using (var move = PointerMoveEvent.GetPooled(input)) { move.target = library; library.SendEvent(move); }
+            return input;
+        }
+        void ReleaseDrag(Event input)
+        {
+            input.type = EventType.MouseUp;
+            using var release = PointerUpEvent.GetPooled(input);
+            release.target = library;
+            library.SendEvent(release);
+        }
+        void Drag(Button from, Button to, bool cancel = false)
+        {
+            var input = BeginDrag(from, to);
             bool lit = to.ClassListContains("whimtex-brush-drop") || to.parent.ClassListContains("whimtex-brush-drop");
             if (cancel)
             {
@@ -1417,8 +1498,7 @@ public static class SmudgeBrushTests
                 key.target = from;
                 from.SendEvent(key);
             }
-            input.type = EventType.MouseUp;
-            using (var release = PointerUpEvent.GetPooled(input)) { release.target = library; library.SendEvent(release); }
+            ReleaseDrag(input);
             T.True(lit && library.Q(className: "whimtex-brush-drop") == null, "Destination lit only during drag");
         }
         Button Folder(int index) => list.GetRootElementForIndex(index).Q<Button>("openBrushFolder");
@@ -1493,7 +1573,39 @@ public static class SmudgeBrushTests
             try { Call(library, "Drop", other, "User/Third"); }
             catch (TargetInvocationException e) when (e.InnerException is IOException) { rejected = true; }
             T.True(rejected && File.Exists(nested) && File.ReadAllText(extra) == "preserve", "A folder containing other files cannot be moved");
+            Call(library, "Drop", hard, "User");
         });
+        await Task.Delay(170, cancellation);
+        var fromRoot = list.GetRootElementForIndex(1).Q<Button>("chooseBrush");
+        double began = EditorApplication.timeSinceStartup;
+        var hold = BeginDrag(fromRoot, Folder(0));
+        async Task WaitForFolder(string expected)
+        {
+            for (int i = 0; i < 45 && (string)Get(library, "currentFolder") != expected; ++i) await Task.Delay(60, cancellation);
+            T.Equal(expected, (string)Get(library, "currentFolder"), "Drag opens the hovered folder");
+            T.True(EditorApplication.timeSinceStartup - began >= .59, "Drag waits for deliberate hover");
+        }
+        try
+        {
+            await WaitForFolder("User/Other");
+            await Task.Delay(720, cancellation);
+            T.Equal("User/Other", (string)Get(library, "currentFolder"), "A stationary pointer cannot descend another level");
+            for (int i = 0; i < 2; i++)
+            {
+                var next = Folder(0);
+                hold.mousePosition = next.worldBound.center + new Vector2(i == 0 ? 30 : -30, 0);
+                began = EditorApplication.timeSinceStartup;
+                using (var move = PointerMoveEvent.GetPooled(hold)) { move.target = library; library.SendEvent(move); }
+                await WaitForFolder(i == 0 ? "User/Other/Pens" : "User/Other/Pens/Ink");
+                await Task.Delay(130, cancellation);
+            }
+            T.True(File.Exists(Path.Combine(root, "Hard Round.sebrush")), "Hover only navigates, without moving files");
+            InLibrary(() => ReleaseDrag(hold));
+            T.True(!File.Exists(Path.Combine(root, "Hard Round.sebrush")) &&
+                File.Exists(Path.Combine(root, "Other", "Pens", "Ink", "Hard Round.sebrush")),
+                "Releasing in the opened folder completes the drop");
+        }
+        finally { Call(library, "CancelDrag"); }
     }
 
     public static string Poll(string id) => AsyncFixture.Poll(id);

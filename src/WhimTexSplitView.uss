@@ -867,6 +867,7 @@
     border-width: 2px; border-radius: 2px; border-color: #68b9ff;
 }
 #brushLocator.whimtex-brush-locator--right { border-color: #ffa960; }
+#brushLocator.whimtex-brush-locator--folder { border-color: #efb959; }
 #brushRowMenu { margin: 0; width: 18px; align-self: center; }
 .whimtex-brush-library-filters {
     flex-direction: row;
@@ -882,7 +883,7 @@
 }
 #brushFolderName { flex-grow: 1; flex-shrink: 1; min-width: 0; }
 #brushFolderEditor > Button { flex-shrink: 0; }
-#brushFolderUp.whimtex-brush-drop, #brushLibraryList .whimtex-brush-drop {
+#brushFolderPath.whimtex-brush-drop, #brushFolderPath .whimtex-brush-drop, #brushLibraryList .whimtex-brush-drop {
     background-color: #2e619e; color: white;
 }
 #brushDragLabel {
@@ -890,14 +891,19 @@
     white-space: nowrap; padding: 3px 7px; margin: 0; border-radius: 3px;
     background-color: #2e619e; color: white;
 }
-#brushFolderUp {
-    flex-direction: row; flex-shrink: 0; justify-content: flex-start; align-items: center;
+#brushFolderPath {
+    flex-direction: row; flex-shrink: 0; align-items: center;
     margin: 0 4px 4px 4px;
 }
-#brushFolderPath {
-    min-width: 0; flex-shrink: 1; overflow: hidden; white-space: nowrap;
-    text-overflow: ellipsis; -unity-text-overflow-position: start;
+#brushFolderPath > Button { margin: 0; padding: 0 3px; }
+#brushFolderUp, #brushFolderMore { flex-shrink: 0; min-width: 22px; }
+#brushFolderUp { margin-right: 3px; }
+#brushFolderPath > .whimtex-brush-path-part {
+    min-width: 22px; flex-shrink: 1; overflow: hidden; white-space: nowrap;
+    text-overflow: ellipsis; -unity-text-align: middle-left;
 }
+#brushCurrentFolder { margin: 0; padding: 0 3px; -unity-font-style: bold; }
+.whimtex-brush-path-separator { flex-shrink: 0; margin: 0 2px; padding: 0; opacity: 0.65; }
 .whimtex-brush-library-choice > .whimtex-layer-action-icon { margin: 0 8px; }
 .whimtex-brush-library-empty { margin: 0; padding: 8px; white-space: normal; }
 #brushLibraryList { flex-grow: 1; flex-shrink: 1; min-height: 0; }

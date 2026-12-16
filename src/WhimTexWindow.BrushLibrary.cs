@@ -115,9 +115,11 @@ namespace DCFApixels.WhimTex
             private readonly List<Entry> results = new List<Entry>();
             private readonly List<Row> bound = new List<Row>();
             private readonly ListView list;
-            private readonly Label empty, folderPath;
-            private readonly Button parentFolder;
-            private string currentFolder;
+            private readonly Label empty;
+            private readonly Dictionary<(string folder, string type), float> positions = new();
+            private (string folder, string type) positionKey;
+            private float? restoreY;
+            private string currentFolder, returnFrom;
             private readonly DropdownField category, recipe;
             private readonly Queue<Entry> pendingRecipes = new Queue<Entry>();
             private readonly ToolbarSearchField search;
@@ -151,11 +153,7 @@ namespace DCFApixels.WhimTex
                 filters.Add(recipe);
                 filters.Add(search);
                 Add(filters);
-                parentFolder = new Button(GoUp) { name = "brushFolderUp" };
-                parentFolder.Add(new Label("←") { pickingMode = PickingMode.Ignore });
-                folderPath = new Label { name = "brushFolderPath", enableRichText = false, pickingMode = PickingMode.Ignore };
-                parentFolder.Add(folderPath);
-                Add(parentFolder);
+                BuildFolderPath();
                 BuildFolderEditor();
                 empty = new Label();
                 empty.AddToClassList("whimtex-brush-library-empty");
@@ -228,11 +226,7 @@ namespace DCFApixels.WhimTex
                     return;
                 }
 
-                frame.RemoveFromHierarchy();
-                frame.EnableInClassList("whimtex-brush-locator--right", right);
-                destination = target;
-                flashStart = 0;
-                frame.style.opacity = 1;
+                StartLocator(target, right);
                 if (!results.Contains(target))
                 {
                     if (!InCategory(target)) category.SetValueWithoutNotify(category.choices[0]);
@@ -245,26 +239,47 @@ namespace DCFApixels.WhimTex
                     if (!FlatList) currentFolder = Entry.Location(target.folder);
                     RebuildList();
                 }
+            }
+
+            private void StartLocator(Entry target, bool right = false)
+            {
+                ClearLocator();
+                frame.EnableInClassList("whimtex-brush-locator--right", right);
+                frame.EnableInClassList("whimtex-brush-locator--folder", target.IsFolder);
+                destination = target;
+                flashStart = 0;
+                frame.style.opacity = 1;
                 previews.Resume();
             }
 
             private void ClearLocator()
             {
+                returnFrom = null;
                 destination = null;
                 frame.RemoveFromHierarchy();
             }
 
             private void UpdateLocator()
             {
-                if (destination == null) return;
-                if (flashStart == 0)
+                if (restoreY.HasValue || destination != null && flashStart == 0)
                 {
                     float height = scroll.contentViewport.layout.height;
-                    int index = results.IndexOf(destination);
-                    if (!(height > 0) || index < 0) { ClearLocator(); return; }
-                    float y = (index + .5f) * list.fixedItemHeight - height * .5f;
-                    scroll.scrollOffset = new Vector2(0, Mathf.Clamp(y, 0, scroll.verticalScroller.highValue));
+                    if (!(height > 0)) return;
+                    float y = restoreY ?? scroll.scrollOffset.y;
+                    if (destination != null)
+                    {
+                        int index = results.IndexOf(destination);
+                        if (index < 0) { ClearLocator(); return; }
+                        float top = index * list.fixedItemHeight;
+                        // Going back keeps the previous view. Only move enough to reveal the folder.
+                        y = destination.IsFolder
+                            ? Mathf.Clamp(y, Mathf.Min(top, top + list.fixedItemHeight - height), top)
+                            : top + (list.fixedItemHeight - height) * .5f;
+                    }
+                    scroll.scrollOffset = new Vector2(0, Mathf.Clamp(y, 0, Mathf.Max(0, scroll.verticalScroller.highValue)));
+                    restoreY = null;
                 }
+                if (destination == null) return;
 
                 // Virtualization may rebind the row after a filter change. Wait for the frame to be
                 // laid out before starting its one-second fade, even on a slow editor update.
@@ -304,10 +319,11 @@ namespace DCFApixels.WhimTex
                     RefreshSelection();
                     Reload();
                     int selected = results.FindIndex(item => !item.IsFolder && item.id == owner.selectedBrushPreset);
-                    if (selected > 0) list.ScrollToItem(selected);
+                    if (selected > 0 && !restoreY.HasValue) list.ScrollToItem(selected);
                 }
                 else
                 {
+                    SavePosition();
                     CancelFolder();
                     CancelDrag();
                     ClearLocator();
@@ -350,16 +366,26 @@ namespace DCFApixels.WhimTex
 
             private static string Parent(string path) => Entry.Location(path.Substring(0, path.LastIndexOf('/')));
 
-            private void OpenFolder(string path)
+            private void SavePosition()
+            {
+                if (positionKey.folder != null && !restoreY.HasValue)
+                    positions[positionKey] = scroll.scrollOffset.y;
+                positionKey = default;
+                restoreY = null;
+            }
+
+            private void OpenFolder(string path, bool goingBack = false)
             {
                 CancelFolder();
+                ClearLocator();
+                if (goingBack) returnFrom = currentFolder;
                 currentFolder = path;
-                Filter();
+                RebuildList();
             }
 
             private void GoUp()
             {
-                if (currentFolder != null) OpenFolder(Parent(currentFolder));
+                if (currentFolder != null && !FlatList) OpenFolder(Parent(currentFolder), true);
             }
 
             internal string SaveDirectory(bool project)
@@ -385,14 +411,14 @@ namespace DCFApixels.WhimTex
             private void RebuildList()
             {
                 if (!open) return;
+                SavePosition();
                 string query = search.value?.Trim();
                 var history = owner.brushHistory;
                 bool browse = !FlatList;
                 newFolder.SetEnabled(browse && category.value != "Built-in" && CanWrite(FolderHere));
                 if (!newFolder.enabledSelf) CancelFolder();
                 newFolder.tooltip = category.value == "All" && currentFolder == null ? "New Folder (User)" : "New Folder";
-                parentFolder.EnableInClassList("whimtex-hidden", !browse || currentFolder == null);
-                folderPath.text = currentFolder;
+                RefreshFolderPath();
                 pendingRecipes.Clear();
                 results.Clear();
                 var folders = new Dictionary<string, Entry>(StringComparer.Ordinal);
@@ -440,7 +466,23 @@ namespace DCFApixels.WhimTex
                 };
                 empty.EnableInClassList("whimtex-hidden", results.Count != 0);
                 list.RefreshItems();
-                if (destination == null && results.Count > 0) list.ScrollToItem(0);
+                if (pendingRecipes.Count > 0) return;
+                if (browse)
+                {
+                    positionKey = (currentFolder ?? category.value, recipe.value);
+                    if (positions.TryGetValue(positionKey, out var saved) && results.Count > 0)
+                    {
+                        restoreY = saved;
+                        previews.Resume();
+                    }
+                    if (returnFrom != null)
+                    {
+                        var child = results.Find(e => e.IsFolder && Inside(returnFrom, e.folder));
+                        returnFrom = null;
+                        if (child != null) StartLocator(child);
+                    }
+                }
+                if (destination == null && !restoreY.HasValue && results.Count > 0) list.ScrollToItem(0);
             }
 
             internal void RefreshSelection()
@@ -469,7 +511,7 @@ namespace DCFApixels.WhimTex
                         row.Render();
                         return;
                     }
-                if (destination == null) previews.Pause();
+                if (destination == null && !restoreY.HasValue) previews.Pause();
             }
 
             private void Activate(Entry selected, bool right)
@@ -552,6 +594,7 @@ namespace DCFApixels.WhimTex
                 {
                     if (item != null) Unbind();
                     item = entry;
+                    view.bound.Add(this);
                     title.text = item.title;
                     folderIcon.EnableInClassList("whimtex-hidden", !item.IsFolder);
                     sample.EnableInClassList("whimtex-hidden", item.IsFolder);
@@ -569,7 +612,6 @@ namespace DCFApixels.WhimTex
                     }
                     detail.text = item.folder;
                     choose.tooltip = item.folder + "/" + item.title + "\nLeft-click for LMB, right-click for RMB.";
-                    view.bound.Add(this);
                     RefreshSelection();
                     pending = true;
                     view.previews.Resume();
@@ -585,6 +627,7 @@ namespace DCFApixels.WhimTex
 
                 internal void RefreshSelection()
                 {
+                    if (item.IsFolder) return;
                     bool left = view.owner.BrushForButton(0).Preset == item.id;
                     bool right = view.owner.BrushForButton(1).Preset == item.id;
                     EnableInClassList("whimtex-brush-library-row--selected", left || right);
