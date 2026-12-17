@@ -32,7 +32,7 @@ namespace DCFApixels.WhimTex
             bool Starts(string prefix) => phase.StartsWith(prefix, StringComparison.Ordinal);
             if (kind == "error") return Group.Diagnostics;
             if (kind == "cache" || Starts("cache.") || Starts("resource.") || Starts("memory.") ||
-                Starts("transfer.") || Starts("effect.cache") || Starts("sdf.cache") || Starts("sdf.geometry.cache") ||
+                Starts("transfer.") || Starts("effect.cache") || Starts("sdf.cache") ||
                 phase == "input.readback" || phase == "document.compose_readback" || phase == "output.upload" ||
                 phase == "reconstruction.match" || phase == "reconstruction.copy") return Group.Resources;
             if (kind == "change" || Starts("tool.") || Starts("edit.") || Starts("brush.") ||
@@ -43,7 +43,7 @@ namespace DCFApixels.WhimTex
             if (kind == "counter") return Group.Diagnostics;
             if (Starts("render.") || Starts("layer.") || Starts("vector.") || Starts("fx.") || Starts("sdf.") ||
                 Starts("outline.") || Starts("field.") || Starts("contour.") || Starts("geometry.") ||
-                Starts("distance.") || Starts("reconstruction.") || Starts("mtsdf.") || Starts("rbf.") ||
+                Starts("distance.") || Starts("mtsdf.") ||
                 Starts("source.") || Starts("output.") || phase == "document.canvas_update" ||
                 phase == "document.render" || phase == "document.layer_and_below" || phase == "document.layer_preview")
                 return Group.Rendering;

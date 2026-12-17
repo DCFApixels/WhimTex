@@ -52,7 +52,7 @@ namespace DCFApixels.WhimTex
             var contourOffset = DistanceField("Contour Offset (px)", () => layer.contourOffset, v => layer.contourOffset = v, -16384);
 
             EnumField metric = WhimTexUI.ConfigureField(new EnumField("Distance Algorithm", layer.metric));
-            metric.tooltip = "Round and Contour round expanded corners; Bevel cuts them. Diamond and Square use axis-aligned distance. Sharp, MTSDF, Corner Fit, Spring and RBF support the experimental Corner Mode comparison. Contour preparation is unchanged by Corner Mode.";
+            metric.tooltip = "Round AA softens expanded corners. Bevel cuts them. Diamond and Square use axis-aligned distance. Sharp and MTSDF support Corner Mode.";
             bindings.Track(metric, () => (Enum)layer.metric);
             metric.RegisterValueChangedCallback(evt => applyChange(
                 "Change SDF Algorithm",

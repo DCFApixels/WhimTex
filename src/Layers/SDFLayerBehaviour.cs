@@ -124,9 +124,6 @@ namespace DCFApixels.WhimTex
             var rect = ExpandedFieldRect(width, height, offset, edges);
             if ((long)rect.width * rect.height > 67108864)
                 throw new InvalidOperationException("SDF source offset/edge expansion exceeds 64 million pixels. Reduce the source offset or canvas resolution.");
-            if ((metric == DistanceMetric.Rbf || metric == DistanceMetric.RbfDual) &&
-                (2L * rect.width - 1) * (2L * rect.height - 1) > 16777216)
-                throw new InvalidOperationException("Experimental RBF reconstruction exceeds 16 million refinement samples. Reduce source resolution.");
         }
 
         private static RectInt ExpandedFieldRect(int width, int height, Vector2 offset, SourceEdges edges)
@@ -338,24 +335,8 @@ namespace DCFApixels.WhimTex
         {
             ValidatePhysical(input.Length, output.Length, width, height, sourceChannel, metric, miterLimit, contourMergeDistance);
             ValidateSharpMode(sharpMode);
-            if (metric == DistanceMetric.Rbf || metric == DistanceMetric.RbfDual)
-            {
-                RbfDistanceField.Compute(input, output, width, height, threshold, sourceChannel, miterLimit, sharpMode,
-                    dualContouring: metric == DistanceMetric.RbfDual);
-                return;
-            }
-            if (metric == DistanceMetric.AAEDT)
-            {
-                AaedtDistanceField.Compute(input, output, width, height, threshold, sourceChannel);
-                return;
-            }
             if (metric != DistanceMetric.EuclideanAntialiased && width > 1 && height > 1)
             {
-                if (metric == DistanceMetric.Contour)
-                {
-                    ArtisticDistanceField.ComputeContour(input, output, width, height, threshold, sourceChannel);
-                    return;
-                }
                 ArtisticDistanceField.Compute(input, output, width, height, threshold, sourceChannel, metric, miterLimit,
                     metric == DistanceMetric.Sharp || metric == DistanceMetric.MTSDF ? contourMergeDistance : 0f, sharpMode);
                 return;

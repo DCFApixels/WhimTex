@@ -6,6 +6,11 @@ All notable changes to WhimTex are documented in this file.
 
 ### Removed
 
+- Removed six experimental algorithms from SDF and Outline, including their
+  document and API options. The retired algorithms are AAEDT + 8SED, Contour AA,
+  Corner Fit AA, Spring Simulation, RBF Your SDF and RBF Dual Contouring.
+  The six remaining algorithms keep their IDs (4–9) and Round AA remains the default.
+
 - Removed the Live Quality slider from Canvas View. Painting now uses the previous
   100% setting and still adapts to zoom and screen density. Brush and Pencil
   share the tiled preview and commit path. Preset thumbnails discard temporary
@@ -1311,8 +1316,7 @@ All notable changes to WhimTex are documented in this file.
 - Shape and Vector share stroke controls with Miter/Round/Bevel joins, Butt/Round/Square caps and Inside/Center/Outside alignment. Dashes have visual presets, a live preview, an always-visible pattern string and synchronized Dash/Gap fields; lengths are multiples of stroke width, and Add Pair copies the preceding pair.
 - Shape, Vector and Boolean Group have independent solid or gradient fills and strokes. Linear, Radial, Angular, Square and Freeform use the shared WhimTex gradient engine and canvas handles; Fill/Stroke selection chooses which gradient to edit without moving the figure.
 - Angular gradient handles support an editable arc, a separate rotation ray, split-color 0%/100% endpoints and a faint circle-completion guide. Ctrl snaps arc edits to integer Repetitions. Gradient layers also have a drag-to-create tool; palettes offer edit-all-colors, reverse and `.grd` preset import.
-- SDF and Outline add antialiased Sharp, Bevel, Diamond, Square and MTSDF modes alongside the existing Round AA default. MTSDF also offers Multi Channel Data: corner-preserving distances in RGB and true signed contour distance in alpha.
-- Experimental SDF/Outline choices include AAEDT + 8SED, Contour AA, Corner Fit AA, Spring Simulation, RBF Your SDF and RBF Dual Contouring. Applicable sharp modes expose Unrestricted and Guarded Sharp policies; SDF Sharp/MTSDF also offer experimental Contour Merge. These prototypes do not guarantee recovery of detail lost in a low-resolution raster.
+- SDF and Outline add Sharp AA, Bevel AA, Diamond AA, Square AA and MTSDF alongside Round AA. SDF offers optional Contour Merge for Sharp AA and MTSDF. MTSDF also offers Multi Channel Data with corner-preserving distances in RGB and true signed contour distance in alpha.
 - WhimTex Profiler records editor operations with Unity profiler markers, layer names, nested event trees, duration bars, group filters and sortable summaries. Resizable sections, automatic result updates and script-reload restoration retain the capture and viewing state.
 - Profiler coverage includes rendering, tools, input, loading/saving, cache decisions and observed recalculation causes. FX blocks and individual FX separate CPU preparation/submission from available GPU intervals; composition and other common render passes also report GPU timings where supported. CPU, GPU and nested timings overlap and must not be added together.
 - Profiler diagnostics expose inclusive/self main-thread managed allocation counts, separate allocated bytes across all Editor threads, tracked texture/native payload and sampled memory. Baseline comparison includes time and allocation deltas with color coding; agent APIs provide captures, comparisons, cause inspection and compact summaries. Cold/warm snapshot benchmarks report median, p95 and range without replacing the capture; cold means fresh owned document caches, not a restarted Editor or driver.
@@ -1352,7 +1356,7 @@ All notable changes to WhimTex are documented in this file.
 
 - Fill applies color in parallel and skips the distance map when Expand is zero.
   Contiguous fills release the search queue before allocating expansion buffers.
-- Reduced CPU time for Round AA, AAEDT and RBF distance fields, vector masks and
+- Reduced CPU time for Round AA distance fields, vector masks and
   feathering, seamless texture stitching and histogram calculations, and document
   integrity hashing. These optimizations work in the Editor's Debug mode.
 
@@ -2097,7 +2101,7 @@ All notable changes to WhimTex are documented in this file.
 - Brush and Pencil commit only affected tiles. Compatible GPUs can use compute for large updates, with raster assembly available for small updates and other devices. Both preserve soft selection, blending, channel protection and HDR.
 - Vector rendering separates geometry/coverage from paint. Fill and stroke coloring runs on the GPU, so gradient edits reuse prepared coverage, including Boolean Group geometry, instead of repeating Boolean operations and mask construction.
 - Cold vector builds use Jobs/Burst for contour preparation, coverage masks and geometry-budget checks. The wrapper avoids redundant normalization only where geometry is unchanged, reuses Clipper2 engines within one build and passes prepared Boolean contours directly to rasterization. Clipper2's Boolean algorithm is unchanged; Shape Feather and the distinct Shape/Vector stroke-scaling behavior are retained.
-- SDF uses Jobs/Burst for contour extraction and distance evaluation, with less repeated work in contour preparation, search and RBF fitting. Changes to Max Distance or Outline width reuse the prepared field when it covers the requested range. Increasing the range beyond a local Round AA update rebuilds the field before display. See the [distance-mode contract](Documentation~/AgentAPI.md#layer-settings) for details.
+- SDF uses Jobs/Burst for contour extraction and distance evaluation, with less repeated work in contour preparation and search. Changes to Max Distance or Outline width reuse the prepared field when it covers the requested range. Increasing the range beyond a local Round AA update rebuilds the field before display. See the [distance-mode contract](Documentation~/AgentAPI.md#layer-settings) for details.
 - Sharp AA and MTSDF fit corner sides over multiple support scales. Confirmed corners retain sharp extensions; uncertain joins use small smooth caps and finite distances. Guarded Sharp adds ownership checks and MTSDF interpolation correction without the former blanket acute-angle rounding limit. Very acute low-resolution corners can still round or vary with threshold.
 - Shape corners support independent Round/Bevel styles, proportional linking and overlap fitting, with separate outer/inner controls where applicable. Arc and Sector use explicit start/sweep angles; Arc body thickness and its outline are independent.
 - Brush spacing follows pressure-adjusted diameter; pressure is interpolated per stamp, and pressure Opacity limits local stroke coverage without fading paint already applied. Brush previews simulate pressure without advancing the painting sequence. Directional first stamps use recent pointer motion and adjust once when the stroke starts.
@@ -2657,7 +2661,8 @@ All notable changes to WhimTex are documented in this file.
 - Breaking: old external Material, Shader or ShaderFX `.asset` FX references in JSON/TIFF are explicitly rejected, including unresolved references. There is no migration, silent omission or document rewrite. Keep originals and use a matching older checkout; marked HLSL source links and texture parameter references remain supported.
 - This is unreleased development after 0.13.0, without a backward-compatibility guarantee for that release's documents, presets, public APIs or user settings. Keep originals and use a matching older checkout for unsupported files; do not overwrite them assuming an automatic migration.
 - Retired names such as `swizzle` and `modifiers` remain unsupported; use `channelMapping` and `fx`. Update integrations for the renamed document/window types and `grainColor`/`grainSize` settings; see the [current JSON contract](Documentation~/JSON_FORMAT.md).
-- Former non-antialiased SDF choices are replaced by the current mode set. Round AA remains the default algorithm; Corner Mode defaults to Unrestricted on Sharp, MTSDF, Corner Fit, Spring and both RBF modes. Choose Guarded Sharp for the additional artifact checks, and review experimental output on the intended source and resolution. MTSDF Multi Channel Data uses alpha as distance, not transparency: use Overwrite blending and linear RGBA export when preserving its channels. See the [output and encoding rules](Documentation~/en/effects.md#outline-and-sdf).
+- Before upgrading, open documents that use experimental SDF or Outline algorithms (IDs 10–15) in the previous build, choose a supported algorithm and save a copy.
+- Sharp AA and MTSDF default to Unrestricted. Choose Guarded Sharp for additional artifact checks. MTSDF Multi Channel Data stores distance in alpha. Use Overwrite blending and linear RGBA export to preserve all channels. See the [output and encoding rules](Documentation~/en/effects.md#outline-and-sdf).
 - Shape-to-Vector conversion is not pixel-identical for every style: active Feather, certain transformed strokes and overlapping geometry can be rejected before conversion. Dash patterns are width multipliers, not pixel lengths; Vector strokes scale with the layer, while Shape strokes keep their document-pixel width.
 
 ## [0.13.0] - 2026-10-08

@@ -3,11 +3,10 @@
 import { readFileSync } from 'node:fs';
 import { TestContext, finish } from '../../Framework/test-api.mjs';
 
-const context = new TestContext('DistanceField: twelve modes and data contracts');
+const context = new TestContext('DistanceField: six modes and data contracts');
 const assert = context.assert;
 const read = path => readFileSync(new URL('../../../' + path, import.meta.url), 'utf8');
-const modes = ['EuclideanAntialiased', 'Sharp', 'Bevel', 'Diamond', 'Square', 'MTSDF', 'AAEDT', 'Contour', 'CornerFit', 'Spring'];
-const enumModes = [...modes, 'Rbf', 'RbfDual'];
+const modes = ['EuclideanAntialiased', 'Sharp', 'Bevel', 'Diamond', 'Square', 'MTSDF'];
 const sdf = read('src/Layers/SDFLayerBehaviour.cs');
 const outline = read('src/Layers/OutlineLayerBehaviour.cs');
 const shared = read('src/Layers/DistanceFieldLayerBehaviour.cs');
@@ -20,16 +19,15 @@ function parameters(text, name) {
     return match[1].split(',').map(p => p.trim().replace(/\s+\w+(?:\s*=.*)?$/, '').replace(/\s+/g, ''));
 }
 
-context.case('Twelve enum declarations with preserved Round AA default', () => {
+context.case('Six enum declarations with preserved Round AA default', () => {
     const enums = read('src/Utils.cs');
     const body = enums.match(/\benum\s+DistanceMetric\s*\{([^}]+)\}/);
     assert.ok(body, 'DistanceMetric declaration');
     const declarations = [...body[1].matchAll(/\b(\w+)\s*=\s*(\d+)/g)].map(m => [m[1], Number(m[2])]);
-    assert.deepEqual(declarations, enumModes.map((name, i) => [name, i + 4]), 'Current twelve choices');
-    assert.match(body[1], /\[InspectorName\("AAEDT \+ 8SED"\)\]\s*AAEDT/, 'AAEDT display label');
+    assert.deepEqual(declarations, modes.map((name, i) => [name, i + 4]), 'Current six choices');
     assert.match(body[1], /\[InspectorName\("Round AA"\)\]\s*EuclideanAntialiased/, 'Artist-facing Round AA label');
     const declaredNames = body[1].replace(/\[[^\]]*\]/g, '').split(',').map(s => s.trim().split(/\s*=/)[0]).filter(Boolean);
-    assert.deepEqual(declaredNames, enumModes, 'No additional unnamed or implicit enum entries');
+    assert.deepEqual(declaredNames, modes, 'No additional unnamed or implicit enum entries');
 });
 
 context.case('Scalar, artistic and optional contour merge APIs', () => {
@@ -83,7 +81,7 @@ context.case('MTSDF keeps RGB edge distances and alpha true distance through SDF
     assert.match(artistic, /NativeArray<float4>\s+output/, 'Native four-channel field');
     assert.match(artistic, /trueDistance\s*=\s*math\.min\(trueDistance,\s*euclidean\)/, 'Alpha keeps finite-edge Euclidean distance');
     assert.match(artistic, /new\s+float4\((?:sign\s*\*\s*)?pseudo,\s*sign\s*\*\s*trueDistance\)/, 'RGB and alpha store separate quantities');
-    assert.match(artistic, /Median\(result\.xyz\)/, 'Scalar MTSDF consumes stored RGB median');
+    assert.match(artistic, /Median\(field\[index\]\.xyz\)/, 'Scalar MTSDF consumes stored RGB median');
     assert.match(shared, /spec\.multi\s*\?\s*TextureFormat\.RGBAFloat\s*:\s*TextureFormat\.RFloat/, 'MTSDF stores four full-precision channels');
     assert.match(shared, /texture\.GetRawTextureData<float4>\(\)[\s\S]*?texture\.Apply\(/, 'SDF writes the four-channel texture before upload');
     assert.match(sdf, /SetInt\("_MultiChannel",\s*metric\s*==\s*DistanceMetric\.MTSDF\s*\?\s*1\s*:\s*0\)/, 'Shader knows which texture contains MTSDF');

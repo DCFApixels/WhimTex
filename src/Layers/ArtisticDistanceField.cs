@@ -17,11 +17,8 @@ namespace DCFApixels.WhimTex
         const int NoStartExtension = 16, NoEndExtension = 32;
         const float RasterMiterLimit = 4;
 
-        // Temporary comparison policy: disable visual artifact rejection for
-        // sharp prototypes, retaining finite geometry and numerical validity.
         internal static bool UnrestrictedCorners(DistanceMetric metric) =>
-            metric == DistanceMetric.Sharp || metric == DistanceMetric.MTSDF ||
-            metric == DistanceMetric.CornerFit || metric == DistanceMetric.Spring || metric == DistanceMetric.Rbf || metric == DistanceMetric.RbfDual;
+            metric == DistanceMetric.Sharp || metric == DistanceMetric.MTSDF;
 
         internal struct Feature
         {
@@ -62,12 +59,6 @@ namespace DCFApixels.WhimTex
             public NativeArray<int2> cornerIndices;
             public NativeArray<CornerParameters> corners;
             public NativeArray<SegmentParameters> segments;
-            internal long ByteCount => (long)features.Length * Unity.Collections.LowLevel.Unsafe.UnsafeUtility.SizeOf<Feature>()
-                + (long)nodes.Length * Unity.Collections.LowLevel.Unsafe.UnsafeUtility.SizeOf<Node>()
-                + (long)roots.Length * sizeof(int) + (long)rootCosines.Length * sizeof(float) + signChanges.Length
-                + (long)cornerIndices.Length * Unity.Collections.LowLevel.Unsafe.UnsafeUtility.SizeOf<int2>()
-                + (long)corners.Length * Unity.Collections.LowLevel.Unsafe.UnsafeUtility.SizeOf<CornerParameters>()
-                + (long)segments.Length * Unity.Collections.LowLevel.Unsafe.UnsafeUtility.SizeOf<SegmentParameters>();
             public void Dispose()
             {
                 if (features.IsCreated) features.Dispose();
@@ -93,21 +84,6 @@ namespace DCFApixels.WhimTex
                 return;
             }
             using var geometry = Build(input, width, height, threshold, channel, metric, contourMergeDistance, sharpMode);
-            ComputePrepared(geometry, input, output, width, threshold, channel, metric, miterLimit);
-        }
-
-        internal static Geometry Prepare(NativeArray<Color32> input, int width, int height,
-            byte threshold, int channel, DistanceMetric metric, SharpDistanceMode sharpMode = SharpDistanceMode.Unrestricted)
-        {
-            if (metric != DistanceMetric.CornerFit && metric != DistanceMetric.Spring)
-                throw new ArgumentOutOfRangeException(nameof(metric));
-            using var timing = DistanceFieldTiming.Measure("reconstruction.prepare");
-            return BuildAllocated(input, width, height, threshold, channel, metric, 0, Allocator.Persistent, sharpMode);
-        }
-
-        internal static void ComputePrepared(Geometry geometry, NativeArray<Color32> input, NativeArray<float> output,
-            int width, byte threshold, int channel, DistanceMetric metric, float miterLimit)
-        {
             using var timing = DistanceFieldTiming.Measure("distance.jobs");
             if (metric == DistanceMetric.Bevel || metric == DistanceMetric.Diamond || metric == DistanceMetric.Square)
             {
@@ -117,19 +93,15 @@ namespace DCFApixels.WhimTex
                     .Schedule(output.Length, 64).Complete();
                 return;
             }
-            float minimumCosine = 1f / 64;
-            if (UnrestrictedCorners(metric))
-            {
-                minimumCosine = 1;
-                foreach (var corner in geometry.corners)
-                    if (corner.valid != 0) minimumCosine = math.min(minimumCosine, corner.cosine);
-            }
-            new ScalarJob { input = input, output = output, features = geometry.features,
-                nodes = geometry.nodes, roots = geometry.roots, rootCosines = geometry.rootCosines,
+            float minimumCosine = 1;
+            foreach (var corner in geometry.corners)
+                if (corner.valid != 0) minimumCosine = math.min(minimumCosine, corner.cosine);
+            new SharpJob { input = input, output = output, features = geometry.features,
+                nodes = geometry.nodes, roots = geometry.roots,
                 signChanges = geometry.signChanges,
                 cornerIndices = geometry.cornerIndices, corners = geometry.corners,
                 width = width, threshold = threshold, channel = channel,
-                metric = metric, minimumCosine = minimumCosine, unrestricted = geometry.sharpMode == SharpDistanceMode.Unrestricted,
+                minimumCosine = minimumCosine, unrestricted = sharpMode == SharpDistanceMode.Unrestricted,
                 miterLimit = math.max(1, miterLimit) }.Schedule(output.Length, 64).Complete();
         }
 
@@ -187,16 +159,10 @@ namespace DCFApixels.WhimTex
         static Geometry Build(NativeArray<Color32> input, int width, int height,
             byte threshold, int channel, DistanceMetric metric, float contourMergeDistance = 0,
             SharpDistanceMode sharpMode = SharpDistanceMode.Unrestricted)
-            => BuildAllocated(input, width, height, threshold, channel, metric, contourMergeDistance, Allocator.TempJob, sharpMode);
-
-        static Geometry BuildAllocated(NativeArray<Color32> input, int width, int height,
-            byte threshold, int channel, DistanceMetric metric, float contourMergeDistance, Allocator allocator,
-            SharpDistanceMode sharpMode = SharpDistanceMode.Unrestricted)
         {
-            bool reconstructed = metric == DistanceMetric.CornerFit || metric == DistanceMetric.Spring;
-            bool adaptiveSharp = metric == DistanceMetric.Sharp || metric == DistanceMetric.MTSDF;
-            bool unrestricted = UnrestrictedCorners(metric) && sharpMode == SharpDistanceMode.Unrestricted;
-            var verifiedCorners = reconstructed ? new HashSet<float2>() : null;
+            const Allocator allocator = Allocator.TempJob;
+            bool adaptiveSharp = UnrestrictedCorners(metric);
+            bool unrestricted = adaptiveSharp && sharpMode == SharpDistanceMode.Unrestricted;
             var reliableSharp = adaptiveSharp ? new HashSet<int2>() : null;
             using var timing = DistanceFieldTiming.Measure("geometry.total");
             List<Vertex> vertices;
@@ -271,19 +237,8 @@ namespace DCFApixels.WhimTex
             void Append(List<float2> path, bool closed)
             {
                 int first = features.Count;
-                AddFeatures(path, closed, reconstructed ? DistanceMetric.Sharp : metric, features, unrestricted,
+                AddFeatures(path, closed, metric, features, unrestricted,
                     useAdaptiveSharp && closed ? reliableSharp : null);
-                if (reconstructed && !unrestricted)
-                    for (int i = first; i < features.Count; i++)
-                    {
-                        Feature f = features[i];
-                        // Only inverse-raster-verified vertices can produce sharp
-                        // extensions. A safe raw fallback stays finite/rounded.
-                        f.color |= NoStartExtension | NoEndExtension;
-                        if (closed && verifiedCorners.Contains(f.a)) f.color &= ~NoStartExtension;
-                        if (closed && verifiedCorners.Contains(f.b)) f.color &= ~NoEndExtension;
-                        features[i] = f;
-                    }
                 if (features.Count > first) ranges.Add(new int2(first, features.Count - first));
             }
             List<List<float2>> fittedContours;
@@ -326,30 +281,29 @@ namespace DCFApixels.WhimTex
                         else
                         {
                             hasOpenContours |= !closed;
-                            Append(reconstructed ? path : Simplify(path, closed, metric), closed);
+                            Append(Simplify(path, closed, metric), closed);
                         }
                     }
                 }
                 // Closed-loop coverage alone cannot explain an open foreground that
                 // crosses the canvas edge. Keep the raw geometry in that case.
                 useAdaptiveSharp = adaptiveSharp && !hasOpenContours;
-                fittedContours = useAdaptiveSharp ? contours : reconstructed ? hasOpenContours ? contours : ReconstructRasterContours(contours, input, width, height,
-                    threshold, channel, metric, verifiedCorners) : FitContours(contours, metric);
+                fittedContours = useAdaptiveSharp ? contours : FitContours(contours, metric);
                 // Fitting separate raster components can make their reconstructed regions
                 // overlap. Only the boundary of the filled union may generate joins.
             }
             List<List<float2>> normalizedContours;
             using (DistanceFieldTiming.Measure("contour.normalizeFeatures"))
             {
-                normalizedContours = reconstructed ? fittedContours : NormalizeContours(fittedContours);
-                if (!adaptiveSharp && !reconstructed && normalizedContours.Count < fittedContours.Count && metric != DistanceMetric.EuclideanAntialiased)
+                normalizedContours = NormalizeContours(fittedContours);
+                if (!adaptiveSharp && normalizedContours.Count < fittedContours.Count && metric != DistanceMetric.EuclideanAntialiased)
                 {
                     // Merging a detached AA tip can leave a tiny cap between its
                     // supported flanks. Stabilize that joined boundary once, with
                     // convex cap enclosure rather than erasing covered samples.
                     normalizedContours = NormalizeContours(FitContoursCore(normalizedContours, metric, true));
                 }
-                if (contourMergeDistance > 0 && (metric == DistanceMetric.Sharp || metric == DistanceMetric.MTSDF))
+                if (contourMergeDistance > 0 && adaptiveSharp)
                     normalizedContours = MergeCloseVerticesPhysical(normalizedContours, contourMergeDistance);
                 if (useAdaptiveSharp)
                     normalizedContours = ImproveSharpContours(normalizedContours, reliableSharp);
@@ -359,7 +313,7 @@ namespace DCFApixels.WhimTex
             var array = features.ToArray();
             var nodes = new List<Node>();
             var roots = new List<int>(); var cosines = new List<float>();
-            if (metric == DistanceMetric.MTSDF || metric == DistanceMetric.Sharp || reconstructed)
+            if (adaptiveSharp)
             {
                 foreach (int2 range in ranges)
                 {
@@ -381,11 +335,11 @@ namespace DCFApixels.WhimTex
                 result.nodes = new NativeArray<Node>(nodes.ToArray(), allocator);
                 result.roots = new NativeArray<int>(roots.ToArray(), allocator);
                 result.rootCosines = new NativeArray<float>(cosines.ToArray(), allocator);
-                result.signChanges = reconstructed || useAdaptiveSharp
+                result.signChanges = useAdaptiveSharp
                     ? new NativeArray<byte>(ReconstructedSignChanges(contours, normalizedContours, width, height), allocator)
                     : new NativeArray<byte>(0, allocator);
-                PrepareCornerParameters(result.features, reconstructed || metric == DistanceMetric.Sharp,
-                    allocator, out result.cornerIndices, out result.corners, unrestricted: true);
+                PrepareCornerParameters(result.features, metric == DistanceMetric.Sharp,
+                    allocator, out result.cornerIndices, out result.corners);
                 result.segments = new NativeArray<SegmentParameters>(metric == DistanceMetric.MTSDF ? array.Length : 0,
                     allocator, NativeArrayOptions.UninitializedMemory);
                 if (result.segments.Length > 0)
@@ -395,12 +349,12 @@ namespace DCFApixels.WhimTex
             catch { result.Dispose(); throw; }
         }
 
-        static void PrepareCornerParameters(NativeArray<Feature> features, bool reconstructed, Allocator allocator,
-            out NativeArray<int2> indices, out NativeArray<CornerParameters> corners, bool unrestricted = false)
+        static void PrepareCornerParameters(NativeArray<Feature> features, bool sharp, Allocator allocator,
+            out NativeArray<int2> indices, out NativeArray<CornerParameters> corners)
         {
             indices = default; corners = default;
             using var timing = DistanceFieldTiming.Measure("geometry.cornerParameters");
-            var map = new int2[reconstructed ? features.Length : 0];
+            var map = new int2[sharp ? features.Length : 0];
             int count = 0;
             for (int i = 0; i < map.Length; i++)
             {
@@ -416,7 +370,7 @@ namespace DCFApixels.WhimTex
             {
                 indices = new NativeArray<int2>(map, allocator);
                 corners = new NativeArray<CornerParameters>(count, allocator);
-                if (count > 0) new CornerParametersJob { features = features, indices = indices, corners = corners, unrestricted = unrestricted }
+                if (count > 0) new CornerParametersJob { features = features, indices = indices, corners = corners }
                     .Schedule(features.Length, 64).Complete();
             }
             catch
@@ -454,7 +408,6 @@ namespace DCFApixels.WhimTex
             // Compact indices are distinct for each feature/end; writes cannot overlap.
             [NativeDisableParallelForRestriction]
             public NativeArray<CornerParameters> corners;
-            public bool unrestricted;
             public void Execute(int index)
             {
                 int2 pair = indices[index];
@@ -462,53 +415,19 @@ namespace DCFApixels.WhimTex
                 Feature f = features[index]; float2 delta = f.b - f.a; float lengthSquared = math.lengthsq(delta);
                 if (lengthSquared <= 1e-12f) return;
                 float2 direction = delta * math.rsqrt(lengthSquared);
-                if (pair.x >= 0) corners[pair.x] = Make(f.previousDirection, direction, unrestricted);
-                if (pair.y >= 0) corners[pair.y] = Make(direction, f.nextDirection, unrestricted);
+                if (pair.x >= 0) corners[pair.x] = Make(f.previousDirection, direction);
+                if (pair.y >= 0) corners[pair.y] = Make(direction, f.nextDirection);
             }
-            static CornerParameters Make(float2 incoming, float2 outgoing, bool unrestricted)
+            static CornerParameters Make(float2 incoming, float2 outgoing)
             {
                 float turn = incoming.x * outgoing.y - incoming.y * outgoing.x;
                 float2 normal1 = new float2(incoming.y, -incoming.x), normal2 = new float2(outgoing.y, -outgoing.x);
                 float2 bisector = math.normalizesafe(normal1 + normal2);
-                float cosine = unrestricted ? math.length(normal1 + normal2) * .5f : math.dot(normal1, bisector);
-                // The unrestricted prototype keeps only a numerical degeneracy floor.
-                if (unrestricted ? turn == 0 || cosine < 1e-6f
-                    : math.abs(turn) <= .00001f || cosine < 1f / 64) return default;
+                float cosine = math.length(normal1 + normal2) * .5f;
+                if (turn == 0 || cosine < 1e-6f) return default;
                 return new CornerParameters { incoming = incoming, outgoing = outgoing, normal1 = normal1, normal2 = normal2,
                     bisector = bisector, cosine = cosine, miterRatio = 1 / cosine, valid = 1, inside = turn < 0 ? 1 : 0 };
             }
-        }
-
-        static List<List<float2>> ReconstructRasterContours(List<List<float2>> contours, NativeArray<Color32> input,
-            int width, int height, byte threshold, int channel, DistanceMetric metric, HashSet<float2> verified)
-        {
-            var initial = new List<List<float2>>(contours);
-            if (metric == DistanceMetric.Spring)
-            {
-                using var timing = DistanceFieldTiming.Measure("contour.spring");
-                for (int i = 0; i < contours.Count; i++)
-                {
-                    // Keep the bounded spring result even when its raster coverage
-                    // differs from the input. Cross-loop topology is checked below;
-                    // only subsequent corner recovery uses AA coverage acceptance.
-                    initial[i] = SpringDistanceContour.Refine(contours[i], input, width, height, threshold, channel);
-                }
-                if (!MergePreservesTopology(contours, initial)) initial = new List<List<float2>>(contours);
-            }
-            var fitted = new List<List<float2>>(initial);
-            using (DistanceFieldTiming.Measure("contour.coverageFit"))
-                for (int i = 0; i < initial.Count; i++)
-                {
-                    var localVerified = new HashSet<float2>();
-                    fitted[i] = RasterCornerDistanceContour.Refine(initial[i], input, width, height, threshold, channel, localVerified, fitted);
-                    verified.UnionWith(localVerified);
-                }
-            if (!MergePreservesTopology(contours, fitted))
-            {
-                verified.Clear();
-                return contours;
-            }
-            return fitted;
         }
 
         // XOR the original and reconstructed closed-region membership. Unchanged
@@ -1494,20 +1413,18 @@ namespace DCFApixels.WhimTex
         }
 
         [BurstCompile]
-        struct ScalarJob : IJobParallelFor
+        struct SharpJob : IJobParallelFor
         {
             [ReadOnly] public NativeArray<Color32> input;
             [ReadOnly] public NativeArray<byte> signChanges;
             [ReadOnly] public NativeArray<Feature> features;
             [ReadOnly] public NativeArray<Node> nodes;
             [ReadOnly] public NativeArray<int> roots;
-            [ReadOnly] public NativeArray<float> rootCosines;
             [ReadOnly] public NativeArray<int2> cornerIndices;
             [ReadOnly] public NativeArray<CornerParameters> corners;
             [WriteOnly] public NativeArray<float> output;
             public int width, channel;
             public byte threshold;
-            public DistanceMetric metric;
             public float miterLimit;
             public float minimumCosine;
             public bool unrestricted;
@@ -1516,14 +1433,11 @@ namespace DCFApixels.WhimTex
                 bool inside = DistanceFieldSource.IsObject(input[index], channel, threshold);
                 if (signChanges.Length > 0 && signChanges[index] != 0) inside = !inside;
                 float2 point = new float2(index % width, index / width);
-                bool reconstructed = metric == DistanceMetric.Sharp || metric == DistanceMetric.CornerFit || metric == DistanceMetric.Spring || metric == DistanceMetric.Rbf || metric == DistanceMetric.RbfDual;
-                float4 result = (metric == DistanceMetric.Sharp || metric == DistanceMetric.Rbf || metric == DistanceMetric.RbfDual) && !unrestricted
-                    ? new float4((inside ? -1 : 1) * EvaluateSharpContours(point, features, nodes, roots, miterLimit, inside, 1 / minimumCosine,
-                        metric == DistanceMetric.Sharp ? cornerIndices : default, metric == DistanceMetric.Sharp ? corners : default))
-                    : reconstructed ? new float4((inside ? -1 : 1) * EvaluatePreparedReconstructed(point, features, nodes, roots, cornerIndices, corners, miterLimit, inside, unrestricted, minimumCosine))
-                    : metric == DistanceMetric.MTSDF ? EvaluateContours(point, features, nodes, roots, rootCosines, inside, unrestricted)
-                    : Evaluate(point, features, nodes, metric, miterLimit, inside);
-                output[index] = metric == DistanceMetric.MTSDF ? Median(result.xyz) : result.x;
+                float distance = unrestricted
+                    ? EvaluateUnrestrictedSharp(point, features, nodes, roots, cornerIndices, corners, inside, minimumCosine)
+                    : EvaluateSharpContours(point, features, nodes, roots, miterLimit, inside, 1 / minimumCosine,
+                        cornerIndices, corners);
+                output[index] = (inside ? -1 : 1) * distance;
             }
         }
 
@@ -1698,20 +1612,9 @@ namespace DCFApixels.WhimTex
             return new float4(pseudo, sign * trueDistance);
         }
 
-        // Prototype: verified corner candidates compete directly with finite
-        // boundaries. Keep the angular domain and miter limit, without fading
-        // a corner back to radial distance when another contour is closer.
-        static float EvaluateReconstructed(float2 p, NativeArray<Feature> features, NativeArray<Node> nodes,
-            NativeArray<int> roots, float miterLimit, bool inside)
-        {
-            PrepareCornerParameters(features, true, Allocator.TempJob, out var indices, out var corners);
-            try { return EvaluatePreparedReconstructed(p, features, nodes, roots, indices, corners, miterLimit, inside); }
-            finally { indices.Dispose(); corners.Dispose(); }
-        }
-
-        static float EvaluatePreparedReconstructed(float2 p, NativeArray<Feature> features, NativeArray<Node> nodes,
-            NativeArray<int> roots, NativeArray<int2> indices, NativeArray<CornerParameters> corners, float miterLimit, bool inside,
-            bool unrestricted = false, float minimumCosine = 1f / 64)
+        static float EvaluateUnrestrictedSharp(float2 p, NativeArray<Feature> features, NativeArray<Node> nodes,
+            NativeArray<int> roots, NativeArray<int2> indices, NativeArray<CornerParameters> corners, bool inside,
+            float minimumCosine)
         {
             float best = EmptyDistance;
             var stack = new FixedList512Bytes<int>();
@@ -1722,8 +1625,7 @@ namespace DCFApixels.WhimTex
                 {
                     int last = stack.Length - 1, id = stack[last]; stack.RemoveAt(last);
                     Node node = nodes[id];
-                    // A fixed /64 bound would silently discard RBF's sharper
-                    // corners. Use the smallest actual cosine for its geometry.
+                    // Use the actual minimum cosine to retain very acute corners.
                     if (math.length(math.max(math.max(node.minimum - p, p - node.maximum), 0)) * minimumCosine > best) continue;
                     if (node.count == 0) { stack.Add(node.right); stack.Add(id + 1); continue; }
                     for (int i = node.start; i < node.start + node.count; i++)
@@ -1744,13 +1646,12 @@ namespace DCFApixels.WhimTex
                                 if (corner.valid != 0 && corner.inside == (inside ? 1 : 0) &&
                                     math.dot(delta, corner.incoming) >= 0 && math.dot(delta, corner.outgoing) <= 0)
                                 {
-                                    candidate = !unrestricted && corner.miterRatio > miterLimit ? math.abs(math.dot(delta, corner.bisector)) / corner.cosine
-                                        : inside ? math.max(-math.dot(delta, corner.normal1), -math.dot(delta, corner.normal2))
+                            candidate = inside ? math.max(-math.dot(delta, corner.normal1), -math.dot(delta, corner.normal2))
                                         : math.max(math.dot(delta, corner.normal1), math.dot(delta, corner.normal2));
                                 }
                             }
                         }
-                        best = math.min(best, unrestricted ? math.max(0, candidate) : candidate);
+                        best = math.min(best, math.max(0, candidate));
                     }
                 }
             }

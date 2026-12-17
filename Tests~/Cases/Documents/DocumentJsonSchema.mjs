@@ -410,15 +410,17 @@ context.case('DocumentJsonSchema original assertions and branches', async () => 
     for (const invalid of [{ ...draft, width: 0 }, { ...draft, height: 1025 }, { ...draft, coverage: [0, 255] },
       { ...draft, tolerance: .1 }, { ...draft, expansion: 257 }, { ...draft, shapeId: '' }])
       assert.throws(() => validate(vectorLayer({ brushDraft: invalid }), schema));
-    for (const type of ['SDFLayerBehaviour', 'OutlineLayerBehaviour']) for (const mode of ['Contour', 'CornerFit', 'Spring']) {
+    const distanceModes = ['EuclideanAntialiased', 'Sharp', 'Bevel', 'Diamond', 'Square', 'MTSDF'];
+    for (const type of ['SDFLayerBehaviour', 'OutlineLayerBehaviour']) for (const mode of distanceModes) {
       const metric = schema.$defs[type].properties.metric;
-      assert.equal(metric.default, 'EuclideanAntialiased', 'Experimental modes do not change the default');
-      assert(metric.enum.includes(mode), `${mode} is a persisted metric`);
-      const document = settings => ({ ...empty, layers: [{ id: 'experimental', behaviour: behaviourRecord(type, { metric: mode, ...settings }) }] });
+      assert.equal(metric.default, 'EuclideanAntialiased', 'Round AA is the default');
+      assert.deepEqual(metric.enum, distanceModes);
+      const document = settings => ({ ...empty, layers: [{ id: 'distance', behaviour: behaviourRecord(type, { metric: mode, ...settings }) }] });
       validate(document({}), schema);
       if (type === 'SDFLayerBehaviour') {
         for (const encoding of ['Gradient', 'LinearData']) validate(document({ encoding }), schema);
-        assert.throws(() => validate(document({ encoding: 'MultiChannelData' }), schema));
+        if (mode === 'MTSDF') validate(document({ encoding: 'MultiChannelData' }), schema);
+        else assert.throws(() => validate(document({ encoding: 'MultiChannelData' }), schema));
       }
     }
     validate({ format: 'whimtex.document', documentVersion: 1, layers: [] }, schema);

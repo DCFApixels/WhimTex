@@ -35,22 +35,11 @@ next_page: "zh/transform.md"
 | Outline | 可编辑的描边或填充轮廓。参见[效果图层](effects.md)。 |
 | SDF | 按边缘距离生成的渐变或数值距离图。参见[效果图层](effects.md)。 |
 
-Outline 和 SDF 的 **Distance Algorithm** 提供实验性 **Contour AA**。它用亚像素直线段
-追踪当前栅格的阈值边界；向外扩展时拐角变圆，无法恢复丢失的细节。可在自己的图像上与
-默认 **Round AA** 比较，但不保证效果更好。共用设置和算法选择见[效果图层](effects.md)。
+Outline 和 SDF 共用 **Distance Algorithm**，默认为 **Round AA**。共用设置和算法选择见[效果图层](effects.md)。
 
 在 **Round AA**、**Sharp AA**、**Bevel AA**、**Diamond AA**、**Square AA** 和 **MTSDF** 中，
 调整 SDF 的 **Max Distance** 或 Outline 宽度时，会复用仍可用的已计算距离场，
 让反复调整更灵敏，而不改变计算结果。更改源图像或边界设置后仍需重新计算。
-
-要试验尖角恢复，可选择 **Corner Fit AA** 或 **Spring Simulation**。两者都将候选拐角
-与源像素比较，仅为通过验证的拐角生成有界尖角连接，并在不确定的区域保留原始轮廓。
-Spring 会先对轮廓进行弹簧松弛。**Miter Limit** 可切平过长的已验证连接。
-两者都不保证恢复丢失的细节；SDF 可输出 Gradient 或 Linear Data，默认仍为 Round AA。
-
-**RBF Dual Contouring** 是 SDF 和 Outline 的 **Distance Algorithm** 中独立的实验选项。
-可与 **RBF Your SDF** 比较：它使用相同的拟合场，但根据边界方向放置轮廓顶点，可能更好地
-保留拐角，不保证恢复尖角。**Corner Mode** 和 **Miter Limit** 与 RBF 相同；**Contour Merge** 不适用。
 
 你也可以将 Project 中的纹理拖到画布视图中，把它添加到顶部，
 或将它放到行与行之间来选择位置。新指定的图像会保持其原始比例。

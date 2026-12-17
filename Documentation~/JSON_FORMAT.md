@@ -1013,46 +1013,12 @@ without one, the Text layer is transparent until a font is selected.
 
 ### SDF and Outline distance modes
 
-Both `SDFLayerBehaviour.metric` and `OutlineLayerBehaviour.metric` accept the twelve names
-`EuclideanAntialiased`, `Sharp`, `Bevel`, `Diamond`, `Square`, `MTSDF`, `AAEDT`, `Contour`,
-`CornerFit`, `Spring`, `Rbf` and `RbfDual`.
-JSON stores these exact names, not numeric IDs. `EuclideanAntialiased` (UI **Round AA**, ID 4)
-remains the omitted/default value. `AAEDT` remains ID 10; `Contour` is ID 11, UI **Contour AA**.
-`CornerFit` is ID 12, UI **Corner Fit AA**; `Spring` is ID 13, UI **Spring Simulation**.
-`Rbf` is ID 14, UI **RBF Your SDF**; `RbfDual` is ID 15, UI **RBF Dual Contouring**.
-The new `RbfDual` leaves the previous modes unchanged.
-
-`metric:"RbfDual"` selects experimental continuous RBF root searches, analytic blended normals
-and bounded 2D QEF vertex placement with half-pixel cell connectivity. It shares Rbf fitting
-and the scalar sharp-distance stage. `sharpMode` and `miterLimit` have the same meaning as in
-`Rbf`; `contourMergeDistance` is retained but ignored. The metric participates in the preparation
-cache key; Max Distance only remaps the retained field. `Gradient`/`LinearData` are supported,
-and `MultiChannelData` remains MTSDF-only. This is not a faithful implementation of
-Occupancy-Based Dual Contouring (2024), and contains no copied upstream code.
-
-`metric:"CornerFit"` and `metric:"Spring"` are experimental raster-only scalar modes.
-CornerFit fits sides from raw Contour geometry and verifies proposed corners by local AA
-re-rasterization. Spring first relaxes the raw contour with springs, then uses the same checks.
-Ambiguous cases retain raw geometry; intersecting or unconfirmed extensions are rejected.
-Only AA-verified corners receive bounded sharp joins with continuous, local endpoint influence. Both use `miterLimit`
-(finite 1..64, default 4) to bevel excessive validated joins, and ignore the validated
-`contourMergeDistance`. Source thresholds use coverage remapping; soft/noncoverage masks are
-approximate inputs. SDF supports `Gradient`/`LinearData`; `MultiChannelData` remains MTSDF-only.
-Neither mode guarantees sharp recovery. Spring adapts ideas from a depixelization paper and
-does not reproduce its full interactive tool or C++ implementation; see the shared contract below.
-
-`metric:"Contour"` measures Euclidean distance to finite straight segments extracted from raw
-marching-squares alpha/channel threshold crossings, with linearly interpolated subpixel endpoints.
-There is no contour fitting, smoothing, simplification, corner recovery, merge/union, miter extension
-or MSDF channel construction. Expanded corners round; the field measures the current raster
-threshold boundary without restoring lost detail. This is a separate algorithm, not an AAEDT
-modification or a sharp-miter mode. Quality comparison is experimental; improvement is not
-guaranteed for every input.
-
-Source-channel, threshold, `SourceEdges`, offset and rendering behavior use the existing wrapper.
-SDF exposes `threshold`; Outline uses fixed byte threshold 128. `miterLimit` and SDF
-`contourMergeDistance` are still validated but do not affect Contour. SDF supports `Gradient`
-and `LinearData`; `MultiChannelData` still requires `MTSDF`.
+SDF and Outline use the same six names for `metric`. The default is `EuclideanAntialiased`
+(Round AA, ID 4), followed by `Sharp` (5), `Bevel` (6), `Diamond` (7), `Square` (8) and `MTSDF` (9).
+JSON stores the names. Only Sharp and MTSDF use `sharpMode` (`Unrestricted` by default or
+`GuardedSharp`). `miterLimit` applies to Sharp in GuardedSharp mode. SDF supports
+`Gradient` and `LinearData` for all six algorithms. `MultiChannelData` requires MTSDF.
+SDF exposes `threshold` and `sourceEdges`. Outline uses byte threshold 128 and transparent edges.
 See the [shared field contract](AgentAPI.md#layer-settings) for all mode semantics and controls.
 
 ### Asset references

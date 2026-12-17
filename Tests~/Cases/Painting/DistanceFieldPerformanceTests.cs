@@ -41,20 +41,13 @@ public static class DistanceFieldPerformanceTests
     public static string RunGuardedCold(string fixture, int size, int repetitions)
         => Execute(fixture, size, "sdf", "guarded-all", repetitions, true);
 
-    public static string RunGuardedPart(string fixture, int size, string part, int repetitions)
-        => Execute(fixture, size, "sdf", "guarded-" + part, repetitions, true);
-
     static string Execute(string fixture, int size, string kind, string mode, int repetitions, bool cold)
     {
-        bool paired = mode == "round-contour";
         bool guarded = mode.StartsWith("guarded-", StringComparison.Ordinal);
-        bool interleaved = paired || guarded;
         var cornerMode = guarded ? SharpDistanceMode.GuardedSharp : SharpDistanceMode.Unrestricted;
         if ((fixture != "star" && fixture != "rings" && fixture != "text") || (kind != "sdf" && kind != "outline")
             || size < 128 || size > 2048 || repetitions < 1 || repetitions > 7)
             return TestContext.Result("failed", 0, "Invalid bounded benchmark arguments", "Arguments out of range").ToJson();
-        if (paired && !cold)
-            return TestContext.Result("failed", 0, "Paired comparison requires fresh resources", "Use RunCold").ToJson();
         var previous = RenderTexture.active;
         bool previousSrgb = GL.sRGBWrite;
         Texture2D source = null, read = null;
@@ -90,30 +83,23 @@ public static class DistanceFieldPerformanceTests
                 phases.TryGetValue(name, out double accumulated);
                 phases[name] = accumulated + ms;
             }));
-            var modes = paired ? new[] { DistanceMetric.EuclideanAntialiased, DistanceMetric.Contour }
-                : mode == "all" || mode == "guarded-all" || mode == "guarded-fast" ? (DistanceMetric[])Enum.GetValues(typeof(DistanceMetric))
-                : guarded ? new[] { (DistanceMetric)Enum.Parse(typeof(DistanceMetric), mode.Substring("guarded-".Length)) }
+            var modes = mode == "all" || guarded ? (DistanceMetric[])Enum.GetValues(typeof(DistanceMetric))
                 : new[] { (DistanceMetric)Enum.Parse(typeof(DistanceMetric), mode) };
-            if (mode == "guarded-fast") modes = Array.FindAll(modes, m => m != DistanceMetric.CornerFit && m != DistanceMetric.Spring);
-            bool rbfExcludedBySize = size > 2046 && Array.Exists(modes,
-                m => m == DistanceMetric.Rbf || m == DistanceMetric.RbfDual);
-            if (rbfExcludedBySize) modes = Array.FindAll(modes,
-                m => m != DistanceMetric.Rbf && m != DistanceMetric.RbfDual);
             LayerBehaviour Create(DistanceMetric metric) => kind == "sdf"
                 ? (LayerBehaviour)new SDFLayerBehaviour { metric = metric, sharpMode = cornerMode, threshold = 128,
                     encoding = SDFLayerBehaviour.OutputEncoding.Gradient, maxDistanceNormalization = 32 }
                 : new OutlineLayerBehaviour { metric = metric, sharpMode = cornerMode, outlineWidth = 8, outlineSoftness = 1, fillCenter = true };
-            for (int pairIndex = 0; pairIndex < (interleaved ? repetitions : 1); pairIndex++)
+            for (int pairIndex = 0; pairIndex < (guarded ? repetitions : 1); pairIndex++)
             for (int position = 0; position < modes.Length; position++)
             {
-                // Alternate AB/BA to avoid giving either mode a consistent order advantage.
-                int modeIndex = interleaved && pairIndex % 2 != 0 ? modes.Length - 1 - position : position;
+                // Alternate the order to avoid favoring a particular mode.
+                int modeIndex = guarded && pairIndex % 2 != 0 ? modes.Length - 1 - position : position;
                 if (guarded) modeIndex = (modeIndex + pairIndex) % modes.Length;
                 var metric = modes[modeIndex];
                 if (!cold) { behaviour = Create(metric); doc.layers.Add(behaviour.Owner); }
                 var render = (kind == "sdf" ? typeof(SDFLayerBehaviour) : typeof(OutlineLayerBehaviour)).GetMethod("Render", Hidden);
                 var arguments = new[] { context };
-                for (int iteration = interleaved ? pairIndex : cold ? 0 : -2; iteration < (interleaved ? pairIndex + 1 : repetitions); iteration++)
+                for (int iteration = guarded ? pairIndex : cold ? 0 : -2; iteration < (guarded ? pairIndex + 1 : repetitions); iteration++)
                 {
                     phases.Clear(); recording = iteration >= 0;
                     RenderTexture.active = input; GL.sRGBWrite = false;
@@ -168,8 +154,6 @@ public static class DistanceFieldPerformanceTests
                 notes = "Wall time in graphical Editor. Production Render bypasses outer document cache. Phase timers include allocation/job waits where scoped. Nested phase durations overlap; do not sum them. output.submit is CPU submission, not GPU duration. completionReadbackMs includes GPU completion AND RGBAFloat CPU readback, not GPU-only time. Fixture generation, result validation and final RT release are untimed. " +
                     (cold ? "Zero algorithm warmups. Every sample creates a new behaviour with fresh LUTs/materials and rebuilds all field/geometry/workspace data. Source fixture/RT and the already running Editor are shared; this is cold resource construction, not a restarted process or a guarantee of cold Burst/shader compilation. firstSampleForMode flags startup/first-call samples; compiler readiness is not inferred. creationMs times behaviour/owner attachment separately; endToEndMs includes creation. Unity's own temporary RT pool is not purged."
                     : "Two warmups do not guarantee asynchronous Burst compilation has finished; retain raw variance.") +
-                    (paired ? " Round/Contour calls are paired with alternating AB/BA order. field.total measures CPU field construction, including source extension/sampling, without input GPU readback or output upload. Text input is HintedAA at size/9 with no layer transform; its rasterization is excluded from both modes." : "") +
-                    (rbfExcludedBySize ? " RBF/RBF Dual are excluded because transparent-edge source extension makes their 2x refinement grid exceed the production 16-million-sample limit." : "") +
                     (guarded ? " Selected algorithms use GuardedSharp (ignored by modes without sharp-corner policy), miter 4, merge 0, threshold 128 and Max Distance 32. Repetitions interleave selected modes in alternating/rotating order. field.total includes fresh field preparation, source extension/sampling and jobs, excludes GPU input readback/output upload. Text is native HintedAA at size/9, generated before timing." : "") };
             string directory = Path.GetFullPath(Path.Combine(Application.dataPath, "../Temp/WhimTex/distance-fields/performance"));
             Directory.CreateDirectory(directory);
@@ -242,7 +226,7 @@ public static class DistanceFieldPerformanceTests
             Texture2D image = null;
             try
             {
-                var text = new TextLayerBehaviour { text = "Text 123 ЧЧ\nContour AA\nRound AA", fontSize = size / 9f,
+                var text = new TextLayerBehaviour { text = "Text 123 ЧЧ\nSharp AA\nRound AA", fontSize = size / 9f,
                     edgeMode = TextEdgeMode.HintedAA };
                 textDocument.layers.Add(text.Owner);
                 if (string.IsNullOrEmpty(text.fontFamily)) throw new InvalidOperationException("Text fixture needs an installed font.");

@@ -42,7 +42,7 @@ public static class DistanceFieldTests
 
     static void CheckContract(TestContext t)
     {
-        t.Equal(12, Enum.GetNames(typeof(DistanceMetric)).Length, "Six original metrics plus six opt-in raster modes are exposed");
+        t.Equal(Modes.Length, Enum.GetNames(typeof(DistanceMetric)).Length, "Only the six tested metrics are exposed");
         for (int i = 0; i < Modes.Length; i++)
             t.Equal(i + 4, (int)Modes[i], "Current enum declaration: " + Modes[i]);
         var label = typeof(DistanceMetric).GetField(nameof(DistanceMetric.EuclideanAntialiased))

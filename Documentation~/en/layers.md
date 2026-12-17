@@ -35,26 +35,13 @@ Use **+** at the bottom of Layers to choose a type:
 | Outline | An editable border or filled silhouette. See [Outline and SDF](effects.md#outline-and-sdf). |
 | SDF | An edge-distance gradient or numeric distance map. See [Outline and SDF](effects.md#outline-and-sdf). |
 
-Outline and SDF offer experimental **Contour AA** in **Distance Algorithm**. It follows the current
-raster threshold boundary with subpixel straight segments; expanded corners round and lost detail
-is not restored. Compare it with the default **Round AA** on your source; improvement is not guaranteed.
+Outline and SDF share **Distance Algorithm** and default to **Round AA**.
 See [Outline and SDF](effects.md#outline-and-sdf) for the shared controls and algorithm choices.
 
 In **Round AA**, **Sharp AA**, **Bevel AA**, **Diamond AA**, **Square AA** and **MTSDF**,
 adjusting SDF **Max Distance** or Outline width reuses the prepared field when available,
 making repeated adjustments more responsive without changing the result. Changing the source
 or boundary settings still requires a new calculation.
-
-For experimental sharp-corner recovery, try **Corner Fit AA** or **Spring Simulation**.
-Both compare proposed corners with the source pixels, limit sharp joins to confirmed corners and
-retain the raw contour where the result is ambiguous. Spring first relaxes the contour with springs.
-Use **Miter Limit** to bevel long confirmed joins. Neither mode guarantees recovery of lost detail;
-SDF supports Gradient or Linear Data, and Round AA remains the default.
-
-**RBF Dual Contouring** is a separate experimental choice in **Distance Algorithm** for SDF and
-Outline. Compare it with **RBF Your SDF**: it uses the same fitted field but places contour vertices
-using the field's boundary directions, which may preserve corners better. Sharp-corner recovery
-is not guaranteed. **Corner Mode** and **Miter Limit** work as in RBF; **Contour Merge** does not apply.
 
 You can also drag a Project texture onto Canvas View to add it at the top,
 or drop it between rows to choose its position. A newly assigned image keeps its original proportions.

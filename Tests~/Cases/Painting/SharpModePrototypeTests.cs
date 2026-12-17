@@ -13,8 +13,7 @@ public static class SharpModePrototypeTests
 {
     const BindingFlags Static = BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
     const BindingFlags Instance = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
-    static readonly DistanceMetric[] Metrics = { DistanceMetric.Sharp, DistanceMetric.MTSDF,
-        DistanceMetric.CornerFit, DistanceMetric.Spring, DistanceMetric.Rbf };
+    static readonly DistanceMetric[] Metrics = { DistanceMetric.Sharp, DistanceMetric.MTSDF };
 
     public static string Run() => TestContext.Run("Two sharp modes: bounded prototype smoke, not quality certification", t =>
     {
@@ -22,10 +21,9 @@ public static class SharpModePrototypeTests
         var utility = assembly.GetType("DCFApixels.WhimTex.DistanceFieldUtility");
         var compute = utility.GetMethod("ComputeArtisticDistance", Static);
         var multi = utility.GetMethod("ComputeMtsdfDistance", Static);
-        var cacheType = assembly.GetType("DCFApixels.WhimTex.ReconstructedDistanceCache");
-        var cached = cacheType.GetMethod("Compute", Instance);
         const int w = 40, h = 40;
-        var atlas = new Color32[w * 10 * h * 2];
+        int atlasWidth = w * 2 * Metrics.Length;
+        var atlas = new Color32[atlasWidth * h * 2];
         int differentModes = 0;
         for (int shape = 0; shape < 2; shape++)
         {
@@ -57,7 +55,7 @@ public static class SharpModePrototypeTests
                     for (int mode = 0; mode < 2; mode++)
                     {
                         byte v = (byte)Mathf.RoundToInt(255*Mathf.Clamp01(.5f+(mode==0?raw[i]:guarded[i])/12));
-                        int target = ((1-shape)*h+i/w)*w*10+(m*2+mode)*w+i%w;
+                        int target = ((1-shape)*h+i/w)*atlasWidth+(m*2+mode)*w+i%w;
                         atlas[target] = new Color32(v,v,v,255);
                     }
                 }
@@ -81,21 +79,13 @@ public static class SharpModePrototypeTests
                         t.Near(0,maxError,1e-6,"MTSDF scalar/data agree: "+mode);
                     }
                 }
-                if (metric == DistanceMetric.CornerFit || metric == DistanceMetric.Spring || metric == DistanceMetric.Rbf)
-                {
-                    using var cache = (IDisposable)Activator.CreateInstance(cacheType,true);
-                    foreach(var mode in new[]{SharpDistanceMode.Unrestricted,SharpDistanceMode.GuardedSharp,SharpDistanceMode.Unrestricted})
-                    {
-                        cached.Invoke(cache,new object[]{input,again,w,h,threshold,0,metric,64f,mode});
-                        t.True(Same(mode==SharpDistanceMode.Unrestricted?raw:guarded,again),metric+" cache switches "+mode);
-                    }
-                }
             }
         }
-        t.True(differentModes>=5,"Modes produce different fields across the sample set");
+        t.True(differentModes >= Metrics.Length,"Modes produce different fields across the sample set");
         foreach(var mode in new[]{SharpDistanceMode.Unrestricted,SharpDistanceMode.GuardedSharp})
         {
-            string json="{\"format\":\"whimtex.document\",\"version\":3,\"layers\":[{\"id\":\"s\",\"behaviour\":{\"$type\":\"SDFLayerBehaviour\",\"sharpMode\":\""+mode+"\"}},{\"id\":\"o\",\"behaviour\":{\"$type\":\"OutlineLayerBehaviour\",\"sharpMode\":\""+mode+"\"}}]}";
+            string Layer(string type) => "{\"behaviour\":{\"type\":\"whimtex." + type + "\",\"data\":{\"sharpMode\":\"" + mode + "\"}}}";
+            string json = "{\"format\":\"whimtex.document\",\"layers\":[" + Layer("sdf") + "," + Layer("outline") + "]}";
             using var source=Read(json);
             var doc=Document(source);
             string exported=(string)typeof(WhimTexApi).GetMethod("WritePortableClipboard",Static).Invoke(null,new object[]{doc,doc.layers});
@@ -106,13 +96,13 @@ public static class SharpModePrototypeTests
         }
         CheckUi(t,new SDFLayerBehaviour {metric=DistanceMetric.Sharp},typeof(SDFLayerEditorWindow));
         CheckUi(t,new OutlineLayerBehaviour {metric=DistanceMetric.Sharp},typeof(OutlineLayerEditorWindow));
-        var texture=new Texture2D(w*10,h*2,TextureFormat.RGBA32,false,true);
+        var texture=new Texture2D(atlasWidth,h*2,TextureFormat.RGBA32,false,true);
         try
         {
             texture.SetPixels32(atlas);texture.Apply();
             string dir=Path.GetFullPath("Temp/WhimTex/sharp-modes-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(dir);
             File.WriteAllBytes(Path.Combine(dir,"comparison.png"),texture.EncodeToPNG());
-            Debug.Log("Sharp modes preview: "+dir+"; pairs: Sharp, MTSDF, CornerFit, Spring, RBF; each pair Unrestricted / GuardedSharp.");
+            Debug.Log("Sharp modes preview: "+dir+"; pairs: Sharp, MTSDF; each pair Unrestricted / GuardedSharp.");
         }
         finally { UnityEngine.Object.DestroyImmediate(texture); }
     });

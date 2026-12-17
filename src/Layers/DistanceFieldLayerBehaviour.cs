@@ -36,15 +36,12 @@ namespace DCFApixels.WhimTex
             key = RenderFingerprint.Mix(key, threshold);
             key = RenderFingerprint.Mix(key, (uint)edges);
             key = RenderFingerprint.Float(RenderFingerprint.Float(key, offset.x), offset.y);
-            if (metric == DistanceMetric.Sharp || metric == DistanceMetric.MTSDF ||
-                metric == DistanceMetric.CornerFit || metric == DistanceMetric.Spring ||
-                metric == DistanceMetric.Rbf || metric == DistanceMetric.RbfDual)
+            if (metric == DistanceMetric.Sharp || metric == DistanceMetric.MTSDF)
             {
                 key = RenderFingerprint.Mix(key, (uint)sharp);
                 key = RenderFingerprint.Float(key, miter);
-            }
-            if (metric == DistanceMetric.Sharp || metric == DistanceMetric.MTSDF)
                 key = RenderFingerprint.Float(key, merge);
+            }
             return key;
         }
     }

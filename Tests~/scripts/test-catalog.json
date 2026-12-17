@@ -419,39 +419,6 @@
       "canvas-selection-v2",
       "marquee-constraints-v2"
     ],
-    "distance-corner-parameters": [
-      "distance-corner-parameters-v1",
-      "distance-reconstruction-accuracy-v1",
-      "distance-reconstruction-boundaries-v1",
-      "distance-reconstruction-safety-v1",
-      "distance-reconstruction-cache-v1",
-      "distance-reconstruction-render-cache-v1",
-      "distance-field-render-v2"
-    ],
-    "distance-preparation": [
-      "distance-reconstruction-cache-v1",
-      "distance-reconstruction-render-cache-v1",
-      "distance-reconstruction-accuracy-v1",
-      "distance-reconstruction-boundaries-v1",
-      "distance-reconstruction-safety-v1",
-      "distance-spring-contour-v1",
-      "distance-field-modes-v2",
-      "distance-field-render-v2",
-      "distance-field-unity-v2",
-      "distance-field-v2"
-    ],
-    "distance-reconstruction": [
-      "distance-reconstruction-accuracy-v1",
-      "distance-reconstruction-boundaries-v1",
-      "distance-reconstruction-safety-v1",
-      "distance-spring-contour-v1",
-      "distance-spring-contribution-v1",
-      "distance-reconstruction-captured-v1",
-      "distance-field-modes-v2",
-      "distance-field-render-v2",
-      "distance-field-unity-v2",
-      "distance-field-v2"
-    ],
     "crop": [
       "canvas-frame-v1",
       "crop-alpha-bounds-v1",
@@ -464,21 +431,6 @@
       "pixel-scale-brush-v1",
       "pixel-scale-text-editing-v1",
       "crop-tool-v1"
-    ],
-    "distance-round-contour": [
-      "distance-round-contour-star-512",
-      "distance-round-contour-star-1024",
-      "distance-round-contour-text-512",
-      "distance-round-contour-text-1024",
-      "distance-round-contour-rings-512",
-      "distance-round-contour-rings-1024"
-    ],
-    "distance-contour": [
-      "distance-contour-v1",
-      "distance-contour-text-v1",
-      "distance-field-modes-v2",
-      "distance-field-render-v2",
-      "distance-field-v2"
     ],
     "text-point": [
       "text-frame-handles",
@@ -493,14 +445,6 @@
       "text-horizontal-scale",
       "text-layer-ui",
       "text-tool"
-    ],
-    "distance-aaedt": [
-      "distance-aaedt-v1",
-      "distance-aaedt-render-v1",
-      "distance-field-unity-v2",
-      "distance-field-boundaries-v2",
-      "distance-field-modes-v2",
-      "distance-field-render-v2"
     ],
     "distance-merge": [
       "distance-merge-geometry-v1",
@@ -528,16 +472,8 @@
       "sdf-native-edges",
       "sdf-round-paint",
       "sdf-native-viewport",
-      "distance-reconstruction-accuracy-v1",
-      "distance-reconstruction-boundaries-v1",
       "distance-reconstruction-safety-v1",
-      "distance-spring-contour-v1",
-      "distance-reconstruction-captured-v1",
-      "distance-contour-v1",
-      "distance-contour-text-v1",
       "distance-field-v2",
-      "distance-aaedt-v1",
-      "distance-aaedt-render-v1",
       "distance-corner-fit-v1",
       "distance-raster-corners-v1",
       "distance-raster-angles-v1",
@@ -893,27 +829,12 @@
       "distance-classic-opt-compare-star512",
       "distance-classic-opt-compare-rings512",
       "distance-classic-opt-compare-star1024",
-      "distance-rbf-opt-compare-small",
-      "distance-rbf-opt-compare-star512",
-      "distance-rbf-opt-compare-rings512",
-      "distance-rbf-opt-compare-star1024",
       "text-character-conversion-v1",
       "text-gradients-v1",
       "text-edge-modes",
       "text-font-atlas",
       "layer-content-state-v1",
-      "distance-contour-v1",
-      "distance-reconstruction-cache-v1",
-      "distance-reconstruction-render-cache-v1",
-      "distance-spring-contribution-v1",
-      "distance-spring-contour-v1",
-      "distance-reconstruction-accuracy-v1",
-      "distance-reconstruction-boundaries-v1",
       "distance-reconstruction-safety-v1",
-      "distance-reconstruction-captured-v1",
-      "distance-contour-text-v1",
-      "distance-aaedt-v1",
-      "distance-aaedt-render-v1",
       "distance-merge-geometry-v1",
       "distance-merge-fields-v1",
       "distance-merge-render-v1",
@@ -1930,27 +1851,12 @@
       "distance-classic-opt-compare-star512",
       "distance-classic-opt-compare-rings512",
       "distance-classic-opt-compare-star1024",
-      "distance-rbf-opt-compare-small",
-      "distance-rbf-opt-compare-star512",
-      "distance-rbf-opt-compare-rings512",
-      "distance-rbf-opt-compare-star1024",
       "text-character-conversion-v1",
       "text-gradients-v1",
       "text-edge-modes",
       "text-font-atlas",
       "layer-content-state-v1",
-      "distance-contour-v1",
-      "distance-reconstruction-cache-v1",
-      "distance-reconstruction-render-cache-v1",
-      "distance-spring-contribution-v1",
-      "distance-spring-contour-v1",
-      "distance-reconstruction-accuracy-v1",
-      "distance-reconstruction-boundaries-v1",
       "distance-reconstruction-safety-v1",
-      "distance-reconstruction-captured-v1",
-      "distance-contour-text-v1",
-      "distance-aaedt-v1",
-      "distance-aaedt-render-v1",
       "distance-merge-geometry-v1",
       "distance-merge-fields-v1",
       "distance-merge-render-v1",
@@ -2930,23 +2836,9 @@
       "distance-classic-opt-capture-star512",
       "distance-classic-opt-capture-rings512",
       "distance-classic-opt-capture-star1024",
-      "distance-rbf-opt-capture-small",
-      "distance-rbf-opt-capture-star512",
-      "distance-rbf-opt-capture-rings512",
-      "distance-rbf-opt-capture-star1024",
       "distance-classic-remap-cache-v1",
       "distance-sharp-quality-baseline-v1",
       "distance-sharp-quality-after-v1",
-      "distance-rbf-dual-prototype-v1",
-      "distance-rbf-prototype-v1",
-      "distance-round-contour-star-512",
-      "distance-round-contour-star-1024",
-      "distance-round-contour-text-512",
-      "distance-round-contour-text-1024",
-      "distance-round-contour-rings-512",
-      "distance-round-contour-rings-1024",
-      "distance-corner-parameters-capture-v1",
-      "distance-corner-parameters-v1",
       "distance-field-cold-star-512",
       "distance-field-cold-star-1024",
       "distance-field-cold-star-2048",
@@ -2957,10 +2849,6 @@
       "distance-guarded-cold-star-1024",
       "distance-guarded-cold-text-512",
       "distance-guarded-cold-rings-512",
-      "distance-guarded-cold-rings-cornerfit",
-      "distance-guarded-cold-rings-spring",
-      "distance-guarded-cold-text-cornerfit",
-      "distance-guarded-cold-text-spring",
       "distance-field-performance-star-512",
       "distance-field-performance-star-1024",
       "distance-field-performance-star-2048",
@@ -3776,10 +3664,6 @@
       "text-edge-modes",
       "text-font-atlas",
       "layer-content-state-v1",
-      "distance-reconstruction-render-cache-v1",
-      "distance-reconstruction-captured-v1",
-      "distance-contour-text-v1",
-      "distance-aaedt-render-v1",
       "distance-merge-render-v1",
       "text-horizontal-scale",
       "text-layer",
@@ -3968,18 +3852,7 @@
       "distance-classic-opt-compare-star512",
       "distance-classic-opt-compare-rings512",
       "distance-classic-opt-compare-star1024",
-      "distance-rbf-opt-compare-small",
-      "distance-rbf-opt-compare-star512",
-      "distance-rbf-opt-compare-rings512",
-      "distance-rbf-opt-compare-star1024",
-      "distance-contour-v1",
-      "distance-reconstruction-cache-v1",
-      "distance-spring-contribution-v1",
-      "distance-spring-contour-v1",
-      "distance-reconstruction-accuracy-v1",
-      "distance-reconstruction-boundaries-v1",
       "distance-reconstruction-safety-v1",
-      "distance-aaedt-v1",
       "distance-merge-geometry-v1",
       "distance-merge-fields-v1",
       "distance-corner-fit-v1",
@@ -18576,7 +18449,7 @@
       ],
       "requiresUnity": true,
       "prerequisites": "Idle matching Editor; serial execution; no working document changes.",
-      "setup": "Two small AA stars, five sharp algorithms and two extension modes; finite fields, MTSDF channel/scalar agreement, mode-aware cache, detached JSON roundtrip and Properties controls on a transient test window.",
+      "setup": "Two small AA stars, Sharp and MTSDF and two extension modes; finite fields, MTSDF channel/scalar agreement, detached JSON roundtrip and Properties controls on a transient test window.",
       "teardown": "Dispose native arrays, caches, detached documents and preview texture; close owned test windows and restore prior focus. Unique comparison PNG remains under project Temp/WhimTex.",
       "result": {
         "kind": "structured"
@@ -18819,238 +18692,6 @@
       "reviewFiles": []
     },
     {
-      "id": "distance-rbf-opt-capture-small",
-      "file": "Tests~/Cases/Painting/RbfOptimizationTests.cs",
-      "runner": "run_script",
-      "entry": "RbfOptimizationTests.Capture",
-      "args": [
-        "small"
-      ],
-      "category": "diagnostic",
-      "timeoutMs": 60000,
-      "effects": [
-        "temp-files"
-      ],
-      "groups": [
-        "painting",
-        "distance-rbf-optimization"
-      ],
-      "requiresUnity": true,
-      "prerequisites": "Idle matching Editor; capture BEFORE changing production RBF, refuses overwrite.",
-      "setup": "Fresh CPU fields, half-pixel contour and sharp distance; same fixed raster inputs, no field cache. Small edge/threshold/mode matrix or five cold builds at 512/1024. Timings exclude source generation and input/output array allocation.",
-      "teardown": "Dispose owned NativeArrays and restore package timing receiver. Snapshot and phase CSV only under project Temp/WhimTex. No working documents or assets.",
-      "result": {
-        "kind": "structured"
-      },
-      "supportFiles": [
-        "Tests~/Framework/TestApi.cs"
-      ],
-      "reviewFiles": []
-    },
-    {
-      "id": "distance-rbf-opt-compare-small",
-      "file": "Tests~/Cases/Painting/RbfOptimizationTests.cs",
-      "runner": "run_script",
-      "entry": "RbfOptimizationTests.Compare",
-      "args": [
-        "small"
-      ],
-      "category": "regression",
-      "timeoutMs": 60000,
-      "effects": [
-        "temp-files"
-      ],
-      "groups": [
-        "painting",
-        "distance-rbf-optimization"
-      ],
-      "requiresUnity": true,
-      "prerequisites": "Idle matching Editor; requires authenticated pre-change session snapshot.",
-      "setup": "Fresh CPU fields, half-pixel contour and sharp distance; same fixed raster inputs, no field cache. Small edge/threshold/mode matrix or five cold builds at 512/1024. Timings exclude source generation and input/output array allocation.",
-      "teardown": "Dispose owned NativeArrays and restore package timing receiver. Snapshot and phase CSV only under project Temp/WhimTex. No working documents or assets.",
-      "result": {
-        "kind": "structured"
-      },
-      "supportFiles": [
-        "Tests~/Framework/TestApi.cs"
-      ],
-      "reviewFiles": []
-    },
-    {
-      "id": "distance-rbf-opt-capture-star512",
-      "file": "Tests~/Cases/Painting/RbfOptimizationTests.cs",
-      "runner": "run_script",
-      "entry": "RbfOptimizationTests.Capture",
-      "args": [
-        "star512"
-      ],
-      "category": "diagnostic",
-      "timeoutMs": 60000,
-      "effects": [
-        "temp-files"
-      ],
-      "groups": [
-        "painting",
-        "distance-rbf-optimization"
-      ],
-      "requiresUnity": true,
-      "prerequisites": "Idle matching Editor; capture BEFORE changing production RBF, refuses overwrite.",
-      "setup": "Fresh CPU fields, half-pixel contour and sharp distance; same fixed raster inputs, no field cache. Small edge/threshold/mode matrix or five cold builds at 512/1024. Timings exclude source generation and input/output array allocation.",
-      "teardown": "Dispose owned NativeArrays and restore package timing receiver. Snapshot and phase CSV only under project Temp/WhimTex. No working documents or assets.",
-      "result": {
-        "kind": "structured"
-      },
-      "supportFiles": [
-        "Tests~/Framework/TestApi.cs"
-      ],
-      "reviewFiles": []
-    },
-    {
-      "id": "distance-rbf-opt-compare-star512",
-      "file": "Tests~/Cases/Painting/RbfOptimizationTests.cs",
-      "runner": "run_script",
-      "entry": "RbfOptimizationTests.Compare",
-      "args": [
-        "star512"
-      ],
-      "category": "regression",
-      "timeoutMs": 60000,
-      "effects": [
-        "temp-files"
-      ],
-      "groups": [
-        "painting",
-        "distance-rbf-optimization"
-      ],
-      "requiresUnity": true,
-      "prerequisites": "Idle matching Editor; requires authenticated pre-change session snapshot.",
-      "setup": "Fresh CPU fields, half-pixel contour and sharp distance; same fixed raster inputs, no field cache. Small edge/threshold/mode matrix or five cold builds at 512/1024. Timings exclude source generation and input/output array allocation.",
-      "teardown": "Dispose owned NativeArrays and restore package timing receiver. Snapshot and phase CSV only under project Temp/WhimTex. No working documents or assets.",
-      "result": {
-        "kind": "structured"
-      },
-      "supportFiles": [
-        "Tests~/Framework/TestApi.cs"
-      ],
-      "reviewFiles": []
-    },
-    {
-      "id": "distance-rbf-opt-capture-rings512",
-      "file": "Tests~/Cases/Painting/RbfOptimizationTests.cs",
-      "runner": "run_script",
-      "entry": "RbfOptimizationTests.Capture",
-      "args": [
-        "rings512"
-      ],
-      "category": "diagnostic",
-      "timeoutMs": 60000,
-      "effects": [
-        "temp-files"
-      ],
-      "groups": [
-        "painting",
-        "distance-rbf-optimization"
-      ],
-      "requiresUnity": true,
-      "prerequisites": "Idle matching Editor; capture BEFORE changing production RBF, refuses overwrite.",
-      "setup": "Fresh CPU fields, half-pixel contour and sharp distance; same fixed raster inputs, no field cache. Small edge/threshold/mode matrix or five cold builds at 512/1024. Timings exclude source generation and input/output array allocation.",
-      "teardown": "Dispose owned NativeArrays and restore package timing receiver. Snapshot and phase CSV only under project Temp/WhimTex. No working documents or assets.",
-      "result": {
-        "kind": "structured"
-      },
-      "supportFiles": [
-        "Tests~/Framework/TestApi.cs"
-      ],
-      "reviewFiles": []
-    },
-    {
-      "id": "distance-rbf-opt-compare-rings512",
-      "file": "Tests~/Cases/Painting/RbfOptimizationTests.cs",
-      "runner": "run_script",
-      "entry": "RbfOptimizationTests.Compare",
-      "args": [
-        "rings512"
-      ],
-      "category": "regression",
-      "timeoutMs": 60000,
-      "effects": [
-        "temp-files"
-      ],
-      "groups": [
-        "painting",
-        "distance-rbf-optimization"
-      ],
-      "requiresUnity": true,
-      "prerequisites": "Idle matching Editor; requires authenticated pre-change session snapshot.",
-      "setup": "Fresh CPU fields, half-pixel contour and sharp distance; same fixed raster inputs, no field cache. Small edge/threshold/mode matrix or five cold builds at 512/1024. Timings exclude source generation and input/output array allocation.",
-      "teardown": "Dispose owned NativeArrays and restore package timing receiver. Snapshot and phase CSV only under project Temp/WhimTex. No working documents or assets.",
-      "result": {
-        "kind": "structured"
-      },
-      "supportFiles": [
-        "Tests~/Framework/TestApi.cs"
-      ],
-      "reviewFiles": []
-    },
-    {
-      "id": "distance-rbf-opt-capture-star1024",
-      "file": "Tests~/Cases/Painting/RbfOptimizationTests.cs",
-      "runner": "run_script",
-      "entry": "RbfOptimizationTests.Capture",
-      "args": [
-        "star1024"
-      ],
-      "category": "diagnostic",
-      "timeoutMs": 60000,
-      "effects": [
-        "temp-files"
-      ],
-      "groups": [
-        "painting",
-        "distance-rbf-optimization"
-      ],
-      "requiresUnity": true,
-      "prerequisites": "Idle matching Editor; capture BEFORE changing production RBF, refuses overwrite.",
-      "setup": "Fresh CPU fields, half-pixel contour and sharp distance; same fixed raster inputs, no field cache. Small edge/threshold/mode matrix or five cold builds at 512/1024. Timings exclude source generation and input/output array allocation.",
-      "teardown": "Dispose owned NativeArrays and restore package timing receiver. Snapshot and phase CSV only under project Temp/WhimTex. No working documents or assets.",
-      "result": {
-        "kind": "structured"
-      },
-      "supportFiles": [
-        "Tests~/Framework/TestApi.cs"
-      ],
-      "reviewFiles": []
-    },
-    {
-      "id": "distance-rbf-opt-compare-star1024",
-      "file": "Tests~/Cases/Painting/RbfOptimizationTests.cs",
-      "runner": "run_script",
-      "entry": "RbfOptimizationTests.Compare",
-      "args": [
-        "star1024"
-      ],
-      "category": "regression",
-      "timeoutMs": 60000,
-      "effects": [
-        "temp-files"
-      ],
-      "groups": [
-        "painting",
-        "distance-rbf-optimization"
-      ],
-      "requiresUnity": true,
-      "prerequisites": "Idle matching Editor; requires authenticated pre-change session snapshot.",
-      "setup": "Fresh CPU fields, half-pixel contour and sharp distance; same fixed raster inputs, no field cache. Small edge/threshold/mode matrix or five cold builds at 512/1024. Timings exclude source generation and input/output array allocation.",
-      "teardown": "Dispose owned NativeArrays and restore package timing receiver. Snapshot and phase CSV only under project Temp/WhimTex. No working documents or assets.",
-      "result": {
-        "kind": "structured"
-      },
-      "supportFiles": [
-        "Tests~/Framework/TestApi.cs"
-      ],
-      "reviewFiles": []
-    },
-    {
       "id": "distance-classic-remap-cache-v1",
       "file": "Tests~/Cases/Layers/ClassicDistanceCacheTests.cs",
       "runner": "run_script",
@@ -19125,258 +18766,6 @@
       "prerequisites": "Idle matching Editor with current sources compiled; baseline already captured.",
       "setup": "Same eight cases after changes; finite fields, preserved hole, visual before/after; not an accuracy certification.",
       "teardown": "Dispose owned arrays and preview; artifacts retained under Temp/WhimTex. No working document changes.",
-      "result": {
-        "kind": "structured"
-      },
-      "supportFiles": [
-        "Tests~/Framework/TestApi.cs"
-      ],
-      "reviewFiles": []
-    },
-    {
-      "id": "distance-rbf-dual-prototype-v1",
-      "file": "Tests~/Cases/Painting/RbfDualPrototypeTests.cs",
-      "runner": "run_script",
-      "entry": "RbfDualPrototypeTests.Run",
-      "args": [],
-      "category": "diagnostic",
-      "timeoutMs": 60000,
-      "effects": [
-        "temp-files"
-      ],
-      "groups": [
-        "painting",
-        "distance-rbf-dual"
-      ],
-      "requiresUnity": true,
-      "prerequisites": "Idle matching Editor with current sources compiled, serial execution; no working document changes.",
-      "setup": "Six 64x64 raster cases in both sharp policies, three thresholds, one-dimensional fallback, finite/sign checks and retained geometry switching. Write comparison PNG only for prototype visual evaluation.",
-      "teardown": "Dispose owned arrays, caches and preview texture. Unique comparison PNG stays under project Temp/WhimTex.",
-      "result": {
-        "kind": "structured"
-      },
-      "supportFiles": [
-        "Tests~/Framework/TestApi.cs"
-      ],
-      "reviewFiles": []
-    },
-    {
-      "id": "distance-rbf-prototype-v1",
-      "file": "Tests~/Cases/Painting/RbfPrototypeTests.cs",
-      "runner": "run_script",
-      "entry": "RbfPrototypeTests.Run",
-      "args": [],
-      "category": "diagnostic",
-      "timeoutMs": 60000,
-      "effects": [
-        "temp-files"
-      ],
-      "groups": [
-        "painting",
-        "distance-rbf"
-      ],
-      "requiresUnity": true,
-      "prerequisites": "Idle matching Editor, serial execution. No working document changes.",
-      "setup": "Four 48x40 in-memory inputs: circle, star, acute star, empty; finite/sign checks, unrestricted-corner parameters, ignored miter value, retained-field reuse and contour-count regression. Comparison PNG and observational timings only, not a quality or performance benchmark.",
-      "teardown": "Dispose owned arrays, retained field and preview texture; observations remain only in a unique project Temp/WhimTex folder.",
-      "result": {
-        "kind": "structured"
-      },
-      "supportFiles": [
-        "Tests~/Framework/TestApi.cs"
-      ],
-      "reviewFiles": []
-    },
-    {
-      "id": "distance-round-contour-star-512",
-      "file": "Tests~/Cases/Painting/DistanceFieldPerformanceTests.cs",
-      "runner": "run_script",
-      "entry": "DistanceFieldPerformanceTests.RunCold",
-      "args": [
-        "star",
-        512,
-        "sdf",
-        "round-contour",
-        7
-      ],
-      "category": "diagnostic",
-      "timeoutMs": 60000,
-      "effects": [
-        "temp-files"
-      ],
-      "groups": [
-        "painting",
-        "distance-round-contour"
-      ],
-      "requiresUnity": true,
-      "prerequisites": "Idle graphical Test6.6 Editor, serial execution; no process/Burst startup claims.",
-      "setup": "Seven fresh-resource SDF builds per mode, alternating Round/Contour AB/BA pairs. Same untimed input raster/upload. No field cache or algorithm warmups. Retain field.total, render, completion/readback and all raw samples.",
-      "teardown": "Restore timing receiver and caller GPU state, release only owned transient documents/materials/textures. Raw timing JSON under project Temp/WhimTex; diagnostic SKIP is not a quality verdict.",
-      "result": {
-        "kind": "structured"
-      },
-      "supportFiles": [
-        "Tests~/Framework/TestApi.cs"
-      ],
-      "reviewFiles": []
-    },
-    {
-      "id": "distance-round-contour-star-1024",
-      "file": "Tests~/Cases/Painting/DistanceFieldPerformanceTests.cs",
-      "runner": "run_script",
-      "entry": "DistanceFieldPerformanceTests.RunCold",
-      "args": [
-        "star",
-        1024,
-        "sdf",
-        "round-contour",
-        7
-      ],
-      "category": "diagnostic",
-      "timeoutMs": 60000,
-      "effects": [
-        "temp-files"
-      ],
-      "groups": [
-        "painting",
-        "distance-round-contour"
-      ],
-      "requiresUnity": true,
-      "prerequisites": "Idle graphical Test6.6 Editor, serial execution; no process/Burst startup claims.",
-      "setup": "Seven fresh-resource SDF builds per mode, alternating Round/Contour AB/BA pairs. Same untimed input raster/upload. No field cache or algorithm warmups. Retain field.total, render, completion/readback and all raw samples.",
-      "teardown": "Restore timing receiver and caller GPU state, release only owned transient documents/materials/textures. Raw timing JSON under project Temp/WhimTex; diagnostic SKIP is not a quality verdict.",
-      "result": {
-        "kind": "structured"
-      },
-      "supportFiles": [
-        "Tests~/Framework/TestApi.cs"
-      ],
-      "reviewFiles": []
-    },
-    {
-      "id": "distance-round-contour-text-512",
-      "file": "Tests~/Cases/Painting/DistanceFieldPerformanceTests.cs",
-      "runner": "run_script",
-      "entry": "DistanceFieldPerformanceTests.RunCold",
-      "args": [
-        "text",
-        512,
-        "sdf",
-        "round-contour",
-        7
-      ],
-      "category": "diagnostic",
-      "timeoutMs": 60000,
-      "effects": [
-        "temp-files"
-      ],
-      "groups": [
-        "painting",
-        "distance-round-contour"
-      ],
-      "requiresUnity": true,
-      "prerequisites": "Idle graphical Test6.6 Editor, serial execution; no process/Burst startup claims.",
-      "setup": "Seven fresh-resource SDF builds per mode, alternating Round/Contour AB/BA pairs. Same untimed input raster/upload. No field cache or algorithm warmups. Retain field.total, render, completion/readback and all raw samples.",
-      "teardown": "Restore timing receiver and caller GPU state, release only owned transient documents/materials/textures. Raw timing JSON under project Temp/WhimTex; diagnostic SKIP is not a quality verdict.",
-      "result": {
-        "kind": "structured"
-      },
-      "supportFiles": [
-        "Tests~/Framework/TestApi.cs"
-      ],
-      "reviewFiles": []
-    },
-    {
-      "id": "distance-round-contour-text-1024",
-      "file": "Tests~/Cases/Painting/DistanceFieldPerformanceTests.cs",
-      "runner": "run_script",
-      "entry": "DistanceFieldPerformanceTests.RunCold",
-      "args": [
-        "text",
-        1024,
-        "sdf",
-        "round-contour",
-        7
-      ],
-      "category": "diagnostic",
-      "timeoutMs": 60000,
-      "effects": [
-        "temp-files"
-      ],
-      "groups": [
-        "painting",
-        "distance-round-contour"
-      ],
-      "requiresUnity": true,
-      "prerequisites": "Idle graphical Test6.6 Editor, serial execution; no process/Burst startup claims.",
-      "setup": "Seven fresh-resource SDF builds per mode, alternating Round/Contour AB/BA pairs. Same untimed input raster/upload. No field cache or algorithm warmups. Retain field.total, render, completion/readback and all raw samples.",
-      "teardown": "Restore timing receiver and caller GPU state, release only owned transient documents/materials/textures. Raw timing JSON under project Temp/WhimTex; diagnostic SKIP is not a quality verdict.",
-      "result": {
-        "kind": "structured"
-      },
-      "supportFiles": [
-        "Tests~/Framework/TestApi.cs"
-      ],
-      "reviewFiles": []
-    },
-    {
-      "id": "distance-round-contour-rings-512",
-      "file": "Tests~/Cases/Painting/DistanceFieldPerformanceTests.cs",
-      "runner": "run_script",
-      "entry": "DistanceFieldPerformanceTests.RunCold",
-      "args": [
-        "rings",
-        512,
-        "sdf",
-        "round-contour",
-        7
-      ],
-      "category": "diagnostic",
-      "timeoutMs": 60000,
-      "effects": [
-        "temp-files"
-      ],
-      "groups": [
-        "painting",
-        "distance-round-contour"
-      ],
-      "requiresUnity": true,
-      "prerequisites": "Idle graphical Test6.6 Editor, serial execution; no process/Burst startup claims.",
-      "setup": "Seven fresh-resource SDF builds per mode, alternating Round/Contour AB/BA pairs. Same untimed input raster/upload. No field cache or algorithm warmups. Retain field.total, render, completion/readback and all raw samples.",
-      "teardown": "Restore timing receiver and caller GPU state, release only owned transient documents/materials/textures. Raw timing JSON under project Temp/WhimTex; diagnostic SKIP is not a quality verdict.",
-      "result": {
-        "kind": "structured"
-      },
-      "supportFiles": [
-        "Tests~/Framework/TestApi.cs"
-      ],
-      "reviewFiles": []
-    },
-    {
-      "id": "distance-round-contour-rings-1024",
-      "file": "Tests~/Cases/Painting/DistanceFieldPerformanceTests.cs",
-      "runner": "run_script",
-      "entry": "DistanceFieldPerformanceTests.RunCold",
-      "args": [
-        "rings",
-        1024,
-        "sdf",
-        "round-contour",
-        7
-      ],
-      "category": "diagnostic",
-      "timeoutMs": 60000,
-      "effects": [
-        "temp-files"
-      ],
-      "groups": [
-        "painting",
-        "distance-round-contour"
-      ],
-      "requiresUnity": true,
-      "prerequisites": "Idle graphical Test6.6 Editor, serial execution; no process/Burst startup claims.",
-      "setup": "Seven fresh-resource SDF builds per mode, alternating Round/Contour AB/BA pairs. Same untimed input raster/upload. No field cache or algorithm warmups. Retain field.total, render, completion/readback and all raw samples.",
-      "teardown": "Restore timing receiver and caller GPU state, release only owned transient documents/materials/textures. Raw timing JSON under project Temp/WhimTex; diagnostic SKIP is not a quality verdict.",
       "result": {
         "kind": "structured"
       },
@@ -19552,253 +18941,6 @@
       }
     },
     {
-      "id": "distance-contour-v1",
-      "file": "Tests~/Cases/Painting/ContourDistanceTests.cs",
-      "runner": "run_script",
-      "entry": "ContourDistanceTests.Run",
-      "args": [],
-      "category": "regression",
-      "timeoutMs": 60000,
-      "effects": [],
-      "groups": [
-        "painting",
-        "layers",
-        "distance-contour"
-      ],
-      "requiresUnity": true,
-      "prerequisites": "Idle matching Editor with the current package; serial execution and package-owned reflection only.",
-      "setup": "Bounded CPU fields up to 49 square: soft analytic half-planes, circles and thin rings, all sixteen cell cases, threshold ties, finite endpoints, weak islands, channels, rotation and degenerate dimensions.",
-      "teardown": "Dispose owned NativeArrays; borrowed inputs and user documents remain unchanged.",
-      "result": {
-        "kind": "structured"
-      },
-      "supportFiles": [
-        "Tests~/Framework/TestApi.cs"
-      ],
-      "reviewFiles": []
-    },
-    {
-      "id": "distance-corner-parameters-capture-v1",
-      "file": "Tests~/Cases/Painting/CornerParameterTests.cs",
-      "runner": "run_script",
-      "entry": "CornerParameterTests.Capture",
-      "args": [
-        "corner-parameters-20261014-v1"
-      ],
-      "category": "diagnostic",
-      "timeoutMs": 60000,
-      "effects": [
-        "temp-files"
-      ],
-      "groups": [
-        "painting",
-        "distance-corner-parameters"
-      ],
-      "requiresUnity": true,
-      "prerequisites": "Idle matching Editor and pre-optimization production kernel; run only before source change.",
-      "setup": "Capture native float fields and kernel timings for 12 geometries/48 queries from authenticated raster and independent AA triangles. Refuses overwrite. Returns SKIP as reference producer.",
-      "teardown": "Dispose native buffers, geometry and transient input texture; snapshot stays only under project Temp.",
-      "result": {
-        "kind": "structured"
-      },
-      "supportFiles": [
-        "Tests~/Framework/TestApi.cs"
-      ],
-      "reviewFiles": [
-        "Tests~/Fixtures/DistanceRaster/README.md"
-      ]
-    },
-    {
-      "id": "distance-corner-parameters-v1",
-      "file": "Tests~/Cases/Painting/CornerParameterTests.cs",
-      "runner": "run_script",
-      "entry": "CornerParameterTests.Verify",
-      "args": [
-        "corner-parameters-20261014-v1",
-        "2C102E0604FCD11A228E994BA78998BB3D8285D0907792EADEF82D688F5E5C18"
-      ],
-      "category": "diagnostic",
-      "timeoutMs": 60000,
-      "effects": [
-        "temp-files"
-      ],
-      "groups": [
-        "painting",
-        "distance-corner-parameters"
-      ],
-      "requiresUnity": true,
-      "prerequisites": "Idle matching Editor; authenticated pre-change project-Temp snapshot, never regenerated during Verify.",
-      "setup": "Assert 24 CornerFit fields equal frozen pre-change floats; record 24 Spring fields as historical differences after deliberate removal of global raster acceptance. No Spring equivalence or speed assertion.",
-      "teardown": "Dispose owned geometry/native buffers and reader; retain comparison CSV in project Temp.",
-      "result": {
-        "kind": "structured"
-      },
-      "supportFiles": [
-        "Tests~/Framework/TestApi.cs"
-      ],
-      "reviewFiles": []
-    },
-    {
-      "id": "distance-reconstruction-cache-v1",
-      "file": "Tests~/Cases/Painting/ReconstructedCacheTests.cs",
-      "runner": "run_script",
-      "entry": "ReconstructedCacheTests.Run",
-      "args": [],
-      "category": "regression",
-      "timeoutMs": 60000,
-      "effects": [],
-      "groups": [
-        "painting",
-        "layers",
-        "distance-preparation"
-      ],
-      "requiresUnity": true,
-      "prerequisites": "Idle matching Editor; package-owned reflection only.",
-      "setup": "Bit-identical cached/uncached fields, exact stage counters, byte/channel/threshold/size/miter invalidation, owned snapshots, 64MiB pressure/LRU and idempotent disposal. CPU-only; 45s body budget.",
-      "teardown": "Dispose all owned native buffers and cache entries. No files, assets or user documents changed.",
-      "result": {
-        "kind": "structured"
-      },
-      "supportFiles": [
-        "Tests~/Framework/TestApi.cs"
-      ],
-      "reviewFiles": []
-    },
-    {
-      "id": "distance-reconstruction-render-cache-v1",
-      "file": "Tests~/Cases/Layers/ReconstructionRenderCacheTests.cs",
-      "runner": "run_script",
-      "entry": "ReconstructionRenderCacheTests.Run",
-      "args": [],
-      "category": "regression",
-      "timeoutMs": 60000,
-      "effects": [
-        "temp-files"
-      ],
-      "groups": [
-        "layers",
-        "rendering",
-        "distance-preparation"
-      ],
-      "requiresUnity": true,
-      "prerequisites": "Idle graphical matching Editor, shaders and authenticated source raster.",
-      "setup": "Owned SDF/Outline at 512px, CornerFit/Spring. Compare reused range/miter edits to fresh full rebuilds; stage counts and all-channel image equivalence. Timing CSV under project Temp/WhimTex/distance-fields/preparation.",
-      "teardown": "Dispose owned behaviour caches/RTs, restore GPU/timing state; user documents untouched.",
-      "result": {
-        "kind": "structured"
-      },
-      "supportFiles": [
-        "Tests~/Framework/TestApi.cs"
-      ],
-      "reviewFiles": [
-        "Tests~/Fixtures/DistanceRaster/README.md"
-      ]
-    },
-    {
-      "id": "distance-spring-contribution-v1",
-      "file": "Tests~/Cases/Painting/RasterReconstructionTests.cs",
-      "runner": "run_script",
-      "entry": "RasterReconstructionTests.SpringContribution",
-      "args": [],
-      "category": "regression",
-      "timeoutMs": 60000,
-      "effects": [],
-      "groups": [
-        "painting",
-        "layers",
-        "distance-reconstruction"
-      ],
-      "requiresUnity": true,
-      "prerequisites": "Idle matching Editor; package-owned reflection only.",
-      "setup": "Compare 12 CornerFit/Spring pairs from independent AA triangles; require a measurable final Spring contribution and preserve existing geometric accuracy/sign checks.",
-      "teardown": "Dispose owned native buffers; no borrowed documents or assets changed.",
-      "result": {
-        "kind": "structured"
-      },
-      "supportFiles": [
-        "Tests~/Framework/TestApi.cs"
-      ],
-      "reviewFiles": []
-    },
-    {
-      "id": "distance-spring-contour-v1",
-      "file": "Tests~/Cases/Painting/SpringDistanceContourTests.cs",
-      "runner": "run_script",
-      "entry": "SpringDistanceContourTests.Run",
-      "args": [],
-      "category": "regression",
-      "timeoutMs": 60000,
-      "effects": [],
-      "groups": [
-        "painting",
-        "layers",
-        "distance-reconstruction"
-      ],
-      "requiresUnity": true,
-      "prerequisites": "Idle matching Editor with current package; package-owned reflection only.",
-      "setup": "Bounded spring force adaptation on copied contours: measurable relaxation, anchored corners, winding/seam invariance and minimum edge clearance.",
-      "teardown": "Dispose owned native buffers; no borrowed documents or assets changed.",
-      "result": {
-        "kind": "structured"
-      },
-      "supportFiles": [
-        "Tests~/Framework/TestApi.cs"
-      ],
-      "reviewFiles": []
-    },
-    {
-      "id": "distance-reconstruction-accuracy-v1",
-      "file": "Tests~/Cases/Painting/RasterReconstructionTests.cs",
-      "runner": "run_script",
-      "entry": "RasterReconstructionTests.Accuracy",
-      "args": [],
-      "category": "regression",
-      "timeoutMs": 60000,
-      "effects": [],
-      "groups": [
-        "painting",
-        "layers",
-        "distance-reconstruction"
-      ],
-      "requiresUnity": true,
-      "prerequisites": "Idle matching Editor; serial execution, package-owned reflection only.",
-      "setup": "Independent area-coverage rasters, exact pixel integral, accepted cap recovery, 48 angular/miter field calls at 16/32/64 pixels.",
-      "teardown": "Dispose owned native buffers; no borrowed documents or assets changed.",
-      "result": {
-        "kind": "structured"
-      },
-      "supportFiles": [
-        "Tests~/Framework/TestApi.cs"
-      ],
-      "reviewFiles": []
-    },
-    {
-      "id": "distance-reconstruction-boundaries-v1",
-      "file": "Tests~/Cases/Painting/RasterReconstructionTests.cs",
-      "runner": "run_script",
-      "entry": "RasterReconstructionTests.Boundaries",
-      "args": [],
-      "category": "regression",
-      "timeoutMs": 60000,
-      "effects": [],
-      "groups": [
-        "painting",
-        "layers",
-        "distance-reconstruction"
-      ],
-      "requiresUnity": true,
-      "prerequisites": "Idle matching Editor; serial execution, package-owned reflection only.",
-      "setup": "40 fields: holes/thin features/islands, rotations and mirrors, source channels, saddles and uniform inputs; unsupported AA recovery fallback.",
-      "teardown": "Dispose owned native buffers; no borrowed documents or assets changed.",
-      "result": {
-        "kind": "structured"
-      },
-      "supportFiles": [
-        "Tests~/Framework/TestApi.cs"
-      ],
-      "reviewFiles": []
-    },
-    {
       "id": "distance-reconstruction-safety-v1",
       "file": "Tests~/Cases/Painting/ReconstructionSafetyTests.cs",
       "runner": "run_script",
@@ -19809,12 +18951,11 @@
       "effects": [],
       "groups": [
         "painting",
-        "layers",
-        "distance-reconstruction"
+        "layers"
       ],
       "requiresUnity": true,
       "prerequisites": "Idle matching Editor; package-owned reflection only.",
-      "setup": "CPU-only shared-pixel coverage counterexample, independent membership XOR and bounded fractional samples of continuous local endpoint candidates.",
+      "setup": "CPU-only independent membership XOR and bounded fractional samples of continuous local endpoint candidates.",
       "teardown": "Dispose owned NativeArrays including boxed typed buffers; no files, assets or borrowed state.",
       "result": {
         "kind": "structured"
@@ -19823,120 +18964,6 @@
         "Tests~/Framework/TestApi.cs"
       ],
       "reviewFiles": []
-    },
-    {
-      "id": "distance-reconstruction-captured-v1",
-      "file": "Tests~/Cases/Layers/DistanceFieldRenderTests.cs",
-      "runner": "run_script",
-      "entry": "DistanceFieldRenderTests.RunReconstructedCapture",
-      "args": [],
-      "category": "regression",
-      "timeoutMs": 60000,
-      "effects": [
-        "temp-files"
-      ],
-      "groups": [
-        "layers",
-        "rendering",
-        "distance-reconstruction"
-      ],
-      "requiresUnity": true,
-      "prerequisites": "Idle graphical matching Editor and current shaders; authentic frozen raster input.",
-      "setup": "Nine native SDF renders: Contour/CornerFit/Spring at 77/128/192, including former false-ray point. Diagnostic PNG/CSV under project Temp/WhimTex/distance-fields/reconstruction.",
-      "teardown": "Release owned objects and RTs, restore GPU state; retain generated diagnostics. User documents untouched.",
-      "result": {
-        "kind": "structured"
-      },
-      "supportFiles": [
-        "Tests~/Framework/TestApi.cs"
-      ],
-      "reviewFiles": [
-        "Tests~/Fixtures/DistanceRaster/README.md"
-      ]
-    },
-    {
-      "id": "distance-contour-text-v1",
-      "file": "Tests~/Cases/Layers/ContourTextRenderTests.cs",
-      "runner": "run_script",
-      "entry": "ContourTextRenderTests.Run",
-      "args": [],
-      "category": "regression",
-      "timeoutMs": 60000,
-      "effects": [
-        "temp-files"
-      ],
-      "groups": [
-        "layers",
-        "rendering",
-        "distance-contour"
-      ],
-      "requiresUnity": true,
-      "prerequisites": "Idle graphical matching Editor, current shaders and installed default text font.",
-      "setup": "Owned unsaved text document: all three edge modes at identity/fractional translation, rendered through Round AA, AAEDT and Contour AA. Comparison PNG under project Temp/WhimTex/distance-fields/contour.",
-      "teardown": "Destroy owned document/textures and restore GPU state; retain diagnostic PNG. No borrowed document, asset, scene or font setting changed.",
-      "result": {
-        "kind": "structured"
-      },
-      "supportFiles": [
-        "Tests~/Framework/TestApi.cs"
-      ],
-      "reviewFiles": []
-    },
-    {
-      "id": "distance-aaedt-v1",
-      "file": "Tests~/Cases/Painting/AaedtDistanceTests.cs",
-      "runner": "run_script",
-      "entry": "AaedtDistanceTests.Run",
-      "args": [],
-      "category": "regression",
-      "timeoutMs": 60000,
-      "effects": [],
-      "groups": [
-        "painting",
-        "layers",
-        "distance-aaedt"
-      ],
-      "requiresUnity": true,
-      "prerequisites": "Idle matching Test6.6 Editor with current package compiled; serial execution and package-owned reflection only.",
-      "setup": "At most 160 CPU kernel calls on images up to 65 square; analytic axis/diagonal coverage, threshold remap, source channels, empty/full and 1D masks, circle/ring/star signs and finite-distance bounds, determinism and quarter-turn stability. Body budget 30s.",
-      "teardown": "Dispose owned NativeArrays after synchronous computation. Borrowed pixels remain unchanged; no assets, documents, windows or files changed.",
-      "result": {
-        "kind": "structured"
-      },
-      "supportFiles": [
-        "Tests~/Framework/TestApi.cs"
-      ],
-      "reviewFiles": []
-    },
-    {
-      "id": "distance-aaedt-render-v1",
-      "file": "Tests~/Cases/Layers/DistanceFieldRenderTests.cs",
-      "runner": "run_script",
-      "entry": "DistanceFieldRenderTests.RunAaedt",
-      "args": [],
-      "category": "regression",
-      "timeoutMs": 60000,
-      "effects": [
-        "temp-files"
-      ],
-      "groups": [
-        "layers",
-        "painting",
-        "distance-aaedt"
-      ],
-      "requiresUnity": true,
-      "prerequisites": "Idle graphical matching Test6.6 Editor, current package compiled and authenticated fifth raster fixture. Parent serializes execution.",
-      "setup": "Native Round AA and AAEDT comparison on frozen 512-square star at thresholds 77/128/192. Finite output and absent former false-ray probe. Diagnostic contact sheets under project Temp/WhimTex, not goldens or proof of improved sharpness.",
-      "teardown": "Release owned transient textures/document and restore caller GPU state. No assets, live documents or windows changed.",
-      "result": {
-        "kind": "structured"
-      },
-      "supportFiles": [
-        "Tests~/Framework/TestApi.cs"
-      ],
-      "reviewFiles": [
-        "Tests~/Fixtures/DistanceRaster/README.md"
-      ]
     },
     {
       "id": "distance-merge-geometry-v1",
@@ -20479,11 +19506,10 @@
       "id": "distance-guarded-cold-text-512",
       "file": "Tests~/Cases/Painting/DistanceFieldPerformanceTests.cs",
       "runner": "run_script",
-      "entry": "DistanceFieldPerformanceTests.RunGuardedPart",
+      "entry": "DistanceFieldPerformanceTests.RunGuardedCold",
       "args": [
         "text",
         512,
-        "fast",
         5
       ],
       "category": "diagnostic",
@@ -20497,7 +19523,7 @@
       ],
       "requiresUnity": true,
       "prerequisites": "Idle graphical matching Editor, serial execution. Installed font for native HintedAA input; recorded in artifact.",
-      "setup": "Five interleaved fresh builds per metric except CornerFit/Spring (separate bounded calls), with GuardedSharp, miter 4, merge 0, threshold 128. No warmups or reused fields. Shared untimed text raster/upload.",
+      "setup": "Five interleaved fresh builds per metric, with GuardedSharp, miter 4, merge 0, threshold 128. No warmups or reused fields. Shared untimed text raster/upload.",
       "teardown": "Restore timing receiver and GPU state; release owned transient resources. Retain raw timing JSON under project Temp/WhimTex; diagnostic SKIP, not quality acceptance.",
       "result": {
         "kind": "structured"
@@ -20511,11 +19537,10 @@
       "id": "distance-guarded-cold-rings-512",
       "file": "Tests~/Cases/Painting/DistanceFieldPerformanceTests.cs",
       "runner": "run_script",
-      "entry": "DistanceFieldPerformanceTests.RunGuardedPart",
+      "entry": "DistanceFieldPerformanceTests.RunGuardedCold",
       "args": [
         "rings",
         512,
-        "fast",
         5
       ],
       "category": "diagnostic",
@@ -20529,136 +19554,8 @@
       ],
       "requiresUnity": true,
       "prerequisites": "Idle graphical matching Editor, serial execution. No process/compiler startup claim.",
-      "setup": "Five interleaved fresh builds per metric except CornerFit/Spring (separate bounded calls), with GuardedSharp, miter 4, merge 0, threshold 128. No warmups or reused fields. Shared untimed 36-ring raster/upload.",
+      "setup": "Five interleaved fresh builds per metric, with GuardedSharp, miter 4, merge 0, threshold 128. No warmups or reused fields. Shared untimed 36-ring raster/upload.",
       "teardown": "Restore timing receiver and GPU state; release owned transient resources. Retain raw timing JSON under project Temp/WhimTex; diagnostic SKIP, not quality acceptance.",
-      "result": {
-        "kind": "structured"
-      },
-      "supportFiles": [
-        "Tests~/Framework/TestApi.cs"
-      ],
-      "reviewFiles": []
-    },
-    {
-      "id": "distance-guarded-cold-rings-cornerfit",
-      "file": "Tests~/Cases/Painting/DistanceFieldPerformanceTests.cs",
-      "runner": "run_script",
-      "entry": "DistanceFieldPerformanceTests.RunGuardedPart",
-      "args": [
-        "rings",
-        512,
-        "CornerFit",
-        5
-      ],
-      "category": "diagnostic",
-      "timeoutMs": 60000,
-      "effects": [
-        "temp-files"
-      ],
-      "groups": [
-        "painting",
-        "distance-guarded-cold"
-      ],
-      "requiresUnity": true,
-      "prerequisites": "Idle graphical matching Editor, serial execution.",
-      "setup": "Five fresh CornerFit SDF builds, GuardedSharp/miter4/threshold128/merge0; source generation/upload untimed. No algorithm warmups or field reuse.",
-      "teardown": "Restore timing callback and GPU state, release owned transient resources. Retain JSON and cleanup marker under project Temp/WhimTex; diagnostic SKIP.",
-      "result": {
-        "kind": "structured"
-      },
-      "supportFiles": [
-        "Tests~/Framework/TestApi.cs"
-      ],
-      "reviewFiles": []
-    },
-    {
-      "id": "distance-guarded-cold-rings-spring",
-      "file": "Tests~/Cases/Painting/DistanceFieldPerformanceTests.cs",
-      "runner": "run_script",
-      "entry": "DistanceFieldPerformanceTests.RunGuardedPart",
-      "args": [
-        "rings",
-        512,
-        "Spring",
-        5
-      ],
-      "category": "diagnostic",
-      "timeoutMs": 60000,
-      "effects": [
-        "temp-files"
-      ],
-      "groups": [
-        "painting",
-        "distance-guarded-cold"
-      ],
-      "requiresUnity": true,
-      "prerequisites": "Idle graphical matching Editor, serial execution.",
-      "setup": "Five fresh Spring SDF builds, GuardedSharp/miter4/threshold128/merge0; source generation/upload untimed. No algorithm warmups or field reuse.",
-      "teardown": "Restore timing callback and GPU state, release owned transient resources. Retain JSON and cleanup marker under project Temp/WhimTex; diagnostic SKIP.",
-      "result": {
-        "kind": "structured"
-      },
-      "supportFiles": [
-        "Tests~/Framework/TestApi.cs"
-      ],
-      "reviewFiles": []
-    },
-    {
-      "id": "distance-guarded-cold-text-cornerfit",
-      "file": "Tests~/Cases/Painting/DistanceFieldPerformanceTests.cs",
-      "runner": "run_script",
-      "entry": "DistanceFieldPerformanceTests.RunGuardedPart",
-      "args": [
-        "text",
-        512,
-        "CornerFit",
-        1
-      ],
-      "category": "diagnostic",
-      "timeoutMs": 60000,
-      "effects": [
-        "temp-files"
-      ],
-      "groups": [
-        "painting",
-        "distance-guarded-cold"
-      ],
-      "requiresUnity": true,
-      "prerequisites": "Idle graphical matching Editor, serial execution; installed font for HintedAA text.",
-      "setup": "One fresh CornerFit SDF build, GuardedSharp/miter4/threshold128/merge0; text generation/upload untimed. Repeat independent runs for additional samples.",
-      "teardown": "Restore timing callback and GPU state, release owned transient resources. Retain JSON and cleanup marker under project Temp/WhimTex; diagnostic SKIP.",
-      "result": {
-        "kind": "structured"
-      },
-      "supportFiles": [
-        "Tests~/Framework/TestApi.cs"
-      ],
-      "reviewFiles": []
-    },
-    {
-      "id": "distance-guarded-cold-text-spring",
-      "file": "Tests~/Cases/Painting/DistanceFieldPerformanceTests.cs",
-      "runner": "run_script",
-      "entry": "DistanceFieldPerformanceTests.RunGuardedPart",
-      "args": [
-        "text",
-        512,
-        "Spring",
-        1
-      ],
-      "category": "diagnostic",
-      "timeoutMs": 60000,
-      "effects": [
-        "temp-files"
-      ],
-      "groups": [
-        "painting",
-        "distance-guarded-cold"
-      ],
-      "requiresUnity": true,
-      "prerequisites": "Idle graphical matching Editor, serial execution; installed font for HintedAA text.",
-      "setup": "One fresh Spring SDF build, GuardedSharp/miter4/threshold128/merge0; text generation/upload untimed. Repeat independent runs for additional samples.",
-      "teardown": "Restore timing callback and GPU state, release owned transient resources. Retain JSON and cleanup marker under project Temp/WhimTex; diagnostic SKIP.",
       "result": {
         "kind": "structured"
       },
@@ -23186,7 +22083,7 @@
       ],
       "requiresUnity": false,
       "prerequisites": "Node.js 22+ and current package sources/fixtures/docs; no Unity Editor needed.",
-      "setup": "Read-only guards over current ten-mode source contracts and catalog registrations; no translated production jobs or numerical substitutes.",
+      "setup": "Read-only guards over current six-mode source contracts and catalog registrations; no translated production jobs or numerical substitutes.",
       "teardown": "Only in-memory JavaScript data; no borrowed Unity/OS state or owned on-disk resources to release.",
       "result": {
         "kind": "structured"
@@ -31474,7 +30371,7 @@
       ],
       "requiresUnity": true,
       "prerequisites": "Idle graphical matching Test6.6 Editor, imported WhimTex shaders and float render-texture support. Parent owns serial execution.",
-      "setup": "Owned transient input textures, unsaved document and SDF/Outline instances. Writes the ten-mode contact sheet to project Temp/WhimTex/distance-fields/ten-modes.png. A transient test EditorWindow attaches controls for public ChangeEvent assertions.",
+      "setup": "Owned transient input textures, unsaved document and SDF/Outline instances. Writes the six-mode contact sheet to project Temp/WhimTex/distance-fields/six-modes.png. A transient test EditorWindow attaches controls for public ChangeEvent assertions.",
       "teardown": "Close only the owned control test window and restore previous Editor focus. Release owned render textures, destroy owned objects and restore caller GPU state; retain the contact sheet in project Temp. No assets or scenes are created.",
       "result": {
         "kind": "structured"

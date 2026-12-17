@@ -14,14 +14,13 @@ public static class DistanceFieldModesTests
     const BindingFlags Instance = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
     static readonly DistanceMetric[] Modes = {
         DistanceMetric.EuclideanAntialiased, DistanceMetric.Sharp, DistanceMetric.Bevel,
-        DistanceMetric.Diamond, DistanceMetric.Square, DistanceMetric.MTSDF, DistanceMetric.AAEDT, DistanceMetric.Contour,
-        DistanceMetric.CornerFit, DistanceMetric.Spring
+        DistanceMetric.Diamond, DistanceMetric.Square, DistanceMetric.MTSDF
     };
 
     public static string Run() => TestContext.Run("Distance modes: source fields, channels and current-format roundtrip", t =>
     {
-        t.Equal(10, Modes.Length, "All ten modes participate in source and roundtrip checks");
-        t.Equal(12, Enum.GetNames(typeof(DistanceMetric)).Length, "Exactly twelve distance modes are exposed");
+        t.Equal(6, Modes.Length, "All six modes participate in source and roundtrip checks");
+        t.Equal(Modes.Length, Enum.GetNames(typeof(DistanceMetric)).Length, "Only the tested distance modes are exposed");
         for (int i = 0; i < Modes.Length; i++)
             t.Equal(i + 4, (int)Modes[i], "Mode values remain stable: " + Modes[i]);
         t.Equal(DistanceMetric.EuclideanAntialiased, new SDFLayerBehaviour().metric, "SDF defaults to Round AA");
@@ -32,7 +31,7 @@ public static class DistanceFieldModesTests
         CheckRoundtrip(t);
         CheckBinaryModelRoundtrip(t);
         CheckMergeSettingsApi(t);
-        CheckAaedtSettingsApi(t);
+        CheckMetricSettingsApi(t);
     });
 
     static void CheckColorInputs(TestContext t)
@@ -121,7 +120,7 @@ public static class DistanceFieldModesTests
             t.Near(-127.0 / 255, output[4 * w], .04, "Image border is a real subpixel contour: " + mode);
             for (int i = 0; i < output.Length; i++) t.True(float.IsFinite(output[i]) && output[i] < 0, "Finite full-image source distance " + mode);
         }
-        foreach (var mode in new[] { DistanceMetric.EuclideanAntialiased, DistanceMetric.AAEDT, DistanceMetric.Contour })
+        foreach (var mode in Modes)
         foreach (var edges in new[] { SDFLayerBehaviour.SourceEdges.Clamp, SDFLayerBehaviour.SourceEdges.Repeat, SDFLayerBehaviour.SourceEdges.Mirror })
         {
             SourceMethod().Invoke(null, new object[] { pixels, output, w, h, (byte)128, 0,
@@ -129,7 +128,7 @@ public static class DistanceFieldModesTests
             foreach (float d in output) t.True(float.IsFinite(d) && d < -1000, "Full " + mode + "/" + edges + " source has no invented contour");
         }
         for (int i = 0; i < pixels.Length; i++) writable[i] = new Color32(0, 0, 0, 0);
-        foreach (var mode in new[] { DistanceMetric.EuclideanAntialiased, DistanceMetric.AAEDT, DistanceMetric.Contour })
+        foreach (var mode in Modes)
         {
         SourceMethod().Invoke(null, new object[] { pixels, output, w, h, (byte)128, 0,
             mode, Vector2.zero, SDFLayerBehaviour.SourceEdges.Transparent });
@@ -185,10 +184,10 @@ public static class DistanceFieldModesTests
                 "Explicit MTSDF data output accepted");
         foreach (string properties in new[] {
             "\"metric\":\"EuclideanAntialiased\",\"encoding\":\"MultiChannelData\"",
-            "\"metric\":\"AAEDT\",\"encoding\":\"MultiChannelData\"",
-            "\"metric\":\"Contour\",\"encoding\":\"MultiChannelData\"",
-            "\"metric\":\"CornerFit\",\"encoding\":\"MultiChannelData\"",
-            "\"metric\":\"Spring\",\"encoding\":\"MultiChannelData\"",
+            "\"metric\":\"Sharp\",\"encoding\":\"MultiChannelData\"",
+            "\"metric\":\"Bevel\",\"encoding\":\"MultiChannelData\"",
+            "\"metric\":\"Diamond\",\"encoding\":\"MultiChannelData\"",
+            "\"metric\":\"Square\",\"encoding\":\"MultiChannelData\"",
             "\"metric\":123", "\"miterLimit\":0", "\"miterLimit\":65",
             "\"contourMergeDistance\":-1", "\"contourMergeDistance\":2.01"
         })
@@ -307,17 +306,17 @@ public static class DistanceFieldModesTests
         t.True(outlineRejected,"SDF-only merge is rejected on Outline");
     }
 
-    static void CheckAaedtSettingsApi(TestContext t)
+    static void CheckMetricSettingsApi(TestContext t)
     {
         using var parsed = Fixture();
         var doc = parsed.Document;
         var set = typeof(WhimTexApi).GetMethod("SetLayer", Static);
         var inspect = typeof(WhimTexApi).GetMethod("Snapshot", Static);
-        t.True(set != null && inspect != null, "AAEDT settings and snapshot API are available");
+        t.True(set != null && inspect != null, "Distance settings and snapshot API are available");
         // Reflect only package API parameter types; avoid references to duplicated JSON assemblies.
         var parse = set.GetParameters()[2].ParameterType.GetMethod("Parse", new[] { typeof(string) });
         object Item(object token, object key) => token.GetType().GetProperty("Item", new[] { key.GetType() }).GetValue(token, new[] { key });
-        foreach (var mode in new[] { DistanceMetric.AAEDT, DistanceMetric.Contour, DistanceMetric.CornerFit, DistanceMetric.Spring })
+        foreach (var mode in Modes)
         {
         for (int i = 0; i < doc.layers.Count; i++)
         {

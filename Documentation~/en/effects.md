@@ -133,75 +133,18 @@ When painting on a Drawing layer directly below Round AA, the canvas shows the u
 contour with each stroke. For a narrow SDF effect, set **Max Distance** to the distance
 you want to use. At **0**, a stroke can change shading across the entire canvas.
 
-**Distance Algorithm** offers ten antialiased modes for both Outline and SDF:
+**Distance Algorithm** offers six antialiased modes for both Outline and SDF:
 
 | Algorithm | Result |
 | :--- | :--- |
-| Round (Antialiased), default | Rounded Euclidean offsets; keeps the existing Round AA result. |
-| Sharp (Antialiased) | Extends contour edges to miter joins, preserving sharp corners. |
-| Bevel (Antialiased) | Cuts the offset corners with straight bevel joins. |
-| Diamond (Antialiased) | L1 distance with diamond-shaped offsets aligned to the calculation axes. |
-| Square (Antialiased) | L∞ distance with square-shaped offsets aligned to the calculation axes. |
+| Round AA, default | Rounded Euclidean offsets; keeps the existing Round AA result. |
+| Sharp AA | Extends contour edges to miter joins, preserving sharp corners. |
+| Bevel AA | Cuts the offset corners with straight bevel joins. |
+| Diamond AA | L1 distance with diamond-shaped offsets aligned to the calculation axes. |
+| Square AA | L∞ distance with square-shaped offsets aligned to the calculation axes. |
 | MTSDF | Preserves corners through three distance channels; alpha stores true contour distance. |
-| AAEDT + 8SED (experimental) | Estimates the raster edge from pixel coverage; wide external contours remain round. |
-| Contour AA (experimental) | Measures distance to straight subpixel segments along the current raster threshold boundary; expanded corners round. |
-| Corner Fit AA (experimental) | Fits corner sides across several pixels and checks their local AA coverage before allowing bounded sharp joins. |
-| Spring Simulation (experimental) | Accepts geometrically safe spring relaxation without requiring a global match to source AA coverage, then uses the same local corner checks and bounded sharp joins as Corner Fit AA. |
 
-Choose **Corner Fit AA** to test sharp-corner recovery from the raster source. It starts with the raw
-Contour boundary, fits sides over several pixels and re-rasterizes each proposed corner locally with
-antialiasing. Intersecting or unconfirmed extensions are rejected; ambiguous areas retain the raw
-contour. Verified endpoint joins blend continuously back to finite distance as another boundary
-becomes nearer; a remote corner cannot take over the field. This is an
-experimental hybrid; it cannot guarantee sharp recovery from every raster.
-
-**Spring Simulation** first applies automatic spring relaxation to the raw contour. Geometrically safe
-relaxation is accepted without requiring the whole relaxed contour to match the source's AA coverage.
-Spring forces, movement limits and topology protection remain in place; the subsequent local AA
-corner checks are still shared with Corner Fit AA. The shape can shift locally relative to the source,
-and neither better quality nor faster rendering is guaranteed.
-It adapts ideas from [Matusovic, Parakkat and Eisemann (2023)](https://doi.org/10.1111/cgf.14743)
-on interactive pixel-art depixelization. That paper does not generate SDFs; this mode does not reproduce
-the full interactive tool or its C++ implementation. Both modes use the same scalar output controls.
-
-For these two modes, **Threshold** remaps the selected channel as pixel coverage; Outline uses its fixed
-midpoint. Soft masks, blur and values that do not represent coverage give only an approximate fit.
-**Miter Limit** bevels long validated joins; it cannot make an uncertain corner valid.
-**Contour Merge (px)** has no effect. SDF supports Gradient or Linear Data, with no Multi Channel Data.
-Round AA stays the default, and the previous eight modes keep their behavior.
-
-These are testing modes, not replacements for the existing algorithms. Mixed verified-sharp and
-fallback-round regions can still show visible bands inside complex stars. Open contours crossing the
-image boundary retain raw geometry. Missing coverage evidence or an exhausted corner-fitting budget
-keeps the geometry entering that stage, which can already be relaxed in Spring Simulation.
-
-Once the source is prepared, changing distance ranges, the profile, gradient or Outline width
-reuses the field. Miter Limit reuses the contour and recalculates the field. Changing the source,
-threshold, source channel or preparation mode requires preparing the source again.
-
-The field recalculation used by Miter Limit also reuses prepared corner parameters.
-
-Choose **Contour AA** to compare a segment-based boundary with Round AA. It locates threshold
-crossings between source pixels and joins them with finite straight segments, without fitting,
-smoothing, corner recovery, merging or extending sharp corners. It measures the current raster
-boundary and cannot restore lost detail. Contour AA is separate from AAEDT and does not produce
-MSDF channels. **Source Channel**, **Threshold** (fixed midpoint for Outline), **Source Edges**,
-offsets and the usual output controls keep their existing behavior. **Miter Limit** and
-**Contour Merge (px)** have no effect; SDF supports Gradient or Linear Data.
-Round AA remains the default. Quality comparison is experimental; improvement is not guaranteed.
-
-To compare raster-edge estimates, choose **AAEDT + 8SED** and compare it with the default Round AA.
-It assumes each source alpha value measures how much of a pixel is covered by a crisp edge.
-Blur, feather and arbitrary transparency cannot recover exact geometry with this mode; the same
-limitation applies when another Source Channel is used as coverage. **Threshold** adjusts the
-coverage midpoint in SDF; Outline uses its fixed midpoint. At the minimum and maximum threshold,
-the input is classified as a binary mask. AAEDT estimates the boundary without extending sharp
-corners; **Miter Limit** and **Contour Merge (px)** have no effect. Use Gradient or Linear Data
-for SDF output. Round AA remains the default. AAEDT is experimental; improved accuracy or speed
-is not guaranteed.
-
-Sharp and Bevel describe contour offsets rather than Euclidean distance. **Miter Limit** is shared by
-Outline and SDF and affects Sharp, Corner Fit AA and Spring Simulation: default 4, range 1–64.
+For **Sharp AA** with **Corner Mode** set to **Guarded Sharp**, **Miter Limit** ranges from 1 to 64 and defaults to 4.
 Lower it to cut long corner spikes sooner.
 Diamond and Square depend on axis direction, so rotating a silhouette changes their offset shape.
 Sharp, Bevel, Diamond, Square and MTSDF estimate corner sides from several contour samples,
@@ -210,11 +153,9 @@ before forming offset corners, so an internal seam does not create another bevel
 genuinely separate small tips are retained. Reconstruction can still change subpixel
 details; the result does not reproduce the original matte exactly. Round retains its original AA result.
 AA smooths the edge while retaining the selected corner shape.
-Sharp and MTSDF preserve angular extensions only when both sides have enough straight
-support. Their safety limit is 4: very acute tips (roughly below 29 degrees), tiny details
-and uncertain corners can round instead of producing distant spikes. Raising Miter Limit
-above 4 does not override this protection. MTSDF also checks suspect RGB transitions
-against finite contour distance; corrected regions may lose some sharpness.
+**Corner Mode** affects Sharp AA and MTSDF. **Unrestricted** is the default.
+**Guarded Sharp** checks which edge controls a Sharp join and corrects selected RGB transitions in MTSDF.
+Very narrow tips and details near the pixel size can still round.
 
 For SDF with Sharp or MTSDF, **Contour Merge (px)** experimentally merges nearby consecutive
 vertices within the same contour; separate loops are never merged by this setting. The range is

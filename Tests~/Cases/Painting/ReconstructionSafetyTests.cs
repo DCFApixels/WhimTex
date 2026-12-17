@@ -13,32 +13,11 @@ public static class ReconstructionSafetyTests
     const BindingFlags Static = BindingFlags.Static | BindingFlags.NonPublic;
     static Assembly Assembly => typeof(SDFLayerBehaviour).Assembly;
 
-    public static string Run() => TestContext.Run("Reconstruction: composite AA, geometric signs and continuous local endpoint influence", t =>
+    public static string Run() => TestContext.Run("Reconstruction: geometric signs and continuous local endpoint influence", t =>
     {
-        Composite(t);
         Signs(t);
         Continuity(t);
     });
-
-    static List<float2> Rectangle(float left, float right) => new List<float2> {
-        new float2(left, .5f), new float2(right, .5f), new float2(right, 3.5f), new float2(left, 3.5f) };
-
-    static void Composite(TestContext t)
-    {
-        var original = Rectangle(1.05f, 1.45f);
-        var candidate = Rectangle(1, 1.45f);
-        var other = Rectangle(.55f, .95f);
-        var type = Assembly.GetType("DCFApixels.WhimTex.RasterCornerDistanceContour", true);
-        var method = type.GetMethod("CompositeArea", Static);
-        t.True(method != null, "Corner fitting retains composite coverage integration");
-        float Coverage(List<float2> path, List<List<float2>> loops) => (float)method.Invoke(null,
-            new object[] { path, loops, new float2(1, 2), 0f });
-        t.Near(.4, Coverage(original, null), .000001, "One isolated component covers .4 of the pixel");
-        t.Near(.8, Coverage(original, new List<List<float2>> { original, other }), .000001,
-            "Corner fitting accounts for both components sharing an AA pixel");
-        t.Near(.85, Coverage(candidate, new List<List<float2>> { candidate, other }), .000001,
-            "Composite integration exposes candidate growth even without an intersection");
-    }
 
     static void Signs(TestContext t)
     {
@@ -69,7 +48,7 @@ public static class ReconstructionSafetyTests
         var type = Assembly.GetType("DCFApixels.WhimTex.ArtisticDistanceField", true);
         var featureType = type.GetNestedType("Feature", BindingFlags.NonPublic);
         var nodeType = type.GetNestedType("Node", BindingFlags.NonPublic);
-        var evaluate = type.GetMethod("EvaluateReconstructed", Static);
+        var evaluate = type.GetMethod("EvaluateUnrestrictedSharp", Static);
         t.True(featureType != null && nodeType != null && evaluate != null, "Exact package kernel types");
         var features = Array.CreateInstance(featureType, 3);
         float2 incoming = math.normalize(new float2(10, 5)), outgoing = math.normalize(new float2(-10, 5));
@@ -90,31 +69,35 @@ public static class ReconstructionSafetyTests
         nodeType.GetField("maximum").SetValue(node, new float2(10, 10));
         nodeType.GetField("count").SetValue(node, 3);
         var nodes = Array.CreateInstance(nodeType, 1); nodes.SetValue(node, 0);
-        object nativeFeatures = null, nativeNodes = null;
+        object nativeFeatures = null, nativeNodes = null, indices = null, corners = null;
         using var roots = new NativeArray<int>(new[] { 0 }, Allocator.TempJob);
         try
         {
             nativeFeatures = Activator.CreateInstance(typeof(NativeArray<>).MakeGenericType(featureType), new object[] { features, Allocator.TempJob });
             nativeNodes = Activator.CreateInstance(typeof(NativeArray<>).MakeGenericType(nodeType), new object[] { nodes, Allocator.TempJob });
-            float Sample(float x, float y, float miter = 4) => (float)evaluate.Invoke(null, new object[] {
-                new float2(x, y), nativeFeatures, nativeNodes, roots, miter, false });
+            object[] args = { nativeFeatures, true, Allocator.TempJob, null, null };
+            type.GetMethod("PrepareCornerParameters", Static).Invoke(null, args);
+            indices = args[3]; corners = args[4];
+            float Sample(float x, float y) => (float)evaluate.Invoke(null, new object[] {
+                new float2(x, y), nativeFeatures, nativeNodes, roots, indices, corners, false, 1f / MathF.Sqrt(5) });
             t.Near(5 / Math.Sqrt(5), Sample(5, 0), .00002, "Verified corner contributes true sharp character at finite-owner tie");
-            foreach (float miter in new[] { 1.1f, 4f })
-                foreach (float x in new[] { 4.5f, 5f, 5.25f, 5.75f, 6f })
-                    t.Near(Sample(x - .00001f, 0, miter), Sample(x + .00001f, 0, miter), .001,
-                        "No value jump at ownership/locality transitions; x=" + x + ", miter=" + miter);
+            foreach (float x in new[] { 4.5f, 5f, 5.25f, 5.75f, 6f })
+                t.Near(Sample(x - .00001f, 0), Sample(x + .00001f, 0), .001,
+                    "No value jump at ownership transitions; x=" + x);
             // The verified tip has miter ratio sqrt(5) < 4. Its two supporting
             // planes give 6/sqrt(5), below the wall's finite distance 4; the
             // current reconstruction contract keeps this candidate without fade.
             t.Near(6 / Math.Sqrt(5), Sample(6, 0), .00001, "Verified corner competes with a nearer finite boundary without radial fade");
             for (int i = 0; i < 64; i++)
             {
-                float x = 4 + i * .05f, value = Sample(x, 0, 64);
+                float x = 4 + i * .05f, value = Sample(x, 0);
                 t.True(float.IsFinite(value) && value > 0, "No extra zero-distance ray in gap");
             }
         }
         finally
         {
+            if (corners is IDisposable c) c.Dispose();
+            if (indices is IDisposable d) d.Dispose();
             if (nativeNodes is IDisposable a) a.Dispose();
             if (nativeFeatures is IDisposable b) b.Dispose();
         }

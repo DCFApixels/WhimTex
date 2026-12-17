@@ -132,79 +132,28 @@ SDF 和 Outline 以文档像素为单位计算距离。缩小视图时会对着�
 如果只需要较窄的 SDF 效果，可在 **Max Distance** 中设置所需距离。
 设为 **0** 时，一笔就可能改变整个画布的明暗。
 
-**Distance Algorithm** 为 Outline 与 SDF 提供十种抗锯齿模式：
+**Distance Algorithm** 为 Outline 与 SDF 提供六种抗锯齿模式：
 
 | 算法 | 结果 |
 | :--- | :--- |
-| Round (Antialiased)，默认 | 圆润的欧氏偏移，保留原有 Round AA 效果。 |
-| Sharp (Antialiased) | 延伸轮廓边形成斜接，保留尖角。 |
-| Bevel (Antialiased) | 用直线斜角切平偏移轮廓的拐角。 |
-| Diamond (Antialiased) | L1 距离，形成沿计算坐标轴的菱形偏移。 |
-| Square (Antialiased) | L∞ 距离，形成沿计算坐标轴的方形偏移。 |
+| Round AA，默认 | 圆润的欧氏偏移，保留原有 Round AA 效果。 |
+| Sharp AA | 延伸轮廓边形成斜接，保留尖角。 |
+| Bevel AA | 用直线斜角切平偏移轮廓的拐角。 |
+| Diamond AA | L1 距离，形成沿计算坐标轴的菱形偏移。 |
+| Square AA | L∞ 距离，形成沿计算坐标轴的方形偏移。 |
 | MTSDF | 通过三个距离通道保留尖角；Alpha 保存到轮廓的真实距离。 |
-| AAEDT + 8SED（实验性） | 根据像素覆盖率估计栅格边界；较宽的外轮廓仍然圆润。 |
-| Contour AA（实验性） | 测量到当前栅格阈值边界上亚像素直线段的距离；向外扩展时拐角变圆。 |
-| Corner Fit AA（实验性） | 根据多个像素拟合拐角两侧，并验证局部抗锯齿覆盖率，再生成有界尖角连接。 |
-| Spring Simulation（实验性） | 接受几何上安全的弹簧松弛，无需整体匹配源图像的抗锯齿覆盖率，再使用与 Corner Fit AA 相同的局部拐角验证及有界尖角连接。 |
 
-选择 **Corner Fit AA** 可试验从栅格恢复尖角。它从原始 Contour 边界开始，根据多个像素
-拟合拐角两侧，并在局部重新进行抗锯齿栅格化以验证候选拐角。相交或未通过验证的延伸会被
-拒绝；不确定的区域保留原始轮廓。尖角连接仅作用于已验证拐角的局部区域，
-当另一条边界更近时，其影响会连续减弱，避免远处拐角主导距离场。
-这是实验性混合方法，不能保证从任意栅格恢复尖角。
-
-**Spring Simulation** 先自动对原始轮廓进行弹簧松弛。只要结果在几何上安全，就会接受，
-无需整个松弛后轮廓与源图像的抗锯齿覆盖率匹配。弹簧力、位移限制与拓扑保护仍然保留；
-后续局部拐角抗锯齿拟合仍与 Corner Fit AA 共用。形状可能相对源图像发生局部偏移，
-不保证画质更好或渲染更快。它改编自
-[Matusovic、Parakkat 与 Eisemann（2023）](https://doi.org/10.1111/cgf.14743)的交互式像素画
-去像素化研究。论文自身不生成 SDF；此模式未复现完整的交互工具或其 C++ 实现。
-两种模式都使用现有的标量输出设置。
-
-在这两种模式中，**Threshold** 将所选通道重新映射为像素覆盖率；Outline 使用固定中点。
-对软遮罩、模糊以及不代表覆盖率的数值，拟合只能近似处理。**Miter Limit** 切平过长的
-已验证连接，不能使不确定的拐角通过验证。**Contour Merge (px)** 无效。
-SDF 可输出 Gradient 或 Linear Data，不支持 Multi Channel Data。默认仍为 Round AA，
-原有八种模式的行为不变。
-
-这两种模式用于试验，暂不替代现有算法。复杂星形中，已验证尖角与回退圆角混合后，
-内部仍可能出现明显的过渡条带。跨越图像边界的开放轮廓保留原始几何。
-缺少抗锯齿覆盖信息或耗尽拐角拟合预算时，会保留进入拟合阶段时的几何；
-对于 Spring Simulation，这可能已经是松弛后的轮廓。
-
-源图像准备完成后，调整距离范围、曲线、渐变与 Outline 宽度会复用距离场。修改 Miter Limit
-会复用轮廓并重新计算距离场；修改源图像、阈值、通道或准备方式需要重新准备源图像。
-
-修改 Miter Limit 时的距离场重算也会复用预先计算的拐角参数。
-
-选择 **Contour AA**，可将基于线段的边界与 Round AA 比较。它在源像素之间插值定位阈值
-交点，并连接成有限直线段，不进行轮廓拟合、平滑、拐角恢复、合并或尖角延伸。
-它测量当前栅格边界，无法恢复丢失的细节。Contour AA 是独立于 AAEDT 的算法，不生成
-MSDF 通道。**Source Channel**、**Threshold**（Outline 使用固定中点）、**Source Edges**、
-偏移及输出设置沿用现有行为。**Miter Limit** 和 **Contour Merge (px)** 对它无效；
-SDF 可输出 Gradient 或 Linear Data。默认算法仍为 Round AA。
-质量比较仍属实验，不保证对所有输入都有改善。
-
-选择 **AAEDT + 8SED**，可将其栅格边界估计与默认 Round AA 比较。
-此模式假定每个 Alpha 值表示清晰边缘所围图形在像素内的面积覆盖率。
-模糊、羽化或任意透明度无法还原精确几何；将其他 Source Channel 用作覆盖率时也有同样限制。
-SDF 的 **Threshold** 设置覆盖率中点，Outline 使用固定中点。
-阈值取最小值或最大值时，输入按二值遮罩处理。AAEDT 估计边界，不延伸尖角；
-**Miter Limit** 和 **Contour Merge (px)** 对它无效。SDF 输出可用 Gradient 或 Linear Data。
-默认算法仍为 Round AA。AAEDT 为实验模式，不保证精度或速度优于 Round AA。
-
-Sharp 与 Bevel 描述轮廓偏移，不是欧氏距离。Outline 与 SDF 使用相同的 **Miter Limit**，
-影响 Sharp、Corner Fit AA 和 Spring Simulation：默认 4，范围 1–64。减小它可更早切平过长的尖角。Diamond 与 Square 取决于
+在 **Sharp AA** 中将 **Corner Mode** 设为 **Guarded Sharp** 时，可用 **Miter Limit** 控制尖角长度。
+默认值为 4，范围为 1–64。减小它可更早切平过长的尖角。Diamond 与 Square 取决于
 坐标轴方向，因此旋转轮廓会改变偏移形状。Sharp、Bevel、Diamond、Square 与 MTSDF
 根据多个轮廓采样点估计拐角两侧，避免像素采样产生斜向切口。
 在生成偏移拐角前合并相交的重建区域，内部接缝不会产生额外斜角。
 孔洞和真正独立的小尖端会保留。重建仍可能改变亚像素细节，
 不能精确再现原始遮罩。Round 保留原有 AA 效果。
 抗锯齿平滑边缘，同时保留所选拐角形状。
-Sharp 和 MTSDF 仅在拐角两侧都有足够直线支持时保留延伸。安全上限为 4：
-特别尖的角（约小于 29°）、微小细节或重建不确定的拐角可能变圆，以避免远距离尖刺。
-将 Miter Limit 调到 4 以上也不会关闭此保护。MTSDF 还会用有限轮廓距离检查可疑的
-RGB 过渡；被修正的区域可能不再那么尖锐。
+Sharp AA 和 MTSDF 提供 **Corner Mode**，默认为 **Unrestricted**。
+选择 **Guarded Sharp** 时，Sharp AA 会检查决定拐角的边，MTSDF 会额外校正部分 RGB 通道的过渡。
+非常尖锐的拐角和接近像素大小的细节仍可能变圆。
 
 SDF 使用 Sharp 或 MTSDF 时，实验性 **Contour Merge (px)** 可合并同一轮廓中相邻且接近的顶点，
 不会通过此设置合并不同的轮廓环。范围为当前渲染分辨率下的 0–2 像素，默认 0 表示关闭，

@@ -3673,45 +3673,6 @@ Allow `temp-files,windows`; exports use unique names
 under `Temp/WhimTex`. An existing user capture causes SKIP without modification.
 The test does not enable Unity Profiler or claim GPU/worker timing coverage.
 
-`distance-rbf-opt-capture-*` / `distance-rbf-opt-compare-*` are paired, opt-in
-session checks for the RBF cold-build optimization. Capture the `small`, `star512`,
-`rings512` and `star1024` suites BEFORE modifying the kernel; capture refuses to
-overwrite a snapshot. Compare authenticates its SHA256 and checks every raster
-and output byte, or reports SKIP if the session snapshot is missing. The small
-suite has 30 fields covering both sharp modes, thresholds, channels and tiny/odd
-dimensions. Each large suite measures five fresh CPU field constructions with
-no retained geometry, excluding raster generation and input/output allocation.
-Phase CSVs and source hashes stay in `Temp/WhimTex/rbf-optimization-20261014`.
-Timings share Editor/compiler state and are diagnostics, not speed assertions.
-
-`distance-round-contour` is an opt-in performance comparison, not a regression
-verdict. It measures seven fresh-resource builds per mode at 512/1024 on a star,
-36 rings and native HintedAA text, alternating Round/Contour AB/BA pairs. The
-source raster/upload is shared and untimed; no field result or geometry is reused.
-The Editor/compiler state and Unity RT pool remain shared. Reports retain the
-resolved font, CPU field phase, full Render and synchronous completion/readback.
-Use `--allow-effects temp-files --keep-going` after review; successful diagnostic
-sample collection returns SKIP. Files are under `Temp/WhimTex/distance-fields/performance`.
-
-`distance-contour` checks the separate Contour AA mode: distances to raw finite
-threshold segments, soft diagonal ramps, circles/rings, ambiguous cells, exact
-threshold contacts, small islands, degenerate dimensions, settings and native
-SDF/Outline render/UI. It does not replace Round AA or AAEDT. The text diagnostic
-is `Temp/WhimTex/distance-fields/contour/text-source-round-aaedt-contour.png`:
-columns are source, Round AA, AAEDT and Contour; row pairs are Hinted AA,
-Antialiased and Pixel, each with identity then fractional layer translation.
-These generated comparisons are not goldens or proof of universal superiority.
-Use `--allow-effects temp-files,windows,user-state` after reviewing its sources.
-
-`distance-aaedt` checks the additional AAEDT + 8SED mode: bounded independent
-coverage/geometry tests, a native comparison with Round AA on the authenticated
-fifth star at thresholds 77/128/192, existing six-mode numerical regressions, and
-eight-mode settings/render/UI checks. The comparison sheet and CSV go to
-`Temp/WhimTex/distance-fields/aaedt`: thresholds left to right, Round AA above,
-AAEDT below. The general SDF/Outline sheet is `eight-modes.png`. These outputs are
-diagnostics, not accuracy or speed rankings. Select this profile with
-`--allow-effects temp-files,windows,user-state` after reviewing its sources.
-
 `distance-merge` is the opt-in contour-merge regression profile. It compares merge
 0/1/2 for Sharp/MTSDF: bounded geometry, seven analytic rasters (42 CPU calls), and
 18 native renders of the authenticated fifth capture at thresholds 77/128/192.
@@ -3782,37 +3743,6 @@ generation, input/output allocation, GPU transfer and rendering. No persistent
 field cache or explicit warmup is used; Editor/compiler state remains shared.
 PASS means exact field equivalence and finite/repeatable output, not a speed claim.
 Use matching source hashes to identify runs when comparing a restored baseline.
-
-`distance-reconstruction` checks the experimental Corner Fit AA and Spring Simulation
-modes independently of the legacy Sharp/MTSDF guards. It includes exact pixel-area
-oracles, an AA-capped triangle that must actually recover a corner, 10–90 degree
-corners at 16–64 pixels, rotations/subpixel phases, holes, thin bars, tiny islands,
-channel selection, binary/ambiguous fallbacks and the authenticated false-ray input.
-`distance-spring-contribution-v1` compares 12 independently rasterized CornerFit/Spring
-pairs and requires measurable Spring influence in the final field. The existing sign,
-supported-side accuracy and remote-extension bounds also apply to these inputs.
-The native comparison writes `distance-fields/reconstruction` under project Temp;
-its single-render times are diagnostics, not a controlled performance benchmark.
-The final native render check covers all ten modes and writes `ten-modes.png`.
-Use the normal reviewed receipt and declared effect grants; no borrowed working
-document is changed. A passed matrix is not a guarantee of recovering lost geometry.
-
-`distance-preparation` covers retained CornerFit/Spring preparation and distance evaluation.
-The native render-cache case compares 512px range/width and miter edits against fresh full
-rebuilds, checks phase counts and all rendered channels, and writes `preparation/interaction.csv`
-under project `Temp/WhimTex/distance-fields`. Render times exclude the subsequent verification
-readback and are interaction diagnostics in the same Editor, not cold-process benchmarks.
-
-`distance-corner-parameters` includes an opt-in comparison with this session's pre-change
-native float snapshot. `distance-corner-parameters-capture-v1` is a diagnostic producer:
-run it only BEFORE changing the production kernel; it refuses overwrite and returns SKIP.
-`distance-corner-parameters-v1` authenticates the frozen SHA256 and checks the 24 CornerFit
-fields bitwise. The 24 Spring fields now record historical differences, without asserting
-equivalence: Spring deliberately stopped rejecting relaxation against source AA coverage
-after that snapshot. It records prepared-kernel timings and differences in project
-`Temp/WhimTex/distance-fields/corner-parameters`.
-If the session snapshot is unavailable, comparison is SKIP; it must never be rebuilt using
-the optimized kernel. Portable analytic/render/cache regressions remain independently runnable.
 
 Successful timing/manual producers can still return SKIP; a saved PNG, CSV or timing array
 does not establish historical equivalence or a performance acceptance threshold. Unavailable
