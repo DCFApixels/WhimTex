@@ -2999,6 +2999,10 @@
       "content-aware-quality-baseline-alpha-hdr-v2",
       "content-aware-quality-baseline-noisy-edge-v2",
       "content-aware-quality-baseline-shading-v2",
+      "sdf-round-gpu-parity",
+      "sdf-round-gpu-2k",
+      "sdf-round-gpu-4k",
+      "sdf-round-gpu-8k",
       "sdf-native-round-8k",
       "document-burst-hash-probe-v2",
       "document-performance-probe-ldr-random-v2",
@@ -31195,6 +31199,120 @@
         "Tests~/Framework/TestApi.cs"
       ],
       "reviewFiles": []
+    },
+    {
+      "id": "sdf-round-gpu-parity",
+      "file": "Tests~/Cases/Layers/RoundGpuPrototype.cs",
+      "runner": "run_script",
+      "entry": "RoundGpuPrototype.Verify",
+      "args": [],
+      "category": "diagnostic",
+      "timeoutMs": 60000,
+      "effects": [],
+      "groups": [
+        "layers",
+        "rendering"
+      ],
+      "requiresUnity": true,
+      "prerequisites": "Idle graphical Editor with compute and RFloat UAV support. Run alone with enough RAM and VRAM for full-size fields.",
+      "setup": "Compare zero-offset Round AA masks to the CPU solver, including non-square sizes, threshold crossings and edge policies.",
+      "teardown": "Cancel any pending test strokes, destroy owned resources and restore timing and render state.",
+      "result": {
+        "kind": "structured"
+      },
+      "supportFiles": [
+        "Tests~/Framework/TestApi.cs"
+      ],
+      "reviewFiles": [
+        "Tests~/Cases/Layers/RoundGpuPrototype.compute"
+      ]
+    },
+    {
+      "id": "sdf-round-gpu-2k",
+      "file": "Tests~/Cases/Layers/RoundGpuPrototype.cs",
+      "runner": "run_script",
+      "entry": "RoundGpuPrototype.Benchmark",
+      "args": [
+        2048
+      ],
+      "category": "diagnostic",
+      "timeoutMs": 60000,
+      "effects": [],
+      "groups": [
+        "layers",
+        "rendering"
+      ],
+      "requiresUnity": true,
+      "prerequisites": "Idle graphical Editor with compute and RFloat UAV support. Run alone with enough RAM and VRAM for full-size fields.",
+      "setup": "Compare CPU and prototype GPU on the same isolated brush trajectory and check native distances and composited pixels.",
+      "teardown": "Cancel any pending test strokes, destroy owned resources and restore timing and render state.",
+      "result": {
+        "kind": "structured"
+      },
+      "supportFiles": [
+        "Tests~/Framework/TestApi.cs"
+      ],
+      "reviewFiles": [
+        "Tests~/Cases/Layers/RoundGpuPrototype.compute"
+      ]
+    },
+    {
+      "id": "sdf-round-gpu-4k",
+      "file": "Tests~/Cases/Layers/RoundGpuPrototype.cs",
+      "runner": "run_script",
+      "entry": "RoundGpuPrototype.Benchmark",
+      "args": [
+        4096
+      ],
+      "category": "diagnostic",
+      "timeoutMs": 60000,
+      "effects": [],
+      "groups": [
+        "layers",
+        "rendering"
+      ],
+      "requiresUnity": true,
+      "prerequisites": "Idle graphical Editor with compute and RFloat UAV support. Run alone with enough RAM and VRAM for full-size fields.",
+      "setup": "Compare CPU and prototype GPU on the same isolated brush trajectory and check native distances and composited pixels.",
+      "teardown": "Cancel any pending test strokes, destroy owned resources and restore timing and render state.",
+      "result": {
+        "kind": "structured"
+      },
+      "supportFiles": [
+        "Tests~/Framework/TestApi.cs"
+      ],
+      "reviewFiles": [
+        "Tests~/Cases/Layers/RoundGpuPrototype.compute"
+      ]
+    },
+    {
+      "id": "sdf-round-gpu-8k",
+      "file": "Tests~/Cases/Layers/RoundGpuPrototype.cs",
+      "runner": "run_script",
+      "entry": "RoundGpuPrototype.Benchmark",
+      "args": [
+        8192
+      ],
+      "category": "diagnostic",
+      "timeoutMs": 60000,
+      "effects": [],
+      "groups": [
+        "layers",
+        "rendering"
+      ],
+      "requiresUnity": true,
+      "prerequisites": "Idle graphical Editor with compute and RFloat UAV support. Run alone with enough RAM and VRAM for full-size fields.",
+      "setup": "Compare CPU and prototype GPU on the same isolated brush trajectory and check native distances and composited pixels.",
+      "teardown": "Cancel any pending test strokes, destroy owned resources and restore timing and render state.",
+      "result": {
+        "kind": "structured"
+      },
+      "supportFiles": [
+        "Tests~/Framework/TestApi.cs"
+      ],
+      "reviewFiles": [
+        "Tests~/Cases/Layers/RoundGpuPrototype.compute"
+      ]
     },
     {
       "id": "sdf-native-round-8k",

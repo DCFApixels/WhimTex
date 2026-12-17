@@ -1,0 +1,251 @@
+// Experiment for SdfRoundField. Coordinates are in native document pixels.
+// One group per line. Input is the same quantized RGBA8 mask as the CPU path.
+#pragma kernel Crossings
+#pragma kernel Transform
+#pragma kernel CachedTransform LOCAL_COSTS
+#pragma kernel Compare
+#pragma target 5.0
+
+Texture2D<float4> _Source;
+RWTexture2D<float> _Output;
+Texture2D<float> _Seeds;
+int _Start;
+int _Width, _Height, _Axis, _Channel, _Edges, _Threshold;
+static const float INF = 1e20;
+
+int2 Pos(int x, int y)
+{
+    return _Axis == 0 ? int2(x, y) : int2(y, x);
+}
+
+float Sample(int2 p)
+{
+    float4 c = round(_Source.Load(int3(p, 0)) * 255);
+    if (_Channel == 4)
+    {
+        precise float luma = .2126 * c.r + .7152 * c.g + .0722 * c.b;
+        return luma;
+    }
+    return c[(_Channel + 3) & 3];
+}
+
+groupshared float first[256], last[256];
+
+float Crossing(int i, float a, float b)
+{
+    precise float x = _Threshold - a, y = b - a;
+    precise float t = x / y;
+    // A reciprocal multiply can miss the nearest binary32 quotient by one ULP.
+    precise float hi = asfloat(asuint(t) & 0xfffff000u);
+    precise float lo = t - hi;
+    precise float yh = asfloat(asuint(y) & 0xfffff000u), yl = y - yh;
+    precise float residual = (((x - hi*yh) - lo*yh) - hi*yl) - lo*yl;
+    precise float result = i + (t + residual / y);
+    return result;
+}
+
+float Root(float x)
+{
+    if (x == 0) return 0;
+    // Split the significand into two 12-bit halves so each product is exact.
+    precise float g = sqrt(x);
+    precise float hi = asfloat(asuint(g) & 0xfffff000u), lo = g - hi;
+    precise float residual = ((x - hi*hi) - 2*hi*lo) - lo*lo;
+    precise float result = g + residual * (0.5 / g);
+    return result;
+}
+
+[numthreads(256, 1, 1)]
+void Crossings(uint3 group : SV_GroupID, uint lane : SV_GroupIndex)
+{
+    int n = _Axis == 0 ? _Width : _Height;
+    int row = group.x;
+    int span = (n + 255) / 256;
+    int start = lane * span, end = min(n, start + span);
+    float lo = INF, hi = -INF;
+    float a = Sample(Pos(min(start, n - 1), row));
+    // Each lane owns at most 32 pairs. Keep the crossings in a local mask.
+    uint mask = 0;
+    for (int i = start; i < end; ++i)
+    {
+        float b = i + 1 < n ? Sample(Pos(i + 1, row)) :
+            (_Edges == 2 ? Sample(Pos(0, row)) : (_Edges == 0 ? 0 : a));
+        if ((a > _Threshold) != (b > _Threshold))
+        {
+            hi = Crossing(i, a, b);
+            lo = min(lo, hi);
+            mask |= 1u << (i - start);
+        }
+        a = b;
+    }
+    first[lane] = lo;
+    last[lane] = hi;
+    GroupMemoryBarrierWithGroupSync();
+    // Inclusive prefix/suffix to skip long runs of empty chunks.
+    for (int step=1; step<256; step<<=1)
+    {
+        float l = last[max(0, int(lane) - step)];
+        float r = first[min(255, int(lane) + step)];
+        GroupMemoryBarrierWithGroupSync();
+        first[lane] = min(first[lane], r);
+        last[lane] = max(last[lane], l);
+        GroupMemoryBarrierWithGroupSync();
+    }
+    if (start >= n) return;
+    float left = lane > 0 ? last[(lane-1) & 255] : -INF;
+    float right = lane < 255 ? first[(lane+1) & 255] : INF;
+    if (left == -INF && _Edges == 0)
+    {
+        float s = Sample(Pos(0, row));
+        if (s > _Threshold) left = Crossing(-1, 0, s);
+    }
+    if (_Edges == 2)
+    {
+        if (left == -INF) left = last[255] - n;
+        if (right == INF) right = first[0] + n;
+    }
+    float next = mask == 0 ? right : lo;
+    for (int q = start; q < end; ++q)
+    {
+        float d = min(abs(q - left), abs(q - next));
+        _Output[Pos(q, row)] = min(INF, d * d);
+        if ((mask & 1u) != 0)
+        {
+            left = next;
+            next = right;
+            if (mask > 1)
+            {
+                int j = q + 1 + firstbitlow(mask >> 1);
+                next = j == q + firstbithigh(mask) ? hi :
+                    Crossing(j, Sample(Pos(j, row)), Sample(Pos(j + 1, row)));
+            }
+        }
+        mask >>= 1;
+    }
+}
+
+// Ordered parabola centers have ordered minimizers. At each subdivision,
+// two solved neighbors bound the candidate range for the new middle point.
+// Only odd coordinates need to survive to the next level.
+#ifdef LOCAL_COSTS
+groupshared int winner[2048];
+groupshared float localCost[4096];
+#define Transform CachedTransform
+#else
+groupshared int winner[4096];
+#endif
+
+float Cost(int row, int center)
+{
+#ifdef LOCAL_COSTS
+    return localCost[center];
+#else
+    return _Seeds.Load(int3(Pos(row, center),0));
+#endif
+}
+groupshared int redIndex[256];
+groupshared float redCost[256];
+
+// Match the CPU's strict test on the rounded parabola intersection. For nearly
+// equal squared distances, a direct min can select the other side of a cut.
+bool Wins(int q, int row, int a, float ca, int b, float cb, int n)
+{
+    if (cb == INF) return false;
+    if (ca == INF) return true;
+    if (a == b) return false;
+    if (abs(ca - cb) > abs(b - a) * .003 || min(a,b) < 0 || max(a,b) >= n) return cb < ca;
+    float x = Cost(row,a);
+    float y = Cost(row,b);
+    precise float slope = (y - x) / (b - a);
+    precise float split = .5 * (a + b) + .5 * slope;
+    return a < b ? split < q : split >= q;
+}
+
+[numthreads(256, 1, 1)]
+void Transform(uint3 group : SV_GroupID, uint lane : SV_GroupIndex)
+{
+    int n = _Axis == 0 ? _Height : _Width;
+    int row = group.x;
+#ifdef LOCAL_COSTS
+    for (int i=lane; i<n; i+=256) localCost[i] = _Seeds.Load(int3(Pos(row, i),0));
+    GroupMemoryBarrierWithGroupSync();
+#endif
+    int extent = 1;
+    while (extent <= n) extent <<= 1;
+    for (int step = extent >> 1; step > 0; step >>= 1)
+    {
+        int jobs = max(1, (n == extent/2 ? n : extent) / (step * 2));
+        int workers = max(1, 256 / jobs);
+        int local = lane % workers;
+        for (int baseJob = 0; baseJob < jobs; baseJob += 256)
+        {
+            int job = baseJob + lane / workers;
+            int q = (2 * job + 1) * step - 1;
+            int low = _Edges == 2 ? -n : 0;
+            int high = _Edges == 2 ? 2 * n - 1 : n - 1;
+            if (q >= step && q < n) low = winner[(q - step) >> 1];
+            if (q + step < n) high = winner[(q + step) >> 1];
+            float best = INF;
+            int idx = low;
+            if (q < n)
+            {
+                for (int j = low + local; j <= high; j += workers)
+                {
+                    int center = j < 0 ? j + n : (j >= n ? j - n : j);
+                    float d = q - j;
+                    float cost = d * d + Cost(row,center);
+                    if (Wins(q,row,idx,best,j,cost,n)) { best = cost; idx = j; }
+                }
+            }
+            if (workers > 1)
+            {
+                redIndex[lane] = idx;
+                redCost[lane] = best;
+                for (int shift = workers >> 1; shift > 0; shift >>= 1)
+                {
+                    GroupMemoryBarrierWithGroupSync();
+                    if (local < shift)
+                    {
+                        float other = redCost[lane + shift];
+                        int otherIdx = redIndex[lane + shift];
+                        if (Wins(q,row,idx,best,otherIdx,other,n))
+                        {
+                            best = other; idx = otherIdx;
+                            redCost[lane] = best; redIndex[lane] = idx;
+                        }
+                    }
+                }
+            }
+            if (local == 0 && q < n)
+            {
+                if (step > 1) winner[q >> 1] = idx;
+                int2 p = Pos(row, q);
+                if (_Axis == 1)
+                {
+                    precise float dist = Root(min(best, _Output[p]));
+                    best = Sample(Pos(row+_Start, q)) > _Threshold ? -dist : dist;
+                }
+                _Output[p] = best;
+            }
+        }
+        GroupMemoryBarrierWithGroupSync();
+    }
+}
+
+Texture2D<float4> _Reference, _Candidate;
+RWStructuredBuffer<uint> _Diff;
+[numthreads(8,8,1)]
+void Compare(uint3 id : SV_DispatchThreadID)
+{
+    if (id.x >= _Width || id.y >= _Height) return;
+    float4 a = _Reference[id.xy], b = _Candidate[id.xy];
+    if (any(asuint(a) != asuint(b)))
+    {
+        float4 e = abs(a - b);
+        InterlockedAdd(_Diff[0], 1);
+        InterlockedMax(_Diff[1], asuint(max(max(e.x,e.y),max(e.z,e.w))));
+        InterlockedMin(_Diff[2], id.x + id.y * _Width);
+    }
+    if (any((asuint(a) & 0x7fffffffu) >= 0x7f800000u) ||
+        any((asuint(b) & 0x7fffffffu) >= 0x7f800000u)) InterlockedAdd(_Diff[3], 1);
+}
