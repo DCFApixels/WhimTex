@@ -154,7 +154,9 @@ genuinely separate small tips are retained. Reconstruction can still change subp
 details; the result does not reproduce the original matte exactly. Round retains its original AA result.
 AA smooths the edge while retaining the selected corner shape.
 **Corner Mode** affects Sharp AA and MTSDF. **Unrestricted** is the default.
-**Guarded Sharp** checks which edge controls a Sharp join and corrects selected RGB transitions in MTSDF.
+**Guarded Sharp** limits long spikes from very acute tips in both algorithms.
+It checks that both sides of a corner still have enough length after merging
+and corrects selected RGB transitions in MTSDF.
 Very narrow tips and details near the pixel size can still round.
 
 For SDF with Sharp or MTSDF, **Contour Merge (px)** experimentally merges nearby consecutive

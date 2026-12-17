@@ -276,10 +276,13 @@ namespace DCFApixels.WhimTex
                 float2 p = path[i], a = path[(i + path.Count - 1) % path.Count], b = path[(i + 1) % path.Count];
                 float2 incoming = math.normalizesafe(p - a), outgoing = math.normalizesafe(b - p);
                 if (reliable.Contains(CornerKey(p)) || math.dot(incoming, outgoing) > .94f) { result.Add(p); continue; }
+                // After union a subpixel island can be part of a large loop.
+                // Preserve its short edges after the union's simplification pass.
+                float shorter = math.min(math.distance(p, a), math.distance(p, b));
+                if (shorter < 1) { result.Add(p); continue; }
                 // Quadratic cap, tangent to both existing sides. Its maximum
                 // displacement is <= .15px; it never extrapolates a new point.
-                float trim = math.min(.3f, .24f * math.min(math.distance(p, a), math.distance(p, b)));
-                if (trim < 1e-4f) { result.Add(p); continue; }
+                float trim = math.min(.3f, .24f * shorter);
                 float2 start = p - incoming * trim, end = p + outgoing * trim;
                 bool safe = true;
                 for (int j = 0; j < path.Count && safe; j++)

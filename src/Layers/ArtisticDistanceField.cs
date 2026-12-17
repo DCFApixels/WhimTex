@@ -292,10 +292,10 @@ namespace DCFApixels.WhimTex
                 // Fitting separate raster components can make their reconstructed regions
                 // overlap. Only the boundary of the filled union may generate joins.
             }
-            List<List<float2>> normalizedContours;
+            byte[] signChanges = null;
             using (DistanceFieldTiming.Measure("contour.normalizeFeatures"))
             {
-                normalizedContours = NormalizeContours(fittedContours);
+                var normalizedContours = NormalizeContours(fittedContours);
                 if (!adaptiveSharp && normalizedContours.Count < fittedContours.Count && metric != DistanceMetric.EuclideanAntialiased)
                 {
                     // Merging a detached AA tip can leave a tiny cap between its
@@ -304,7 +304,14 @@ namespace DCFApixels.WhimTex
                     normalizedContours = NormalizeContours(FitContoursCore(normalizedContours, metric, true));
                 }
                 if (contourMergeDistance > 0 && adaptiveSharp)
+                {
+                    // Only an explicit merge edits coverage. Fitting the flanks of a
+                    // corner can move a threshold sample across the line by a fraction of a pixel.
+                    var beforeMerge = normalizedContours;
                     normalizedContours = MergeCloseVerticesPhysical(normalizedContours, contourMergeDistance);
+                    if (useAdaptiveSharp && beforeMerge != normalizedContours)
+                        signChanges = ReconstructedSignChanges(beforeMerge, normalizedContours, width, height);
+                }
                 if (useAdaptiveSharp)
                     normalizedContours = ImproveSharpContours(normalizedContours, reliableSharp);
                 foreach (var path in normalizedContours) Append(path, true);
@@ -335,8 +342,8 @@ namespace DCFApixels.WhimTex
                 result.nodes = new NativeArray<Node>(nodes.ToArray(), allocator);
                 result.roots = new NativeArray<int>(roots.ToArray(), allocator);
                 result.rootCosines = new NativeArray<float>(cosines.ToArray(), allocator);
-                result.signChanges = useAdaptiveSharp
-                    ? new NativeArray<byte>(ReconstructedSignChanges(contours, normalizedContours, width, height), allocator)
+                result.signChanges = signChanges != null
+                    ? new NativeArray<byte>(signChanges, allocator)
                     : new NativeArray<byte>(0, allocator);
                 PrepareCornerParameters(result.features, metric == DistanceMetric.Sharp,
                     allocator, out result.cornerIndices, out result.corners);
@@ -1312,11 +1319,13 @@ namespace DCFApixels.WhimTex
                 return false;
             }
             var supported = new bool[n];
-            if (reliableSharp != null)
-                for (int i = 0; i < n; i++) supported[i] = reliableSharp.Contains(CornerKey(path[i]));
-            else if (!unrestricted && !unresolved && (metric == DistanceMetric.Sharp || metric == DistanceMetric.MTSDF))
+            if (!unresolved && (metric == DistanceMetric.Sharp || metric == DistanceMetric.MTSDF))
                 for (int i=0;i<n;i++)
                 {
+                    if (reliableSharp != null && !reliableSharp.Contains(CornerKey(path[i]))) continue;
+                    if (unrestricted) { supported[i] = true; continue; }
+                    // Union and cleanup can leave a fitted tip in place but cut
+                    // off one of its flanks. Check support on the final boundary.
                     float2 incoming = math.normalizesafe(path[i]-path[(i+n-1)%n]);
                     float2 outgoing = math.normalizesafe(path[(i+1)%n]-path[i]);
                     supported[i] = HasSupport(i,-1,incoming) && HasSupport(i,1,outgoing);
@@ -1588,7 +1597,10 @@ namespace DCFApixels.WhimTex
                             bool cornerFan = (f.color & (UnresolvedContour | endpointFlag)) == 0 && cosine >= 1e-6f &&
                                 turn != 0 && inside == (turn < 0) &&
                                 math.dot(endpointDelta, incoming) >= 0 && math.dot(endpointDelta, outgoing) <= 0;
-                            if (!cornerFan) perp = (signed < 0 ? -1 : 1) * euclidean;
+                            // Outside the fan the supporting line has no authority
+                            // over the sign of the finite endpoint distance.
+                            if (!cornerFan) perp = inside ? -euclidean : euclidean;
+                            else if (!unrestricted) perp = GuardProjection(perp, inside ? -euclidean : euclidean, cosine);
                         }
                         // Shared endpoint ties select the support plane on the source's
                         // signed side, not the plane with the largest absolute projection.
@@ -1605,9 +1617,10 @@ namespace DCFApixels.WhimTex
             float sign = inside ? -1 : 1;
             if (metric != DistanceMetric.MTSDF) return new float4(sign * best);
             for (int c = 0; c < 3; c++) if (channelDistance[c] == EmptyDistance) pseudo[c] = sign * trueDistance;
-            // Prevent incompatible colored branches from inventing a contour between islands.
+            // Neither mode permits the median to reverse the silhouette when
+            // competing edges contribute channels from different branches.
             float median = Median(pseudo);
-            if (!unrestricted && (median * sign < 0 || median == 0 && trueDistance > .5f))
+            if (median * sign < 0 || (!unrestricted && median == 0 && trueDistance > .5f))
                 pseudo = new float3(sign * trueDistance);
             return new float4(pseudo, sign * trueDistance);
         }
@@ -1676,6 +1689,17 @@ namespace DCFApixels.WhimTex
             return best;
         }
 
+        // An acute tip amplifies raster error. Fade the excess reach over
+        // one raster pixel at the supported ratio, equally on both incident edges.
+        static float GuardProjection(float projection, float finite, float cosine)
+        {
+            // A requested bevel increases distance. Fading it back to finite
+            // would make the distance decrease along the bisector.
+            if (cosine * RasterMiterLimit >= 1 || math.abs(projection) >= math.abs(finite)) return projection;
+            float excess = math.abs(finite) * (1 - RasterMiterLimit * cosine);
+            return math.lerp(projection, finite, math.smoothstep(0, RasterMiterLimit, excess));
+        }
+
         // Select by distance to FINITE geometry first. A remote supporting line
         // must not win merely because its angular distance is very small.
         static float EvaluateSharp(float2 p, NativeArray<Feature> features, NativeArray<Node> nodes,
@@ -1708,9 +1732,12 @@ namespace DCFApixels.WhimTex
                             float2 delta = t < 0 ? r : p - f.b;
                             if (corner.valid != 0 && corner.inside == (inside ? 1 : 0) &&
                                 math.dot(delta, corner.incoming) >= 0 && math.dot(delta, corner.outgoing) <= 0)
+                            {
                                 artistic = corner.miterRatio > miterLimit ? math.abs(math.dot(delta, corner.bisector)) / corner.cosine
                                     : inside ? math.max(-math.dot(delta, corner.normal1), -math.dot(delta, corner.normal2))
                                     : math.max(math.dot(delta, corner.normal1), math.dot(delta, corner.normal2));
+                                artistic = GuardProjection(artistic, finite, corner.cosine);
+                            }
                         }
                     }
                     else if (f.vertex==0 && (t<0 || t>1))
@@ -1725,9 +1752,12 @@ namespace DCFApixels.WhimTex
                         int flag=t<0?NoStartExtension:NoEndExtension;
                         if ((f.color & (UnresolvedContour | flag))==0 && turn!=0 && inside==(turn<0) &&
                             cosine>=1e-6f && math.dot(delta,incoming)>=0 && math.dot(delta,outgoing)<=0)
+                        {
                             artistic=1/cosine>miterLimit ? math.abs(math.dot(delta,bisector))/cosine
                                 : inside ? math.max(-math.dot(delta,n1),-math.dot(delta,n2))
                                 : math.max(math.dot(delta,n1),math.dot(delta,n2));
+                            artistic = GuardProjection(artistic, finite, cosine);
+                        }
                     }
                     // Equal finite distances may involve a separate microcomponent.
                     // Prefer the conservative tie rather than inventing a new ray.

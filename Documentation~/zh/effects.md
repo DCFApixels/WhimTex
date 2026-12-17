@@ -152,7 +152,8 @@ SDF 和 Outline 以文档像素为单位计算距离。缩小视图时会对着�
 不能精确再现原始遮罩。Round 保留原有 AA 效果。
 抗锯齿平滑边缘，同时保留所选拐角形状。
 Sharp AA 和 MTSDF 提供 **Corner Mode**，默认为 **Unrestricted**。
-选择 **Guarded Sharp** 时，Sharp AA 会检查决定拐角的边，MTSDF 会额外校正部分 RGB 通道的过渡。
+选择 **Guarded Sharp** 时，两种算法都会限制锐角处过长的尖刺，并在合并顶点后
+检查拐角两侧是否仍有足够的长度。MTSDF 还会校正部分 RGB 通道的过渡。
 非常尖锐的拐角和接近像素大小的细节仍可能变圆。
 
 SDF 使用 Sharp 或 MTSDF 时，实验性 **Contour Merge (px)** 可合并同一轮廓中相邻且接近的顶点，

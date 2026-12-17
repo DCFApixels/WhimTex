@@ -2102,7 +2102,7 @@ All notable changes to WhimTex are documented in this file.
 - Vector rendering separates geometry/coverage from paint. Fill and stroke coloring runs on the GPU, so gradient edits reuse prepared coverage, including Boolean Group geometry, instead of repeating Boolean operations and mask construction.
 - Cold vector builds use Jobs/Burst for contour preparation, coverage masks and geometry-budget checks. The wrapper avoids redundant normalization only where geometry is unchanged, reuses Clipper2 engines within one build and passes prepared Boolean contours directly to rasterization. Clipper2's Boolean algorithm is unchanged; Shape Feather and the distinct Shape/Vector stroke-scaling behavior are retained.
 - SDF uses Jobs/Burst for contour extraction and distance evaluation, with less repeated work in contour preparation and search. Changes to Max Distance or Outline width reuse the prepared field when it covers the requested range. Increasing the range beyond a local Round AA update rebuilds the field before display. See the [distance-mode contract](Documentation~/AgentAPI.md#layer-settings) for details.
-- Sharp AA and MTSDF fit corner sides over multiple support scales. Confirmed corners retain sharp extensions; uncertain joins use small smooth caps and finite distances. Guarded Sharp adds ownership checks and MTSDF interpolation correction without the former blanket acute-angle rounding limit. Very acute low-resolution corners can still round or vary with threshold.
+- Sharp AA and MTSDF fit corner sides over multiple support scales. Confirmed corners retain sharp extensions. Uncertain joins use finite distances and preserve subpixel edges during rounding. Guarded Sharp adds ownership checks and MTSDF interpolation correction. Very acute low-resolution corners can still round or vary with threshold.
 - Shape corners support independent Round/Bevel styles, proportional linking and overlap fitting, with separate outer/inner controls where applicable. Arc and Sector use explicit start/sweep angles; Arc body thickness and its outline are independent.
 - Brush spacing follows pressure-adjusted diameter; pressure is interpolated per stamp, and pressure Opacity limits local stroke coverage without fading paint already applied. Brush previews simulate pressure without advancing the painting sequence. Directional first stamps use recent pointer motion and adjust once when the stroke starts.
 - Layer rows support double-click name editing, drag/type opacity controls, width-dependent columns, clearer nested-group drop targets and footer drop actions. File-layer links can open their source document; thumbnails distinguish confirmed fully transparent content.
@@ -2114,6 +2114,11 @@ All notable changes to WhimTex are documented in this file.
 - Agent APIs, JSON schemas and authoring references cover the new layer/tool settings, comments and profiling. Shared FX parameter edits validate declared values and source dependencies; render probes support TIFF/JSON and return explicit image paths and linear-channel diagnostics.
 
 ### Fixed
+
+- Sharp AA and MTSDF preserve the source silhouette at threshold pixels and
+  retain small tips when fitting corners. This fixes stray pixels far from
+  MTSDF contours. Guarded Sharp limits long spikes from very acute tips and
+  rechecks both sides of a corner after Contour Merge.
 
 - Round mixed brushes now follow pressure and remaining paint at each dab.
   Turning Blur or Smudge off with the pen no longer weakens the remaining
