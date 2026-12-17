@@ -18,7 +18,7 @@ namespace DCFApixels.WhimTex
 
         private void CapturePixelEdit(RectInt bounds)
         {
-            if (pixelUndoLabel == null || paintSurface == null) return;
+            if (pixelUndoLabel == null || paintSurface == null || retouchReference != null) return;
             int left = Mathf.Clamp(bounds.xMin, 0, paintSurface.width), bottom = Mathf.Clamp(bounds.yMin, 0, paintSurface.height);
             int right = Mathf.Clamp(bounds.xMax, 0, paintSurface.width), top = Mathf.Clamp(bounds.yMax, 0, paintSurface.height);
             if (right <= left || top <= bottom) return;

@@ -55,6 +55,10 @@ The palette color’s alpha affects **Paint** only. **Erase** works even with a 
 **Sample** picks the source for Blur and Smudge. The striped preview shows how a stroke crosses colors.
 Mixed brushes blend at each stamp. For a simple round Blur or Smudge, Opacity and Flow both affect each step.
 
+Enable **Pressure** and open **Mix Pressure** in **Brushes**. Paint, Erase, Blur and Smudge each have a curve. The horizontal axis is pressure and the vertical axis is a fraction of the slider amount. To smudge lightly and lay down more paint as you press harder, lower the right endpoint of Smudge and keep Paint rising. Disable **Pressure → Flow** if you want full Flow at light pressure.
+
+Enable **Paint Reservoir** in **Mix**. **Initial Load** sets the paint supply at the start of each stroke. **Refill** adds fresh brush color as you travel and **Depletion** uses up paint. Both rates follow distance in brush diameters. Try 100%, 0% and 60% respectively for a dry tail, or 0%, 50% and 0% for gradual buildup. Erase, Blur and Smudge keep working when the brush runs dry.
+
 ## Shape the stroke
 
 | Control | What it changes |
@@ -63,7 +67,7 @@ Mixed brushes blend at each stamp. For a simple round Blur or Smudge, Opacity an
 | Hardness / Gradient | Next to Size in the Canvas View header. Drag Hardness or type a percentage; click the gradient strip to edit it. The arrow switches procedural brushes between Hardness and Gradient without losing either setting. |
 | Opacity | Maximum strength of a whole stroke. Release and paint again to build another coat. |
 | Flow | Strength of each brush stamp. Lower values let overlapping stamps build color gradually. |
-| Pressure | Enables the Size, Opacity and Flow pressure bindings configured in Brushes. A mouse supplies full input pressure. |
+| Pressure | Enables the Size, Opacity, Flow and mix pressure bindings configured in Brushes. A mouse supplies full input pressure. |
 
 For example, **Opacity 40%** keeps one stroke at no more than 40%, even when you go
 over it repeatedly. **Flow 10%** builds up gently as you draw, up to the Opacity limit.
@@ -129,10 +133,12 @@ Click the icon again to close the panel; opening another section closes the curr
 Tip and stamp settings are available here: **Size** is in **Tip**, and **Opacity / Flow**
 are in **Color**. The Canvas View header provides shortcuts and the shared write-protection controls.
 
-The brush sample previews the current tip without layer FX or symmetry; Eraser previews on gray paint.
-Its simulated pressure rises gently from zero, stays full in the middle and falls to zero at the end,
-using the enabled brush bindings and their curves. With Pressure disabled the sample is uniform.
-Use **Preview Scale (%)** to fit a large tip or wide scatter. It changes only the sample, not the painted brush size.
+The sample paints on a separate Drawing layer using the same brush engine as the canvas.
+Erase works on gray paint. Blur, Smudge and mixtures with either effect use a colored grid
+for every sampling mode. Document selection, symmetry and layer FX stay out of the sample.
+**Simulate Pressure** tapers the pressure at both ends using the tablet and brush curves.
+Turn it off to see constant mouse input. Disabling **Pressure** on the brush disables this switch.
+Large tips automatically zoom out. **Preview Scale (%)** adjusts the sample zoom only.
 
 Use **↺** in the **Tip**, **Stamps** or **Color** header to reset that section,
 preserving **Size, Hardness, Spacing, Opacity and Flow**. The Hardness/Gradient mode can still change.

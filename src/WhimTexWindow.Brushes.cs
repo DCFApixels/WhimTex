@@ -206,6 +206,12 @@ namespace DCFApixels.WhimTex
             AddBrushPressureBinding(scroll, "Size", () => paintSettings.dynamics.pressureSize);
             AddBrushPressureBinding(scroll, "Opacity", () => paintSettings.dynamics.pressureOpacity);
             AddBrushPressureBinding(scroll, "Flow", () => paintSettings.dynamics.pressureFlow);
+            var response = new Foldout { text = "Mix Pressure", value = false, name = "brushMixPressure" };
+            scroll.Add(response);
+            AddBrushPressureBinding(response, "Paint", () => paintSettings.mix.pressurePaint);
+            AddBrushPressureBinding(response, "Erase", () => paintSettings.mix.pressureErase);
+            AddBrushPressureBinding(response, "Blur", () => paintSettings.mix.pressureBlur);
+            AddBrushPressureBinding(response, "Smudge", () => paintSettings.mix.pressureSmudge);
             var tintRow = new VisualElement();
             tintRow.AddToClassList("whimtex-brush-tint-row");
             var gradient = WhimTexUI.ConfigureField(new WhimTexGradientValueField("Tint") { value = paintSettings.dynamics.tintGradient,
@@ -284,10 +290,9 @@ namespace DCFApixels.WhimTex
         {
             ApplyPaintToolChange(() =>
             {
-                var mix = BrushMix.Create(mode);
-                mix.sample = paintSettings.mix.sample;
-                mix.mixing = paintSettings.mix.mixing;
-                paintSettings.mix = mix;
+                var values = BrushMix.Create(mode);
+                var mix = paintSettings.mix;
+                (mix.paint, mix.erase, mix.blur, mix.smudge) = (values.paint, values.erase, values.blur, values.smudge);
             });
             if (mode == BrushRecipe.Mix && !brushesExpanded)
             {
@@ -322,12 +327,29 @@ namespace DCFApixels.WhimTex
             sample.RegisterValueChangedCallback(e => ApplyPaintToolChange(() => paintSettings.mix.sample = (BlurBrushSampleMode)e.newValue));
             scroll.Add(sample);
             brushSettingsBindings.Track(sample, () => (Enum)paintSettings.mix.sample);
+            var reservoir = WhimTexUI.ConfigureField(new Toggle("Paint Reservoir")
+            {
+                name = "brushReservoir", tooltip = "Vary the available paint along the stroke. Erase, Blur and Smudge stay independent."
+            });
+            reservoir.RegisterValueChangedCallback(e => ApplyPaintToolChange(() => paintSettings.mix.reservoir = e.newValue));
+            brushSettingsBindings.Track(reservoir, () => paintSettings.mix.reservoir);
+            scroll.Add(reservoir);
+            var supply = new VisualElement();
+            scroll.Add(supply);
+            AddBrushPercent(supply, "Initial Load", () => paintSettings.mix.load, v => paintSettings.mix.load = v,
+                "Amount of paint at the start of each stroke.");
+            AddBrushPercent(supply, "Refill", () => paintSettings.mix.refill, v => paintSettings.mix.refill = v,
+                "How quickly the brush picks up fresh paint as it moves. Start with a low Initial Load to build up paint.");
+            AddBrushPercent(supply, "Depletion", () => paintSettings.mix.depletion, v => paintSettings.mix.depletion = v,
+                "How quickly deposited paint runs out with distance. Set Refill to zero for a dry tail.");
             var empty = new Label("Increase at least one amount to paint.");
             scroll.Add(empty);
             brushSettingsBindings.Add(() =>
             {
                 mixing.EnableInClassList("whimtex-brush-setting--hidden", paintSettings.mix.smudge == 0);
                 sample.EnableInClassList("whimtex-brush-setting--hidden", !paintSettings.mix.Samples);
+                reservoir.SetEnabled(paintSettings.mix.paint > 0);
+                supply.EnableInClassList("whimtex-brush-setting--hidden", !paintSettings.mix.reservoir || paintSettings.mix.paint <= 0);
                 empty.EnableInClassList("whimtex-brush-setting--hidden", !paintSettings.mix.Empty);
             });
         }

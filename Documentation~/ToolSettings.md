@@ -15,6 +15,20 @@ palette alpha. Stroke randomness stays on the drawing layer during a stroke,
 so using a brush leaves the preset snapshot unchanged. If a referenced tip is
 unavailable, restore the source or reset Tip before painting or saving.
 
+Each button stores four optional pressure curves and the Paint Reservoir
+settings with its mix. The Pressure switch gates all curves. The reservoir
+starts at Initial Load for every stroke. Movement in brush diameters drives
+refill toward a full brush and depletion in proportion to paint output.
+Symmetry copies share one load update per logical stamp. Remaining paint
+is transient and never changes the preset or the other button.
+
+The settings panel shares `brushPreviewPressure` and `brushPreviewScale` across
+both buttons. A private Drawing layer replays the sample with the canvas brush
+commands. Each pass starts with fresh ink and the same background, then cancels
+the stroke. A grid provides the sample for every retouch source mode. The panel
+checks for changes every 75 ms while visible. Hiding it releases the drawing.
+Large tips zoom out together with the path. The raster fits within 768 × 256.
+
 The `brushLibrary` preference stores favorites and up to 12 recent choices across both
 buttons. Saved brushes use the preset path and built-ins use `Built-in/<name>`.
 Left and right clicks on a stroke assign that button and select it for editing.

@@ -38,6 +38,15 @@ All notable changes to WhimTex are documented in this file.
 
 ### Added
 
+- Brush settings now draw the sample on a private Drawing layer with the
+  canvas brush engine. A colored grid reveals Blur and Smudge. Large tips
+  automatically zoom out with the stroke. **Simulate Pressure** switches
+  between pen and mouse input and remembers the choice across sessions.
+- **Mix Pressure** gives Paint, Erase, Blur and Smudge independent response
+  curves. **Paint Reservoir** controls the initial load, refill and depletion
+  over distance. Each mouse button keeps its own settings. Switching brush
+  recipes preserves the curves and reservoir settings.
+
 - Brush Library restores mouse assignments, favorites and recent entries after
   a preset moves while the editor is closed. New presets carry a stable ID.
   Existing v2 files without an ID are matched by content. If several copies
@@ -2076,6 +2085,10 @@ All notable changes to WhimTex are documented in this file.
 - Agent APIs, JSON schemas and authoring references cover the new layer/tool settings, comments and profiling. Shared FX parameter edits validate declared values and source dependencies; render probes support TIFF/JSON and return explicit image paths and linear-channel diagnostics.
 
 ### Fixed
+
+- Adding a trace of another brush action now blends smoothly away from round
+  Blur and Smudge on both the canvas and the stroke preview. Smudge also
+  avoids applying soft coverage twice near full Mixing with a sampled canvas.
 
 - Brush previews keep the same background brightness across Blur, Smudge
   and mixed brushes regardless of the previous render pass.

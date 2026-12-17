@@ -31,15 +31,25 @@ context.case('BrushStrokePreview original assertions and branches', async () => 
     assert.ok(ui.includes('new DrawingLayerBehaviour()'));
     assert.ok(!ui.includes('JsonUtility.FromJson<BrushDynamics>') && layer.includes('JsonUtility.FromJson<BrushDynamics>'));
     assert.ok(layer.includes('tipStroke?.Dispose()') && layer.includes('ReleaseStrokeResources()'));
-    const sizeExpression = ui.match(/float size = ([^;]+);/)[1]
-      .replaceAll('Mathf.', 'math.').replace('paintSettings.brushSize', 'size')
-      .replace(/(\d)f\b/g, '$1');
-    const sampleSize = new Function('size', 'brushStrokePreviewScale', 'math', `return ${sizeExpression}`);
-    const sizeMath = { Max: Math.max, Clamp: (v,min,max) => Math.min(max,Math.max(min,v)) };
-    for (const size of [1, 8, 28, 103, 4096]) {
-      const base = sampleSize(size,1,sizeMath);
-      for (const scale of [.05,.1,.25,.5,1])
-        assert.equal(sampleSize(size,scale,sizeMath),Math.max(1,base*scale));
+    assert.ok(ui.includes('RenderPanelStroke(') && !ui.includes('RenderBrushPreview('));
+    assert.ok(read('src/Editor/BrushPresetAssetEditor.cs').includes('RenderBrushPreview('));
+    assert.ok(layer.includes('DrawBrushInput(') && layer.includes('CancelStroke()'));
+    assert.ok(read('src/WhimTexWindow.UI.cs').includes('paintingLayer.DrawBrushInput('));
+    assert.ok(ui.includes('new Toggle("Simulate Pressure")'));
+    const fit = ui.match(/float zoom = [^]*?float raster = [^;]+;/)[0]
+      .replaceAll('float ', 'const ').replaceAll('Mathf.Min', 'Math.min').replace(/(\d)f\b/g, '$1');
+    const sample = new Function('diameter', 'brushStrokePreviewScale', 'availableWidth', 'availableHeight',
+      fit + 'return [zoom, raster]');
+    for (const width of [128, 284, 600, 1024]) {
+      for (const size of [1, 8, 28, 96, 4096]) {
+        for (const scale of [.05,.1,.25,.5,1]) {
+          const [zoom, raster] = sample(size, scale, width, 94);
+          assert.ok(width*raster <= 768.001 && 94*raster <= 256.001);
+          assert.ok(Math.abs(size*zoom - Math.min(size,47)*scale) < .00001);
+          if (size <= 96 && width <= 284 && scale === 1)
+            assert.ok(Math.abs(zoom*raster-1) < .00001, 'Render at native brush size while it fits');
+        }
+      }
     }
     assert.ok(ui.includes('new Slider("Preview Scale (%)", 5f, 100f)'));
     const scaleCallback = ui.match(/scale.RegisterValueChangedCallback[^]*?\{([^]*?)\n            \}/)[1];

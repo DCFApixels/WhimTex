@@ -2,11 +2,13 @@ using System;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.UIElements;
+using PanelBackground = DCFApixels.WhimTex.DrawingLayerBehaviour.PanelBackground;
 
 namespace DCFApixels.WhimTex
 {
     public sealed partial class WhimTexWindow
     {
+        [SerializeField] private bool brushPreviewPressure = true;
         [SerializeField] private float brushStrokePreviewScale = 1f;
         [NonSerialized] private Image brushStrokePreview;
         [NonSerialized] private IVisualElementScheduledItem brushStrokePreviewSchedule;
@@ -16,6 +18,9 @@ namespace DCFApixels.WhimTex
         [NonSerialized] private bool brushStrokePreviewDirty = true;
         [NonSerialized] private bool brushStrokePreviewActive;
         [NonSerialized] private bool brushStrokePreviewHdr;
+        [NonSerialized] private float brushPreviewPixelScale;
+        [NonSerialized] private AnimationCurve brushPreviewCurve;
+        [NonSerialized] private Toggle previewPressureToggle;
 
         private void BuildBrushStrokePreview(VisualElement parent)
         {
@@ -23,7 +28,7 @@ namespace DCFApixels.WhimTex
             brushStrokePreview = new Image
             {
                 scaleMode = ScaleMode.StretchToFill,
-                tooltip = "Sample stroke with the current brush settings. Large tips are scaled to fit. Erasing is shown on gray paint; layer effects and symmetry are not applied."
+                tooltip = "Test stroke on a separate Drawing layer. Large brushes zoom out. The document and its selection stay untouched."
             };
             brushStrokePreview.AddToClassList("whimtex-brush-stroke-preview");
             brushStrokePreview.RegisterCallback<GeometryChangedEvent>(_ => brushStrokePreviewDirty = true);
@@ -33,7 +38,7 @@ namespace DCFApixels.WhimTex
             var scale = new Slider("Preview Scale (%)", 5f, 100f)
             {
                 value = brushStrokePreviewScale * 100f, showInputField = true,
-                tooltip = "Scale only the sample brush to fit its scatter. Does not change the painting size or brush settings."
+                tooltip = "Zoom out on the test canvas to see more of the stroke."
             };
             scale.AddToClassList("whimtex-brush-preview-scale");
             scale.RegisterValueChangedCallback(evt =>
@@ -44,6 +49,15 @@ namespace DCFApixels.WhimTex
             });
             TrackToolPreferenceChanges(scale);
             parent.Add(scale);
+            previewPressureToggle = WhimTexUI.ConfigureField(new Toggle("Simulate Pressure")
+                { name = "brushPreviewPressure", value = brushPreviewPressure });
+            previewPressureToggle.RegisterValueChangedCallback(evt =>
+            {
+                brushPreviewPressure = evt.newValue;
+                brushStrokePreviewDirty = true;
+            });
+            TrackToolPreferenceChanges(previewPressureToggle);
+            parent.Add(previewPressureToggle);
             brushStrokePreviewSchedule = brushStrokePreview.schedule.Execute(UpdateBrushStrokePreview).Every(75);
             brushStrokePreviewSchedule.Pause();
         }
@@ -57,26 +71,45 @@ namespace DCFApixels.WhimTex
                 brushStrokePreviewDirty = true;
                 brushStrokePreviewSchedule?.Resume();
             }
-            else brushStrokePreviewSchedule?.Pause();
+            else
+            {
+                brushStrokePreviewSchedule?.Pause();
+                ReleasePreviewDrawing();
+            }
         }
 
         private void UpdateBrushStrokePreview()
         {
             if (!brushStrokePreviewActive || brushStrokePreview?.panel == null ||
                 EditorApplication.isCompiling || EditorApplication.isUpdating || paintSettings == null) return;
-            if (brushStrokePreviewHdr != WhimTexColorInputs.Hdr)
+            var curve = WhimTexUserSettings.TabletPressureCurve;
+            if (brushStrokePreviewHdr != WhimTexColorInputs.Hdr || brushPreviewPixelScale != CurrentPaintingPixelScale ||
+                !ReferenceEquals(curve, brushPreviewCurve))
             {
+                brushPreviewCurve = curve;
+                brushPreviewPixelScale = CurrentPaintingPixelScale;
                 brushStrokePreviewHdr = WhimTexColorInputs.Hdr;
                 brushStrokePreviewDirty = true;
             }
             if (!brushStrokePreviewDirty) return;
             float availableWidth = brushStrokePreview.contentRect.width;
-            if (!(availableWidth > 0f)) return;
-            int width = Mathf.Clamp(Mathf.RoundToInt(availableWidth * 2f), 128, 768);
-            const int height = 192;
+            float availableHeight = brushStrokePreview.contentRect.height;
+            if (!(availableWidth > 0f && availableHeight > 0f)) return;
+            previewPressureToggle.SetValueWithoutNotify(brushPreviewPressure);
+            previewPressureToggle.SetEnabled(paintSettings.dynamics.pressure);
+            // One canvas pixel per UI point at 100%. Fit large tips by zooming out
+            // the whole canvas. Cap the raster budget, keeping diameter / path length.
+            float diameter = EffectivePaintSize(paintSettings.brushSize);
+            float zoom = Mathf.Min(1f, availableHeight * .5f / diameter) * brushStrokePreviewScale;
+            float raster = Mathf.Min(1f / zoom, Mathf.Min(768f / availableWidth, 256f / availableHeight));
+            int width = Mathf.Max(1, Mathf.RoundToInt(availableWidth * raster));
+            int height = Mathf.Max(1, Mathf.RoundToInt(availableHeight * raster));
             brushStrokePreviewDirty = false;
+            var previous = RenderTexture.active;
+            bool srgb = GL.sRGBWrite;
             try
             {
+                GL.sRGBWrite = false;
                 if (brushStrokePreviewMaterial == null)
                 {
                     Material source = WhimTexMaterials.DisplayChannels;
@@ -86,7 +119,7 @@ namespace DCFApixels.WhimTex
                     brushStrokePreviewMaterial.SetFloat("_Exposure", 1f);
                     brushStrokePreviewMaterial.SetFloat("_Debug", 0f);
                 }
-                if (brushStrokePreviewTexture == null || brushStrokePreviewTexture.width != width)
+                if (brushStrokePreviewTexture == null || brushStrokePreviewTexture.width != width || brushStrokePreviewTexture.height != height)
                 {
                     ReleaseBrushStrokePreviewTexture();
                     brushStrokePreviewTexture = new RenderTexture(width, height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Default)
@@ -96,22 +129,41 @@ namespace DCFApixels.WhimTex
                     };
                     brushStrokePreviewTexture.Create();
                 }
-                brushStrokePreviewLayer ??= new DrawingLayerBehaviour();
-                float size = Mathf.Max(1f, Mathf.Clamp(paintSettings.brushSize * 2f, 2f, 56f) * brushStrokePreviewScale);
-                bool erase = paintSettings.mix.Recipe == BrushRecipe.Erase;
-                var parameters = new PaintStrokeParameters(WhimTexColorInputs.DisplayColor(paintSettings.brushColor),
-                    size, paintSettings.brushHardness, paintSettings.brushSpacing, erase, dynamics: paintSettings.dynamics,
-                    standardColorInputs: !WhimTexColorInputs.Hdr)
-                    .WithMix(paintSettings.mix, paintSettings.mix.Samples ? BrushRecipe.Mix : paintSettings.mix.Recipe);
-                brushStrokePreviewLayer.RenderBrushPreview(brushStrokePreviewTexture, parameters, brushStrokePreviewMaterial);
+                var mix = paintSettings.mix;
+                var recipe = paintSettings.StrokeRecipe;
+                var backdrop = mix.Samples ? PanelBackground.Grid : mix.erase > 0 ? PanelBackground.Solid : PanelBackground.Clear;
+                if (brushStrokePreviewLayer == null || !brushStrokePreviewLayer.MatchesPanel(width, height, backdrop))
+                {
+                    ReleasePreviewDrawing();
+                    brushStrokePreviewLayer = new DrawingLayerBehaviour();
+                    brushStrokePreviewLayer.InitializePanel(width, height, backdrop);
+                }
+                var parameters = paintSettings.GetScaledStrokeParameters(recipe == BrushRecipe.Erase,
+                    WhimTexColorInputs.DisplayColor(paintSettings.brushColor), brushPreviewPixelScale * zoom * raster)
+                    .WithMix(mix, recipe);
+                brushStrokePreviewLayer.RenderPanelStroke(brushStrokePreviewTexture, brushStrokePreviewMaterial,
+                    recipe, mix, parameters, brushPreviewPressure, curve);
                 brushStrokePreview.image = brushStrokePreviewTexture;
                 brushStrokePreview.MarkDirtyRepaint();
             }
             catch (Exception exception)
             {
-                ReleaseBrushStrokePreview();
+                // Leave the controls usable. Retry only after a change.
+                ReleaseBrushStrokePreviewTexture();
+                ReleasePreviewDrawing();
                 Debug.LogException(exception);
             }
+            finally
+            {
+                RenderTexture.active = previous;
+                GL.sRGBWrite = srgb;
+            }
+        }
+
+        private void ReleasePreviewDrawing()
+        {
+            brushStrokePreviewLayer?.ReleaseTransientResources();
+            brushStrokePreviewLayer = null;
         }
 
         private void ReleaseBrushStrokePreviewTexture()
@@ -130,10 +182,11 @@ namespace DCFApixels.WhimTex
         {
             brushStrokePreviewSchedule?.Pause();
             brushStrokePreviewActive = false;
+            previewPressureToggle = null;
+            brushPreviewCurve = null;
             brushStrokePreviewDirty = true;
             ReleaseBrushStrokePreviewTexture();
-            brushStrokePreviewLayer?.ReleaseTransientResources();
-            brushStrokePreviewLayer = null;
+            ReleasePreviewDrawing();
             if (brushStrokePreviewMaterial != null) DestroyImmediate(brushStrokePreviewMaterial);
             brushStrokePreviewMaterial = null;
         }

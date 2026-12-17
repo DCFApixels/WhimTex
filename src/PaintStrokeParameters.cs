@@ -21,6 +21,9 @@ namespace DCFApixels.WhimTex
         internal readonly float Pressure;
         internal readonly int WriteChannels;
         internal readonly BrushMix Mix;
+        internal readonly BrushMix Modulation;
+        internal bool VaryStamps => Modulation != null || Dynamics?.PerStamp == true;
+        internal bool RoundRetouch => PaintToolSettings.RoundRetouch(Dynamics, spacingFraction);
         internal readonly float PaintAlpha;
         internal readonly RenderTexture Sample;
         internal readonly bool SampleInCanvasSpace;
@@ -48,6 +51,8 @@ namespace DCFApixels.WhimTex
         {
             this = source;
             Mix = recipe == BrushRecipe.Mix ? mix : null;
+            bool pressure = Dynamics?.pressure == true && (Erase ? mix.pressureErase : mix.pressurePaint).enabled;
+            Modulation = Mix != null || pressure || (!Erase && mix.reservoir) ? mix : null;
             var color = source.Color;
             PaintAlpha = Mathf.Clamp01(color.a);
             // Only the paint component uses the palette's alpha, also in single-action mode.
@@ -121,7 +126,7 @@ namespace DCFApixels.WhimTex
             bool pixelPerfect = false, PencilShape shape = PencilShape.Circle, BrushDynamics dynamics = null, bool standardColorInputs = false,
             float pixelScale = 1f)
         {
-            Mix = null;
+            Modulation = Mix = null;
             PaintAlpha = 1;
             Sample = null;
             SampleInCanvasSpace = false;

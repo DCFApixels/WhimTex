@@ -324,7 +324,7 @@ namespace DCFApixels.WhimTex
             dynamicStrokeStarted = false;
             dynamicHasPreviousStamp = false;
             dynamicPreviousStampPoint = Vector2.zero;
-            brushDistance = 0d;
+            lastLoadDistance = brushDistance = 0d;
             strokeWrapCanvas = false;
             strokeRepeatShapeAnchor = sourceUv;
             clipStrokeToInitialShape =
@@ -752,6 +752,8 @@ namespace DCFApixels.WhimTex
             {
                 conversion.SetFloat("_PendingBrush", 0f);
                 conversion.SetTexture("_BrushStroke", null);
+                conversion.SetTexture("_RetouchReference", null);
+                conversion.SetFloat("_RetouchWeight", 0);
                 conversion.SetFloat("_StraightFallback", 0f);
                 conversion.SetTexture("_OriginalStraight", null);
                 conversion.SetTexture("_MainTex", null);
@@ -1299,6 +1301,7 @@ namespace DCFApixels.WhimTex
         {
             public BrushStampContext dynamicContext;
             public Vector2 drag;
+            public Vector4 amounts;
             public float size;
             public float rotation;
             public int flip;
@@ -1363,12 +1366,11 @@ namespace DCFApixels.WhimTex
                 Material material = dynamic ? dynamics.hlslProgram.DynamicMaterial : WhimTexMaterials.PaintBrush;
                 if (material == null) return default;
                 var mix = brush.Mix;
-                bool variation = mix != null || dynamics?.PerStamp == true;
+                bool variation = brush.VaryStamps;
                 material.SetFloat("_MixEnabled", mix != null ? 1 : 0);
                 if (mix != null)
                 {
                     material.SetTexture("_MixSource", brush.Sample);
-                    material.SetVector("_MixAmounts", new Vector4(mix.paint * brush.PaintAlpha, mix.erase, mix.blur, mix.smudge));
                     material.SetFloat("_Mixing", mix.mixing);
                     (brush.SampleInCanvasSpace ? ProjectiveMatrix.Identity : canvasToSource).SetShader(material, "_MixRow");
                 }
@@ -1453,7 +1455,11 @@ namespace DCFApixels.WhimTex
                     {
                         if (i == 0 || sequential) BeginBrushMesh(tiles);
                         PaintStamp stamp = stamps[i];
-                        if (mix != null) material.SetVector("_MixDrag", stamp.drag);
+                        if (mix != null)
+                        {
+                            material.SetVector("_MixAmounts", stamp.amounts);
+                            material.SetVector("_MixDrag", stamp.drag);
+                        }
                         float size = variation ? stamp.size : brush.Size;
                         Color ink = variation ? HdrUtility.DecodePaintColor(stamp.color) : color;
                         if (variation && standard) ink = HdrUtility.Saturate(ink);

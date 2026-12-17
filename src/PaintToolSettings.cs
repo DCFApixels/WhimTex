@@ -14,7 +14,35 @@ namespace DCFApixels.WhimTex
         public float paint = 1f, erase, blur, smudge, mixing = .25f;
         public BlurBrushSampleMode sample;
 
-        internal BrushMix Copy() => (BrushMix)MemberwiseClone();
+        public BrushPressureBinding pressurePaint = new(), pressureErase = new(), pressureBlur = new(), pressureSmudge = new();
+        public bool reservoir;
+        public float load = 1f, refill, depletion = .35f;
+
+        internal BrushMix Copy()
+        {
+            var copy = (BrushMix)MemberwiseClone();
+            copy.pressurePaint = pressurePaint.Copy();
+            copy.pressureErase = pressureErase.Copy();
+            copy.pressureBlur = pressureBlur.Copy();
+            copy.pressureSmudge = pressureSmudge.Copy();
+            return copy;
+        }
+
+        internal Vector4 Amounts(bool pressure, float value) => pressure
+            ? new Vector4(paint * pressurePaint.Evaluate(value), erase * pressureErase.Evaluate(value),
+                blur * pressureBlur.Evaluate(value), smudge * pressureSmudge.Evaluate(value))
+            : new Vector4(paint, erase, blur, smudge);
+
+        internal float RetouchFlow(BrushDynamics dynamics, float pressure, bool finger) =>
+            dynamics.RetouchFlow(pressure) * (dynamics.pressure ? (finger ? pressureSmudge : pressureBlur).Evaluate(pressure) : 1f);
+
+        // Integrate supply into empty space and use of remaining pigment per brush diameter.
+        internal float AdvanceLoad(float level, float diameters, float coverage)
+        {
+            float rate = refill + depletion * coverage;
+            if (rate <= 0 || diameters <= 0) return level;
+            return Mathf.Lerp(level, refill / rate, 1f - Mathf.Exp(-rate * diameters));
+        }
 
         internal bool Samples => blur > 0 || smudge > 0;
         internal bool Empty => !Samples && paint <= 0 && erase <= 0;
@@ -39,6 +67,8 @@ namespace DCFApixels.WhimTex
         internal void Normalize()
         {
             static float Unit(float value) => float.IsFinite(value) ? Mathf.Clamp01(value) : 0;
+            pressurePaint ??= new(); pressureErase ??= new(); pressureBlur ??= new(); pressureSmudge ??= new();
+            load = Unit(load); refill = Unit(refill); depletion = Unit(depletion);
             paint = Unit(paint); erase = Unit(erase); blur = Unit(blur);
             smudge = Unit(smudge); mixing = Unit(mixing);
             if (!Enum.IsDefined(typeof(BlurBrushSampleMode), sample)) sample = BlurBrushSampleMode.CurrentLayer;
@@ -137,11 +167,13 @@ namespace DCFApixels.WhimTex
         {
             var recipe = mix.Recipe;
             if (recipe is not (BrushRecipe.Smudge or BrushRecipe.Blur)) return recipe;
-            return dynamics.HasTip || dynamics.UsesSdfGradient || dynamics.sizeJitter > 0 ||
-                   dynamics.scatter > 0 || dynamics.HasTint || dynamics.PressureOpacity ||
-                   dynamics.pressure && dynamics.pressureSize.enabled || !Mathf.Approximately(brushSpacing, .16f)
-                ? BrushRecipe.Mix : recipe;
+            return RoundRetouch(dynamics, brushSpacing) ? recipe : BrushRecipe.Mix;
         }
+
+        internal static bool RoundRetouch(BrushDynamics dynamics, float spacing) =>
+            !dynamics.HasTip && !dynamics.UsesSdfGradient && dynamics.sizeJitter <= 0 &&
+            dynamics.scatter <= 0 && !dynamics.HasTint && !dynamics.PressureOpacity &&
+            !(dynamics.pressure && dynamics.pressureSize.enabled) && Mathf.Approximately(spacing, .16f);
 
         public float healingSize = 32f;
         public float healingHardness = .8f;

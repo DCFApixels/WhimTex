@@ -134,6 +134,7 @@ public static class ToolPreferencesTests
             Set(first, "vectorFillColor", new Color(.3f, .5f, 1.7f, .6f)); Set(first, "canvasGuidesSnap", false); Set(first, "uvLineOpacity", .38f);
             Set(first, "canvasGuidesHidden", true); Set(first, "canvasGuidesLocked", true);
             Set(first, "uvLineColor", new Color(.2f, .7f, .9f, .6f)); Set(first, "brushStrokePreviewScale", .5f);
+            Set(first, "brushPreviewPressure", false);
             Set(paint, "Preset", prefix + "preset.sebrush"); Set(paint, "PresetSnapshot", "F26-snapshot");
             var secondary = Get(first, "alternateBrush");
             Set(secondary, "brushSize", 19f);
@@ -159,6 +160,7 @@ public static class ToolPreferencesTests
                 t.Equal(section.Value, restoredSections[section.Key], "Complete section roundtrip: " + section.Key);
             paint = Get(reopened, "paintSettings");
             secondary = Get(reopened, "alternateBrush");
+            t.True(!(bool)Get(reopened, "brushPreviewPressure"), "Preview pressure choice survives reload");
             t.Equal(19f, (float)Get(secondary, "brushSize"), "RMB size survives reload");
             t.Equal(.65f, (float)Get(Get(secondary, "mix"), "smudge"), "RMB mix survives reload");
             t.Equal("Right.sebrush", (string)Get(secondary, "Preset"), "RMB preset survives reload");

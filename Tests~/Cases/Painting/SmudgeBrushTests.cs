@@ -3,6 +3,7 @@ using System.IO;
 using System.Reflection;
 using System.Threading.Tasks;
 using UnityEditor;
+using Unity.Profiling;
 using UnityEngine;
 using UnityEngine.UIElements;
 using DCFApixels.WhimTex;
@@ -938,6 +939,212 @@ public static class SmudgeBrushTests
         return job.Read();
     }
 
+    public static string StartPreview(string id)
+    {
+        var job = AsyncFixture.Create(id);
+        job.Worker = MeasurePreview(job, id);
+        return job.Read();
+    }
+
+    // Replay identical inputs through the window's actual canvas path, including
+    // native tile imports and dense Smudge history. Compare the displayed RGBA.
+    static Color[] CanvasStroke(Texture2D source, object settings, string action, bool pressure,
+        RenderTexture target, Material display)
+    {
+        var canvas = Window(out var doc);
+        int w = doc.width = source.width, h = doc.height = source.height;
+        var copy = S.Own(UnityEngine.Object.Instantiate(source));
+        var layer = new DrawingLayerBehaviour();
+        Set(layer, "pixels", copy);
+        Journal.drawings.Add(layer);
+        doc.layers.Add(layer);
+        Call(doc, "NormalizeModel");
+        Call(doc, "GetPaintTransform", layer.Owner);
+        Set(canvas, "canvasTool", Enum.Parse(Get(canvas, "canvasTool").GetType(), "Brush"));
+        Set(canvas, "paintSettings", JsonUtility.FromJson(JsonUtility.ToJson(settings), settings.GetType()));
+        Set(canvas, "editingRightBrush", false);
+        Set(canvas, "paintingMouseButton", 0);
+        Set(canvas, "paintingErase", action == "Erase");
+        Set(canvas, "paintingRecipe", Enum.Parse(Get(canvas, "paintingRecipe").GetType(), action));
+        Set(canvas, "paintingLayer", layer);
+        Set(canvas, "hasLastPaintingUv", false);
+        var active = RenderTexture.active;
+        bool srgb = GL.sRGBWrite;
+        try
+        {
+            GL.sRGBWrite = false;
+            Vector2 Point(float t) => (Vector2)Call(typeof(DrawingLayerBehaviour), "BrushPreviewPoint", t, w, h, 1f);
+            Call(layer, action == "Smudge" ? "PrepareStroke" : "PrepareBufferedStroke", w, h, "Preview reference");
+            Call(layer, "BeginStroke", Point(0));
+            const int segments = 16;
+            Call(layer, "SetKnownBrushDirection", Vector2.Scale(Point(1f / segments) - Point(0), new Vector2(w, h)));
+            if (action == "Mix")
+            {
+                Call(layer, "BeginBrushSample", null, (float)Get(Get(settings, "mix"), "blur") > 0, false);
+                Call(layer, "BeginMixedRetouch", Call(canvas, "GetPaintingParameters"));
+            }
+            for (int i = 0; i <= segments; i++)
+            {
+                float t = i / (float)segments;
+                float input = pressure ? (float)Call(typeof(DrawingLayerBehaviour), "BrushPreviewPressure", t) : 1f;
+                Set(canvas, "paintingPressure", Call(typeof(WhimTexWindow), "GetPointerPressure", "pen", input));
+                Call(canvas, "PaintTowardsLayerPoint", Point(t));
+            }
+            var straight = S.Temporary(RenderTexture.GetTemporary(w, h, 0, RenderTextureFormat.ARGBHalf, RenderTextureReadWrite.Linear));
+            var expected = S.Temporary(RenderTexture.GetTemporary(target.descriptor));
+            Call(layer, "BlitStraightSurface", straight, 1f);
+            GL.sRGBWrite = expected.sRGB;
+            Graphics.Blit(straight, expected, display);
+            return ReadSurface(expected).GetPixels();
+        }
+        finally
+        {
+            Call(canvas, "CancelPaintingStroke");
+            S.CloseWindow(canvas);
+            RenderTexture.active = active;
+            GL.sRGBWrite = srgb;
+        }
+    }
+
+    static async Task MeasurePreview(AsyncFixture job, string id)
+    {
+        string stats = "";
+        await FixtureContext.RunAsync(job, async cancellation =>
+        {
+            var window = Window(out var doc);
+            var layer = Drawing(doc, Split);
+            Call(Get(window, "toolPreferences"), "Reset");
+            window.ShowUtility();
+            window.position = new Rect(100, 100, 1100, 700);
+            await Task.Delay(250, cancellation);
+            Call(window, "SelectOnlyLayer", layer.Id);
+            PublicInput.Click(window.rootVisualElement.Q<Button>("brushTool"));
+            Call(window, "UpdateToolkitCanvasPresentation");
+            await Task.Delay(100, cancellation);
+            var settings = Get(window, "paintSettings");
+            var mode = Get(settings, "mix").GetType().GetMethod("Create", Flags);
+            var recipe = mode.GetParameters()[0].ParameterType;
+            Call(window, "SetBrushRecipe", Enum.Parse(recipe, "Mix"));
+            await Task.Delay(200, cancellation);
+            var view = (Image)Get(window, "brushStrokePreview");
+            T.True(view.panel != null && view.contentRect.width > 0 && (bool)Get(window, "brushStrokePreviewActive"), "Attached panel preview");
+            var dirty = window.GetType().GetField("brushStrokePreviewDirty", Flags);
+            var draw = (Action)window.GetType().GetMethod("UpdateBrushStrokePreview", Flags).CreateDelegate(typeof(Action), window);
+            var pixel = S.Own(new Texture2D(1, 1, TextureFormat.RGBA32, false, true));
+            var clock = new System.Diagnostics.Stopwatch();
+            void Fence()
+            {
+                var active = RenderTexture.active;
+                try
+                {
+                    RenderTexture.active = (RenderTexture)view.image;
+                    pixel.ReadPixels(new Rect(0, 0, 1, 1), 0, 0, false);
+                }
+                finally { RenderTexture.active = active; }
+            }
+            const int n = 9;
+            var cpu = new double[n]; var total = new double[n];
+            using var events = new ProfilerRecorder(ProfilerCategory.Internal, "GC.Alloc", 65536,
+                ProfilerRecorderOptions.CollectOnlyOnCurrentThread);
+            using var bytes = ProfilerRecorder.StartNew(ProfilerCategory.Memory, "GC Allocated In Frame", 1);
+            T.True(events.Valid && bytes.Valid, "Editor allocation counters");
+            string Allocations(int count)
+            {
+                events.Reset(); events.Start();
+                long start = bytes.CurrentValue;
+                for (int i = 0; i < count; i++) draw();
+                long delta = bytes.CurrentValue - start;
+                events.Stop();
+                T.True(events.Count < events.Capacity && delta >= 0, "Complete allocation sample");
+                return $"{events.Count} alloc, ~{delta}B";
+            }
+            var before = Pixels(layer).GetPixels();
+            foreach (int size in new[] { 24, 96 })
+            foreach (string action in new[] { "Paint", "Blur", "Smudge", "Mix" })
+            {
+                Set(settings, "brushSize", (float)size);
+                Set(settings, "mix", mode.Invoke(null, new[] { Enum.Parse(recipe, action) }));
+                var state = JsonUtility.ToJson(settings);
+                for (int i = -2; i < n; ++i)
+                {
+                    cancellation.ThrowIfCancellationRequested();
+                    dirty.SetValue(window, true);
+                    var active = RenderTexture.active;
+                    bool srgb = GL.sRGBWrite;
+                    clock.Restart();
+                    draw();
+                    long issued = clock.ElapsedTicks;
+                    Fence();
+                    clock.Stop();
+                    T.True(active == RenderTexture.active && GL.sRGBWrite == srgb, "Restores render state");
+                    T.True(view.image is RenderTexture texture && texture.IsCreated() && !(bool)dirty.GetValue(window), "Rendered " + action);
+                    if (i < 0) continue;
+                    cpu[i] = issued * 1000d / System.Diagnostics.Stopwatch.Frequency;
+                    total[i] = clock.Elapsed.TotalMilliseconds;
+                }
+                Array.Sort(cpu); Array.Sort(total);
+                dirty.SetValue(window, true);
+                stats += $" | {action}{size} {view.image.width}x{view.image.height} {cpu[n/2]:F3}/{total[n/2]:F3}ms {Allocations(1)}";
+                Fence();
+                T.Equal(state, JsonUtility.ToJson(settings), "Render leaves brush unchanged");
+                await Task.Delay(15, cancellation);
+            }
+            draw();
+            clock.Restart();
+            for (int i = 0; i < 1000; i++) draw();
+            clock.Stop();
+            stats += $" | 1000 clean {clock.Elapsed.TotalMilliseconds:F3}ms {Allocations(1000)}";
+            var simulate = view.parent.Q<Toggle>("brushPreviewPressure");
+            T.True(simulate != null && simulate.value && simulate.enabledInHierarchy, "Pressure preview defaults on");
+            Set(settings, "brushSize", 24f);
+            Set(window, "brushStrokePreviewScale", 1f);
+            foreach (string scenario in new[] { "Paint", "Erase", "Blur", "Smudge", "Mix", "MostlyBlur", "MostlySmudge", "Reservoir" })
+            {
+                var action = scenario switch { "MostlyBlur" or "MostlySmudge" => "Mix", "Reservoir" => "Paint", _ => scenario };
+                var mix = mode.Invoke(null, new[] { Enum.Parse(recipe, action) });
+                if (scenario == "MostlyBlur" || scenario == "MostlySmudge")
+                {
+                    Set(mix, "paint", .04f);
+                    Set(mix, "smudge", scenario == "MostlySmudge" ? .9f : 0f);
+                    Set(mix, "blur", scenario == "MostlyBlur" ? .9f : 0f);
+                }
+                if (scenario == "Reservoir") { Set(mix, "reservoir", true); Set(mix, "depletion", .5f); }
+                Set(mix, "sample", BlurBrushSampleMode.CurrentLayer);
+                Set(settings, "mix", mix);
+                Color[] mouse = null;
+                foreach (bool pressure in new[] { false, true })
+                {
+                    simulate.value = pressure;
+                    T.True((bool)dirty.GetValue(window), "Pressure toggle invalidates the cached stroke");
+                    draw();
+                    var preview = (DrawingLayerBehaviour)Get(window, "brushStrokePreviewLayer");
+                    var target = (RenderTexture)view.image;
+                    var actual = ReadSurface(target).GetPixels();
+                    if (mouse == null) mouse = actual;
+                    else T.True(Difference(mouse, actual) > 0, scenario + " pressure changes preview");
+                    var expected = CanvasStroke(Pixels(preview), settings, action, pressure, target,
+                        (Material)Get(window, "brushStrokePreviewMaterial"));
+                    T.Near(0, Difference(expected, actual), 0, scenario + " canvas vs preview, pressure " + pressure);
+                    T.True(Get(preview, "brushSample") == null && Get(preview, "retouchReference") == null &&
+                        Get(preview, "smudgeTransport") == null, "Releases scratch buffers");
+                }
+            }
+            Set(Get(settings, "dynamics"), "pressure", false);
+            Set(settings, "brushSize", 4096f);
+            dirty.SetValue(window, true);
+            draw();
+            T.True(!simulate.enabledInHierarchy && view.image.width <= 768 && view.image.height <= 256,
+                "Disabled pressure and bounded large tip");
+            Call(window, "SetBrushStrokePreviewActive", false);
+            T.True(Get(window, "brushStrokePreviewLayer") == null, "Hidden panel frees its Drawing layer");
+            T.Near(0, Difference(before, Pixels(layer).GetPixels()), 0, "Preview does not paint into the selected layer");
+            S.CloseWindow(window);
+        });
+        var report = JsonUtility.FromJson<WhimTex.Tests.TestResult>(job.Read());
+        report.message += " | median CPU/fenced, main-thread allocations and approximate frame bytes" + stats;
+        SessionState.SetString("WhimTex.Tests.UnityC." + id, report.ToJson());
+    }
+
     public static string StartLibrary(string id)
     {
         var job = AsyncFixture.Create(id);
@@ -947,7 +1154,7 @@ public static class SmudgeBrushTests
 
     static async Task ExecuteUi(AsyncFixture job, string id, bool libraryOnly = false)
     {
-        string comparison = null;
+        string comparison = null, deltas = "";
         await FixtureContext.RunAsync(job, async cancellation =>
         {
             var window = Window(out var doc); var layer = Drawing(doc, Split);
@@ -1068,13 +1275,152 @@ public static class SmudgeBrushTests
             }
             strip.Apply();
             comparison = Convert.ToBase64String(strip.EncodeToPNG());
+            Color[] Probe(string mode, float addition, int steps = 12, float input = 1f)
+            {
+                var demo = Drawing(doc, Bands);
+                Call(window, "SelectOnlyLayer", demo.Id);
+                Call(window, "SetBrushRecipe", Enum.Parse(recipe.value.GetType(), mode));
+                Set(Get(left, "mix"), mode == "Paint" ? "smudge" : "paint", addition);
+                Set(window, "paintingMouseButton", 0);
+                Set(window, "paintingPressure", input);
+                T.True((bool)Call(window, "TryBeginCanvasStroke", View(new Vector2(.14f,.5f)), false), "Probe " + mode);
+                for (int k = 1; k <= steps; k++)
+                    Call(window, "PaintTowardsLayerPoint", new Vector2(.14f + .72f * k / steps, .5f));
+                Texture2D pending = null;
+                if (addition == .01f && (mode == "Smudge" || mode == "Blur"))
+                    pending = S.Own(doc.ComposeCanvas());
+                Call(window, "FinishPaintingStroke");
+                var image = S.Own(doc.ComposeCanvas());
+                var result = image.GetPixels();
+                if (pending != null)
+                {
+                    T.Near(0, Difference(pending.GetPixels(), result), 0, mode + " mixed feedback matches committed pixels");
+                    T.True(Get(demo, "retouchReference") == null, "Release mixed reference after " + mode);
+                    S.Destroy(pending);
+                }
+                S.Destroy(image);
+                demo.enabled = false;
+                return result;
+            }
+            static double VisibleDifference(Color[] a, Color[] b)
+            {
+                double sum = 0;
+                for (int i = 0; i < a.Length; i++)
+                {
+                    Color x = a[i], y = b[i];
+                    sum += Math.Abs(x.a-y.a) + Math.Abs(x.r*x.a-y.r*y.a) +
+                        Math.Abs(x.g*x.a-y.g*y.a) + Math.Abs(x.b*x.a-y.b*y.a);
+                }
+                return sum;
+            }
+            double worst = 0;
+            foreach (string mode in new[] { "Smudge", "Blur", "Paint", "Erase" })
+            {
+                var endpoint = Probe(mode, 0);
+                double scale = VisibleDifference(initial, endpoint);
+                double small = VisibleDifference(endpoint, Probe(mode, .0001f)) / scale;
+                double percent = VisibleDifference(endpoint, Probe(mode, .01f)) / scale;
+                deltas += $" {mode} {small:P3} / {percent:P3}";
+                worst = Math.Max(worst, small);
+                T.True(percent < .06 && percent >= small, "Gradual change as the amount increases" + deltas);
+            }
+            T.True(worst < .01, "Change relative to effect at 0.01% / 1% admixture." + deltas);
+            var controls = Get(left, "mix");
+            foreach (float endpoint in new[] { 0f, 1f })
+            {
+                Set(controls, "mixing", endpoint);
+                var pure = Probe("Smudge", 0);
+                Set(controls, "mixing", endpoint == 0 ? .0001f : .9999f);
+                double drift = VisibleDifference(pure, Probe("Smudge", 0)) / VisibleDifference(pure, initial);
+                Set(controls, "mixing", endpoint == 0 ? .000001f : .999999f);
+                double limit = VisibleDifference(pure, Probe("Smudge", 0)) / VisibleDifference(pure, initial);
+                deltas += $" Mixing{endpoint} {drift:P3} limit {limit:P3}";
+                T.True(drift < .01 && limit < .01, "Smudge transport endpoint" + deltas);
+            }
+            Set(controls, "sample", BlurBrushSampleMode.AllLayers);
+            Set(controls, "mixing", 1f);
+            var sampled = Probe("Smudge", 0);
+            Set(controls, "mixing", .9999f);
+            double sampledDrift = VisibleDifference(sampled, Probe("Smudge", 0)) / VisibleDifference(sampled, initial);
+            deltas += $" AllLayers {sampledDrift:P3}";
+            T.True(sampledDrift < .01, "Smudge sampling endpoint" + deltas);
+            Set(controls, "sample", BlurBrushSampleMode.CurrentLayer);
+            Set(controls, "mixing", .25f);
+            foreach (string mode in new[] { "Smudge", "Blur" })
+            {
+                float boundary = mode == "Smudge" ? .4f : .5f;
+                var middle = Probe(mode, boundary);
+                T.True(VisibleDifference(middle, Probe(mode, boundary - .0001f)) < .01 * VisibleDifference(middle, initial),
+                    mode + " continuous at end of reference range");
+            }
+            var dynamics = Get(left, "dynamics");
+            Set(dynamics, "pressure", true);
+            Set(Get(dynamics, "pressureFlow"), "enabled", false);
+            foreach (string mode in new[] { "Paint", "Erase", "Smudge", "Blur" })
+            {
+                var toggle = drawer.Q<Toggle>("brushPressure" + mode);
+                toggle.value = true;
+                var binding = Get(controls, "pressure" + mode);
+                T.True((bool)Get(binding, "enabled") && !(bool)Get(Get(Get(right, "mix"), "pressure" + mode), "enabled"),
+                    "Per-button " + mode + " pressure response");
+                Set(binding, "curve", AnimationCurve.Linear(0, 1, 1, 0));
+                var off = Probe(mode, 0, input: 1);
+                var on = Probe(mode, 0, input: 0);
+                T.True(VisibleDifference(initial, off) < .01 * VisibleDifference(initial, on), mode + " inverted pressure");
+                var mixedOff = Probe(mode, .6f, input: 1);
+                var mixedOn = Probe(mode, .6f, input: 0);
+                T.True(VisibleDifference(initial, mixedOff) > 1 && VisibleDifference(mixedOff, mixedOn) > 1,
+                    "Curve controls only its own component in a mix " + mode);
+                toggle.value = false;
+            }
+            Set(dynamics, "pressure", false);
+            drawer.Q<Toggle>("brushReservoir").value = true;
+            T.True((bool)Get(controls, "reservoir") && !(bool)Get(Get(right, "mix"), "reservoir"), "Independent reservoir");
+            Set(controls, "load", 1f); Set(controls, "depletion", 1f); Set(controls, "refill", 0f);
+            var dry = Probe("Paint", 0);
+            var longSegment = Probe("Paint", 0, 1);
+            T.True(VisibleDifference(dry, longSegment) < .01 * VisibleDifference(initial, dry), "Load resets and follows path length");
+            Set(controls, "load", 0f);
+            var empty = Probe("Paint", 0);
+            T.True(VisibleDifference(initial, empty) < 1 && VisibleDifference(initial, Probe("Paint", .6f)) > 1,
+                "Empty reservoir suppresses paint only");
+            Set(controls, "refill", 1f); Set(controls, "depletion", 0f);
+            var build = Probe("Paint", 0);
+            double Section(Color[] pixels, int start)
+            {
+                double delta = 0;
+                for (int y = 26; y < 38; y++)
+                for (int x = start; x < start + 12; x++)
+                    delta += Math.Abs(pixels[x + y*128].g - initial[x + y*128].g);
+                return delta;
+            }
+            T.True(Section(dry, 16) > 2 * Section(dry, 99) && Section(build, 99) > Section(build, 16),
+                "Paint can run out or build up along a stroke");
+            Set(Get(controls, "pressurePaint"), "enabled", true);
+            var storage = typeof(WhimTexWindow).Assembly.GetType("DCFApixels.WhimTex.BrushPresetLibrary", true);
+            var preset = Call(storage, "Capture", left);
+            var saved = Get(JsonUtility.FromJson(JsonUtility.ToJson(preset), preset.GetType()), "mix");
+            T.True((bool)Get(saved, "reservoir") && (float)Get(saved, "refill") == 1 &&
+                (bool)Get(Get(saved, "pressurePaint"), "enabled") &&
+                ((AnimationCurve)Get(Get(saved, "pressurePaint"), "curve")).Evaluate(0) == 1, "Preset stores ink and curves");
+            var restored = Call(left.GetType(), "DecodePreferences", Call(left, "EncodePreferences"));
+            var restoredMix = Get(restored, "mix");
+            T.True((bool)Get(restoredMix, "reservoir") && (float)Get(restoredMix, "refill") == 1 &&
+                (bool)Get(Get(restoredMix, "pressurePaint"), "enabled"), "Brush preferences preserve ink and pressure settings");
+            Set(left, "mix", Activator.CreateInstance(controls.GetType(), true));
+            Call(window, "SetBrushRecipe", Enum.Parse(recipe.value.GetType(), "Mix"));
             await CheckLibrary(window, cancellation);
             S.CloseWindow(window);
         });
         string reply = job.Read();
-        if (comparison != null && JsonUtility.FromJson<WhimTex.Tests.TestResult>(reply).status == "passed")
+        var report = JsonUtility.FromJson<WhimTex.Tests.TestResult>(reply);
+        if (comparison != null && report.status == "passed")
+        {
+            report.message += " | Relative difference at 0.01% / 1%:" + deltas;
+            reply = report.ToJson();
             SessionState.SetString("WhimTex.Tests.UnityC." + id, reply.Substring(0, reply.Length - 1) +
                 ",\"artifacts\":[{\"name\":\"brush-mix.png\",\"encoding\":\"base64\",\"content\":\"" + comparison + "\"}]}" );
+        }
     }
     static async Task CheckLibrary(WhimTexWindow window, System.Threading.CancellationToken cancellation)
     {
@@ -1148,6 +1494,13 @@ public static class SmudgeBrushTests
                     maxError = Mathf.Max(maxError, Mathf.Abs(painted[x][c] - expected[c]));
                     maxError = Mathf.Max(maxError, Mathf.Abs(otherState[x][c] - expected[c]));
                 }
+            }
+            if (title == "Smudge" || title == "Blur")
+            {
+                Set(Get(preset, "mix"), "paint", .0001f);
+                var nearby = PreviewPixels(preset, 1);
+                T.True(Difference(painted, nearby) < .02 * Difference(background, painted), title + " preview transition");
+                Set(Get(preset, "mix"), "paint", 0f);
             }
             if (title == "Smudge")
             {

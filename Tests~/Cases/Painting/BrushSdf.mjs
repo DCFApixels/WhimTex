@@ -115,8 +115,11 @@ context.case('BrushSdf original assertions and branches', async () => {
     const copies = read('src/PaintStrokeParameters.cs').match(/private PaintStrokeParameters\(PaintStrokeParameters source[^}]+}/g);
     assert.ok(copies.length && copies.every(body=>body.includes('this = source;') && !body.includes('StandardColorInputs =')),
       'Changing stroke input preserves the original color space');
-    for(const path of ['src/PaintToolSettings.cs','src/WhimTexWindow.BrushPreview.cs'])
-      assert.ok(read(path).includes('standardColorInputs: !WhimTexColorInputs.Hdr'));
+    assert.match(read('src/PaintToolSettings.cs'),
+      /internal PaintStrokeParameters GetScaledStrokeParameters\([^}]*standardColorInputs: !WhimTexColorInputs\.Hdr/);
+    assert.match(read('src/WhimTexWindow.BrushPreview.cs'),
+      /paintSettings\.GetScaledStrokeParameters\([^;]*WhimTexColorInputs\.DisplayColor\(paintSettings\.brushColor\)/,
+      'Preview uses the canvas color space and stroke parameter factory');
     assert.ok(read('src/BrushPresetLibrary.cs').includes('JsonUtility.ToJson(settings.dynamics)'));
 });
 

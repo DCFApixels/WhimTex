@@ -24,6 +24,9 @@ namespace DCFApixels.WhimTex.TiledPaint
         readonly HashSet<Vector2Int> dirty=new HashSet<Vector2Int>();
         TiledSnapshotState source;
         TiledStrokeSettings settings;
+        // Borrowed only while ink is pending. The drawing layer owns the reference.
+        internal RenderTexture RetouchReference;
+        internal float RetouchWeight;
         ProjectiveMatrix? canvasMapping;
         public void SetCanvasMapping(ProjectiveMatrix sourcePixelToCanvasUv)
         { CheckMutation(); if(Pending)throw new InvalidOperationException("Change the canvas mapping between strokes."); canvasMapping=sourcePixelToCanvasUv; }
@@ -224,6 +227,8 @@ namespace DCFApixels.WhimTex.TiledPaint
         void ConfigureComposite() => ConfigureComposite(composite);
         void ConfigureComposite(Material composite)
         {
+            composite.SetTexture("_RetouchReference", (Texture)RetouchReference ?? Texture2D.blackTexture);
+            composite.SetFloat("_RetouchWeight", RetouchWeight);
             composite.SetFloat("_StrokeOpacity",settings.Opacity);composite.SetFloat("_StrokeMode",(int)settings.Mode);
             composite.SetFloat("_HdrBlend",settings.HDRBlend?1:0);composite.SetFloat("_BrushStandard",settings.StandardColor?1:0);
             composite.SetFloat("_BrushErase",settings.Erase?1:0);
@@ -277,13 +282,14 @@ namespace DCFApixels.WhimTex.TiledPaint
                 commands.DrawProcedural(Matrix4x4.identity,composite,0,MeshTopology.Triangles,3,1,properties);commands.DisableScissorRect();
             }
         }
-        static readonly string[] FloatProperties={"_StrokeOpacity","_StrokeMode","_HdrBlend","_BrushStandard","_BrushErase","_BrushStampAccumulation","_BrushPressureOpacity","_BrushUseSelection","_BrushSelectionWrap","_HasOriginalStraight","_OriginalStraightGamma"};
+        static readonly string[] FloatProperties={"_RetouchWeight","_StrokeOpacity","_StrokeMode","_HdrBlend","_BrushStandard","_BrushErase","_BrushStampAccumulation","_BrushPressureOpacity","_BrushUseSelection","_BrushSelectionWrap","_HasOriginalStraight","_OriginalStraightGamma"};
         static readonly string[] CommonVectorProperties={"_WriteChannels","_BrushWriteChannels","_BrushSurfaceSize","_BrushDirtyRect","_BrushCanvasRow0","_BrushCanvasRow1","_BrushCanvasRow2"};
         void ConfigureCompute()
         {
             var shader=shaders.ComputeCommit;
             foreach(string name in FloatProperties)commands.SetComputeFloatParam(shader,name,composite.GetFloat(name));
             foreach(string name in CommonVectorProperties)commands.SetComputeVectorParam(shader,name,composite.GetVector(name));
+            commands.SetComputeTextureParam(shader,0,"_RetouchReference",(Texture)RetouchReference??Texture2D.blackTexture);
             commands.SetComputeTextureParam(shader,0,"_BrushSelection",(Texture)selection?.Texture??Texture2D.blackTexture);
             commands.SetComputeTextureParam(shader,0,"_BrushOriginalStraight",Texture2D.blackTexture);
             commands.SetComputeTextureParam(shader,0,"_OriginalStraight",(Texture)originalStraight?.Texture??Texture2D.blackTexture);
@@ -400,6 +406,8 @@ namespace DCFApixels.WhimTex.TiledPaint
         {
             foreach(var page in pending)if(page.Allocation.PendingPin)pool.ReleasePending(page.Allocation);
             pending.Clear();insidePages.Clear();outsidePages.Clear();active.Clear();slots.Clear();dirty.Clear();insideCount=outsideCount=0;reservedTile=null;
+            RetouchReference = null;
+            RetouchWeight = 0;
             ReturnInput(ref selection,ref cachedSelection);ReturnInput(ref originalStraight,ref cachedOriginal);Pending=false;
             if(!retainInputs||options.IdleBudgetBytes==0)ReleaseCachedInputs();
             else if(cachedSelection!=null||cachedOriginal!=null)ClaimInputCache();

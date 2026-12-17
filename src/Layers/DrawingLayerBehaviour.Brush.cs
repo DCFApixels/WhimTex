@@ -16,7 +16,8 @@ namespace DCFApixels.WhimTex
         [NonSerialized] private bool hasBrushPressure;
         [NonSerialized] private BrushStampContext dynamicStroke;
         [NonSerialized] private bool dynamicStrokeStarted;
-        [NonSerialized] private double brushDistance;
+        [NonSerialized] private double brushDistance, lastLoadDistance;
+        [NonSerialized] private float paintLoad;
         [NonSerialized] private double dynamicStrokeStartDistance;
         [NonSerialized] private Vector2 dynamicPreviousStampPoint;
         [NonSerialized] private bool dynamicHasPreviousStamp;
@@ -29,9 +30,76 @@ namespace DCFApixels.WhimTex
         [NonSerialized] private PaintStrokeParameters firstBrushParameters;
         [NonSerialized] private System.Collections.Generic.List<PaintStamp> firstBrushStamps;
 
-        [NonSerialized] private RenderTexture brushSample;
-        [NonSerialized] private bool sampleInCanvasSpace;
+        [NonSerialized] private RenderTexture brushSample, retouchReference;
+        [NonSerialized] private float retouchWeight;
+        [NonSerialized] private bool referenceSmudge, sampleInCanvasSpace;
         [NonSerialized] private System.Collections.Generic.List<Vector2> pickupCenters;
+
+        // A trace of ink must not replace the whole transport or Gaussian stroke.
+        // Fade out the round endpoint as the other amounts reach half its strength.
+        internal bool BeginMixedRetouch(PaintStrokeParameters brush)
+        {
+            var mix = brush.Mix;
+            if (mix == null || !mix.Samples || !brush.RoundRetouch || UsesRepeatedPattern ||
+                UsesMirrorPattern && (mirrorAcrossVerticalAxis || mirrorAcrossHorizontalAxis)) return false;
+            referenceSmudge = mix.smudge > mix.blur;
+            float dominant = Mathf.Max(mix.smudge, mix.blur);
+            float paint = mix.paint * brush.PaintAlpha;
+            if (mix.reservoir && mix.refill == 0) paint *= mix.load;
+            float other = paint + mix.erase + Mathf.Min(mix.smudge, mix.blur);
+            if (2f * other >= dominant) return false;
+            // Do not introduce a deformation allocation on sources beyond its native budget.
+            if (referenceSmudge && mix.mixing < 1 && ((long)brushSample.width * brushSample.height > SmudgeMaximumCarryPixels ||
+                !SystemInfo.SupportsRenderTextureFormat(RenderTextureFormat.ARGBFloat))) return false;
+            float fade = 1f - 2f * other / dominant;
+            retouchWeight = fade * fade;
+            int w = tipStroke != null ? paintSurface.width : TiledSourceWidth;
+            int h = tipStroke != null ? paintSurface.height : TiledSourceHeight;
+            retouchReference = SmudgeTemporary(w, h);
+            if (sampleInCanvasSpace) tiledSurface.CopyRegion(new RectInt(0, 0, w, h), retouchReference, false);
+            else Graphics.CopyTexture(brushSample, 0, 0, retouchReference, 0, 0);
+            return true;
+        }
+
+        // The canvas and the settings panel feed the same drawing commands. Source
+        // capture, pointer filtering and publishing the result belong to the caller.
+        internal void DrawBrushInput(Vector2 from, Vector2 to, int width, int height, bool start,
+            BrushRecipe recipe, BrushMix mix, PaintStrokeParameters brush, RenderTexture sample)
+        {
+            switch (recipe)
+            {
+                case BrushRecipe.Smudge:
+                    SmudgeSegment(from, to, width, height, brush.Hardness, mix.smudge,
+                        mix.RetouchFlow(brush.Dynamics, brush.Pressure, true), brush.SelectionMask);
+                    break;
+                case BrushRecipe.Blur:
+                    BlurSegment(from, to, width, height, brush.Size, brush.Hardness,
+                        mix.blur * mix.RetouchFlow(brush.Dynamics, brush.Pressure, false), sample, brush.WrapCanvas, brush.SelectionMask);
+                    break;
+                default:
+                    if (recipe == BrushRecipe.Mix)
+                        MixedRetouchSegment(from, to, width, height, start, brush, sample);
+                    PaintSegment(from, to, width, height, start, brush);
+                    break;
+            }
+        }
+
+        private void MixedRetouchSegment(Vector2 from, Vector2 to, int width, int height, bool start,
+            PaintStrokeParameters brush, RenderTexture sample)
+        {
+            if (retouchWeight <= 0) return;
+            ValidatePaintTexture(retouchReference);
+            if (referenceSmudge)
+            {
+                if (start || smudgeTransport == null && smudgeCarry == null)
+                    BeginSmudgeStroke(from, width, height, brush.Size, sample, brush.WrapCanvas, brush.Mix.mixing);
+                if (from != to) SmudgeSegment(from, to, width, height, brush.Hardness, brush.Mix.smudge,
+                    brush.Mix.RetouchFlow(brush.Dynamics, brush.Pressure, true), brush.SelectionMask);
+            }
+            else BlurSegment(from, to, width, height, brush.Size, brush.Hardness,
+                brush.Mix.blur * brush.Mix.RetouchFlow(brush.Dynamics, brush.Pressure, false),
+                sample, brush.WrapCanvas, brush.SelectionMask);
+        }
 
         // Capture once, before any writes. The layer is premultiplied, external canvas samples are straight.
         internal void BeginBrushSample(RenderTexture canvas, bool blur, bool wrap)
@@ -65,14 +133,13 @@ namespace DCFApixels.WhimTex
 
         // Track the pickup point independently for each symmetry copy. Keep it in unwrapped
         // canvas space so dragging across the seam never pulls from the opposite direction.
-        private Vector2 BrushDrag(int index, Vector2 point, PaintStrokeParameters brush, float size, int width, int height)
+        private Vector2 BrushDrag(int index, Vector2 point, PaintStrokeParameters brush, float retention, float size, int width, int height)
         {
             pickupCenters ??= new System.Collections.Generic.List<Vector2>();
             if (index == pickupCenters.Count) pickupCenters.Add(point);
             var delta = point - pickupCenters[index];
             if (brush.WrapCanvas) delta -= new Vector2(Mathf.Round(delta.x), Mathf.Round(delta.y));
             float distance = Vector2.Scale(delta, new Vector2(width, height)).magnitude;
-            float retention = brush.Mix.smudge;
             float reach = size * .5f * retention / Mathf.Max(.0001f, 1f - retention);
             if (distance > reach) delta *= reach / distance;
             pickupCenters[index] = point - delta;
@@ -142,7 +209,7 @@ namespace DCFApixels.WhimTex
                 dynamics?.PrepareTint();
                 brushTintPrepared = true;
             }
-            bool variation = parameters.Mix != null || dynamics != null && dynamics.PerStamp;
+            bool variation = parameters.VaryStamps;
             float baseRotation = 0f;
             if (dynamics?.HasTip == true && dynamics.rotationMode == BrushRotationMode.StrokeDirection)
             {
@@ -207,6 +274,29 @@ namespace DCFApixels.WhimTex
                         if (dynamics.SampleFlip(ref brushRandomState, stampIndex, 6, dynamics.flipY)) flip |= 2;
                     }
                 }
+                Vector4 amounts = default;
+                if (parameters.Modulation is BrushMix mix)
+                {
+                    bool pen = dynamics?.pressure == true;
+                    if (parameters.Mix != null)
+                    {
+                        amounts = mix.Amounts(pen, pressure);
+                        amounts.x *= parameters.PaintAlpha;
+                        tint.a *= opacityPressure;
+                    }
+                    else if (pen) tint.a *= (parameters.Erase ? mix.pressureErase : mix.pressurePaint).Evaluate(pressure);
+                    if (mix.reservoir && mix.paint > 0)
+                    {
+                        double at = brushDistance + Math.Min(distance, Math.Max(0d, atOffset));
+                        if (stampIndex == 0) paintLoad = mix.load;
+                        float travel = (float)(at - lastLoadDistance) / Mathf.Max(.5f, parameters.Size);
+                        float use = parameters.Mix != null ? amounts.x * tint.a : tint.a * opacityPressure;
+                        paintLoad = mix.AdvanceLoad(paintLoad, travel, Mathf.Clamp01(use));
+                        lastLoadDistance = at;
+                        if (parameters.Mix != null) amounts.x *= paintLoad;
+                        else tint.a *= paintLoad;
+                    }
+                }
                 float extent = rotation != 0f ? Mathf.Abs(Mathf.Cos(rotation)) + Mathf.Abs(Mathf.Sin(rotation)) : 1f;
                 // Keep a provisional dab whose corrected rotation can reach the canvas edge.
                 if (stampIndex == 0 && includeStart && distance == 0f && !initialDirectionKnown && dynamics?.NeedsDirection == true)
@@ -225,9 +315,9 @@ namespace DCFApixels.WhimTex
                     stamp.rotation = rotation;
                     stamp.flip = flip;
                     if (parameters.Mix?.smudge > 0)
-                        stamp.drag = BrushDrag(j, stamp.center, parameters, size, width, height);
+                        stamp.drag = BrushDrag(j, stamp.center, parameters, amounts.w, size, width, height);
+                    stamp.amounts = amounts;
                     stamp.color = tint;
-                    if (parameters.Mix != null) stamp.color.a *= opacityPressure;
                     stamp.opacityPressure = opacityPressure;
                     if (dynamic)
                     {

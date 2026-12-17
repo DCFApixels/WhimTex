@@ -1,6 +1,7 @@
 #ifndef WHIMTEX_TILED_PAINT_COMPOSITE
 #define WHIMTEX_TILED_PAINT_COMPOSITE
-Texture2D<float4> _Before, _OriginalStraight;
+Texture2D<float4> _Before, _OriginalStraight, _RetouchReference;
+float _RetouchWeight;
 SamplerState sampler_OriginalStraight;
 float4 _BeforeOffset, _BrushSurfaceSize, _LogicalOffset, _WriteChannels;
 float _HasBefore, _HasOriginalStraight, _OriginalStraightGamma, _HdrBlend;
@@ -21,6 +22,10 @@ float4 TiledCompositeValue(float4 before, float4 stroke, float2 sourcePixel)
     }
     else after = CompositeBrushPixel(before, stroke, _StrokeOpacity, _StrokeMode, _BrushErase, _BrushStandard);
     after = lerp(before, after, selection);
+    // The reference already includes pressure, opacity and selection. Blend once,
+    // before write protection, in premultiplied linear space on the source grid.
+    if (_RetouchWeight > 0 && all(sourcePixel >= 0) && all(sourcePixel * _LogicalOffset.zw < 1))
+        after = lerp(after, _RetouchReference.Load(int3((int2)sourcePixel, 0)), _RetouchWeight);
     if (all(_WriteChannels > .5)) return after;
     if (_WriteChannels.a < .5 && before.a <= 0) return before;
     float3 oldRgb = 0;

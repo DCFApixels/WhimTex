@@ -25,7 +25,7 @@ namespace DCFApixels.WhimTex
         {
             ValidatePaintTexture(canvasSample);
             ReleaseSmudgeBuffers();
-            RenderTexture surface = EnsurePaintSurface(width, height);
+            RenderTexture surface = retouchReference ?? EnsurePaintSurface(width, height);
             smudgeToCanvas = Owner.PixelCanvasTransform.ToMatrix(width, height);
             if (surface == null || !smudgeToCanvas.TryInverse(out smudgeToSource)) return;
             Material material = WhimTexMaterials.SmudgeBrush;
@@ -102,7 +102,7 @@ namespace DCFApixels.WhimTex
                 if (smudgeTransport != null) smudgeTransportLastCenter = Vector2.Lerp(from, to, (float)((first + (count - 1) * spacing) / distance));
                 return;
             }
-            RenderTexture surface = EnsurePaintSurface(width, height);
+            RenderTexture surface = retouchReference ?? EnsurePaintSurface(width, height);
             Material material = WhimTexMaterials.SmudgeBrush;
             RenderTexture previous = RenderTexture.active;
             bool previousSrgb = GL.sRGBWrite;
@@ -239,7 +239,9 @@ namespace DCFApixels.WhimTex
             RenderTexture carry = null, next = null;
             try
             {
-                var format = smudgeMixing > 0 && smudgeMixing < 1 ? RenderTextureFormat.ARGBFloat : RenderTextureFormat.ARGBHalf;
+                // Repeated pickup accumulates Half rounding, especially on long strokes.
+                var format = SystemInfo.SupportsRenderTextureFormat(RenderTextureFormat.ARGBFloat)
+                    ? RenderTextureFormat.ARGBFloat : RenderTextureFormat.ARGBHalf;
                 carry = SmudgeTemporary(size.x, size.y, format);
                 next = SmudgeTemporary(size.x, size.y, format);
                 if (smudgeCarry != null)
@@ -325,6 +327,7 @@ namespace DCFApixels.WhimTex
         {
             // Next and backdrop are overwritten before each read.
             ValidatePaintTexture(brushSample);
+            ValidatePaintTexture(retouchReference);
             ValidatePaintTexture(smudgeCarry);
             ValidatePaintTexture(smudgeSample);
             smudgeTransport?.Validate();
@@ -334,6 +337,8 @@ namespace DCFApixels.WhimTex
         {
             ReleaseSmudgeBuffers();
             ReleaseSmudgeTexture(ref brushSample);
+            ReleaseSmudgeTexture(ref retouchReference);
+            retouchWeight = 0;
             smudgeStrokeChanged = false;
         }
 

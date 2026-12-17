@@ -98,6 +98,11 @@ namespace DCFApixels.WhimTex
             preferences.Register("cropMode", () => canvasCropMode, value => canvasCropMode = value, () => CanvasCropMode.Resize,
                 value => Enum.IsDefined(typeof(CanvasCropMode), value) ? value : CanvasCropMode.Resize);
             preferences.Register("cropAutoPixelScale", () => canvasCropAutoPixelScale, value => canvasCropAutoPixelScale = value, () => true);
+            preferences.Register("brushPreviewPressure", () => brushPreviewPressure, value =>
+            {
+                brushPreviewPressure = value;
+                brushStrokePreviewDirty = true;
+            }, () => true);
             preferences.Register("brushPreviewScale", () => brushStrokePreviewScale, value => brushStrokePreviewScale = value, () => 1f,
                 ClampBrushPreviewScale);
             preferences.Register("guideHidden", () => canvasGuidesHidden, value => canvasGuidesHidden = value, () => false);

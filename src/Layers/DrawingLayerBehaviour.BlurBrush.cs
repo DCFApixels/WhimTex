@@ -45,7 +45,7 @@ namespace DCFApixels.WhimTex
                 ValidatePaintTexture(selection as RenderTexture);
                 EnsureTiledSource(outputWidth, outputHeight);
                 EnsureTiledStorage(TiledSourceWidth, TiledSourceHeight);
-                regionBefore ??= tiledSurface.AcquireSnapshot();
+                if (retouchReference == null) regionBefore ??= tiledSurface.AcquireSnapshot();
                 pixelUndoLabel ??= "Blur Stroke";
                 var transform = Owner.PixelCanvasTransform;
                 var matrix = transform.ToMatrix(outputWidth, outputHeight);
@@ -187,6 +187,11 @@ namespace DCFApixels.WhimTex
                         ProfiledRenderTexture.ReleaseTemporary(scratch); scratch = null;
                         current = HdrUtility.Temporary(area.width, area.height);
                         tiledSurface.CopyRegion(area, current);
+                        // Mixed strokes keep native feedback separate from the pending ink tiles.
+                        int x = Math.Max(0, area.x), y = Math.Max(0, area.y);
+                        int width = Math.Min(area.xMax, TiledSourceWidth) - x, height = Math.Min(area.yMax, TiledSourceHeight) - y;
+                        if (retouchReference != null && width > 0 && height > 0)
+                            Graphics.CopyTexture(retouchReference, 0, 0, x, y, width, height, current, 0, 0, x - area.x, y - area.y);
                         before = HdrUtility.Temporary(area.width, area.height);
                         tiledSurface.CopyRegion(area, before, regionBefore);
                         output = HdrUtility.Temporary(area.width, area.height);
@@ -206,6 +211,12 @@ namespace DCFApixels.WhimTex
                             (TiledSourceWidth + .5f - area.x) / source.width, (TiledSourceHeight + .5f - area.y) / source.height) : new Vector4(0, 0, 1, 1));
                         composite.SetFloat("_Strength", Mathf.Clamp01(strength));
                         Graphics.Blit(current, output, composite, 0);
+                        if (retouchReference != null)
+                        {
+                            if (width > 0 && height > 0)
+                                Graphics.CopyTexture(output, 0, 0, x - area.x, y - area.y, width, height, retouchReference, 0, 0, x, y);
+                            return;
+                        }
                         var imports = new List<TiledPaintImportTile>();
                         var edges = new List<RenderTexture>();
                         try

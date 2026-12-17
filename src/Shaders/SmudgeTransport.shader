@@ -86,6 +86,11 @@ Shader "Hidden/WhimTex/SmudgeTransport"
             if (provenance.a < .999 || any(uv < 0) || any(uv >= 1)) color = 0;
             return color * provenance.z + gridPaint(i.uv * _Dimensions);
         }
+        float2 carryCoordinates(float2 color)
+        {
+            float2 phase = _FrozenCarry > .5 ? _ColorPhase : 0;
+            return (color * _ColorDimensions - _ColorOrigin - phase) / _ColorSize;
+        }
         float depositCoverage(float2 uv, out float2 carryUv)
         {
             float2 color = uv;
@@ -95,8 +100,7 @@ Shader "Hidden/WhimTex/SmudgeTransport"
                 float2 delta = canvas - _Center; delta -= floor(delta + .5);
                 color = mapPoint(_Center + delta, _SourceRow0, _SourceRow1, _SourceRow2);
             }
-            float2 phase = _FrozenCarry > .5 ? _ColorPhase : 0;
-            carryUv = (color * _ColorDimensions - _ColorOrigin - phase) / _ColorSize;
+            carryUv = carryCoordinates(color);
             float amount = coverage(uv) * _Mixing;
             return any(carryUv < 0) || any(carryUv >= 1) ? 0 : amount;
         }
@@ -121,7 +125,19 @@ Shader "Hidden/WhimTex/SmudgeTransport"
             float2 canvas = mapPoint(i.uv, _CanvasRow0, _CanvasRow1, _CanvasRow2);
             float4 original = tex2Dlod(_Backdrop, float4(i.uv, 0, 0));
             float4 sampled = tex2Dlod(_MainTex, float4(canvas, 0, 0));
-            return original + (sampled - original) * coverage(i.uv);
+            float amount = coverage(i.uv);
+            if (_Mixing > 0)
+            {
+                // Sample the carried fraction directly. Going through the already
+                // painted sample would apply the soft mask twice at the mixing end.
+                float2 color = canvas;
+                if (_Wrap > .5) color -= floor(canvas - _Center + .5);
+                float2 carryUv = carryCoordinates(color);
+                float4 carried = tex2Dlod(_Carry, float4(carryUv, 0, 0));
+                if (any(carryUv < 0) || any(carryUv >= 1)) carried = original;
+                sampled = lerp(sampled, carried, _Mixing);
+            }
+            return original + (sampled - original) * amount;
         }
         ENDCG
         Pass { CGPROGRAM

@@ -72,10 +72,14 @@ namespace DCFApixels.WhimTex
                 Reconstruct(region);
             }
 
-            internal void Deposit(RectInt region, Material smudge, RenderTexture carry)
+            internal void BindCarry(Material smudge, RenderTexture carry)
             {
                 material.SetTexture("_Carry", carry);
                 foreach (string name in GridUniforms) material.SetVector(name, smudge.GetVector(name));
+            }
+
+            internal void Deposit(RectInt region)
+            {
                 Apply(region, 4, 5);
                 Reconstruct(region);
             }
@@ -237,10 +241,11 @@ namespace DCFApixels.WhimTex
             if (smudgeMixing > 0)
             {
                 SetSmudgeGrid(smudge, image, center, smudgeCarry.width, smudgeCarry.height);
-                smudgeTransport.Deposit(region, smudge, smudgeCarry);
+                smudgeTransport.BindCarry(smudge, smudgeCarry);
             }
             if (smudgeSample == null)
             {
+                if (smudgeMixing > 0) smudgeTransport.Deposit(region);
                 CapturePixelEdit(region);
                 smudgeTransport.CopyRegion(image, region, surface, region.x, region.y);
             }
@@ -256,7 +261,11 @@ namespace DCFApixels.WhimTex
                     smudgeToCanvas.SetShader(material, "_CanvasRow");
                     DrawSmudgeRegion(material, 7, surface, targetRegion, new Vector4(targetRegion.x / (float)surface.width,
                         targetRegion.y / (float)surface.height, targetRegion.width / (float)surface.width, targetRegion.height / (float)surface.height));
+                    toCanvas.SetShader(material, "_CanvasRow");
                 }
+                // The destination already received the carried fraction. Only now
+                // update the separate sampled image used for subsequent pickups.
+                if (smudgeMixing > 0) smudgeTransport.Deposit(region);
             }
             if (smudgeMixing > 0 && strength < 1)
             {

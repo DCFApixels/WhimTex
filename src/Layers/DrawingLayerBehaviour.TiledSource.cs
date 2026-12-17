@@ -186,6 +186,8 @@ namespace DCFApixels.WhimTex
             var dynamics = parameters.Dynamics;
             tiledSurface.SetCanvasMapping(Owner.PixelCanvasTransform.ToMatrix(width, height) * ProjectiveMatrix.Scale(1d / TiledSourceWidth, 1d / TiledSourceHeight));
             tiledSurface.Begin(new TiledStrokeSettings(dynamics?.opacity ?? 1f, dynamics?.blend ?? BlendMode.Normal, colorRange == LayerColorRange.Standard, blendRange == LayerBlendRange.HDR, parameters.Erase, parameters.WriteChannels, parameters.SelectionMask, parameters.WrapCanvas, parameters.StampBlend, parameters.PressureOpacity, parameters.WriteChannels != 15 ? pixels : null, pixels != null && !HdrUtility.IsHdr(pixels) && QualitySettings.activeColorSpace == ColorSpace.Gamma));
+            tiledSurface.RetouchReference = retouchReference;
+            tiledSurface.RetouchWeight = retouchWeight;
         }
 
         void IncludeTiledBrushBounds(Rect bounds)

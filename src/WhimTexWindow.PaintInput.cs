@@ -6,7 +6,7 @@ namespace DCFApixels.WhimTex
 {
     public sealed partial class WhimTexWindow
     {
-        private const string BrushPressureTooltip = "Use pressure bindings for Size, Opacity and Flow configured in Brushes. A mouse supplies 100% input pressure; curves still apply.";
+        private const string BrushPressureTooltip = "Use pressure curves for Size, Opacity and Flow, plus individual mix components. Mouse pressure is 100%.";
         [NonSerialized] private StrokeSmoother paintingSmoother;
         [NonSerialized] private bool paintingSmootherActive;
         [NonSerialized] private BrushPointerMotion brushPointerMotion;

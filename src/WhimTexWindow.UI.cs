@@ -1813,13 +1813,18 @@ namespace DCFApixels.WhimTex
                 if (paintingRecipe is BrushRecipe.Blur or BrushRecipe.Smudge)
                     layer.ConfigureStrokeWriteProtection(settings.dynamics.writeChannels);
                 BeginPaintingInput(startUv);
-                if (paintingRecipe == BrushRecipe.Blur)
-                    blurSampleTexture = CaptureRetouchSource(layer, settings.mix.sample);
-                else if (paintingRecipe == BrushRecipe.Mix && settings.mix.Samples)
+                if (paintingRecipe == BrushRecipe.Blur || paintingRecipe == BrushRecipe.Mix && settings.mix.Samples)
                 {
-                    var sample = CaptureRetouchSource(layer, settings.mix.sample);
-                    try { layer.BeginBrushSample(sample, settings.mix.blur > 0, tiledCanvas); }
-                    finally { if (sample != null) ProfiledRenderTexture.ReleaseTemporary(sample); }
+                    blurSampleTexture = CaptureRetouchSource(layer, settings.mix.sample);
+                    if (paintingRecipe == BrushRecipe.Mix)
+                    {
+                        layer.BeginBrushSample(blurSampleTexture, settings.mix.blur > 0, tiledCanvas);
+                        if (!layer.BeginMixedRetouch(GetPaintingParameters()) && blurSampleTexture != null)
+                        {
+                            ProfiledRenderTexture.ReleaseTemporary(blurSampleTexture);
+                            blurSampleTexture = null;
+                        }
+                    }
                 }
                 hasLastPaintingUv = connect && originUv != startUv;
                 if (hasLastPaintingUv && paintingRecipe == BrushRecipe.Smudge) BeginCanvasSmudge(layer, originUv);
@@ -1892,17 +1897,11 @@ namespace DCFApixels.WhimTex
                     return;
                 }
                 Vector2 fromUv = hasLastPaintingUv ? lastPaintingUv : pointUv;
-                if (paintingRecipe == BrushRecipe.Smudge)
-                {
-                    if (hasLastPaintingUv) SmudgeTowardsLayerPoint(fromUv, pointUv);
-                    else BeginCanvasSmudge(paintingLayer, pointUv);
-                }
-                else if (paintingRecipe == BrushRecipe.Blur)
-                    paintingLayer.BlurSegment(fromUv, pointUv, activeDocument.width, activeDocument.height,
-                        EffectivePaintSize(StrokeSettings.brushSize), StrokeSettings.brushHardness, StrokeSettings.mix.blur * RetouchFlow(), blurSampleTexture, tiledCanvas, GetAreaSelectionTexture());
+                if (paintingRecipe == BrushRecipe.Smudge && !hasLastPaintingUv)
+                    BeginCanvasSmudge(paintingLayer, pointUv);
                 else
-                    paintingLayer.PaintSegment(fromUv, pointUv, activeDocument.width, activeDocument.height,
-                        !hasLastPaintingUv, GetPaintingParameters());
+                    paintingLayer.DrawBrushInput(fromUv, pointUv, activeDocument.width, activeDocument.height,
+                        !hasLastPaintingUv, paintingRecipe, StrokeSettings.mix, GetPaintingParameters(), blurSampleTexture);
                 if (PaintingGpuInterrupted) { CancelPaintingAfterGpuLoss(); return; }
                 RememberPaintingPoint(pointUv);
                 hasLastPaintingUv = inside;
@@ -1936,15 +1935,6 @@ namespace DCFApixels.WhimTex
             BlurBrushSampleMode.AllLayers => activeDocument.RenderCanvasAtSize(activeDocument.width, activeDocument.height),
             _ => null
         };
-
-        private void SmudgeTowardsLayerPoint(Vector2 from, Vector2 to)
-        {
-            var settings = StrokeSettings;
-            paintingLayer.SmudgeSegment(from, to, activeDocument.width, activeDocument.height, settings.brushHardness,
-                settings.mix.smudge, RetouchFlow(), GetAreaSelectionTexture());
-        }
-
-        private float RetouchFlow() => StrokeSettings.dynamics.RetouchFlow(paintingPressure);
 
         private static float GetPointerPressure(string pointerType, float value) => BrushPressureBinding.EvaluateCurve(
             WhimTexUserSettings.TabletPressureCurve, BrushPressureInput.Read(pointerType, value));
