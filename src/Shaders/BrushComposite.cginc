@@ -8,7 +8,7 @@ Texture2D<float4> _BrushStroke, _BrushSelection, _BrushOriginalStraight;
 SamplerState sampler_BrushStroke, sampler_BrushSelection, sampler_BrushOriginalStraight;
 #define BRUSH_SAMPLE(texture, uv) texture.SampleLevel(sampler##texture, uv, 0)
 #else
-sampler2D _BrushStroke, _BrushSelection, _BrushOriginalStraight, _RetouchReference;
+sampler2D _BrushStroke, _BrushSelection, _BrushOriginalStraight, _RetouchReference, _RetouchMask;
 float _RetouchWeight;
 #define BRUSH_SAMPLE(texture, uv) tex2D(texture, uv)
 #endif
@@ -49,7 +49,8 @@ float4 CompositePendingBrush(float4 before, float2 uv)
     else after = CompositeBrushPixel(before, stroke, _StrokeOpacity, _StrokeMode, _BrushErase, _BrushStandard);
     after = lerp(before, after, selection);
     #if !defined(WHIMTEX_BRUSH_COMPUTE)
-    if (_RetouchWeight > 0) after = lerp(after, tex2D(_RetouchReference, uv), _RetouchWeight);
+    float weight = _RetouchWeight < 0 ? tex2D(_RetouchMask, uv).r : _RetouchWeight;
+    if (weight > 0) after = lerp(after, tex2D(_RetouchReference, uv), weight);
     #endif
     if (all(_BrushWriteChannels > .5)) return after;
     if (_BrushWriteChannels.a < .5 && before.a <= 0.0) return before;

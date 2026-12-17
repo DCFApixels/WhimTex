@@ -304,7 +304,8 @@ namespace DCFApixels.WhimTex
             var dynamics = parameters.Dynamics;
             material.SetVector("_BrushDirtyRect", new Vector4(0, 0, 1, 1));
             material.SetTexture("_RetouchReference", retouchReference);
-            material.SetFloat("_RetouchWeight", retouchWeight);
+            material.SetTexture("_RetouchMask", retouchMask);
+            material.SetFloat("_RetouchWeight", retouchMask == null ? retouchWeight : -1f);
             material.SetFloat("_StrokeOpacity", dynamics?.opacity ?? 1f);
             material.SetFloat("_StrokeMode", (int)(dynamics?.blend ?? BlendMode.Normal));
             material.SetFloat("_HdrBlend", blendRange == LayerBlendRange.HDR ? 1f : 0f);

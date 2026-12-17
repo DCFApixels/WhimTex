@@ -254,10 +254,10 @@ namespace DCFApixels.WhimTex
         }
 
 
-        private static void Clear(RenderTexture target)
+        private static void Clear(RenderTexture target, Color color = default)
         {
             RenderTexture previous = RenderTexture.active;
-            try { RenderTexture.active = target; GL.Clear(true, true, Color.clear); }
+            try { RenderTexture.active = target; GL.Clear(true, true, color); }
             finally { RenderTexture.active = previous; }
         }
     }

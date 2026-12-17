@@ -328,6 +328,7 @@ namespace DCFApixels.WhimTex
             // Next and backdrop are overwritten before each read.
             ValidatePaintTexture(brushSample);
             ValidatePaintTexture(retouchReference);
+            ValidatePaintTexture(retouchMask);
             ValidatePaintTexture(smudgeCarry);
             ValidatePaintTexture(smudgeSample);
             smudgeTransport?.Validate();
@@ -338,6 +339,7 @@ namespace DCFApixels.WhimTex
             ReleaseSmudgeBuffers();
             ReleaseSmudgeTexture(ref brushSample);
             ReleaseSmudgeTexture(ref retouchReference);
+            ReleaseSmudgeTexture(ref retouchMask);
             retouchWeight = 0;
             smudgeStrokeChanged = false;
         }

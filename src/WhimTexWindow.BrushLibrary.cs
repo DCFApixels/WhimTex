@@ -755,7 +755,7 @@ namespace DCFApixels.WhimTex
                 decodingRow = row;
                 decoding = Task.Run<(BrushPresetLibrary.Payload, Exception)>(() =>
                 {
-                    try { return (BrushPresetLibrary.ReadPayload(path, token), null); }
+                    try { return (BrushPresetLibrary.ReadPreviewPayload(path, token), null); }
                     catch (Exception error) { return (null, error); }
                 });
             }

@@ -19,8 +19,10 @@ Each button stores four optional pressure curves and the Paint Reservoir
 settings with its mix. The Pressure switch gates all curves. The reservoir
 starts at Initial Load for every stroke. Movement in brush diameters drives
 refill toward a full brush and depletion in proportion to paint output.
-Symmetry copies share one load update per logical stamp. Remaining paint
-is transient and never changes the preset or the other button.
+Symmetry copies share one load update per logical stamp. When pressure or
+load changes the balance of a round mix, each dab updates the local transition
+to the dominant Blur or Smudge result. Fixed mixtures use one weight per stroke.
+Remaining paint is transient and never changes the preset or the other button.
 
 The settings panel shares `brushPreviewPressure` and `brushPreviewScale` across
 both buttons. A private Drawing layer replays the sample with the canvas brush
@@ -85,11 +87,14 @@ until the next save. Reading a library never rewrites the files. Identical
 copies with a missing original need a manual selection.
 
 Visible file rows share one background decode slot per library. Recycling a row
-cancels the read. The editor creates and releases textures and renders the
-stroke. Round Smudge uses the same pixel transport as the canvas. Round Blur
-samples a frozen Gaussian with the same mask and strength per step. Other
-mixes use the stamp renderer. Colored stripes stand in for the sample source,
-so the thumbnail is independent of the open document.
+cancels the read. For tips over 256 px on either side the worker streams
+scanlines and averages four samples per texel into a proportional copy up to
+128 px across. The preview keeps the original RGBA32 or RGBAHalf format.
+Selecting a brush always loads the full tip. The editor creates and releases
+textures and renders the stroke. Round Smudge uses the same pixel transport
+as the canvas. Round Blur samples a frozen Gaussian with the same mask and
+strength per step. Other mixes use the stamp renderer. Colored stripes stand
+in for the sample source, so the thumbnail is independent of the open document.
 
 New Folder immediately creates the first available directory in the sequence
 `New Folder`, `New Folder (2)`, `New Folder (3)` and selects its name in the row.

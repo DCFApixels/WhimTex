@@ -58,6 +58,7 @@ Mixed brushes blend at each stamp. For a simple round Blur or Smudge, Opacity an
 Enable **Pressure** and open **Mix Pressure** in **Brushes**. Paint, Erase, Blur and Smudge each have a curve. The horizontal axis is pressure and the vertical axis is a fraction of the slider amount. To smudge lightly and lay down more paint as you press harder, lower the right endpoint of Smudge and keep Paint rising. Disable **Pressure → Flow** if you want full Flow at light pressure.
 
 Enable **Paint Reservoir** in **Mix**. **Initial Load** sets the paint supply at the start of each stroke. **Refill** adds fresh brush color as you travel and **Depletion** uses up paint. Both rates follow distance in brush diameters. Try 100%, 0% and 60% respectively for a dry tail, or 0%, 50% and 0% for gradual buildup. Erase, Blur and Smudge keep working when the brush runs dry.
+In round mixes, pressure and the remaining paint adjust the balance at each dab.
 
 ## Shape the stroke
 
@@ -263,6 +264,7 @@ with **Save As…** gets its own ID. If several copies match, select the one you
 The library unpacks brush tips in the background and draws visible strokes with the
 same engine as the canvas. Blur, Smudge and their mixtures use wide color bands
 and two faint horizontal lines to show how the brush changes edges.
+Large tips use a smaller copy for the library thumbnail. Selecting a brush loads the full tip.
 Fast scrolling pauses new previews. The window keeps up to 128 recent thumbnails
 when you close the drawer. Moving or renaming an unchanged preset keeps its thumbnail.
 

@@ -548,6 +548,12 @@ namespace DCFApixels.WhimTex
                 ValidatePaintTexture(brushSample);
                 parameters = parameters.WithSample(brushSample, sampleInCanvasSpace);
             }
+            if (retouchMask != null)
+            {
+                ValidatePaintTexture(retouchMask);
+                PaintBrushRenderer.Draw(retouchMask, stamps, parameters, new Vector2Int(outputWidth, outputHeight),
+                    patternCenter, Owner.PixelCanvasTransform, weightMask: true);
+            }
             Rect bounds = PaintBrushRenderer.Draw(paintSurface, stamps, parameters,
                 new Vector2Int(outputWidth, outputHeight), patternCenter, Owner.PixelCanvasTransform,
                 colorRange == LayerColorRange.Standard, blendRange == LayerBlendRange.HDR, tipStroke, tiledSurface);
@@ -753,6 +759,7 @@ namespace DCFApixels.WhimTex
                 conversion.SetFloat("_PendingBrush", 0f);
                 conversion.SetTexture("_BrushStroke", null);
                 conversion.SetTexture("_RetouchReference", null);
+                conversion.SetTexture("_RetouchMask", null);
                 conversion.SetFloat("_RetouchWeight", 0);
                 conversion.SetFloat("_StraightFallback", 0f);
                 conversion.SetTexture("_OriginalStraight", null);
@@ -1354,7 +1361,7 @@ namespace DCFApixels.WhimTex
             public static Rect Draw(RenderTexture target, List<PaintStamp> stamps, in PaintStrokeParameters brush,
                 Vector2Int canvas, Vector2 patternCenter, TextureTransform transform, bool standard = false,
                 bool hdrBlend = false, PaintStrokeBuffer preview = null, TiledPaintSurface raster = null,
-                Texture strokeBase = null, ProjectiveMatrix? maskCanvasToSource = null, Rect? sourceRegion = null)
+                Texture strokeBase = null, ProjectiveMatrix? maskCanvasToSource = null, Rect? sourceRegion = null, bool weightMask = false)
             {
                 if ((target == null && raster == null) || stamps == null || stamps.Count == 0) return default;
                 int outputWidth = canvas.x, outputHeight = canvas.y;
@@ -1365,7 +1372,7 @@ namespace DCFApixels.WhimTex
                 bool dynamic = dynamics?.DynamicTip == true;
                 Material material = dynamic ? dynamics.hlslProgram.DynamicMaterial : WhimTexMaterials.PaintBrush;
                 if (material == null) return default;
-                var mix = brush.Mix;
+                var mix = weightMask ? null : brush.Mix;
                 bool variation = brush.VaryStamps;
                 material.SetFloat("_MixEnabled", mix != null ? 1 : 0);
                 if (mix != null)
@@ -1374,7 +1381,7 @@ namespace DCFApixels.WhimTex
                     material.SetFloat("_Mixing", mix.mixing);
                     (brush.SampleInCanvasSpace ? ProjectiveMatrix.Identity : canvasToSource).SetShader(material, "_MixRow");
                 }
-                bool stampBlend = brush.StampBlend, pressureOpacity = brush.PressureOpacity;
+                bool stampBlend = !weightMask && brush.StampBlend, pressureOpacity = brush.PressureOpacity;
                 bool sequential = stampBlend || pressureOpacity;
                 // Only Healing clips individual dabs. Drawing applies selection once during composition.
                 Texture selectionMask = maskCanvasToSource.HasValue ? brush.SelectionMask : null;
@@ -1463,6 +1470,9 @@ namespace DCFApixels.WhimTex
                         float size = variation ? stamp.size : brush.Size;
                         Color ink = variation ? HdrUtility.DecodePaintColor(stamp.color) : color;
                         if (variation && standard) ink = HdrUtility.Saturate(ink);
+                        // The same geometry and coverage write all local weights in one batch.
+                        if (weightMask)
+                            ink = new Color(RetouchFade(stamp.amounts, brush.Mix.smudge > brush.Mix.blur), 0, 0, 1);
                         meshColor = new Vector3(ink.r, ink.g, ink.b);
                         meshStamp = new Vector4(size, ink.a, stamp.rotation, stamp.flip);
                         float rx = size / outputWidth * .5f, ry = size / outputHeight * .5f;

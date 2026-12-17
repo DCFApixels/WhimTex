@@ -30,7 +30,7 @@ namespace DCFApixels.WhimTex
         [NonSerialized] private PaintStrokeParameters firstBrushParameters;
         [NonSerialized] private System.Collections.Generic.List<PaintStamp> firstBrushStamps;
 
-        [NonSerialized] private RenderTexture brushSample, retouchReference;
+        [NonSerialized] private RenderTexture brushSample, retouchReference, retouchMask;
         [NonSerialized] private float retouchWeight;
         [NonSerialized] private bool referenceSmudge, sampleInCanvasSpace;
         [NonSerialized] private System.Collections.Generic.List<Vector2> pickupCenters;
@@ -43,22 +43,44 @@ namespace DCFApixels.WhimTex
             if (mix == null || !mix.Samples || !brush.RoundRetouch || UsesRepeatedPattern ||
                 UsesMirrorPattern && (mirrorAcrossVerticalAxis || mirrorAcrossHorizontalAxis)) return false;
             referenceSmudge = mix.smudge > mix.blur;
-            float dominant = Mathf.Max(mix.smudge, mix.blur);
-            float paint = mix.paint * brush.PaintAlpha;
-            if (mix.reservoir && mix.refill == 0) paint *= mix.load;
-            float other = paint + mix.erase + Mathf.Min(mix.smudge, mix.blur);
-            if (2f * other >= dominant) return false;
+            bool pen = brush.Dynamics.pressure;
+            bool variesPaint = mix.paint * brush.PaintAlpha > 0 && (mix.reservoir || pen && mix.pressurePaint.enabled);
+            bool variesErase = mix.erase > 0 && pen && mix.pressureErase.enabled;
+            bool variesBlur = mix.blur > 0 && pen && mix.pressureBlur.enabled;
+            bool variesSmudge = mix.smudge > 0 && pen && mix.pressureSmudge.enabled;
+            // Skip the reference when even the largest possible contribution is zero.
+            var peak = new Vector4(variesPaint ? 0 : mix.paint * brush.PaintAlpha, variesErase ? 0 : mix.erase,
+                variesBlur && referenceSmudge ? 0 : mix.blur, variesSmudge && !referenceSmudge ? 0 : mix.smudge);
+            float weight = RetouchFade(peak, referenceSmudge);
+            if (weight <= 0) return false;
             // Do not introduce a deformation allocation on sources beyond its native budget.
             if (referenceSmudge && mix.mixing < 1 && ((long)brushSample.width * brushSample.height > SmudgeMaximumCarryPixels ||
                 !SystemInfo.SupportsRenderTextureFormat(RenderTextureFormat.ARGBFloat))) return false;
-            float fade = 1f - 2f * other / dominant;
-            retouchWeight = fade * fade;
+            retouchWeight = weight;
             int w = tipStroke != null ? paintSurface.width : TiledSourceWidth;
             int h = tipStroke != null ? paintSurface.height : TiledSourceHeight;
+            if (variesPaint || variesErase || variesBlur || variesSmudge)
+            {
+                // Only dynamic mixes need a spatial weight. A stroke-wide uniform
+                // would recolour earlier pixels every time pressure or load changed.
+                retouchMask = SmudgeTemporary(w, h, RenderTextureFormat.R8);
+                var first = mix.Amounts(pen, brush.Pressure);
+                first.x *= brush.PaintAlpha * (mix.reservoir ? mix.load : 1f);
+                Clear(retouchMask, new Color(RetouchFade(first, referenceSmudge), 0, 0, 1));
+            }
             retouchReference = SmudgeTemporary(w, h);
             if (sampleInCanvasSpace) tiledSurface.CopyRegion(new RectInt(0, 0, w, h), retouchReference, false);
             else Graphics.CopyTexture(brushSample, 0, 0, retouchReference, 0, 0);
             return true;
+        }
+
+        private static float RetouchFade(Vector4 amounts, bool smudge)
+        {
+            float dominant = smudge ? amounts.w : amounts.z;
+            float other = amounts.x + amounts.y + (smudge ? amounts.z : amounts.w);
+            if (dominant <= 2f * other) return 0;
+            float fade = 1f - 2f * other / dominant;
+            return fade * fade;
         }
 
         // The canvas and the settings panel feed the same drawing commands. Source

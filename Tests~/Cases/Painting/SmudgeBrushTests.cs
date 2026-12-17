@@ -1356,6 +1356,329 @@ public static class SmudgeBrushTests
         SessionState.SetString("WhimTex.Tests.UnityC." + id, report.ToJson());
     }
 
+    static void WithBrushLibrary(string temp, Action work)
+    {
+        string root = Path.Combine(temp, "Brushes");
+        // Never yield with the test folder installed. Restore the preference even if a check fails.
+        const string key = "DCFApixels.WhimTex.PresetsFolder";
+        bool hadKey = EditorPrefs.HasKey(key);
+        string previous = EditorPrefs.GetString(key);
+        try
+        {
+            EditorPrefs.SetString(key, temp);
+            var type = typeof(WhimTexWindow).Assembly.GetType("DCFApixels.WhimTex.BrushPresetLibrary", true);
+            T.Equal(root, (string)type.GetProperty("Folder", Flags).GetValue(null), "Fixture owns the active brush library");
+            work();
+        }
+        finally
+        {
+            if (hadKey) EditorPrefs.SetString(key, previous);
+            else EditorPrefs.DeleteKey(key);
+        }
+    }
+
+    public static string StartLargeTips(string id)
+    {
+        var job = AsyncFixture.Create(id);
+        job.Worker = MeasureLargeTips(job, id);
+        return job.Read();
+    }
+
+    static async Task MeasureLargeTips(AsyncFixture job, string id)
+    {
+        string stats = "";
+        await FixtureContext.RunAsync(job, async cancellation =>
+        {
+            var window = Window(out var doc);
+            var drawing = Drawing(doc, Split);
+            Call(Get(window, "toolPreferences"), "Reset");
+            window.ShowUtility();
+            window.position = new Rect(100, 100, 1100, 700);
+            await Task.Delay(250, cancellation);
+            Call(window, "SelectOnlyLayer", drawing.Id);
+            var root = window.rootVisualElement;
+            PublicInput.Click(root.Q<Button>("brushTool"));
+            Call(window, "UpdateToolkitCanvasPresentation");
+            var library = root.Q("brushLibrary");
+            var schedule = (IVisualElementScheduledItem)Get(library, "previews");
+            schedule.Pause();
+            schedule.StartingIn(60000);
+            var tab = root.Q<Button>("brushLibraryTab");
+            PublicInput.Click(tab);
+            await WaitForLibrary(library, cancellation);
+            schedule.Pause();
+            var cache = (System.Collections.ICollection)Get(library, "thumbnails");
+            var entryType = library.GetType().GetField("BuiltIn", Flags).FieldType.GetElementType();
+            var row = Activator.CreateInstance(library.GetType().GetNestedType("Row", Flags), Flags, null, new object[] { library }, null);
+            var storage = typeof(WhimTexWindow).Assembly.GetType("DCFApixels.WhimTex.BrushPresetLibrary", true);
+            var preset = Call(storage, "Capture", Call(window, "BrushForButton", 0));
+            Set(preset, "size", 48f);
+            Set(preset, "filter", FilterMode.Bilinear);
+            var fence = S.Own(new Texture2D(1, 1, TextureFormat.RGBA32, false));
+            string Make(int size, bool half, int height = 0, int extra = 0)
+            {
+                bool pattern = height != 0;
+                if (!pattern) height = size;
+                Set(preset, "width", size);
+                Set(preset, "height", height);
+                Set(preset, "srgb", !half);
+                var json = System.Text.Encoding.UTF8.GetBytes(JsonUtility.ToJson(preset));
+                string path = Path.Combine(S.Temp, $"tip-{size}-{half}.sebrush");
+                using var file = File.Create(path);
+                using var zip = new System.IO.Compression.GZipStream(file, System.IO.Compression.CompressionLevel.Fastest);
+                using var writer = new BinaryWriter(zip);
+                writer.Write(0x42525348); writer.Write(2); writer.Write(json.Length); writer.Write(json);
+                int bpp = half ? 8 : 4;
+                writer.Write(size * height * bpp);
+                var stripe = new byte[size * bpp * 32];
+                for (int i = 0; i < size * 32; i++)
+                    for (int c = 0; c < 4; c++)
+                        if (pattern ? (i % size % 2 == 0) : (c < 3 || i % size >= size / 4 && i % size < size * 3 / 4))
+                            stripe[i * bpp + (half ? 2*c+1 : c)] = half ? (byte)0x3c : (byte)255;
+                for (int i = 0; i < height; i += 32)
+                    writer.Write(stripe, 0, Math.Min(32, height - i) * size * bpp + (i + 32 >= height ? extra : 0));
+                return path;
+            }
+            var clock = new System.Diagnostics.Stopwatch();
+            (double decode, double upload, double total, int bytes) Run(string path)
+            {
+                cancellation.ThrowIfCancellationRequested();
+                var entry = Activator.CreateInstance(entryType, Flags, null,
+                    new object[] { path, "User/Test", false, 0L, 0L, 0L }, null);
+                Call(row, "Bind", 0, entry);
+                schedule.Pause();
+                var previous = RenderTexture.active;
+                bool srgb = GL.sRGBWrite;
+                try
+                {
+                    // Only this benchmark joins the actual library worker and fences the GPU.
+                    clock.Restart();
+                    Call(library, "StartPreview", row, path);
+                    var task = (Task)Get(library, "decoding");
+                    task.GetAwaiter().GetResult();
+                    double decode = clock.Elapsed.TotalMilliseconds;
+                    var pair = task.GetType().GetProperty("Result").GetValue(task);
+                    if (Get(pair, "Item2") is Exception error) throw error;
+                    var data = Get(pair, "Item1");
+                    Call(library, "CancelPreview", row);
+                    GL.sRGBWrite = false;
+                    using var work = (System.Collections.Generic.IEnumerator<object>)Call(row, "Render", data);
+                    double start = clock.Elapsed.TotalMilliseconds;
+                    bool first = work.MoveNext();
+                    double upload = clock.Elapsed.TotalMilliseconds - start;
+                    T.True(first, "Large preset materializes");
+                    while (work.MoveNext()) cancellation.ThrowIfCancellationRequested();
+                    var image = (RenderTexture)((Image)Get(row, "sample")).image;
+                    RenderTexture.active = image;
+                    fence.ReadPixels(new Rect(96, 32, 1, 1), 0, 0);
+                    double total = clock.Elapsed.TotalMilliseconds;
+                    T.True(image != null && image.width == 192 && image.height == 64, "Rendered real thumbnail");
+                    return (decode, upload, total, ((byte[])Get(data, "pixels")).Length);
+                }
+                finally
+                {
+                    RenderTexture.active = previous;
+                    GL.sRGBWrite = srgb;
+                    Call(row, "Unbind");
+                }
+            }
+            static double Median(double[] times) { Array.Sort(times); return times[times.Length / 2]; }
+            Run(Make(128, false));
+            foreach (int size in new[] { 1024, 2048, 4096 })
+            foreach (bool half in new[] { false, true })
+            {
+                string path = Make(size, half);
+                var decode = new double[5]; var upload = new double[5]; var total = new double[5];
+                int bytes = 0;
+                for (int i = 0; i < total.Length; i++)
+                {
+                    (decode[i], upload[i], total[i], bytes) = Run(path);
+                    Call(library, "DropPreview", cache.GetType().GetProperty("First").GetValue(cache));
+                }
+                T.Equal(128 * 128 * (half ? 8 : 4), bytes, "Bounded thumbnail payload");
+                stats += $" | {size}x{(half ? 64 : 32)} {bytes} B, worker {Median(decode):F2}, upload {Median(upload):F3}, total {Median(total):F2} ms";
+                await Task.Yield();
+            }
+            // Every 2x2 source pattern contains both parities. The fractional last
+            // scanline block and the one-pixel axis must survive streaming.
+            foreach (bool half in new[] { false, true })
+            {
+                var tip = Call(storage, "ReadPreviewPayload", Make(512, half, 73), cancellation);
+                T.True((int)Get(tip, "previewWidth") == 128 && (int)Get(tip, "previewHeight") == 18, "Non-square tip aspect");
+                var values = (byte[])Get(tip, "pixels");
+                T.True(values[0] == (half ? 0 : 128) && values[values.Length - 1] == (half ? 0x38 : 128),
+                    "Average fine lines including the final row");
+            }
+            var narrow = Call(storage, "ReadPreviewPayload", Make(1, false, 8192), cancellation);
+            T.Equal(128 * 4, ((byte[])Get(narrow, "pixels")).Length, "One-pixel-wide tip");
+            foreach (int extra in new[] { -1, 1 })
+            {
+                bool rejected = false;
+                try { Call(storage, "ReadPreviewPayload", Make(513, false, 71, extra), cancellation); }
+                catch (TargetInvocationException e) when (e.InnerException is IOException) { rejected = true; }
+                T.True(rejected, "Reject short or trailing thumbnail data");
+            }
+            // The preview reader is deliberately separate from loading the brush for painting.
+            string source = Make(1024, true);
+            object[] args = { source, null };
+            Call(storage, "Load", args);
+            var original = S.Own((Texture2D)args[1]);
+            T.True(original.width == 1024 && original.height == 1024 && original.format == TextureFormat.RGBAHalf,
+                "Applying the brush keeps the full original");
+            string temp = Path.Combine(S.Temp, "large-catalog");
+            string folder = Path.Combine(temp, "Brushes");
+            Directory.CreateDirectory(folder);
+            const int count = 224;
+            string PathAt(int i) => Path.Combine(folder, $"Tip{i:D3}.sebrush");
+            for (int i = 0; i < count; i++) File.Copy(source, PathAt(i));
+            WithBrushLibrary(temp, () => Call(library, "Reload"));
+            var files = (System.Collections.IDictionary)Get(Get(library, "index"), "files");
+            await WaitForLibrary(library, cancellation, () =>
+                (files = (System.Collections.IDictionary)Get(Get(library, "index"), "files")).Contains(PathAt(count - 1)));
+            var retained = new System.Collections.Generic.List<RenderTexture>();
+            int Live() => retained.FindAll(tex => tex != null).Count;
+            for (int i = 0; i < count; i++)
+            {
+                string path = PathAt(i);
+                Run(path);
+                var image = (RenderTexture)Call(library, "FindPreview", files[path], null);
+                T.True(image != null, "Rendered indexed preset " + i);
+                retained.Add(image);
+                if (i % 32 == 31) await Task.Yield();
+            }
+            T.True(Live() == 128 && cache.Count == 128, "224 separate tips retain only the LRU budget");
+            for (int i = 0; i < 12; i++)
+            {
+                Call(library, "SetOpen", false);
+                T.True(Get(library, "decoding") == null && Get(library, "stroke") == null && Get(library, "previewDisplay") == null,
+                    "No work or material while closed");
+                foreach (var layer in (Array)Get(library, "previewLayers")) T.True(layer == null, "Private layer released");
+                Call(library, "SetOpen", true);
+                schedule.Pause();
+                Call(row, "Bind", 0, files[PathAt(count - 1)]);
+                T.True(((Image)Get(row, "sample")).image == retained[count - 1] && cache.Count == 128, "Warm reopen " + i);
+                Call(row, "Unbind");
+                Call(row, "Bind", 0, files[PathAt(0)]);
+                Call(library, "StartPreview", row, PathAt(0));
+                var task = (Task)Get(library, "decoding");
+                Call(row, "Unbind");
+                await task;
+                T.True(Get(library, "decoding") == null && Live() == 128, "Recycled row discards its cancelled result");
+            }
+            Call(library, "ShutdownLibrary");
+            T.True(cache.Count == 0 && Live() == 0, "Disposing the window releases every measured thumbnail");
+            stats += " | 224 x 1024 HDR; 12 reopen/cancel; 128 cached, 0 surviving shutdown";
+            S.CloseWindow(window);
+        });
+        var report = JsonUtility.FromJson<WhimTex.Tests.TestResult>(job.Read());
+        report.message += stats;
+        SessionState.SetString("WhimTex.Tests.UnityC." + id, report.ToJson());
+    }
+
+    public static string StartMixedStress(string id)
+    {
+        var job = AsyncFixture.Create(id);
+        job.Worker = ExerciseMixedStrokes(job);
+        return job.Read();
+    }
+
+    static Task ExerciseMixedStrokes(AsyncFixture job) => FixtureContext.RunAsync(job, async cancellation =>
+    {
+        var window = Window(out var doc);
+        var drawing = Drawing(doc, Split);
+        Call(Get(window, "toolPreferences"), "Reset");
+        window.ShowUtility();
+        window.position = new Rect(100, 100, 1100, 700);
+        await Task.Delay(250, cancellation);
+        Call(window, "SelectOnlyLayer", drawing.Id);
+        PublicInput.Click(window.rootVisualElement.Q<Button>("brushTool"));
+        Call(window, "UpdateToolkitCanvasPresentation");
+        await Task.Delay(100, cancellation);
+        var canvas = (VisualElement)Get(window, "toolkitCanvas");
+        var rect = (Rect)canvas.GetType().GetProperty("ImageRect").GetValue(canvas);
+        Vector2 View(Vector2 uv) => (Vector2)Call(canvas, "ToView", new Vector2(rect.x + uv.x * rect.width, rect.y + (1 - uv.y) * rect.height));
+        Color[] Snapshot()
+        {
+            var image = S.Own(doc.ComposeCanvas());
+            try { return image.GetPixels(); }
+            finally { S.Destroy(image); }
+        }
+        for (int i = 0; i < 2; i++)
+        {
+            var slot = Call(window, "BrushForButton", i);
+            Set(slot, "brushColor", i == 0 ? Color.green : Color.magenta);
+            Set(slot, "brushSize", 12f);
+            Set(slot, "brushSpacing", .16f);
+            var mix = Get(slot, "mix");
+            Set(mix, "smudge", i == 0 ? .9f : .08f); Set(mix, "blur", i == 0 ? .08f : .9f);
+            Set(mix, "paint", .6f); Set(mix, "erase", .08f);
+            Set(mix, "reservoir", true); Set(mix, "load", i == 0 ? 1f : .05f);
+            Set(mix, "depletion", .95f); Set(mix, "refill", i == 0 ? .01f : .65f);
+            Set(Get(slot, "dynamics"), "pressure", true);
+            Set(Get(Get(slot, "dynamics"), "pressureFlow"), "enabled", false);
+            foreach (string name in new[] { "Paint", "Erase", "Blur", "Smudge" })
+            {
+                var binding = Get(mix, "pressure" + name);
+                Set(binding, "enabled", true);
+                Set(binding, "curve", name == "Paint" ? AnimationCurve.Linear(0, 0, 1, 1) :
+                    name == "Erase" ? AnimationCurve.Linear(0, .7f, 1, .1f) :
+                    name == "Blur" ? AnimationCurve.Linear(0, 1, 1, .1f) : AnimationCurve.EaseInOut(0, 1, 1, 0));
+            }
+        }
+        Color[] lastBefore = null, lastAfter = null;
+        for (int stroke = 0; stroke < 14; stroke++)
+        {
+            cancellation.ThrowIfCancellationRequested();
+            int button = stroke % 2;
+            bool longStroke = stroke < 2 || stroke >= 12;
+            int steps = longStroke ? 320 : 6;
+            lastBefore = Snapshot();
+            Undo.IncrementCurrentGroup();
+            int group = Undo.GetCurrentGroup();
+            Set(window, "paintingMouseButton", button);
+            Set(window, "paintingPressure", .1f);
+            Vector2 Point(int step) => new Vector2(.1f + .8f * Mathf.PingPong(step / (longStroke ? 40f : steps), 1f),
+                .5f + .25f * Mathf.Sin(.07f * step + stroke));
+            T.True((bool)Call(window, "TryBeginCanvasStroke", View(Point(0)), false), "Alternating brush " + stroke);
+            T.True(Get(drawing, "retouchMask") != null && (bool)Get(drawing, "referenceSmudge") == (button == 0), "Independent retouch paths");
+            Color[] prefix = null;
+            for (int j = 1; j <= steps; j++)
+            {
+                Set(window, "paintingPressure", Mathf.PingPong(j / 27f, 1f));
+                Call(window, "PaintTowardsLayerPoint", Point(j));
+                if (stroke < 2 && j == 10) prefix = Snapshot();
+                if (stroke < 2 && j == 30)
+                {
+                    var current = Snapshot();
+                    for (int y = 0; y < doc.height; y++)
+                    for (int x = 0; x < 22; x++)
+                        if (!current[y * doc.width + x].Equals(prefix[y * doc.width + x]))
+                            throw new Exception("Pressure modified the start of an existing stroke");
+                    var mask = ReadSurface((RenderTexture)Get(drawing, "retouchMask"));
+                    var start = Point(0);
+                    var end = Point(26);
+                    T.True(mask.GetPixelBilinear(start.x, start.y).r > .3f &&
+                        mask.GetPixelBilinear(end.x, end.y).r < .1f, "Pressure changes the actual local fade " + stroke);
+                }
+            }
+            var live = Snapshot();
+            Call(window, "FinishPaintingStroke");
+            Undo.FlushUndoRecordObjects();
+            Undo.CollapseUndoOperations(group);
+            Undo.IncrementCurrentGroup();
+            lastAfter = Snapshot();
+            T.True(Difference(lastBefore, lastAfter) > .01, "Four components change pixels with finite results");
+            T.Near(0, Difference(live, lastAfter), 0, "Live matches committed " + stroke);
+            T.True(Get(drawing, "retouchMask") == null && Get(drawing, "retouchReference") == null &&
+                Get(drawing, "brushSample") == null && Get(drawing, "smudgeCarry") == null, "No buffers retained by stroke " + stroke);
+        }
+        Undo.PerformUndo();
+        T.Near(0, Difference(lastBefore, Snapshot()), 0, "Complex stroke undo");
+        Undo.PerformRedo();
+        T.Near(0, Difference(lastAfter, Snapshot()), 0, "Complex stroke redo");
+        S.CloseWindow(window);
+    });
+
     public static string StartLibrary(string id)
     {
         var job = AsyncFixture.Create(id);
@@ -1486,12 +1809,13 @@ public static class SmudgeBrushTests
             }
             strip.Apply();
             comparison = Convert.ToBase64String(strip.EncodeToPNG());
-            Color[] Probe(string mode, float addition, int steps = 12, float input = 1f)
+            Color[] Probe(string mode, float addition, int steps = 12, float input = 1f, float strength = 1f)
             {
                 var demo = Drawing(doc, Bands);
                 Call(window, "SelectOnlyLayer", demo.Id);
                 Call(window, "SetBrushRecipe", Enum.Parse(recipe.value.GetType(), mode));
                 Set(Get(left, "mix"), mode == "Paint" ? "smudge" : "paint", addition);
+                if (strength != 1f) Set(Get(left, "mix"), mode.ToLowerInvariant(), strength);
                 Set(window, "paintingMouseButton", 0);
                 Set(window, "paintingPressure", input);
                 T.True((bool)Call(window, "TryBeginCanvasStroke", View(new Vector2(.14f,.5f)), false), "Probe " + mode);
@@ -1582,6 +1906,13 @@ public static class SmudgeBrushTests
                 var mixedOn = Probe(mode, .6f, input: 0);
                 T.True(VisibleDifference(initial, mixedOff) > 1 && VisibleDifference(mixedOff, mixedOn) > 1,
                     "Curve controls only its own component in a mix " + mode);
+                if (mode == "Smudge" || mode == "Blur")
+                {
+                    var weak = Probe(mode, .1f, input: 1);
+                    double lost = VisibleDifference(weak, Probe(mode, .1f, input: 1, strength: .1f)) / VisibleDifference(initial, weak);
+                    deltas += $" {mode} pressure {lost:P2}";
+                    T.True(lost < .005, "Pressure-disabled retouch cannot attenuate ink" + deltas);
+                }
                 toggle.value = false;
             }
             Set(dynamics, "pressure", false);
@@ -1595,6 +1926,15 @@ public static class SmudgeBrushTests
             var empty = Probe("Paint", 0);
             T.True(VisibleDifference(initial, empty) < 1 && VisibleDifference(initial, Probe("Paint", .6f)) > 1,
                 "Empty reservoir suppresses paint only");
+            foreach (string mode in new[] { "Smudge", "Blur" })
+            {
+                Set(controls, "refill", 0f);
+                var zero = Probe(mode, .8f);
+                Set(controls, "refill", .01f);
+                double jump = VisibleDifference(zero, Probe(mode, .8f)) / VisibleDifference(initial, zero);
+                deltas += $" {mode} refill {jump:P2}";
+                T.True(jump < .05, "Empty brush refills continuously" + deltas);
+            }
             Set(controls, "refill", 1f); Set(controls, "depletion", 0f);
             var build = Probe("Paint", 0);
             double Section(Color[] pixels, int start)
@@ -2071,25 +2411,7 @@ public static class SmudgeBrushTests
         var hard = list.itemsSource[0];
         string temp = Path.GetFullPath(Path.Combine(S.Temp, "library-" + Guid.NewGuid().ToString("N")));
         string root = Path.Combine(temp, "Brushes");
-        void InLibrary(Action work)
-        {
-            // Never yield with the test folder installed. Restore the preference even if a check fails.
-            const string key = "DCFApixels.WhimTex.PresetsFolder";
-            bool hadKey = EditorPrefs.HasKey(key);
-            string previous = EditorPrefs.GetString(key);
-            try
-            {
-                EditorPrefs.SetString(key, temp);
-                var type = typeof(WhimTexWindow).Assembly.GetType("DCFApixels.WhimTex.BrushPresetLibrary", true);
-                T.Equal(root, (string)type.GetProperty("Folder", Flags).GetValue(null), "Fixture owns the active brush library");
-                work();
-            }
-            finally
-            {
-                if (hadKey) EditorPrefs.SetString(key, previous);
-                else EditorPrefs.DeleteKey(key);
-            }
-        }
+        void InLibrary(Action work) => WithBrushLibrary(temp, work);
         var addFolder = library.Q<Button>("newBrushFolder");
         DropdownMenuAction RightClick(Vector2 point)
         {

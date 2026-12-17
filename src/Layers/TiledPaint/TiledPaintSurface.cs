@@ -25,7 +25,7 @@ namespace DCFApixels.WhimTex.TiledPaint
         TiledSnapshotState source;
         TiledStrokeSettings settings;
         // Borrowed only while ink is pending. The drawing layer owns the reference.
-        internal RenderTexture RetouchReference;
+        internal RenderTexture RetouchReference, RetouchMask;
         internal float RetouchWeight;
         ProjectiveMatrix? canvasMapping;
         public void SetCanvasMapping(ProjectiveMatrix sourcePixelToCanvasUv)
@@ -228,6 +228,7 @@ namespace DCFApixels.WhimTex.TiledPaint
         void ConfigureComposite(Material composite)
         {
             composite.SetTexture("_RetouchReference", (Texture)RetouchReference ?? Texture2D.blackTexture);
+            composite.SetTexture("_RetouchMask", (Texture)RetouchMask ?? Texture2D.blackTexture);
             composite.SetFloat("_RetouchWeight", RetouchWeight);
             composite.SetFloat("_StrokeOpacity",settings.Opacity);composite.SetFloat("_StrokeMode",(int)settings.Mode);
             composite.SetFloat("_HdrBlend",settings.HDRBlend?1:0);composite.SetFloat("_BrushStandard",settings.StandardColor?1:0);
@@ -289,6 +290,7 @@ namespace DCFApixels.WhimTex.TiledPaint
             var shader=shaders.ComputeCommit;
             foreach(string name in FloatProperties)commands.SetComputeFloatParam(shader,name,composite.GetFloat(name));
             foreach(string name in CommonVectorProperties)commands.SetComputeVectorParam(shader,name,composite.GetVector(name));
+            commands.SetComputeTextureParam(shader,0,"_RetouchMask",(Texture)RetouchMask??Texture2D.blackTexture);
             commands.SetComputeTextureParam(shader,0,"_RetouchReference",(Texture)RetouchReference??Texture2D.blackTexture);
             commands.SetComputeTextureParam(shader,0,"_BrushSelection",(Texture)selection?.Texture??Texture2D.blackTexture);
             commands.SetComputeTextureParam(shader,0,"_BrushOriginalStraight",Texture2D.blackTexture);
@@ -406,7 +408,7 @@ namespace DCFApixels.WhimTex.TiledPaint
         {
             foreach(var page in pending)if(page.Allocation.PendingPin)pool.ReleasePending(page.Allocation);
             pending.Clear();insidePages.Clear();outsidePages.Clear();active.Clear();slots.Clear();dirty.Clear();insideCount=outsideCount=0;reservedTile=null;
-            RetouchReference = null;
+            RetouchReference = RetouchMask = null;
             RetouchWeight = 0;
             ReturnInput(ref selection,ref cachedSelection);ReturnInput(ref originalStraight,ref cachedOriginal);Pending=false;
             if(!retainInputs||options.IdleBudgetBytes==0)ReleaseCachedInputs();

@@ -1332,6 +1332,9 @@ All notable changes to WhimTex are documented in this file.
 
 ### Changed
 
+- Brush Library downsamples large preset tips on a worker before uploading
+  thumbnail textures. Selecting a brush still loads the full tip.
+
 - Fill applies color in parallel and skips the distance map when Expand is zero.
   Contiguous fills release the search queue before allocating expansion buffers.
 - Reduced CPU time for Round AA, AAEDT and RBF distance fields, vector masks and
@@ -2092,6 +2095,10 @@ All notable changes to WhimTex are documented in this file.
 - Agent APIs, JSON schemas and authoring references cover the new layer/tool settings, comments and profiling. Shared FX parameter edits validate declared values and source dependencies; render probes support TIFF/JSON and return explicit image paths and linear-channel diagnostics.
 
 ### Fixed
+
+- Round mixed brushes now follow pressure and remaining paint at each dab.
+  Turning Blur or Smudge off with the pen no longer weakens the remaining
+  paint. Raising Refill from zero on an empty brush changes the stroke gradually.
 
 - Adding a trace of another brush action now blends smoothly away from round
   Blur and Smudge on both the canvas and the stroke preview. Smudge also

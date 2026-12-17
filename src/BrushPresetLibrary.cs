@@ -5,6 +5,8 @@ using System.Collections.Generic;
 using System.Text;
 using System.Security.Cryptography;
 using System.Threading;
+using System.Runtime.InteropServices;
+using Unity.Mathematics;
 using UnityEngine;
 
 namespace DCFApixels.WhimTex
@@ -227,9 +229,16 @@ namespace DCFApixels.WhimTex
         {
             internal string settings, revision;
             internal byte[] pixels;
+            internal int previewWidth, previewHeight;
         }
 
-        internal static Payload ReadPayload(string path, CancellationToken cancellation, bool trackRevision = false)
+        internal static Payload ReadPayload(string path, CancellationToken cancellation, bool trackRevision = false) =>
+            ReadFile(path, cancellation, trackRevision, false);
+
+        internal static Payload ReadPreviewPayload(string path, CancellationToken cancellation) =>
+            ReadFile(path, cancellation, false, true);
+
+        private static Payload ReadFile(string path, CancellationToken cancellation, bool trackRevision, bool preview)
         {
             cancellation.ThrowIfCancellationRequested();
             using var file = new FileStream(path, FileMode.Open, FileAccess.Read,
@@ -247,16 +256,89 @@ namespace DCFApixels.WhimTex
             var header = DiskHeader.Parse(data.settings);
             if (bytes != TipByteCount(header.width, header.height, header.srgb)) throw new IOException("Invalid brush tip length.");
             cancellation.ThrowIfCancellationRequested();
-            data.pixels = bytes == 0 ? Array.Empty<byte>() : new byte[bytes];
-            for (int offset = 0; offset < bytes;)
+            int extent = Math.Max(header.width, header.height);
+            if (preview && extent > 256)
             {
-                cancellation.ThrowIfCancellationRequested();
-                int read = zip.Read(data.pixels, offset, Math.Min(65536, bytes - offset));
-                if (read == 0) throw new EndOfStreamException("The brush preset is incomplete.");
-                offset += read;
+                // Four times the largest dab in the catalogue. Keep the source format,
+                // including HDR, and never materialize a full-size tip on either thread.
+                data.previewWidth = Math.Max(1, (header.width * 128 + extent / 2) / extent);
+                data.previewHeight = Math.Max(1, (header.height * 128 + extent / 2) / extent);
+                data.pixels = ReadThumbnail(zip, header, data.previewWidth, data.previewHeight, cancellation);
+            }
+            else
+            {
+                data.pixels = bytes == 0 ? Array.Empty<byte>() : new byte[bytes];
+                ReadPixels(zip, data.pixels, bytes, cancellation);
             }
             if (zip.ReadByte() != -1) throw new IOException("Unexpected data after the brush preset.");
             return data;
+        }
+
+        private static void ReadPixels(Stream stream, byte[] pixels, int bytes, CancellationToken cancellation)
+        {
+            for (int offset = 0; offset < bytes;)
+            {
+                cancellation.ThrowIfCancellationRequested();
+                int read = stream.Read(pixels, offset, Math.Min(65536, bytes - offset));
+                if (read == 0) throw new EndOfStreamException("The brush preset is incomplete.");
+                offset += read;
+            }
+        }
+
+        // Stream whole scanlines through a bounded buffer. Sample the centres of
+        // four quadrants per texel so a thin or patterned tip is not point sampled.
+        private static byte[] ReadThumbnail(Stream stream, DiskHeader source, int width, int height, CancellationToken cancellation)
+        {
+            int stride = source.srgb ? 4 : 8;
+            int rowBytes = source.width * stride, rows = 65536 / rowBytes;
+            var block = new byte[rowBytes * rows];
+            var pixels = new byte[width * height * stride];
+            var first = new byte[rowBytes];
+            int sample = 0;
+            for (int y = 0; y < source.height; y += rows)
+            {
+                int count = Math.Min(rows, source.height - y);
+                ReadPixels(stream, block, count * rowBytes, cancellation);
+                while (sample < height * 2)
+                {
+                    // Round ties towards the centre to avoid sampling just one
+                    // parity of a repeating pattern when reducing by a power of two.
+                    int sy = ((2 * sample + 1) * source.height - sample % 2) / (4 * height);
+                    if (sy >= y + count) break;
+                    int offset = (sy - y) * rowBytes;
+                    if (sample % 2 == 0)
+                        Buffer.BlockCopy(block, offset, first, 0, rowBytes);
+                    else
+                        ReduceRow(first, block.AsSpan(offset, rowBytes), pixels.AsSpan(sample / 2 * width * stride, width * stride), stride);
+                    sample++;
+                }
+            }
+            return pixels;
+        }
+
+        private static void ReduceRow(ReadOnlySpan<byte> top, ReadOnlySpan<byte> bottom, Span<byte> row, int stride)
+        {
+            int src = top.Length / stride, dst = row.Length / stride;
+            var u = MemoryMarshal.Cast<byte, half4>(top);
+            var v = MemoryMarshal.Cast<byte, half4>(bottom);
+            var hdr = MemoryMarshal.Cast<byte, half4>(row);
+            for (int x = 0; x < dst; x++)
+            {
+                int a = (4 * x + 1) * src / (4 * dst);
+                int b = ((4 * x + 3) * src - 1) / (4 * dst);
+                if (stride == 4)
+                {
+                    for (int i = 0; i < 4; i++)
+                        row[x*4+i] = (byte)((top[a*4+i] + top[b*4+i] + bottom[a*4+i] + bottom[b*4+i] + 2) / 4);
+                }
+                else
+                {
+                    // Flat areas, especially transparent margins, need no conversion.
+                    var first = u[a];
+                    hdr[x] = first.Equals(u[b]) && first.Equals(v[a]) && first.Equals(v[b]) ? first :
+                        (half4)(((float4)first + (float4)u[b] + (float4)v[a] + (float4)v[b]) * .25f);
+                }
+            }
         }
 
         internal static Preset Load(string path, out Texture2D tip) =>
@@ -280,6 +362,12 @@ namespace DCFApixels.WhimTex
             preset.spacing = FiniteRange(preset.spacing, DrawingLayerBehaviour.MinimumBrushSpacing, DrawingLayerBehaviour.MaximumBrushSpacing);
             byte[] raw = data.pixels;
             int bytes = raw.Length;
+            if (data.previewWidth > 0)
+            {
+                TipByteCount(preset.width, preset.height, preset.srgb);
+                preset.width = data.previewWidth;
+                preset.height = data.previewHeight;
+            }
             if (bytes != TipByteCount(preset.width, preset.height, preset.srgb)) throw new IOException("Invalid brush tip length.");
             if (bytes == 0)
             {
