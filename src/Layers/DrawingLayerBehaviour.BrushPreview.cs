@@ -10,9 +10,12 @@ namespace DCFApixels.WhimTex
         internal bool MatchesPanel(int w, int h, PanelBackground backdrop) =>
             pixels != null && pixels.width == w && pixels.height == h && panelBackdrop == backdrop;
 
-        // Only called on the private Drawing owned by the brush settings panel.
+        internal static PanelBackground PreviewBackground(BrushMix mix) =>
+            mix.Samples ? PanelBackground.Grid : mix.erase > 0 ? PanelBackground.Solid : PanelBackground.Clear;
+
+        // Only used by private Drawings in brush settings and the library.
         // Keep the source tiles between edits and discard each stroke after rendering it.
-        internal void InitializePanel(int width, int height, PanelBackground backdrop)
+        internal void InitializePanel(int width, int height, PanelBackground backdrop, bool libraryThumbnail = false)
         {
             panelBackdrop = backdrop;
             InitializeCanvas(width, height);
@@ -20,18 +23,25 @@ namespace DCFApixels.WhimTex
             {
                 var data = pixels.GetRawTextureData<Color32>();
                 int step = Mathf.Max(8, height / 5);
+                int bandWidth = libraryThumbnail ? Mathf.Max(1, width / 6) : 2 * step;
+                int inset = height * 3 / 8;
+                var line = new Color32(208, 218, 226, 255);
                 for (int y = 0; y < height; y++)
                 for (int x = 0; x < width; x++)
                 {
-                    // Hard edges show blur. Fine grid lines reveal displacement along both axes.
+                    // In thumbnails, band edges already show horizontal displacement.
                     var c = new Color32(159, 159, 159, 255);
                     if (backdrop == PanelBackground.Grid)
                     {
-                        int band = (x / (2 * step)) % 3;
+                        int band = x / bandWidth % 3;
                         c = band == 0 ? new Color32(39, 125, 157, 255) :
                             band == 1 ? new Color32(48, 57, 76, 255) : new Color32(227, 143, 64, 255);
-                        if (x % step < step / 10 || Mathf.Abs(y - height / 2) % step < step / 15)
-                            c = new Color32(208, 218, 226, 255);
+                        if (libraryThumbnail)
+                        {
+                            if (y == inset || y == height - 1 - inset) c = Color32.Lerp(c, line, .22f);
+                        }
+                        else if (x % step < Mathf.Max(1, step / 10) || Mathf.Abs(y - height / 2) % step < Mathf.Max(1, step / 15))
+                            c = line;
                     }
                     data[y * width + x] = c;
                 }
@@ -41,8 +51,10 @@ namespace DCFApixels.WhimTex
             EnsureTiledSource(width, height);
         }
 
-        internal void RenderPanelStroke(RenderTexture target, Material display, BrushRecipe recipe, BrushMix mix,
-            PaintStrokeParameters brush, bool simulatePressure, AnimationCurve curve)
+        // Settings consume the whole stroke immediately. Library rows may pause between
+        // inputs and dispose the iterator when recycled, cancelling even a partial stroke.
+        internal System.Collections.Generic.IEnumerator<object> RenderPanelStroke(RenderTexture target, Material display,
+            BrushRecipe recipe, BrushMix mix, PaintStrokeParameters brush, bool simulatePressure, AnimationCurve curve)
         {
             RenderTexture straight = null, sample = null;
             var dynamics = brush.Dynamics.SnapshotForStroke();
@@ -80,6 +92,7 @@ namespace DCFApixels.WhimTex
                     BeginMixedRetouch(brush);
                 }
 
+                yield return null;
                 // Input events only. Brush spacing still controls the individual dabs.
                 const int segments = 16;
                 SetKnownBrushDirection(Vector2.Scale(BrushPreviewPoint(1f / segments, w, h) - from, new Vector2(w, h)));
@@ -91,6 +104,7 @@ namespace DCFApixels.WhimTex
                         simulatePressure ? BrushPreviewPressure(t) : 1f) : 1f;
                     DrawBrushInput(from, to, w, h, i == 0, recipe, mix, brush.WithPressure(pressure), sample);
                     from = to;
+                    yield return null;
                 }
 
                 if (recipe == BrushRecipe.Blur)

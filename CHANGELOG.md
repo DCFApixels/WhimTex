@@ -54,9 +54,16 @@ All notable changes to WhimTex are documented in this file.
 - If a selected preset changed on disk, saving offers **Save As…**, **Cancel**
   or **Overwrite**. A second change during confirmation stops the overwrite
   and preserves the existing file and backup.
-- Brush Library decompresses visible preset tips in the background. The drawer
-  and preset thumbnails now use the canvas Gaussian blur and smudge transport
-  for plain round retouching brushes.
+- Brush Library unpacks tips in the background and draws visible strokes with
+  the same engine as brush settings. Retouch thumbnails use wide color bands
+  and two faint horizontal lines. The library spreads costly strokes over
+  multiple updates, pauses during fast scrolling and cancels unfinished
+  previews when rows leave the viewport.
+- Each window caches up to 128 recent brush thumbnails. Reopening the drawer,
+  renaming a preset or moving its folder reuses the cached images. Editing
+  a preset refreshes only its thumbnail.
+- Project and Inspector previews use the canvas blur and smudge algorithms
+  for round retouching brushes.
 
 - Open Brush Library from the right toolbar in Canvas View or the preset name
   in Brushes. Browse 11 built-in brushes alongside user and project presets.

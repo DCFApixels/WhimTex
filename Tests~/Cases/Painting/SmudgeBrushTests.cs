@@ -949,7 +949,7 @@ public static class SmudgeBrushTests
     // Replay identical inputs through the window's actual canvas path, including
     // native tile imports and dense Smudge history. Compare the displayed RGBA.
     static Color[] CanvasStroke(Texture2D source, object settings, string action, bool pressure,
-        RenderTexture target, Material display)
+        RenderTexture target, Material display, bool standardRamp = false)
     {
         var canvas = Window(out var doc);
         int w = doc.width = source.width, h = doc.height = source.height;
@@ -987,7 +987,7 @@ public static class SmudgeBrushTests
             {
                 float t = i / (float)segments;
                 float input = pressure ? (float)Call(typeof(DrawingLayerBehaviour), "BrushPreviewPressure", t) : 1f;
-                Set(canvas, "paintingPressure", Call(typeof(WhimTexWindow), "GetPointerPressure", "pen", input));
+                Set(canvas, "paintingPressure", standardRamp ? input : Call(typeof(WhimTexWindow), "GetPointerPressure", "pen", input));
                 Call(canvas, "PaintTowardsLayerPoint", Point(t));
             }
             var straight = S.Temporary(RenderTexture.GetTemporary(w, h, 0, RenderTextureFormat.ARGBHalf, RenderTextureReadWrite.Linear));
@@ -1122,6 +1122,15 @@ public static class SmudgeBrushTests
                     var actual = ReadSurface(target).GetPixels();
                     if (mouse == null) mouse = actual;
                     else T.True(Difference(mouse, actual) > 0, scenario + " pressure changes preview");
+                    if (action == "Blur" && !pressure)
+                    {
+                        var source = Pixels(preview);
+                        var pixels = source.GetPixels32();
+                        int middle = source.height / 2 * source.width;
+                        var line = new Color32(208, 218, 226, 255);
+                        T.True(pixels[middle + 4].Equals(line) && pixels[middle + 4 * source.width].Equals(line) &&
+                            !pixels[middle + 4 * source.width + 4].Equals(line), "Settings retain the full horizontal and vertical grid");
+                    }
                     var expected = CanvasStroke(Pixels(preview), settings, action, pressure, target,
                         (Material)Get(window, "brushStrokePreviewMaterial"));
                     T.Near(0, Difference(expected, actual), 0, scenario + " canvas vs preview, pressure " + pressure);
@@ -1142,6 +1151,208 @@ public static class SmudgeBrushTests
         });
         var report = JsonUtility.FromJson<WhimTex.Tests.TestResult>(job.Read());
         report.message += " | median CPU/fenced, main-thread allocations and approximate frame bytes" + stats;
+        SessionState.SetString("WhimTex.Tests.UnityC." + id, report.ToJson());
+    }
+
+    public static string StartLibraryPreview(string id)
+    {
+        var job = AsyncFixture.Create(id);
+        job.Worker = MeasureLibraryPreview(job, id);
+        return job.Read();
+    }
+
+    static async Task MeasureLibraryPreview(AsyncFixture job, string id)
+    {
+        string stats = "";
+        await FixtureContext.RunAsync(job, async cancellation =>
+        {
+            var window = Window(out var doc);
+            var drawing = Drawing(doc, Split);
+            Call(Get(window, "toolPreferences"), "Reset");
+            window.ShowUtility();
+            window.position = new Rect(100, 100, 1100, 700);
+            await Task.Delay(250, cancellation);
+            Call(window, "SelectOnlyLayer", drawing.Id);
+            var root = window.rootVisualElement;
+            PublicInput.Click(root.Q<Button>("brushTool"));
+            Call(window, "UpdateToolkitCanvasPresentation");
+            var library = root.Q("brushLibrary");
+            var list = library.Q<ListView>("brushLibraryList");
+            var filter = library.Q<DropdownField>("brushLibraryFilter");
+            var scroll = list.Q<ScrollView>();
+            var schedule = (IVisualElementScheduledItem)Get(library, "previews");
+            var tick = (Action)library.GetType().GetMethod("RenderNext", Flags).CreateDelegate(typeof(Action), library);
+            var clock = new System.Diagnostics.Stopwatch();
+            // Row binding and viewport layout both resume this item. Keep it beyond
+            // the fixture lifetime so only the measured Tick drives rendering.
+            schedule.Pause();
+            schedule.StartingIn(60000);
+            filter.SetValueWithoutNotify("Favorites");
+            list.style.flexGrow = 0;
+            list.style.height = 144;
+            var tab = root.Q<Button>("brushLibraryTab");
+            PublicInput.Click(tab);
+            await WaitForLibrary(library, cancellation);
+            filter.value = "Built-in";
+            schedule.Pause();
+            await Task.Delay(100, cancellation);
+            T.Equal(11, list.itemsSource.Count, "Fixed catalogue for cold and warm passes");
+            T.True(scroll.verticalScroller.highValue > 300, "Virtualized brush viewport");
+            var images = new RenderTexture[list.itemsSource.Count];
+            int calls = 0, reused = 0;
+            double maximum = 0, sum = 0;
+            void Tick()
+            {
+                // Drive the same scheduled callback at a controlled cadence, without GPU readback.
+                schedule.Pause();
+                var active = RenderTexture.active;
+                bool srgb = GL.sRGBWrite;
+                clock.Restart();
+                tick();
+                clock.Stop();
+                T.True(active == RenderTexture.active && srgb == GL.sRGBWrite, "Tick restores graphics state");
+                double ms = clock.Elapsed.TotalMilliseconds;
+                maximum = Math.Max(maximum, ms);
+                sum += ms;
+                calls++;
+            }
+            RenderTexture ImageAt(int i) => list.GetRootElementForIndex(i)?.Q<Button>("chooseBrush")?.Q<Image>()?.image as RenderTexture;
+            void Report(string phase)
+            {
+                stats += $" | {phase} {calls} ticks, {sum:F2}ms total, {maximum:F2}ms peak, {reused} hits";
+                calls = reused = 0;
+                maximum = sum = 0;
+            }
+            async Task Visit(int start)
+            {
+                scroll.scrollOffset = new Vector2(0, Mathf.Min(start * 48, scroll.verticalScroller.highValue));
+                schedule.Pause();
+                await Task.Delay(140, cancellation);
+                for (int t = 0; t < 40; t++)
+                {
+                    cancellation.ThrowIfCancellationRequested();
+                    Tick();
+                    bool done = true;
+                    for (int i = start; i < Math.Min(start + 3, images.Length); i++)
+                        done &= ImageAt(i) != null;
+                    if (done) break;
+                }
+                for (int i = start; i < Math.Min(start + 3, images.Length); i++)
+                {
+                    var tex = ImageAt(i);
+                    T.True(tex != null && tex.IsCreated() && tex.width == 192 && tex.height == 64, $"Visible thumbnail {i}, scroll {scroll.scrollOffset.y} / {scroll.verticalScroller.highValue}");
+                    if (ReferenceEquals(images[i], tex)) reused++;
+                    images[i] = tex;
+                }
+            }
+            var cache = (System.Collections.ICollection)Get(library, "thumbnails");
+            T.True(cache.Count == 0 && Get(library, "stroke") == null, "Cold list has no automatic render before the first timed tick");
+            scroll.scrollOffset = new Vector2(0, scroll.verticalScroller.highValue);
+            Tick();
+            T.True(cache.Count == 0 && Get(library, "stroke") == null, "Fast scroll defers uncached strokes");
+            calls = 0; maximum = sum = 0;
+            for (int i = 0; i < images.Length; i += 3) await Visit(i);
+            Report("cold");
+            T.Equal(images.Length, cache.Count, "Cache holds one completed image per preset");
+            // Compare real catalog images to independent canvas strokes, including retouch feedback.
+            foreach (int i in new[] { 0, 6, 7, 8, 9 })
+            {
+                var preset = ((Delegate)Get(list.itemsSource[i], "create")).DynamicInvoke();
+                var settings = Activator.CreateInstance(Get(window, "paintSettings").GetType(), true);
+                Set(settings, "brushSize", Mathf.Min(32f, (float)Get(preset, "size")));
+                Set(settings, "brushHardness", Get(preset, "hardness"));
+                Set(settings, "brushSpacing", Get(preset, "spacing"));
+                Set(settings, "brushColor", Color.white);
+                Set(settings, "dynamics", Get(preset, "dynamics"));
+                Set(settings, "mix", Get(preset, "mix"));
+                string action = (string)Get(list.itemsSource[i], "recipeName");
+                var backdrop = Call(typeof(DrawingLayerBehaviour), "PreviewBackground", Get(preset, "mix"));
+                var background = ((DrawingLayerBehaviour[])Get(library, "previewLayers"))[Convert.ToInt32(backdrop)];
+                if (action == "Blur")
+                {
+                    var pixels = Pixels(background).GetPixels32();
+                    var bands = new[] { new Color32(39, 125, 157, 255), new Color32(48, 57, 76, 255), new Color32(227, 143, 64, 255) };
+                    int mismatches = 0;
+                    for (int y = 0; y < 64; y++)
+                    for (int x = 0; x < 192; x++)
+                    {
+                        var color = bands[x / 32 % 3];
+                        if (y == 24 || y == 39) color = Color32.Lerp(color, new Color32(208, 218, 226, 255), .22f);
+                        if (!pixels[y * 192 + x].Equals(color)) mismatches++;
+                    }
+                    T.Equal(0, mismatches, "Thumbnail has six bands, two subdued horizontal guides and no vertical lines");
+                }
+                var expected = CanvasStroke(Pixels(background), settings, action, true, images[i],
+                    (Material)Get(library, "previewDisplay"), true);
+                T.Near(0, Difference(expected, ReadSurface(images[i]).GetPixels()), 0, "Library matches canvas " + action);
+            }
+            for (int i = 0; i < 12; ++i)
+            {
+                scroll.scrollOffset = new Vector2(0, i % 2 == 0 ? 0 : scroll.verticalScroller.highValue);
+                Tick();
+                await Task.Delay(17, cancellation);
+            }
+            Report("fast scroll");
+            for (int i = 0; i < images.Length; i += 3) await Visit(i);
+            T.Equal(11, reused, "Second pass reuses every thumbnail");
+            Report("second pass");
+            PublicInput.Click(tab);
+            T.Equal(11, cache.Count, "Closing keeps the completed images");
+            T.True(Get(library, "previewDisplay") == null && Get(library, "stroke") == null, "Closing frees render workspace");
+            T.Equal(0, list.itemsSource.Count, "Unbind closed rows");
+            PublicInput.Click(tab);
+            schedule.Pause();
+            await WaitForLibrary(library, cancellation);
+            Tick(); // Restore the saved scroll position before starting the next pass.
+            for (int i = 0; i < images.Length; i += 3) await Visit(i);
+            T.Equal(11, reused, "Reopening reuses every thumbnail");
+            Report("reopened");
+            PublicInput.Click(tab);
+            // Fill the remaining slots with tiny stand-ins and refresh the oldest entry.
+            var items = (Array)library.GetType().GetField("BuiltIn", Flags).GetValue(null);
+            int capacity = (int)library.GetType().GetField("PreviewCapacity", Flags).GetRawConstantValue();
+            T.Equal(128, capacity, "LRU budget");
+            for (int i = images.Length; i <= capacity; i++)
+            {
+                if (i == capacity)
+                    T.True(ReferenceEquals(Call(library, "FindPreview", items.GetValue(0), null), images[0]), "Touch oldest");
+                var entry = Activator.CreateInstance(items.GetType().GetElementType(), Flags, null,
+                    new object[] { Path.Combine(S.Temp, i + ".sebrush"), "User/" + i, false, 0L, 0L, 0L }, null);
+                var tex = S.Own(new RenderTexture(4, 4, 0));
+                tex.Create();
+                Call(library, "CachePreview", entry, tex, null);
+            }
+            T.True(cache.Count == capacity && images[0] != null && images[1] == null, "Only least recently used image evicted");
+            Call(library, "ShutdownLibrary");
+            T.True(cache.Count == 0 && images[0] == null, "Shutdown releases cached textures");
+
+            // Stop midway through a real Smudge, independent of machine speed.
+            var search = library.Q<UnityEditor.UIElements.ToolbarSearchField>("brushLibrarySearch");
+            search.SetValueWithoutNotify("Smudge");
+            PublicInput.Click(tab);
+            schedule.Pause();
+            await WaitForLibrary(library, cancellation);
+            var row = ((System.Collections.IList)Get(library, "bound"))[0];
+            var work = (System.Collections.Generic.IEnumerator<object>)Call(row, "Render", (object)null);
+            Set(library, "renderingRow", row);
+            Set(library, "stroke", work);
+            var previous = RenderTexture.active;
+            bool previousWrite = GL.sRGBWrite;
+            try
+            {
+                GL.sRGBWrite = false;
+                for (int i = 0; i < 6; i++) T.True(work.MoveNext(), "Partial Smudge");
+            }
+            finally { RenderTexture.active = previous; GL.sRGBWrite = previousWrite; }
+            var grid = ((DrawingLayerBehaviour[])Get(library, "previewLayers"))[2];
+            T.True(grid != null && Get(grid, "smudgeCarry") != null && ImageAt(0) == null, "No partial image published");
+            search.value = "Hard Round";
+            T.True(Get(library, "stroke") == null && Get(grid, "smudgeCarry") == null && cache.Count == 0,
+                "Recycling cancels the partial stroke and releases transport");
+            S.CloseWindow(window);
+        });
+        var report = JsonUtility.FromJson<WhimTex.Tests.TestResult>(job.Read());
+        report.message += stats;
         SessionState.SetString("WhimTex.Tests.UnityC." + id, report.ToJson());
     }
 
@@ -1826,7 +2037,8 @@ public static class SmudgeBrushTests
         T.True(Get(window, "paintSettings") == right && (float)Get(right, "brushSize") == 17f,
             "Row edit opens the requested slot without reloading the preset");
         T.True((bool)Get(window, "brushesExpanded") && !(bool)Get(window, "brushLibraryExpanded"), "Edit opens settings");
-        T.True(sample == null && list.itemsSource.Count == 0, "Closing releases preview textures and list contents");
+        T.True(soft.Q<Image>().image == null && list.itemsSource.Count == 0, "Closed rows no longer hold images");
+        if (!ReferenceEquals(sample, null)) T.True(sample != null, "Drawer keeps the cached texture alive");
         PublicInput.Click(tab);
         T.True((bool)Get(window, "brushLibraryExpanded"), "Right rail reopens the library");
         category.value = "Recent";
@@ -2034,7 +2246,9 @@ public static class SmudgeBrushTests
         Set(brush, "brushTipPresetPath", source);
         Set(brush, "PresetSnapshot", "saved-data\n" + source);
         float size = (float)Get(brush, "brushSize");
-        await Task.Delay(150, cancellation);
+        Texture UserThumbnail(int i) => list.GetRootElementForIndex(i)?.Q<Button>("chooseBrush")?.Q<Image>()?.image;
+        await WaitForLibrary(library, cancellation, () => UserThumbnail(1) != null, "User thumbnail before drag");
+        var userImage = UserThumbnail(1);
         InLibrary(() => Drag(list.GetRootElementForIndex(1).Q<Button>("chooseBrush"), Folder(0), true));
         T.True(File.Exists(source) && !File.Exists(moved) && (float)Get(brush, "brushSize") == size, "Escape cancels the drag without loading or moving anything");
         InLibrary(() => Drag(list.GetRootElementForIndex(1).Q<Button>("chooseBrush"), Folder(0)));
@@ -2046,6 +2260,7 @@ public static class SmudgeBrushTests
         await Task.Delay(120, cancellation);
         PublicInput.Click(Folder(0));
         await Task.Delay(120, cancellation);
+        T.True(userImage != null && userImage == UserThumbnail(0), "Dragging to another folder retains the texture");
         InLibrary(() => Drag(list.GetRootElementForIndex(0).Q<Button>("chooseBrush"), up));
         T.True(File.Exists(source) && !File.Exists(moved) && favorites.Contains(source), "Parent bar accepts a drop");
         T.Equal("User/Pens/Ink", (string)Get(library, "currentFolder"), "Dropping onto the parent keeps the empty folder open");
@@ -2272,6 +2487,7 @@ public static class SmudgeBrushTests
         await WaitForLibrary(library, cancellation, () => Has("A") && Find("A") != unchanged && Preview(1) != null,
             "A modified brush needs a fresh entry and preview");
         T.True(originalPreview == null, "Stale preview released");
+        var latestPreview = Preview(1);
         favorites.Add(a);
         recent.Add(a);
         Set(brush, "Preset", a);
@@ -2282,11 +2498,13 @@ public static class SmudgeBrushTests
         await WaitForLibrary(library, cancellation, () => Has("B") && !Has("A"), "External file rename");
         T.True(favorites.Contains(b) && favorites.IndexOf(b) == favorites.Count - 1 && recent.Contains(b) && (string)Get(brush, "Preset") == b &&
             (string)Get(otherSlot, "Preset") == b, $"External rename follows favorites, recent and both slots. Favorite {favorites.IndexOf(b)}/{favorites.Count}, recent {recent.Contains(b)}, left {Get(brush, "Preset")}, right {Get(otherSlot, "Preset")}, live history {history == Get(window, "brushHistory")}");
+        T.True(latestPreview != null && latestPreview == Preview(1), "Renaming a file keeps its thumbnail");
         string renamedDir = Path.Combine(root, "Renamed");
         Directory.Move(external, renamedDir);
         string renamedBrush = Path.Combine(renamedDir, "B.sebrush");
         await WaitForLibrary(library, cancellation, () => (string)Get(library, "currentFolder") == "User/Renamed" &&
             Has("B") && favorites.Contains(renamedBrush), "External folder rename follows an open folder");
+        T.True(latestPreview != null && latestPreview == Preview(1), "Folder moves preserve child thumbnails");
         var tab = window.rootVisualElement.Q<Button>("brushLibraryTab");
         PublicInput.Click(tab);
         File.Delete(renamedBrush);
@@ -2296,6 +2514,7 @@ public static class SmudgeBrushTests
         Call(watcher, "Take"); // Simulate a dropped notification after the directory rename.
         PublicInput.Click(tab);
         await WaitForLibrary(library, cancellation, () => !Has("B") && Has("Bulk"), "Reopen recovers a missed deletion");
+        T.True(latestPreview == null, "Deletion invalidates a cached thumbnail on reopen");
         string[] none = Array.Empty<string>();
         Call(library, "ProjectChanged", new[] { "Assets/Unrelated.txt" }, none, none, none);
         T.True(Get(watcher, "pending") == null, "Unrelated project imports do not rescan brushes");

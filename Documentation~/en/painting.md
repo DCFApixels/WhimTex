@@ -260,8 +260,11 @@ Choose **Cancel** to review the changes or **Overwrite** to replace the file.
 Moving a preset while WhimTex is closed preserves both button assignments,
 favorites and history when the library finds a unique match. A new file made
 with **Save As…** gets its own ID. If several copies match, select the one you want.
-The library unpacks thumbnails in the background. Round **Blur** and **Smudge**
-show their canvas effects on colored stripes.
+The library unpacks brush tips in the background and draws visible strokes with the
+same engine as the canvas. Blur, Smudge and their mixtures use wide color bands
+and two faint horizontal lines to show how the brush changes edges.
+Fast scrolling pauses new previews. The window keeps up to 128 recent thumbnails
+when you close the drawer. Moving or renaming an unchanged preset keeps its thumbnail.
 
 Presets include Size, Hardness, procedural Mode, Gradient, Spacing, Opacity, Flow, texture tip, Stamps and Color
 settings, including the mix and sample source. Your palette colors, Pencil/Fill settings and layer symmetry

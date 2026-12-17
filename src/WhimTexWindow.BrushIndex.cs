@@ -372,7 +372,7 @@ namespace DCFApixels.WhimTex
                 if (watch?.root == root) return;
                 watch?.Dispose();
                 watch = new Watch(root);
-                index = new BrushIndex();
+                InstallIndex(new BrushIndex());
                 scan = null;
                 scanBase = null;
                 scanning = null;
@@ -385,6 +385,7 @@ namespace DCFApixels.WhimTex
                 restoringLinks = false;
                 monitor.Pause();
                 SetOpen(false);
+                while (thumbnails.Count > 0) DropPreview(thumbnails.Last);
                 BrushLibraryPostprocessor.Changes -= ProjectChanged;
                 WhimTexUserSettings.Changed -= CheckLibraryRoot;
                 AssemblyReloadEvents.beforeAssemblyReload -= ShutdownLibrary;
@@ -465,7 +466,7 @@ namespace DCFApixels.WhimTex
                     if (!unchanged || finished.links != null && finished.moves.Count > 0)
                     {
                         FollowMoves(finished, task.Result);
-                        index = task.Result;
+                        InstallIndex(task.Result);
                         if (open) ShowIndex();
                     }
                     if (!open) { monitor.Pause(); return; }
@@ -547,7 +548,8 @@ namespace DCFApixels.WhimTex
                         next.Put(parent, BrushPresetLibrary.LibraryPath(parent), true);
                 }
                 if (path != null) next.Put(path, BrushPresetLibrary.LibraryPath(path), folder);
-                index = next.Finish();
+                if (source != null && path != null && source != path) MovePreviews(source, path, next);
+                InstallIndex(next.Finish());
                 if (open) ShowIndex();
             }
 
@@ -572,6 +574,7 @@ namespace DCFApixels.WhimTex
                     if (!next.files.TryGetValue(dest, out var item) && !next.projectFolders.Contains(to)) continue;
                     string parent = Path.GetDirectoryName(from);
                     if (parent != null && destinations.ContainsKey(parent)) continue;
+                    MovePreviews(source, dest, next);
                     UpdatePaths(source, dest);
                     restoreTip |= recovered && old == null;
                     changed = true;

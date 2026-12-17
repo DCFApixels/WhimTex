@@ -40,8 +40,18 @@ the approved digest again before replacing the file and keeping its backup. The 
 the filters locate the corresponding preset and preserve the editing slot.
 Only filters hiding the preset are cleared. Editing an assigned brush through
 its row menu keeps any unsaved adjustments. Dynamic HLSL is compiled only on
-selection. Stroke previews live on visible library rows and are released when
-the rows or drawer close.
+selection. The library draws visible presets with the settings panel's stroke
+renderer, white ink and a standard pressure ramp. A single job decodes one
+tip in the background, then draws the stroke on the editor thread in slices
+of about 2 ms. The budget is checked between input events. A single upload,
+draw or shader initialization can take longer. Fast scrolling defers new work
+for 90 ms. Recycling a row cancels unfinished work.
+
+Each window retains up to 128 completed 192 × 64 RGBA previews (6 MiB of
+pixel data) in least-recently-used order. Closing the drawer frees the scratch
+layers and material. Closing the window or reloading scripts also frees the
+cache. A confirmed move transfers the preview to the new file entry when its
+size and modification time match. Changed or removed entries lose their images.
 
 The library lists preset subfolders relative to the user Brushes directory and
 project Assets. Click an ancestor in the path or drop onto it. The arrow and

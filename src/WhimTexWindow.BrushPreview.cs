@@ -2,7 +2,6 @@ using System;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.UIElements;
-using PanelBackground = DCFApixels.WhimTex.DrawingLayerBehaviour.PanelBackground;
 
 namespace DCFApixels.WhimTex
 {
@@ -78,6 +77,17 @@ namespace DCFApixels.WhimTex
             }
         }
 
+        private static Material CreateBrushPreviewMaterial()
+        {
+            var source = WhimTexMaterials.DisplayChannels;
+            if (source == null || !source.shader.isSupported) return null;
+            var display = new Material(source) { hideFlags = HideFlags.HideAndDontSave };
+            display.SetVector("_Channels", Vector4.one);
+            display.SetFloat("_Exposure", 1f);
+            display.SetFloat("_Debug", 0f);
+            return display;
+        }
+
         private void UpdateBrushStrokePreview()
         {
             if (!brushStrokePreviewActive || brushStrokePreview?.panel == null ||
@@ -112,12 +122,8 @@ namespace DCFApixels.WhimTex
                 GL.sRGBWrite = false;
                 if (brushStrokePreviewMaterial == null)
                 {
-                    Material source = WhimTexMaterials.DisplayChannels;
-                    if (source == null) return;
-                    brushStrokePreviewMaterial = new Material(source) { hideFlags = HideFlags.HideAndDontSave };
-                    brushStrokePreviewMaterial.SetVector("_Channels", Vector4.one);
-                    brushStrokePreviewMaterial.SetFloat("_Exposure", 1f);
-                    brushStrokePreviewMaterial.SetFloat("_Debug", 0f);
+                    brushStrokePreviewMaterial = CreateBrushPreviewMaterial();
+                    if (brushStrokePreviewMaterial == null) return;
                 }
                 if (brushStrokePreviewTexture == null || brushStrokePreviewTexture.width != width || brushStrokePreviewTexture.height != height)
                 {
@@ -131,7 +137,7 @@ namespace DCFApixels.WhimTex
                 }
                 var mix = paintSettings.mix;
                 var recipe = paintSettings.StrokeRecipe;
-                var backdrop = mix.Samples ? PanelBackground.Grid : mix.erase > 0 ? PanelBackground.Solid : PanelBackground.Clear;
+                var backdrop = DrawingLayerBehaviour.PreviewBackground(mix);
                 if (brushStrokePreviewLayer == null || !brushStrokePreviewLayer.MatchesPanel(width, height, backdrop))
                 {
                     ReleasePreviewDrawing();
@@ -141,8 +147,9 @@ namespace DCFApixels.WhimTex
                 var parameters = paintSettings.GetScaledStrokeParameters(recipe == BrushRecipe.Erase,
                     WhimTexColorInputs.DisplayColor(paintSettings.brushColor), brushPreviewPixelScale * zoom * raster)
                     .WithMix(mix, recipe);
-                brushStrokePreviewLayer.RenderPanelStroke(brushStrokePreviewTexture, brushStrokePreviewMaterial,
+                using var stroke = brushStrokePreviewLayer.RenderPanelStroke(brushStrokePreviewTexture, brushStrokePreviewMaterial,
                     recipe, mix, parameters, brushPreviewPressure, curve);
+                while (stroke.MoveNext()) { }
                 brushStrokePreview.image = brushStrokePreviewTexture;
                 brushStrokePreview.MarkDirtyRepaint();
             }

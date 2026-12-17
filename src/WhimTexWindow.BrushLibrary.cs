@@ -226,6 +226,8 @@ namespace DCFApixels.WhimTex
                 };
                 scroll = list.Q<ScrollView>();
                 scroll.horizontalScrollerVisibility = ScrollerVisibility.Hidden;
+                scroll.verticalScroller.valueChanged += TrackScroll;
+                scroll.contentViewport.RegisterCallback<GeometryChangedEvent>(_ => { if (open) previews.Resume(); });
                 Add(list);
                 list.AddManipulator(new ContextualMenuManipulator(BuildFolderMenu));
                 empty.AddManipulator(new ContextualMenuManipulator(BuildFolderMenu));
@@ -413,6 +415,8 @@ namespace DCFApixels.WhimTex
                     ClearLocator();
                     previews.Pause();
                     foreach (var row in bound) row.ReleasePreview();
+                    ReleasePreviewLayers();
+                    resumeAfter = 0;
                     entries.Clear();
                     pendingRecipes.Clear();
                     results.Clear();
@@ -575,42 +579,138 @@ namespace DCFApixels.WhimTex
                 if (destination == null && !restoreY.HasValue && results.Count > 0) list.ScrollToItem(0);
             }
 
-            // ListView may recycle the entire viewport on insertion. Keep previews by entry
-            // for the duration of that one rebind, including items shifted to another row.
-            private readonly Dictionary<Entry, (RenderTexture image, string detail)> reusable = new();
+            // The drawer owns completed images. Rows only borrow them while bound.
+            // At 192 x 64 RGBA, 128 entries use 6 MiB of pixel data per window.
+            private const int PreviewCapacity = 128;
+            private readonly LinkedList<(Entry source, RenderTexture image, string label)> thumbnails = new();
+            private readonly DrawingLayerBehaviour[] previewLayers = new DrawingLayerBehaviour[3];
+            private Material previewDisplay;
+            private Row renderingRow;
+            private IEnumerator<object> stroke;
+            private float scrollAnchor;
+            private double scrollStarted, resumeAfter;
+
+            private void TrackScroll(float y)
+            {
+                if (!open) return;
+                double now = EditorApplication.timeSinceStartup;
+                // Include small, frequent wheel deltas in the same motion.
+                bool fast = Mathf.Abs(y - scrollAnchor) >= list.fixedItemHeight * .5f;
+                if (fast) resumeAfter = now + .09;
+                if (fast || now - scrollStarted >= .06)
+                {
+                    scrollAnchor = y;
+                    scrollStarted = now;
+                }
+                previews.Resume();
+            }
+
+            private bool Visible(Row row)
+            {
+                float top = row.index * list.fixedItemHeight - scroll.scrollOffset.y;
+                return top < scroll.contentViewport.layout.height && top > -list.fixedItemHeight;
+            }
+
+            private void CachePreview(Entry entry, RenderTexture image, string label)
+            {
+                // Display aliases get a fresh Entry. Track the indexed file itself.
+                if (index.files.TryGetValue(entry.id, out var file)) entry = file;
+                thumbnails.AddFirst((entry, image, label));
+                if (thumbnails.Count > PreviewCapacity) DropPreview(thumbnails.Last);
+            }
+
+            private RenderTexture FindPreview(Entry entry, out string label)
+            {
+                label = null;
+                for (var node = thumbnails.First; node != null; node = node.Next)
+                {
+                    var cached = node.Value;
+                    if (cached.source.id != entry.id) continue;
+                    if (cached.image == null || !cached.image.IsCreated())
+                    {
+                        DropPreview(node);
+                        break;
+                    }
+                    thumbnails.Remove(node);
+                    thumbnails.AddFirst(node);
+                    label = cached.label;
+                    return cached.image;
+                }
+                return null;
+            }
+
+            private void DropPreview(LinkedListNode<(Entry source, RenderTexture image, string label)> node)
+            {
+                thumbnails.Remove(node);
+                if (node.Value.image != null) DestroyImmediate(node.Value.image);
+            }
+
+            private void MovePreviews(string source, string dest, BrushIndex next)
+            {
+                string prefix = source + Path.DirectorySeparatorChar;
+                for (var node = thumbnails.First; node != null; node = node.Next)
+                {
+                    var (old, image, label) = node.Value;
+                    if (old.create != null || old.id != source && !old.id.StartsWith(prefix, StringComparison.Ordinal)) continue;
+                    if (next.files.TryGetValue(dest + old.id.Substring(source.Length), out var moved)
+                        && !moved.IsFolder && old.modified == moved.modified && old.length == moved.length)
+                    {
+                        moved.presetId ??= old.presetId;
+                        moved.recipeName ??= old.recipeName;
+                        node.Value = (moved, image, label);
+                    }
+                }
+            }
+
+            private void InstallIndex(BrushIndex next)
+            {
+                // The scanner reuses Entry instances for unchanged files.
+                index = next;
+                for (var node = thumbnails.First; node != null;)
+                {
+                    var entry = node.Value.source;
+                    var following = node.Next;
+                    if (entry.create == null && (!next.files.TryGetValue(entry.id, out var file) || file != entry))
+                        DropPreview(node);
+                    node = following;
+                }
+            }
+
+            private void ReleasePreviewLayers()
+            {
+                for (int i = 0; i < previewLayers.Length; i++)
+                {
+                    previewLayers[i]?.ReleaseTransientResources();
+                    previewLayers[i] = null;
+                }
+                if (previewDisplay != null) DestroyImmediate(previewDisplay);
+                previewDisplay = null;
+            }
 
             private void RefreshRows()
             {
-                var changed = new List<int>();
-                bool resize = previousCount != results.Count;
+                if (previousCount != results.Count)
+                {
+                    previousCount = results.Count;
+                    list.RefreshItems();
+                    return;
+                }
+                List<int> changed = null;
                 foreach (var row in bound)
                 {
                     int i = row.index;
-                    if (!resize && i >= 0 && i < results.Count)
+                    if ((uint)i >= (uint)results.Count) continue;
+                    var next = results[i];
+                    if (row.item == next || next.IsFolder && row.item.IsFolder &&
+                        row.item.folder == next.folder && row.item.count == next.count)
                     {
-                        var next = results[i];
-                        if (row.item == next || next.IsFolder && row.item.IsFolder &&
-                            row.item.folder == next.folder && row.item.count == next.count)
-                        {
-                            row.item = next;
-                            row.RefreshSelection();
-                            continue;
-                        }
-                        changed.Add(i);
+                        row.item = next;
+                        row.RefreshSelection();
                     }
-                    row.KeepPreview();
+                    else (changed ??= new List<int>()).Add(i);
                 }
-                previousCount = results.Count;
-                try
-                {
-                    if (resize) list.RefreshItems();
-                    else foreach (int index in changed) list.RefreshItem(index);
-                }
-                finally
-                {
-                    foreach (var cached in reusable.Values) DestroyImmediate(cached.image);
-                    reusable.Clear();
-                }
+                if (changed != null)
+                    foreach (int i in changed) list.RefreshItem(i);
             }
 
             private int previousCount;
@@ -630,12 +730,22 @@ namespace DCFApixels.WhimTex
 
             private void CancelPreview(Row row)
             {
-                if (row != decodingRow) return;
-                decodingRow = null;
-                cancelDecode.Cancel();
-                cancelDecode.Dispose();
-                cancelDecode = null;
-                decoding = null;
+                if (row == decodingRow)
+                {
+                    decodingRow = null;
+                    cancelDecode.Cancel();
+                    cancelDecode.Dispose();
+                    cancelDecode = null;
+                    decoding = null;
+                }
+                if (row != renderingRow) return;
+                var current = stroke;
+                stroke = null;
+                renderingRow = null;
+                var previous = RenderTexture.active;
+                bool srgb = GL.sRGBWrite;
+                try { current?.Dispose(); }
+                finally { RenderTexture.active = previous; GL.sRGBWrite = srgb; }
             }
 
             private void StartPreview(Row row, string path)
@@ -655,7 +765,7 @@ namespace DCFApixels.WhimTex
                 if (!open || owner.paintingLayer != null || EditorApplication.isUpdating || EditorApplication.isCompiling) return;
                 if (pendingRecipes.Count > 0)
                 {
-                    if (pressed != null || editingRow != null) return;
+                    if (pressed != null || editingRow != null || EditorApplication.timeSinceStartup < resumeAfter) return;
                     double deadline = EditorApplication.timeSinceStartup + .003;
                     do { pendingRecipes.Dequeue().ReadRecipe(); }
                     while (pendingRecipes.Count > 0 && EditorApplication.timeSinceStartup < deadline);
@@ -663,23 +773,62 @@ namespace DCFApixels.WhimTex
                     return;
                 }
                 UpdateLocator();
+                if (EditorApplication.timeSinceStartup < resumeAfter || !(scroll.contentViewport.layout.height > 0)) return;
+                if (renderingRow != null && !Visible(renderingRow)) CancelPreview(renderingRow);
+                if (decodingRow != null && !Visible(decodingRow)) CancelPreview(decodingRow);
                 if (decoding != null)
                 {
                     if (!decoding.IsCompleted) return;
                     var result = decoding.Result;
                     var ready = decodingRow;
                     CancelPreview(ready);
-                    ready.Render(result.data, result.error);
-                    return;
+                    if (result.error != null) { ready.Fail(result.error); return; }
+                    renderingRow = ready;
+                    stroke = ready.Render(result.data);
                 }
-                foreach (var row in bound)
-                    if (row.pending)
+                if (renderingRow == null)
+                {
+                    foreach (var row in bound)
                     {
-                        if (row.item.create == null) StartPreview(row, row.item.id);
-                        else row.Render();
+                        if (!row.pending || !Visible(row)) continue;
+                        if (row.item.create == null) { StartPreview(row, row.item.id); return; }
+                        renderingRow = row;
+                        stroke = row.Render(null);
+                        break;
+                    }
+                    if (renderingRow == null)
+                    {
+                        if (destination == null && !restoreY.HasValue) previews.Pause();
                         return;
                     }
-                if (destination == null && !restoreY.HasValue) previews.Pause();
+                }
+
+                // A single input (or a texture upload) is indivisible. Yield between
+                // inputs, never expose half a stroke or keep render state across ticks.
+                var previous = RenderTexture.active;
+                bool srgb = GL.sRGBWrite;
+                try
+                {
+                    GL.sRGBWrite = false;
+                    double deadline = EditorApplication.timeSinceStartup + .002;
+                    do
+                    {
+                        if (!stroke.MoveNext())
+                        {
+                            stroke = null;
+                            renderingRow = null;
+                            return;
+                        }
+                    }
+                    while (EditorApplication.timeSinceStartup < deadline);
+                }
+                catch (Exception error)
+                {
+                    var failed = renderingRow;
+                    CancelPreview(failed);
+                    failed.Fail(error);
+                }
+                finally { RenderTexture.active = previous; GL.sRGBWrite = srgb; }
             }
 
             private void Activate(Entry selected, bool right)
@@ -701,7 +850,6 @@ namespace DCFApixels.WhimTex
                 private readonly Image sample;
                 internal Entry item;
                 internal int index;
-                private RenderTexture preview;
                 internal bool pending;
 
                 internal Row(BrushLibraryView view)
@@ -749,14 +897,6 @@ namespace DCFApixels.WhimTex
                     if (item != null) view.Activate(item, right);
                 }
 
-                internal void KeepPreview()
-                {
-                    if (preview == null) return;
-                    view.reusable[item] = (preview, detail.text);
-                    preview = null;
-                    sample.image = null;
-                }
-
                 internal void Bind(int rowIndex, Entry entry)
                 {
                     if (item != null) Unbind();
@@ -781,10 +921,11 @@ namespace DCFApixels.WhimTex
                     detail.text = item.folder;
                     choose.tooltip = item.folder + "/" + item.title + "\nLeft-click for LMB, right-click for RMB.";
                     RefreshSelection();
-                    if (view.reusable.Remove(item, out var cached))
+                    var cached = view.FindPreview(item, out string label);
+                    if (cached != null)
                     {
-                        sample.image = preview = cached.image;
-                        detail.text = cached.detail;
+                        sample.image = cached;
+                        if (label != null) detail.text = label;
                         return;
                     }
                     pending = true;
@@ -828,42 +969,73 @@ namespace DCFApixels.WhimTex
                     else RefreshSelection();
                 }
 
-                internal void Render(BrushPresetLibrary.Payload data = null, Exception failure = null)
+                internal IEnumerator<object> Render(BrushPresetLibrary.Payload data)
                 {
-                    pending = false;
                     Texture2D tip = null;
+                    RenderTexture output = null;
                     try
                     {
-                        if (failure != null) throw failure;
                         var preset = item.create != null ? item.create() : BrushPresetLibrary.Materialize(item.id, data, out tip);
                         item.presetId = preset.presetId;
                         preset.dynamics.tip = tip;
-                        preset.mix?.Normalize();
-                        item.recipeName = (preset.mix?.Recipe ?? BrushRecipe.Paint).ToString();
+                        var mix = preset.mix ?? new BrushMix();
+                        mix.Normalize();
+                        item.recipeName = mix.Recipe.ToString();
                         // Browsing a library must not compile a user shader.
                         if (preset.dynamics.source == BrushTipSource.HLSL && (tip == null || BrushTipProgram.ReadDynamic(preset.dynamics.hlslCode)))
                         {
+                            pending = false;
                             detail.text = "Dynamic HLSL";
-                            return;
+                            yield break;
                         }
-                        preview = new RenderTexture(192, 64, 0, RenderTextureFormat.ARGB32)
+                        yield return null;
+
+                        const int width = 192, height = 64;
+                        if (view.previewDisplay == null) view.previewDisplay = CreateBrushPreviewMaterial();
+                        if (view.previewDisplay == null) throw new InvalidOperationException("Brush preview shader unavailable.");
+                        var backdrop = DrawingLayerBehaviour.PreviewBackground(mix);
+                        var layer = view.previewLayers[(int)backdrop];
+                        if (layer == null)
+                        {
+                            layer = new DrawingLayerBehaviour();
+                            try { layer.InitializePanel(width, height, backdrop, libraryThumbnail: true); }
+                            catch { layer.ReleaseTransientResources(); throw; }
+                            view.previewLayers[(int)backdrop] = layer;
+                            yield return null;
+                        }
+
+                        // Neutral ink and a standard pressure ramp keep presets comparable.
+                        var recipe = PaintToolSettings.ResolveRecipe(mix, preset.dynamics, preset.spacing);
+                        float scale = Mathf.Min(1f, height * .5f / preset.size);
+                        var parameters = new PaintStrokeParameters(Color.white, preset.size, preset.hardness, preset.spacing,
+                            recipe == BrushRecipe.Erase, dynamics: preset.dynamics, pixelScale: scale).WithMix(mix, recipe);
+                        output = new RenderTexture(width, height, 0, RenderTextureFormat.ARGB32)
                             { name = "Brush Library Preview", hideFlags = HideFlags.HideAndDontSave };
-                        if (BrushPresetAssetEditor.RenderStroke(preset, preview)) sample.image = preview;
-                        else ReleasePreview();
-                        if (item.create != null) detail.text = $"{preset.mix.Recipe} · {preset.size:0.#} px";
-                    }
-                    catch (Exception error)
-                    {
-                        ReleasePreview();
-                        item.readFailed = true;
-                        detail.text = error is BrushPresetLibrary.UnsupportedVersionException unsupported
-                            ? $"Unsupported v{unsupported.version}" : "Preview unavailable";
-                        choose.tooltip = item.id + "\n" + error.Message;
+                        output.Create();
+                        using var steps = layer.RenderPanelStroke(output, view.previewDisplay, recipe, mix, parameters, true, null);
+                        while (steps.MoveNext()) yield return null;
+
+                        string label = item.create == null ? null : $"{mix.Recipe} · {preset.size:0.#} px";
+                        view.CachePreview(item, output, label);
+                        sample.image = output;
+                        output = null;
+                        pending = false;
+                        if (label != null) detail.text = label;
                     }
                     finally
                     {
                         if (tip != null) DestroyImmediate(tip);
+                        if (output != null) DestroyImmediate(output);
                     }
+                }
+
+                internal void Fail(Exception error)
+                {
+                    pending = false;
+                    item.readFailed = true;
+                    detail.text = error is BrushPresetLibrary.UnsupportedVersionException unsupported
+                        ? $"Unsupported v{unsupported.version}" : "Preview unavailable";
+                    choose.tooltip = item.id + "\n" + error.Message;
                 }
 
                 internal void ReleasePreview()
@@ -871,8 +1043,6 @@ namespace DCFApixels.WhimTex
                     view.CancelPreview(this);
                     pending = false;
                     sample.image = null;
-                    if (preview != null) DestroyImmediate(preview);
-                    preview = null;
                 }
             }
         }
