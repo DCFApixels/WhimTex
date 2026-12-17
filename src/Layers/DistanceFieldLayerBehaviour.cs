@@ -59,6 +59,7 @@ namespace DCFApixels.WhimTex
         [NonSerialized] LinkedListNode<DistanceFieldLayerBehaviour> entry;
         [NonSerialized] WhimTexDocument residentDocument;
         [NonSerialized] Texture2D field;
+        [NonSerialized] internal RoundPaintField paintField;
         [NonSerialized] ulong version;
         [NonSerialized] long bytes;
         [NonSerialized] internal ReconstructedDistanceCache reconstructedCache;
@@ -77,8 +78,17 @@ namespace DCFApixels.WhimTex
 
         internal void ForgetField()
         {
+            paintField?.Dispose(); paintField = null;
             if (entry != null) { resident.Remove(entry); entry = null; residentBytes -= bytes; }
             DestroyField(field); field = null; bytes = 0; version = 0; residentDocument = null;
+        }
+
+        internal Texture2D PatchField(NativeArray<Color32> pixels, RectInt read, RectInt write,
+            DistanceFieldSpec spec, int radius, ulong key)
+        {
+            paintField.Apply(field, pixels, read, write, spec, radius);
+            version = key;
+            return field;
         }
 
         internal bool RetainField(WhimTexDocument document, Texture2D texture, ulong key, bool multi)
@@ -140,6 +150,7 @@ namespace DCFApixels.WhimTex
                 var channels = spec.multi ? texture.GetRawTextureData<float4>() : default;
                 SDFLayerBehaviour.ComputeCachedSourceFieldCore(pixels, scalar, width, height, spec.threshold, spec.channel,
                     spec.metric, spec.offset, spec.edges, spec.miter, channels, spec.merge, reconstructedCache, spec.sharp);
+                if (!direct) paintField?.Initialize(scalar, pixels, spec.channel);
                 using (DistanceFieldTiming.Measure("output.upload")) texture.Apply(false, true);
                 WhimTexProfiler.TrackTexture(texture, "distance field");
                 return texture;

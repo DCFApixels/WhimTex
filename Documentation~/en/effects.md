@@ -129,6 +129,10 @@ so fine contours still contribute to the canvas and layer previews. Round AA sup
 8192 × 8192 canvas with all four Source Edges modes. Other algorithms can reach their
 working-size limit sooner, particularly with Repeat or large offsets.
 
+When painting on a Drawing layer directly below Round AA, the canvas shows the updated
+contour with each stroke. For a narrow SDF effect, set **Max Distance** to the distance
+you want to use. At **0**, a stroke can change shading across the entire canvas.
+
 **Distance Algorithm** offers ten antialiased modes for both Outline and SDF:
 
 | Algorithm | Result |

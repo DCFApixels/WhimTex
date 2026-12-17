@@ -18,6 +18,42 @@ namespace DCFApixels.WhimTex
 
         internal static void Compute(NativeArray<Color32> source, NativeArray<float> output,
             int width, int height, byte threshold, int channel, Vector2 offset, Edges edges)
+            => ComputeRegion(source.Reinterpret<byte>(4), output, width, height, threshold, channel, offset, edges, default, default, null);
+
+        internal sealed class Workspace : IDisposable
+        {
+            internal NativeArray<float> seeds, boundaries;
+            internal NativeArray<int> vertices;
+            internal NativeArray<byte> coverage;
+
+            internal void Prepare(int pixels, int line, Allocator allocator)
+            {
+                int entries = checked(line * JobsUtility.ThreadIndexCount);
+                Reserve(ref seeds, pixels, allocator);
+                Reserve(ref boundaries, entries, allocator);
+                Reserve(ref vertices, entries, allocator);
+                Reserve(ref coverage, line, allocator);
+            }
+
+            static void Reserve<T>(ref NativeArray<T> data, int count, Allocator allocator) where T : struct
+            {
+                if (data.IsCreated && data.Length >= count) return;
+                if (data.IsCreated) data.Dispose();
+                data = new NativeArray<T>(count, allocator, NativeArrayOptions.UninitializedMemory);
+            }
+
+            public void Dispose()
+            {
+                if (seeds.IsCreated) seeds.Dispose();
+                if (vertices.IsCreated) vertices.Dispose();
+                if (boundaries.IsCreated) boundaries.Dispose();
+                if (coverage.IsCreated) coverage.Dispose();
+            }
+        }
+
+        internal static void ComputeRegion(NativeArray<byte> source, NativeArray<float> output,
+            int width, int height, byte threshold, int channel, Vector2 offset, Edges edges,
+            Vector2Int origin, RectInt window, Workspace workspace)
         {
             using var timing = DistanceFieldTiming.Measure("field.prepare");
             bool folded = edges == Edges.Repeat || edges == Edges.Mirror;
@@ -28,27 +64,38 @@ namespace DCFApixels.WhimTex
             int queryWidth = width + (!folded && -offset.x != left ? 1 : 0);
             int queryHeight = height + (!folded && -offset.y != bottom ? 1 : 0);
             bool resample = folded ? offset.x != 0 || offset.y != 0 : queryWidth != width || queryHeight != height;
+            if (window.width > 0)
+            {
+                // The support includes all candidate crossings. Only solve queries
+                // for the output window and upload exactly those pixels.
+                left = window.x - origin.x; bottom = window.y - origin.y;
+                queryWidth = window.width; queryHeight = window.height;
+            }
             using var translated = resample ? new NativeArray<float>(queryWidth * queryHeight, Allocator.TempJob, NativeArrayOptions.UninitializedMemory) : default;
             var field = resample ? translated : output;
+            // A cached paint mask already has one byte per pixel.
+            int stride = channel < 0 ? 1 : 4;
+            int start = channel >= 4 || channel < 0 ? 0 : channel == 0 ? 3 : channel - 1;
             int lineCapacity = math.max(width, height) + 2;
-            int threads = JobsUtility.ThreadIndexCount;
-            using (var seeds = new NativeArray<float>(math.max(queryWidth * height, queryHeight * width), Allocator.TempJob, NativeArrayOptions.UninitializedMemory))
-            using (var boundaries = new NativeArray<float>(checked(lineCapacity * threads), Allocator.TempJob, NativeArrayOptions.UninitializedMemory))
-            using (var vertices = new NativeArray<int>(checked(lineCapacity * threads), Allocator.TempJob, NativeArrayOptions.UninitializedMemory))
-            using (var coverage = new NativeArray<byte>(math.max(width, height), Allocator.TempJob, NativeArrayOptions.UninitializedMemory))
+            using var temporary = workspace == null ? new Workspace() : null;
+            var buffers = workspace ?? temporary;
+            buffers.Prepare(math.max(queryWidth * height, queryHeight * width), lineCapacity,
+                workspace == null ? Allocator.TempJob : Allocator.Persistent);
             {
+                // Crossing positions and envelope cuts must round at the same coordinates
+                // as the native full-field transform, even for a small window near 8K.
                 var crossings = new Crossings
                 {
-                    source = source, positions = boundaries, seeds = seeds, lineCapacity = lineCapacity,
-                    coverage = coverage, collectCoverage = true,
-                    channel = channel, threshold = threshold, edges = edges,
-                    length = width, sourceStride = 1, sourceLineStride = width, queryStart = left, queryLength = queryWidth
+                    source = source, positions = buffers.boundaries, seeds = buffers.seeds, origin = origin.x, lineCapacity = lineCapacity,
+                    coverage = buffers.coverage, collectCoverage = true,
+                    start = start, luminance = channel == 4, threshold = threshold, edges = edges,
+                    length = width, sourceStride = stride, sourceLineStride = width * stride, queryStart = left, queryLength = queryWidth
                 };
                 crossings.Schedule(height, 1).Complete();
                 // The first source scan also classifies uniform masks. Transparent
                 // borders still produce real crossings around a fully covered image.
                 int classes = edges == Edges.Transparent ? 1 : 0;
-                for (int row = 0; row < height && classes != 3; row++) classes |= coverage[row];
+                for (int row = 0; row < height && classes != 3; row++) classes |= buffers.coverage[row];
                 if (classes != 3)
                 {
                     new FillDistanceJob { output = output, value = classes == 1 ? 1e10f : -1e10f }.Schedule(output.Length, 128).Complete();
@@ -56,17 +103,17 @@ namespace DCFApixels.WhimTex
                 }
                 var transform = new Transform
                 {
-                    seeds = seeds, field = field, vertices = vertices, boundaries = boundaries,
-                    source = source, width = width, height = height, channel = channel, threshold = threshold, edges = edges,
+                    seeds = buffers.seeds, field = field, vertices = buffers.vertices, boundaries = buffers.boundaries, origin = origin.y,
+                    source = source, width = width, height = height, stride = stride, start = start, luminance = channel == 4, threshold = threshold, edges = edges,
                     lineCapacity = lineCapacity, seedStride = queryWidth, length = height, queryStart = bottom, queryLength = queryHeight,
                     fieldLineStride = 1, fieldStride = queryWidth, fieldRowOrigin = bottom
                 };
                 transform.Schedule(queryWidth, 1).Complete();
-                crossings.length = height; crossings.sourceStride = width; crossings.sourceLineStride = 1;
+                crossings.origin = origin.y; crossings.length = height; crossings.sourceStride = width * stride; crossings.sourceLineStride = stride;
                 crossings.collectCoverage = false;
                 crossings.queryStart = bottom; crossings.queryLength = queryHeight;
                 crossings.Schedule(width, 1).Complete();
-                transform.seedStride = queryHeight; transform.length = width; transform.queryStart = left; transform.queryLength = queryWidth;
+                transform.origin = origin.x; transform.seedStride = queryHeight; transform.length = width; transform.queryStart = left; transform.queryLength = queryWidth;
                 transform.fieldLineStride = queryWidth; transform.fieldStride = 1; transform.signResult = true;
                 transform.Schedule(queryHeight, 1).Complete();
             }
@@ -79,15 +126,19 @@ namespace DCFApixels.WhimTex
             }
         }
 
+        static float Sample(ReadOnlySpan<byte> pixels, int i, bool luminance) =>
+            luminance ? DistanceFieldSource.Value(new Color32(pixels[i], pixels[i + 1], pixels[i + 2], 0), 4) : pixels[i];
+
         [BurstCompile]
         private struct Crossings : IJobParallelFor
         {
-            [ReadOnly] public NativeArray<Color32> source;
+            [ReadOnly] public NativeArray<byte> source;
             [NativeDisableParallelForRestriction] public NativeArray<float> positions, seeds;
             [WriteOnly] public NativeArray<byte> coverage;
             [NativeSetThreadIndex] private int threadIndex;
-            public int length, sourceStride, sourceLineStride, queryStart, queryLength, lineCapacity;
-            public int channel;
+            public int origin, length, sourceStride, sourceLineStride, queryStart, queryLength, lineCapacity;
+            public int start;
+            public bool luminance;
             public byte threshold;
             public Edges edges;
             public bool collectCoverage;
@@ -97,23 +148,23 @@ namespace DCFApixels.WhimTex
                 var samples = source.AsReadOnlySpan();
                 var crossings = positions.AsSpan().Slice(threadIndex * lineCapacity, lineCapacity);
                 var row = seeds.AsSpan().Slice(line * queryLength, queryLength);
-                int start = line * sourceLineStride, count = 0;
-                float first = DistanceFieldSource.Value(samples[start], channel);
+                int firstIndex = start + line * sourceLineStride, count = 0;
+                float first = Sample(samples, firstIndex, luminance);
                 float a = first;
                 if (edges == Edges.Transparent && first > threshold)
-                    crossings[count++] = -1f + threshold / first;
+                    crossings[count++] = origin - 1f + threshold / first;
                 int initialCrossings = count;
                 for (int i = 1; i < length; i++)
                 {
-                    float b = DistanceFieldSource.Value(samples[start + i * sourceStride], channel);
+                    float b = Sample(samples, firstIndex + i * sourceStride, luminance);
                     if ((a > threshold) != (b > threshold))
-                        crossings[count++] = i - 1 + (threshold - a) / (b - a);
+                        crossings[count++] = origin + i - 1 + (threshold - a) / (b - a);
                     a = b;
                 }
                 if (collectCoverage) coverage[line] = (byte)(count != initialCrossings ? 3 : first > threshold ? 2 : 1);
                 float next = edges == Edges.Transparent ? 0 : edges == Edges.Repeat ? first : a;
                 if ((a > threshold) != (next > threshold))
-                    crossings[count++] = length - 1 + (threshold - a) / (next - a);
+                    crossings[count++] = origin + length - 1 + (threshold - a) / (next - a);
 
                 if (count == 0)
                 {
@@ -126,7 +177,7 @@ namespace DCFApixels.WhimTex
                 float crossing = crossings[0];
                 for (int i = 0; i < queryLength; i++)
                 {
-                    int q = queryStart + i;
+                    int q = origin + queryStart + i;
                     while (cursor < count && crossing < q)
                     {
                         previous = crossing;
@@ -143,19 +194,20 @@ namespace DCFApixels.WhimTex
         private struct Transform : IJobParallelFor
         {
             [ReadOnly] public NativeArray<float> seeds;
-            [ReadOnly] public NativeArray<Color32> source;
+            [ReadOnly] public NativeArray<byte> source;
             [NativeDisableParallelForRestriction] public NativeArray<float> field, boundaries;
             [NativeDisableParallelForRestriction] public NativeArray<int> vertices;
             [NativeSetThreadIndex] private int threadIndex;
-            public int lineCapacity, seedStride, length, queryStart, queryLength, fieldStride, fieldLineStride, fieldRowOrigin;
-            public int width, height, channel;
+            public int origin, lineCapacity, seedStride, length, queryStart, queryLength, fieldStride, fieldLineStride, fieldRowOrigin;
+            public int width, height, start, stride;
+            public bool luminance;
             public byte threshold;
             public Edges edges;
             public bool signResult;
 
             float Evaluate(int q, ReadOnlySpan<int> centers, ReadOnlySpan<float> cuts, ReadOnlySpan<float> column, ref int cursor)
             {
-                while (cursor + 1 < centers.Length && cuts[cursor + 1] < q) cursor++;
+                while (cursor + 1 < centers.Length && cuts[cursor + 1] < q + origin) cursor++;
                 int center = centers[cursor];
                 float d = q - center;
                 return d * d + column[center * seedStride];
@@ -178,7 +230,7 @@ namespace DCFApixels.WhimTex
                     {
                         int p = centers[count - 1];
                         // Difference of squares avoids loss of precision at the far end of an 8K row.
-                        intersection = .5f * (center + p) + .5f * ((cost - column[p * seedStride]) / (center - p));
+                        intersection = .5f * (center + p + 2 * origin) + .5f * ((cost - column[p * seedStride]) / (center - p));
                         if (intersection > cuts[count - 1]) break;
                         count--;
                     }
@@ -213,7 +265,8 @@ namespace DCFApixels.WhimTex
                         float absolute = math.sqrt(math.min(distance, result[index]));
                         int y = fieldRowOrigin + line;
                         bool transparent = edges == Edges.Transparent && (q < 0 || q >= width || y < 0 || y >= height);
-                        bool inside = !transparent && DistanceFieldSource.IsObject(samples[math.clamp(y, 0, height - 1) * width + math.clamp(q, 0, width - 1)], channel, threshold);
+                        int pixel = math.clamp(y, 0, height - 1) * width + math.clamp(q, 0, width - 1);
+                        bool inside = !transparent && Sample(samples, start + pixel * stride, luminance) > threshold;
                         result[index] = inside ? -absolute : absolute;
                     }
                     else result[index] = distance;

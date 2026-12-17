@@ -191,21 +191,49 @@ namespace DCFApixels.WhimTex
             tiledSurface.RetouchWeight = retouchMask == null ? retouchWeight : -1f;
         }
 
-        void IncludeTiledBrushBounds(Rect bounds)
+        // Consumers may render at different rates. A missing revision (Undo, cancelled
+        // stroke, non-local edit, or history overflow) requires a fresh source.
+        [NonSerialized] (ulong revision, RectInt area)[] brushChanges;
+
+        void RecordBrushChange(RectInt area)
         {
-            if (bounds.width <= 0 || bounds.height <= 0)
-                return;
+            brushChanges ??= new (ulong, RectInt)[64];
+            brushChanges[paintSurfaceRevision % (ulong)brushChanges.Length] = (paintSurfaceRevision, area);
+        }
+
+        internal bool TryBrushChanges(ulong since, out RectInt dirty)
+        {
+            dirty = default;
+            if (brushChanges == null || since >= paintSurfaceRevision ||
+                paintSurfaceRevision - since > (ulong)brushChanges.Length) return false;
+            while (since < paintSurfaceRevision)
+            {
+                ++since;
+                var change = brushChanges[since % (ulong)brushChanges.Length];
+                if (change.revision != since) return false;
+                dirty = UnionBrushPixels(dirty, change.area);
+            }
+            return true;
+        }
+
+        RectInt BrushPixels(Rect bounds)
+        {
             int x = Mathf.FloorToInt(bounds.xMin * TiledSourceWidth), y = Mathf.FloorToInt(bounds.yMin * TiledSourceHeight);
             int right = Mathf.CeilToInt(bounds.xMax * TiledSourceWidth), top = Mathf.CeilToInt(bounds.yMax * TiledSourceHeight);
-            if (brushDirtyBounds.width > 0 && brushDirtyBounds.height > 0)
-            {
-                x = Math.Min(x, brushDirtyBounds.xMin);
-                y = Math.Min(y, brushDirtyBounds.yMin);
-                right = Math.Max(right, brushDirtyBounds.xMax);
-                top = Math.Max(top, brushDirtyBounds.yMax);
-            }
+            return new RectInt(x, y, right - x, top - y);
+        }
 
-            brushDirtyBounds = new RectInt(x, y, right - x, top - y);
+        static RectInt UnionBrushPixels(RectInt a, RectInt b)
+        {
+            if (a.width <= 0 || a.height <= 0) return b;
+            int x = Math.Min(a.x, b.x), y = Math.Min(a.y, b.y);
+            return new RectInt(x, y, Math.Max(a.xMax, b.xMax) - x, Math.Max(a.yMax, b.yMax) - y);
+        }
+
+        void IncludeTiledBrushBounds(Rect bounds)
+        {
+            if (bounds.width > 0 && bounds.height > 0)
+                brushDirtyBounds = UnionBrushPixels(brushDirtyBounds, BrushPixels(bounds));
         }
 
         void CommitTiledStroke()
@@ -213,9 +241,19 @@ namespace DCFApixels.WhimTex
             if (tiledSurface?.Pending != true && regionBefore == null)
                 return;
             using var profile = WhimTexProfiler.Measure("brush.history.commit", layer: Owner);
+            RectInt committed = default;
             try
             {
-                if (regionBefore == null) CommitTiledHistory(tiledSurface.Commit(), pixelUndoLabel);
+                if (regionBefore == null)
+                {
+                    var delta = tiledSurface.Commit();
+                    var changed = delta.ChangedTiles;
+                    CommitTiledHistory(delta, pixelUndoLabel);
+                    // The committed Half tiles may differ from the live composite.
+                    // Include every published tile, even after a long brush stroke.
+                    for (int i = 0; i < changed.Count; ++i)
+                        committed = UnionBrushPixels(committed, new RectInt(changed[i] * 256, new Vector2Int(256, 256)));
+                }
                 else
                 {
                     regionBefore.State.Validate();
@@ -236,6 +274,7 @@ namespace DCFApixels.WhimTex
                 brushDirtyBounds = default;
                 ClearFirstBrush();
                 unchecked { paintSurfaceRevision++; }
+                if (committed.width > 0) RecordBrushChange(committed);
             }
         }
 

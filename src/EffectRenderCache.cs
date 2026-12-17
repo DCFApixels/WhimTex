@@ -247,11 +247,17 @@ namespace DCFApixels.WhimTex
         // Used by a document-owned stamp walker, including thumbnail/export paths without
         // an image cache. Visit only this input's dependencies. BeginFrame would also
         // visit the entire document and could evict the very field this query is testing.
-        internal ulong DistanceInputStamp(WhimTexDocument owner, TargetedLayerBehaviour effect)
+        private DrawingLayerBehaviour revisionSource;
+        private ulong priorRevision;
+
+        internal ulong DistanceInputStamp(WhimTexDocument owner, TargetedLayerBehaviour effect,
+            DrawingLayerBehaviour source = null, ulong revision = 0)
         {
             document = owner;
             evaluationContext = owner.EvaluationContext;
             distanceInputs = true;
+            revisionSource = source;
+            priorRevision = revision;
             try
             {
                 ulong hash = InputStamp(effect);
@@ -267,6 +273,7 @@ namespace DCFApixels.WhimTex
             {
                 stamps.Clear(); visiting.Clear(); timeDependents.Clear();
                 distanceInputs = false;
+                revisionSource = null;
             }
         }
 
@@ -480,7 +487,7 @@ namespace DCFApixels.WhimTex
                     hash = Mix(hash, (ulong)texture.wrapModeV);
                 }
                 if (layer.Behaviour is DrawingLayerBehaviour drawing)
-                    hash = Mix(Mix(hash, drawing.PaintSurfaceRevision), drawing.PaintGpuRecoveryVersion);
+                    hash = Mix(Mix(hash, drawing == revisionSource ? priorRevision : drawing.PaintSurfaceRevision), drawing.PaintGpuRecoveryVersion);
                 return stamps[layer] = hash == 0 ? 1 : hash;
             }
             finally { visiting.Remove(layer); }

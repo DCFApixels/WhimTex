@@ -566,6 +566,8 @@ namespace DCFApixels.WhimTex
                 new Vector2Int(outputWidth, outputHeight), patternCenter, Owner.PixelCanvasTransform,
                 colorRange == LayerColorRange.Standard, blendRange == LayerBlendRange.HDR, tipStroke, tiledSurface,
                 pickup: picking ? pickupBuffer : null);
+            if (tipStroke == null && tiledSurface != null && !parameters.WrapCanvas && bounds.width > 0 && bounds.height > 0)
+                RecordBrushChange(BrushPixels(bounds));
             if (!WhimTexProfiler.Recording) return;
             if (tiledSurface != null) IncludeTiledBrushBounds(bounds);
             WhimTexProfiler.Event("brush.stroke_page_bytes", "counter", value: tiledSurface?.AllocatedBytes ?? tipStroke.Bytes);

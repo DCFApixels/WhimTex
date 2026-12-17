@@ -1984,19 +1984,20 @@ resource release, assembly reload and editor shutdown release their retained dat
 larger than the budget still render but do not retain preparation. This is local renderer reuse;
 the future shared SDF request API for FX remains separate.
 
-Round AA, Sharp AA, Bevel AA, Diamond AA, Square AA and MTSDF now use the same
-per-renderer retention budget for their completed unnormalized fields. Max Distance,
-Inside/Outside Distance, Contour Offset, profile/gradient and Outline width/shading
-reuse that field. Scalar modes retain float distances; MTSDF retains all four float
-channels, including true-distance alpha, so switching between Gradient, LinearData
-and MultiChannelData does not require another field calculation. Exact expanded
-input bytes, dimensions, threshold, source channel, algorithm and applicable
-sharpMode/miterLimit/contourMergeDistance settings identify the current entry;
-changing them replaces it. Inactive parameters are excluded. Each renderer retains
-only its current result, not a history of edited values. Source readback, comparison,
-sampling, texture upload and presentation still run; this avoids field construction,
-not all rendering work. Fields exceeding the shared 64 MiB budget render uncached.
-AAEDT and Contour are unchanged by this extension. No serialized settings were added.
+Document SDF and Outline layers share a 256 MiB budget for native distance textures.
+Scalar modes retain float distances. MTSDF retains four float channels, including
+true-distance alpha. Input revisions, dimensions, threshold, source channel, algorithm,
+source sampling and applicable corner settings identify each field. The canvas,
+thumbnails and full-size output can reuse that field at different display resolutions.
+
+Round AA updates eligible direct Drawing inputs synchronously in the frame that displays
+the stroke. With a finite SDF range, distances beyond the saturated endpoints may remain
+unevaluated. Extending the required range rebuilds the field before presentation.
+For unbounded distances and Outline, a byte-valued source channel can use up to one
+additional byte per document pixel. The CPU searches the whole mask when computing
+affected distances. Missing brush history, repeated source edges, nonzero source offsets,
+transformed or filtered inputs and unsupported regional texture copies use full evaluation.
+These optimizations add no serialized settings or compute shader requirements.
 
 CornerFit/Spring preparation now computes constant endpoint directions, normals, bisectors,
 cosines and miter ratios once in a Burst job. Only eligible confirmed endpoints receive a

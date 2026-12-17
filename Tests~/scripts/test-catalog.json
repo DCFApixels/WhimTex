@@ -521,10 +521,12 @@
     ],
     "sdf-native": [
       "sdf-native-edges",
+      "sdf-round-paint",
       "sdf-native-viewport"
     ],
     "distance-fields": [
       "sdf-native-edges",
+      "sdf-round-paint",
       "sdf-native-viewport",
       "distance-reconstruction-accuracy-v1",
       "distance-reconstruction-boundaries-v1",
@@ -1224,6 +1226,7 @@
       "sdf-native-viewport",
       "sdf-native-edges",
       "sdf-native-undo",
+      "sdf-round-paint",
       "distance-field-render-v2",
       "distance-field-boundaries-v2",
       "distance-field-unity-v2",
@@ -2197,6 +2200,7 @@
       "sdf-native-viewport",
       "sdf-native-edges",
       "sdf-native-undo",
+      "sdf-round-paint",
       "distance-field-render-v2",
       "distance-field-boundaries-v2",
       "distance-field-unity-v2",
@@ -2999,6 +3003,9 @@
       "content-aware-quality-baseline-alpha-hdr-v2",
       "content-aware-quality-baseline-noisy-edge-v2",
       "content-aware-quality-baseline-shading-v2",
+      "sdf-round-paint-2k",
+      "sdf-round-paint-4k",
+      "sdf-round-paint-8k",
       "sdf-round-gpu-parity",
       "sdf-round-gpu-2k",
       "sdf-round-gpu-4k",
@@ -3799,6 +3806,7 @@
       "sdf-native-viewport",
       "sdf-native-edges",
       "sdf-native-undo",
+      "sdf-round-paint",
       "distance-field-render-v2",
       "file-layer-hdr-smoke-v2",
       "group-transform-smoke-v2",
@@ -31192,6 +31200,112 @@
       "prerequisites": "Use an isolated Editor with no user documents or Undo history; native stroke commits clear the global redo branch.",
       "setup": "Commit one owned stroke, undo and redo, and compare every rendered SDF pixel against the captured original and committed field.",
       "teardown": "Dispose owned native/graphics resources, restore caller GPU state and opt-in timers; keep only the optional large-run timing file.",
+      "result": {
+        "kind": "structured"
+      },
+      "supportFiles": [
+        "Tests~/Framework/TestApi.cs"
+      ],
+      "reviewFiles": []
+    },
+    {
+      "id": "sdf-round-paint",
+      "file": "Tests~/Cases/Layers/RoundPaintTests.cs",
+      "runner": "run_script",
+      "entry": "RoundPaintTests.Verify",
+      "args": [],
+      "category": "regression",
+      "timeoutMs": 60000,
+      "effects": [],
+      "groups": [
+        "layers",
+        "rendering"
+      ],
+      "requiresUnity": true,
+      "prerequisites": "Idle graphical Editor supporting basic texture copies and RFloat. Run large canvases alone with sufficient RAM and VRAM.",
+      "setup": "Paint and erase private tiled strokes. Compare immediate native and displayed results with fresh full solves across channels, range changes, edges, bands, cancellation and journal overflow.",
+      "teardown": "Release the temporary document, timing receiver, owned textures and private GPU versions. No editor Undo entries.",
+      "result": {
+        "kind": "structured"
+      },
+      "supportFiles": [
+        "Tests~/Framework/TestApi.cs"
+      ],
+      "reviewFiles": []
+    },
+    {
+      "id": "sdf-round-paint-2k",
+      "file": "Tests~/Cases/Layers/RoundPaintTests.cs",
+      "runner": "run_script",
+      "entry": "RoundPaintTests.Benchmark",
+      "args": [
+        2048
+      ],
+      "category": "diagnostic",
+      "timeoutMs": 60000,
+      "effects": [],
+      "groups": [
+        "layers",
+        "rendering"
+      ],
+      "requiresUnity": true,
+      "prerequisites": "Idle graphical Editor supporting basic texture copies and RFloat. Run large canvases alone with sufficient RAM and VRAM.",
+      "setup": "Time completed Paint and Canvas frames at range 32 and 0. Compare all native values within the visible range and all composited RGBA pixels with fresh full solves.",
+      "teardown": "Release the temporary document, timing receiver, owned textures and private GPU versions. No editor Undo entries.",
+      "result": {
+        "kind": "structured"
+      },
+      "supportFiles": [
+        "Tests~/Framework/TestApi.cs"
+      ],
+      "reviewFiles": []
+    },
+    {
+      "id": "sdf-round-paint-4k",
+      "file": "Tests~/Cases/Layers/RoundPaintTests.cs",
+      "runner": "run_script",
+      "entry": "RoundPaintTests.Benchmark",
+      "args": [
+        4096
+      ],
+      "category": "diagnostic",
+      "timeoutMs": 60000,
+      "effects": [],
+      "groups": [
+        "layers",
+        "rendering"
+      ],
+      "requiresUnity": true,
+      "prerequisites": "Idle graphical Editor supporting basic texture copies and RFloat. Run large canvases alone with sufficient RAM and VRAM.",
+      "setup": "Time completed Paint and Canvas frames at range 32 and 0. Compare all native values within the visible range and all composited RGBA pixels with fresh full solves.",
+      "teardown": "Release the temporary document, timing receiver, owned textures and private GPU versions. No editor Undo entries.",
+      "result": {
+        "kind": "structured"
+      },
+      "supportFiles": [
+        "Tests~/Framework/TestApi.cs"
+      ],
+      "reviewFiles": []
+    },
+    {
+      "id": "sdf-round-paint-8k",
+      "file": "Tests~/Cases/Layers/RoundPaintTests.cs",
+      "runner": "run_script",
+      "entry": "RoundPaintTests.Benchmark",
+      "args": [
+        8192
+      ],
+      "category": "diagnostic",
+      "timeoutMs": 60000,
+      "effects": [],
+      "groups": [
+        "layers",
+        "rendering"
+      ],
+      "requiresUnity": true,
+      "prerequisites": "Idle graphical Editor supporting basic texture copies and RFloat. Run large canvases alone with sufficient RAM and VRAM.",
+      "setup": "Time completed Paint and Canvas frames at range 32 and 0. Compare all native values within the visible range and all composited RGBA pixels with fresh full solves.",
+      "teardown": "Release the temporary document, timing receiver, owned textures and private GPU versions. No editor Undo entries.",
       "result": {
         "kind": "structured"
       },

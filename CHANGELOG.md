@@ -1338,6 +1338,10 @@ All notable changes to WhimTex are documented in this file.
 
 ### Changed
 
+- Round AA combines pending brush dabs into one update per canvas frame.
+  With a direct Drawing input, SDF and Outline can update just the affected
+  area while painting, even with Max Distance set to 0 (auto).
+
 - Color Pickup batches up to 32 dabs on supported GPUs. Paint can draw a
   batch together on the canvas and in brush previews. Mix and per-stamp
   blending keep their compositing order. The serial path remains available
@@ -2093,7 +2097,7 @@ All notable changes to WhimTex are documented in this file.
 - Brush and Pencil commit only affected tiles. Compatible GPUs can use compute for large updates, with raster assembly available for small updates and other devices. Both preserve soft selection, blending, channel protection and HDR.
 - Vector rendering separates geometry/coverage from paint. Fill and stroke coloring runs on the GPU, so gradient edits reuse prepared coverage, including Boolean Group geometry, instead of repeating Boolean operations and mask construction.
 - Cold vector builds use Jobs/Burst for contour preparation, coverage masks and geometry-budget checks. The wrapper avoids redundant normalization only where geometry is unchanged, reuses Clipper2 engines within one build and passes prepared Boolean contours directly to rasterization. Clipper2's Boolean algorithm is unchanged; Shape Feather and the distinct Shape/Vector stroke-scaling behavior are retained.
-- SDF cold construction uses Jobs/Burst contour extraction and distance evaluation, with reduced repeated work in contour preparation, search and RBF fitting. Round AA through MTSDF and the reconstruction modes retain prepared fields for distance/output adjustments; changing Max Distance or Outline width reuses a matching field, while source/boundary changes require rebuilding. See the [distance-mode contract](Documentation~/AgentAPI.md#layer-settings) for mode-specific settings and invalidation.
+- SDF uses Jobs/Burst for contour extraction and distance evaluation, with less repeated work in contour preparation, search and RBF fitting. Changes to Max Distance or Outline width reuse the prepared field when it covers the requested range. Increasing the range beyond a local Round AA update rebuilds the field before display. See the [distance-mode contract](Documentation~/AgentAPI.md#layer-settings) for details.
 - Sharp AA and MTSDF fit corner sides over multiple support scales. Confirmed corners retain sharp extensions; uncertain joins use small smooth caps and finite distances. Guarded Sharp adds ownership checks and MTSDF interpolation correction without the former blanket acute-angle rounding limit. Very acute low-resolution corners can still round or vary with threshold.
 - Shape corners support independent Round/Bevel styles, proportional linking and overlap fitting, with separate outer/inner controls where applicable. Arc and Sector use explicit start/sweep angles; Arc body thickness and its outline are independent.
 - Brush spacing follows pressure-adjusted diameter; pressure is interpolated per stamp, and pressure Opacity limits local stroke coverage without fading paint already applied. Brush previews simulate pressure without advancing the painting sequence. Directional first stamps use recent pointer motion and adjust once when the stroke starts.

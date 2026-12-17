@@ -671,13 +671,13 @@ namespace DCFApixels.WhimTex
         }
 
         internal static Texture2D CopyToTexture2D(RenderTexture source, bool uploadToGpu = true)
-        {
-            if (source == null)
-                return null;
+            => source == null ? null : ReadTextureRegion(source, new Rect(0, 0, source.width, source.height), uploadToGpu);
 
+        private static Texture2D ReadTextureRegion(RenderTexture source, Rect area, bool uploadToGpu)
+        {
             RenderTexture encoded = ProfiledRenderTexture.GetTemporary(source.width, source.height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear);
             RenderTexture previous = RenderTexture.active;
-            Texture2D texture = new Texture2D(source.width, source.height, TextureFormat.RGBA32, false)
+            Texture2D texture = new Texture2D((int)area.width, (int)area.height, TextureFormat.RGBA32, false)
             {
                 hideFlags = HideFlags.HideAndDontSave,
                 filterMode = source.filterMode,
@@ -696,7 +696,7 @@ namespace DCFApixels.WhimTex
                 // Readback/upload include CPU work and synchronization; GPU timestamp intervals
                 // cannot isolate transfer-engine time, so retain wall timing for these calls.
                 using (WhimTexProfiler.Measure("transfer.texture_readback"))
-                    WhimTexProfiler.ReadPixels(texture, new Rect(0, 0, source.width, source.height), 0, 0, false);
+                    WhimTexProfiler.ReadPixels(texture, area, 0, 0, false);
                 if (uploadToGpu)
                     using (WhimTexProfiler.Measure("transfer.texture_upload"))
                         texture.Apply(false, false);
