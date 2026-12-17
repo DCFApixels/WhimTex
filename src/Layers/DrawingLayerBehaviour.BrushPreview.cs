@@ -169,7 +169,7 @@ namespace DCFApixels.WhimTex
                     tipStroke = new PaintStrokeBuffer(surface);
                     tipStroke.Reset(parameters.StampBlend, parameters.PressureOpacity);
                 }
-                if (parameters.Mix?.Samples == true)
+                if (parameters.Modulation?.Samples == true)
                 {
                     // A few hard transitions make sampling and dragging visible even with zero paint.
                     var bands = new Texture2D(12, 1, TextureFormat.RGBA32, false, true)
@@ -183,7 +183,7 @@ namespace DCFApixels.WhimTex
                         Graphics.Blit(bands, surface);
                         if (!roundRetouch)
                         {
-                            BeginBrushSample(null, parameters.Mix.blur > 0, false);
+                            BeginBrushSample(null, parameters.Modulation.blur > 0, false);
                             BeginMixedRetouch(parameters);
                         }
                     }

@@ -15,6 +15,9 @@ namespace DCFApixels.WhimTex
         public BlurBrushSampleMode sample;
 
         public BrushPressureBinding pressurePaint = new(), pressureErase = new(), pressureBlur = new(), pressureSmudge = new();
+        public bool pickup, pickupAutoClean = true;
+        public float pickupAmount = .6f, pickupRetention = .8f, pickupRadius = 1f, pickupDetail = .5f;
+        public BrushPressureBinding pressurePickup = new(), pressureRetention = new();
         public bool reservoir;
         public float load = 1f, refill, depletion = .35f;
 
@@ -25,6 +28,8 @@ namespace DCFApixels.WhimTex
             copy.pressureErase = pressureErase.Copy();
             copy.pressureBlur = pressureBlur.Copy();
             copy.pressureSmudge = pressureSmudge.Copy();
+            copy.pressurePickup = pressurePickup.Copy();
+            copy.pressureRetention = pressureRetention.Copy();
             return copy;
         }
 
@@ -44,7 +49,8 @@ namespace DCFApixels.WhimTex
             return Mathf.Lerp(level, refill / rate, 1f - Mathf.Exp(-rate * diameters));
         }
 
-        internal bool Samples => blur > 0 || smudge > 0;
+        internal bool PicksUp => pickup && pickupAmount > 0 && paint > 0;
+        internal bool Samples => blur > 0 || smudge > 0 || PicksUp;
         internal bool Empty => !Samples && paint <= 0 && erase <= 0;
         internal BrushRecipe Recipe => (paint, erase, blur, smudge) switch
         {
@@ -68,6 +74,9 @@ namespace DCFApixels.WhimTex
         {
             static float Unit(float value) => float.IsFinite(value) ? Mathf.Clamp01(value) : 0;
             pressurePaint ??= new(); pressureErase ??= new(); pressureBlur ??= new(); pressureSmudge ??= new();
+            pressurePickup ??= new(); pressureRetention ??= new();
+            pickupAmount = Unit(pickupAmount); pickupRetention = Unit(pickupRetention);
+            pickupRadius = Unit(pickupRadius); pickupDetail = Unit(pickupDetail);
             load = Unit(load); refill = Unit(refill); depletion = Unit(depletion);
             paint = Unit(paint); erase = Unit(erase); blur = Unit(blur);
             smudge = Unit(smudge); mixing = Unit(mixing);
@@ -272,8 +281,32 @@ namespace DCFApixels.WhimTex
             brushTipPresetPath = tip != null ? path : string.Empty;
         }
 
+        // Only a successful stroke may replace this button's saved pickup.
+        [NonSerialized] internal RenderTexture loadedColor;
+
+        internal void CleanPickup()
+        {
+            if (loadedColor != null) UnityEngine.Object.DestroyImmediate(loadedColor);
+            loadedColor = null;
+        }
+
+        internal void StorePickup(RenderTexture ink)
+        {
+            if (loadedColor == null || !loadedColor.IsCreated())
+            {
+                CleanPickup();
+                loadedColor = new RenderTexture(ink.width, ink.height, 0, RenderTextureFormat.ARGBHalf, RenderTextureReadWrite.Linear)
+                {
+                    name = "WhimTex loaded color", hideFlags = HideFlags.HideAndDontSave, wrapMode = TextureWrapMode.Clamp
+                };
+                loadedColor.Create();
+            }
+            Graphics.CopyTexture(ink, 0, 0, loadedColor, 0, 0);
+        }
+
         internal void ReleasePresetTip()
         {
+            CleanPickup();
             dynamics?.ReleaseHlsl();
             tipRestoreFailed=false;
             ReleaseOwnedTip();

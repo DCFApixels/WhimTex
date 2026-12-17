@@ -212,6 +212,8 @@ namespace DCFApixels.WhimTex
             AddBrushPressureBinding(response, "Erase", () => paintSettings.mix.pressureErase);
             AddBrushPressureBinding(response, "Blur", () => paintSettings.mix.pressureBlur);
             AddBrushPressureBinding(response, "Smudge", () => paintSettings.mix.pressureSmudge);
+            AddBrushPressureBinding(response, "Pickup", () => paintSettings.mix.pressurePickup);
+            AddBrushPressureBinding(response, "Retention", () => paintSettings.mix.pressureRetention);
             var tintRow = new VisualElement();
             tintRow.AddToClassList("whimtex-brush-tint-row");
             var gradient = WhimTexUI.ConfigureField(new WhimTexGradientValueField("Tint") { value = paintSettings.dynamics.tintGradient,
@@ -342,16 +344,83 @@ namespace DCFApixels.WhimTex
                 "How quickly the brush picks up fresh paint as it moves. Start with a low Initial Load to build up paint.");
             AddBrushPercent(supply, "Depletion", () => paintSettings.mix.depletion, v => paintSettings.mix.depletion = v,
                 "How quickly deposited paint runs out with distance. Set Refill to zero for a dry tail.");
+            BuildColorPickup(scroll);
             var empty = new Label("Increase at least one amount to paint.");
             scroll.Add(empty);
             brushSettingsBindings.Add(() =>
             {
                 mixing.EnableInClassList("whimtex-brush-setting--hidden", paintSettings.mix.smudge == 0);
-                sample.EnableInClassList("whimtex-brush-setting--hidden", !paintSettings.mix.Samples);
+                sample.EnableInClassList("whimtex-brush-setting--hidden", !paintSettings.mix.Samples &&
+                    !(paintSettings.mix.pickup && paintSettings.mix.paint > 0));
                 reservoir.SetEnabled(paintSettings.mix.paint > 0);
                 supply.EnableInClassList("whimtex-brush-setting--hidden", !paintSettings.mix.reservoir || paintSettings.mix.paint <= 0);
                 empty.EnableInClassList("whimtex-brush-setting--hidden", !paintSettings.mix.Empty);
             });
+        }
+
+        [NonSerialized] private Image brushLoadedColor;
+        [NonSerialized] private Button cleanBrush;
+
+        private void BuildColorPickup(VisualElement scroll)
+        {
+            var pickup = WhimTexUI.ConfigureField(new Toggle("Color Pickup")
+            {
+                name = "brushPickup", tooltip = "Pick up color from the selected Sample source as you paint."
+            });
+            pickup.RegisterValueChangedCallback(e => ApplyPaintToolChange(() => paintSettings.mix.pickup = e.newValue));
+            brushSettingsBindings.Track(pickup, () => paintSettings.mix.pickup);
+            scroll.Add(pickup);
+            var controls = new VisualElement();
+            scroll.Add(controls);
+            AddBrushPercent(controls, "Amount", () => paintSettings.mix.pickupAmount, v => paintSettings.mix.pickupAmount = v,
+                "Mix the picked-up color into Paint. Zero keeps the original brush color.").name = "brushPickupAmount";
+            AddBrushPercent(controls, "Retention", () => paintSettings.mix.pickupRetention, v => paintSettings.mix.pickupRetention = v,
+                "Fraction of picked-up color retained after travelling one brush diameter.").name = "brushPickupRetention";
+            AddBrushPercent(controls, "Radius", () => paintSettings.mix.pickupRadius, v => paintSettings.mix.pickupRadius = v,
+                "Sample from the center at zero or across the brush at 100%.").name = "brushPickupRadius";
+            AddBrushPercent(controls, "Detail", () => paintSettings.mix.pickupDetail, v => paintSettings.mix.pickupDetail = v,
+                "Blend the sample into one color at zero or preserve color variation across the tip at 100%.").name = "brushPickupDetail";
+            var reset = WhimTexUI.ConfigureField(new Toggle("Auto Clean")
+            {
+                name = "brushPickupAutoClean", tooltip = "Start each stroke clean. Turn off to keep the picked-up color on this mouse button."
+            });
+            reset.RegisterValueChangedCallback(e => ApplyPaintToolChange(() => paintSettings.mix.pickupAutoClean = e.newValue));
+            brushSettingsBindings.Track(reset, () => paintSettings.mix.pickupAutoClean);
+            controls.Add(reset);
+            var row = new VisualElement();
+            row.AddToClassList(BaseField<string>.ussClassName);
+            var label = new Label("Loaded Color");
+            label.AddToClassList(BaseField<string>.labelUssClassName);
+            row.Add(label);
+            brushLoadedColor = new Image { name = "brushLoadedColor", scaleMode = ScaleMode.StretchToFill };
+            brushLoadedColor.style.height = EditorGUIUtility.singleLineHeight;
+            brushLoadedColor.style.flexGrow = 1;
+            row.Add(brushLoadedColor);
+            cleanBrush = new Button(() =>
+            {
+                FinishPaintingStroke();
+                paintSettings.CleanPickup();
+                RefreshLoadedColor();
+            }) { name = "brushClean", text = "Clean", tooltip = "Remove picked-up color from this button." };
+            row.Add(cleanBrush);
+            controls.Add(WhimTexUI.ConfigureField(row));
+            brushSettingsBindings.Add(() =>
+            {
+                pickup.SetEnabled(paintSettings.mix.paint > 0);
+                controls.EnableInClassList("whimtex-brush-setting--hidden", !paintSettings.mix.pickup || paintSettings.mix.paint <= 0);
+                row.EnableInClassList("whimtex-brush-setting--hidden", paintSettings.mix.pickupAutoClean);
+                RefreshLoadedColor();
+            });
+        }
+
+        private void RefreshLoadedColor()
+        {
+            if (brushLoadedColor == null) return;
+            var ink = paintSettings.loadedColor;
+            brushLoadedColor.image = ink;
+            brushLoadedColor.style.backgroundColor = WhimTexColorInputs.DisplayColor(paintSettings.brushColor);
+            brushLoadedColor.MarkDirtyRepaint();
+            cleanBrush.SetEnabled(ink != null);
         }
 
         private VisualElement CreateBrushSectionHeader(string title, Action reset, string tooltip)

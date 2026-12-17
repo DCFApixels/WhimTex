@@ -101,6 +101,7 @@ namespace DCFApixels.WhimTex
         {
             FinishPaintingStroke();
             change();
+            if (!paintSettings.mix.pickup || paintSettings.mix.pickupAutoClean) paintSettings.CleanPickup();
             paintSettings.dynamics.Normalize();
             paintSettings.smoothing.Normalize();
             SavePaintToolSettings();

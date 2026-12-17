@@ -349,6 +349,7 @@ namespace DCFApixels.WhimTex
                 if (HasBufferedStroke || tiledDenseEdit || !ReferenceEquals(paintWriteBefore, null)) ValidateWorkingPaintResources();
                 CommitTiledStroke();
                 CommitPixelEdit();
+                if (pickupSlot != null && pickupBuffer?.Ink != null) pickupSlot.StorePickup(pickupBuffer.Ink);
             }
             catch (TiledPaintResourceLostException) { RecoverPaintGpuResources(); throw; }
             catch { CancelStroke(); throw; }
@@ -543,10 +544,17 @@ namespace DCFApixels.WhimTex
                 paintSurfaceDirty = true;
                 unchecked { paintSurfaceRevision++; }
             }
-            if (parameters.Mix?.Samples == true)
+            bool picking = parameters.Modulation?.PicksUp == true;
+            if (parameters.Modulation?.Samples == true)
             {
                 ValidatePaintTexture(brushSample);
                 parameters = parameters.WithSample(brushSample, sampleInCanvasSpace);
+            }
+            if (picking)
+            {
+                pickupBuffer ??= new PickupBuffer();
+                if (ReferenceEquals(pickupBuffer.Ink, null)) pickupBuffer.Start(pickupSlot?.loadedColor);
+                ValidatePaintTexture(pickupBuffer.Ink);
             }
             if (retouchMask != null)
             {
@@ -556,7 +564,8 @@ namespace DCFApixels.WhimTex
             }
             Rect bounds = PaintBrushRenderer.Draw(paintSurface, stamps, parameters,
                 new Vector2Int(outputWidth, outputHeight), patternCenter, Owner.PixelCanvasTransform,
-                colorRange == LayerColorRange.Standard, blendRange == LayerBlendRange.HDR, tipStroke, tiledSurface);
+                colorRange == LayerColorRange.Standard, blendRange == LayerBlendRange.HDR, tipStroke, tiledSurface,
+                pickup: picking ? pickupBuffer : null);
             if (!WhimTexProfiler.Recording) return;
             if (tiledSurface != null) IncludeTiledBrushBounds(bounds);
             WhimTexProfiler.Event("brush.stroke_page_bytes", "counter", value: tiledSurface?.AllocatedBytes ?? tipStroke.Bytes);
@@ -1309,6 +1318,8 @@ namespace DCFApixels.WhimTex
             public BrushStampContext dynamicContext;
             public Vector2 drag;
             public Vector4 amounts;
+            public Vector3 pickup;
+            public uint pickupIndex;
             public float size;
             public float rotation;
             public int flip;
@@ -1361,7 +1372,8 @@ namespace DCFApixels.WhimTex
             public static Rect Draw(RenderTexture target, List<PaintStamp> stamps, in PaintStrokeParameters brush,
                 Vector2Int canvas, Vector2 patternCenter, TextureTransform transform, bool standard = false,
                 bool hdrBlend = false, PaintStrokeBuffer preview = null, TiledPaintSurface raster = null,
-                Texture strokeBase = null, ProjectiveMatrix? maskCanvasToSource = null, Rect? sourceRegion = null, bool weightMask = false)
+                Texture strokeBase = null, ProjectiveMatrix? maskCanvasToSource = null, Rect? sourceRegion = null, bool weightMask = false,
+                PickupBuffer pickup = null)
             {
                 if ((target == null && raster == null) || stamps == null || stamps.Count == 0) return default;
                 int outputWidth = canvas.x, outputHeight = canvas.y;
@@ -1375,10 +1387,10 @@ namespace DCFApixels.WhimTex
                 var mix = weightMask ? null : brush.Mix;
                 bool variation = brush.VaryStamps;
                 material.SetFloat("_MixEnabled", mix != null ? 1 : 0);
-                if (mix != null)
+                if (mix != null || pickup != null)
                 {
                     material.SetTexture("_MixSource", brush.Sample);
-                    material.SetFloat("_Mixing", mix.mixing);
+                    if (mix != null) material.SetFloat("_Mixing", mix.mixing);
                     (brush.SampleInCanvasSpace ? ProjectiveMatrix.Identity : canvasToSource).SetShader(material, "_MixRow");
                 }
                 bool stampBlend = !weightMask && brush.StampBlend, pressureOpacity = brush.PressureOpacity;
@@ -1460,8 +1472,9 @@ namespace DCFApixels.WhimTex
                     // Only feedback modes need the result of the preceding stamp.
                     for (int i = 0; i < stamps.Count; i++)
                     {
-                        if (i == 0 || sequential) BeginBrushMesh(tiles);
+                        if (i == 0 || sequential || pickup != null) BeginBrushMesh(tiles);
                         PaintStamp stamp = stamps[i];
+                        pickup?.Advance(material, stamp, brush.Modulation);
                         if (mix != null)
                         {
                             material.SetVector("_MixAmounts", stamp.amounts);
@@ -1491,7 +1504,7 @@ namespace DCFApixels.WhimTex
                         }
                         DrawCanvasStamp(stamp, rx, ry, canvasToSource, brush.WrapCanvas,
                             raster == null ? region : (Rect?)null, tiles, ref bounds);
-                        if (sequential || i == stamps.Count - 1)
+                        if (sequential || pickup != null || i == stamps.Count - 1)
                             EndBrushMesh(target, material, region, preview, raster, stampBlend, pressureOpacity);
                     }
                     return bounds;
@@ -1504,7 +1517,13 @@ namespace DCFApixels.WhimTex
                     material.SetFloat("_BlendOperation", (float)UnityEngine.Rendering.BlendOp.Add);
                     material.SetFloat("_StampBlendEnabled", 0f);
                     material.SetFloat("_PressureOpacity", 0f);
-                    if (mix != null) material.SetTexture("_MixSource", null);
+                    if (mix != null || pickup != null) material.SetTexture("_MixSource", null);
+                    if (pickup != null)
+                    {
+                        material.SetVector("_PickupBlend", Vector4.zero);
+                        material.SetTexture("_PickupInk", null);
+                        material.SetTexture("_MainTex", null);
+                    }
                     material.SetTexture("_StrokeBase", null);
                     material.SetTexture("_Backdrop", null);
                 }

@@ -38,6 +38,12 @@ All notable changes to WhimTex are documented in this file.
 
 ### Added
 
+- **Color Pickup** in **Brushes → Mix** lets Paint carry a 16×16 sample of
+  the colors present at the start of a stroke. Adjust Radius and Detail, or
+  control Amount and Retention with pen pressure. Paint Reservoir's Refill
+  gradually adds fresh color. Turn off **Auto Clean** to keep color between
+  strokes on each mouse button. **Loaded Color** shows the selected brush's
+  sample and **Clean** clears it. Settings and library previews start clean.
 - Brush settings now draw the sample on a private Drawing layer with the
   canvas brush engine. A colored grid reveals Blur and Smudge. Large tips
   automatically zoom out with the stroke. **Simulate Pressure** switches

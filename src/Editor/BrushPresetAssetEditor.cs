@@ -58,7 +58,7 @@ namespace DCFApixels.WhimTex
                 var mix = preset.mix ?? new BrushMix();
                 var parameters = new PaintStrokeParameters(Color.white, size, preset.hardness, preset.spacing,
                     mix.Recipe == BrushRecipe.Erase, dynamics: preset.dynamics, standardColorInputs: false)
-                    .WithMix(mix, mix.Samples ? BrushRecipe.Mix : mix.Recipe);
+                    .WithMix(mix, mix.blur > 0 || mix.smudge > 0 ? BrushRecipe.Mix : mix.Recipe);
                 layer.RenderBrushPreview(surface, parameters, display, marginScale: projectThumbnail ? .6f : 1f);
                 return true;
             }

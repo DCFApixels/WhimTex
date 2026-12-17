@@ -681,6 +681,7 @@ namespace DCFApixels.WhimTex
                 using var profile = WhimTexProfiler.Measure("brush.commit", activeDocument, finishedLayer.Owner);
                 bool pixelsChanged = paintingRecipe != BrushRecipe.Smudge || finishedLayer.SmudgeStrokeChanged;
                 finishedLayer.EndStroke();
+                if (paintSettings.loadedColor != null) RefreshLoadedColor();
                 if (!ReferenceEquals(finishedLayer.Owner.Behaviour, finishedLayer) || activeDocument == null ||
                     !ReferenceEquals(activeDocument.FindLayer(finishedLayer.Id), finishedLayer.Owner))
                 {

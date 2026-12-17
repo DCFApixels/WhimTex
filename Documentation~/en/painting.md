@@ -52,13 +52,17 @@ Raise **Erase** to let the layer below show through. Above 100% combined, the am
 At zero on all four sliders, the brush leaves no mark. **↺** in Mix resets just that button's mix.
 The palette color’s alpha affects **Paint** only. **Erase** works even with a fully transparent color.
 
-**Sample** picks the source for Blur and Smudge. The striped preview shows how a stroke crosses colors.
+**Sample** picks the source for Blur, Smudge and Color Pickup. The striped preview shows how a stroke crosses colors.
 Mixed brushes blend at each stamp. For a simple round Blur or Smudge, Opacity and Flow both affect each step.
 
 Enable **Pressure** and open **Mix Pressure** in **Brushes**. Paint, Erase, Blur and Smudge each have a curve. The horizontal axis is pressure and the vertical axis is a fraction of the slider amount. To smudge lightly and lay down more paint as you press harder, lower the right endpoint of Smudge and keep Paint rising. Disable **Pressure → Flow** if you want full Flow at light pressure.
 
 Enable **Paint Reservoir** in **Mix**. **Initial Load** sets the paint supply at the start of each stroke. **Refill** adds fresh brush color as you travel and **Depletion** uses up paint. Both rates follow distance in brush diameters. Try 100%, 0% and 60% respectively for a dry tail, or 0%, 50% and 0% for gradual buildup. Erase, Blur and Smudge keep working when the brush runs dry.
 In round mixes, pressure and the remaining paint adjust the balance at each dab.
+
+Enable **Color Pickup** in **Mix** with **Paint** above zero. The brush picks up the colors present at the start of the stroke. On transparent areas it keeps its loaded color. **Amount** mixes that color into Paint. **Retention** sets how much survives after moving one brush diameter. **Radius** ranges from the center to the full tip. **Detail** ranges from a single average color to a 16×16 sample. **Refill** gradually dilutes picked-up color with fresh paint.
+
+In **Mix Pressure**, enable **Pickup** or **Retention** to control them with the pen. Turn **Auto Clean** off to carry color into the next stroke. **Loaded Color** shows the selected button’s sample. **Clean** clears only that button. Previews always start clean.
 
 ## Shape the stroke
 

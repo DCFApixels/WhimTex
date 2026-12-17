@@ -1813,11 +1813,12 @@ namespace DCFApixels.WhimTex
                 if (paintingRecipe is BrushRecipe.Blur or BrushRecipe.Smudge)
                     layer.ConfigureStrokeWriteProtection(settings.dynamics.writeChannels);
                 BeginPaintingInput(startUv);
-                if (paintingRecipe == BrushRecipe.Blur || paintingRecipe == BrushRecipe.Mix && settings.mix.Samples)
+                if (canvasTool == CanvasTool.Brush && paintingRecipe != BrushRecipe.Smudge && settings.mix.Samples)
                 {
                     blurSampleTexture = CaptureRetouchSource(layer, settings.mix.sample);
-                    if (paintingRecipe == BrushRecipe.Mix)
+                    if (paintingRecipe != BrushRecipe.Blur)
                     {
+                        if (settings.mix.PicksUp && !settings.mix.pickupAutoClean) layer.AttachPickup(settings);
                         layer.BeginBrushSample(blurSampleTexture, settings.mix.blur > 0, tiledCanvas);
                         if (!layer.BeginMixedRetouch(GetPaintingParameters()) && blurSampleTexture != null)
                         {

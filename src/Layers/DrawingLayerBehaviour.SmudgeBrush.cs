@@ -329,6 +329,7 @@ namespace DCFApixels.WhimTex
             ValidatePaintTexture(brushSample);
             ValidatePaintTexture(retouchReference);
             ValidatePaintTexture(retouchMask);
+            ValidatePaintTexture(pickupBuffer?.Ink);
             ValidatePaintTexture(smudgeCarry);
             ValidatePaintTexture(smudgeSample);
             smudgeTransport?.Validate();
@@ -337,6 +338,8 @@ namespace DCFApixels.WhimTex
         private void ReleaseSmudgeStroke()
         {
             ReleaseSmudgeBuffers();
+            pickupBuffer?.Release();
+            pickupSlot = null;
             ReleaseSmudgeTexture(ref brushSample);
             ReleaseSmudgeTexture(ref retouchReference);
             ReleaseSmudgeTexture(ref retouchMask);

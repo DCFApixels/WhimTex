@@ -18,6 +18,8 @@ namespace DCFApixels.WhimTex
         [NonSerialized] private bool dynamicStrokeStarted;
         [NonSerialized] private double brushDistance, lastLoadDistance;
         [NonSerialized] private float paintLoad;
+        [NonSerialized] private PaintToolSettings pickupSlot;
+        [NonSerialized] private PickupBuffer pickupBuffer;
         [NonSerialized] private double dynamicStrokeStartDistance;
         [NonSerialized] private Vector2 dynamicPreviousStampPoint;
         [NonSerialized] private bool dynamicHasPreviousStamp;
@@ -34,6 +36,63 @@ namespace DCFApixels.WhimTex
         [NonSerialized] private float retouchWeight;
         [NonSerialized] private bool referenceSmudge, sampleInCanvasSpace;
         [NonSerialized] private System.Collections.Generic.List<Vector2> pickupCenters;
+
+        internal void AttachPickup(PaintToolSettings slot) => pickupSlot = slot;
+
+        // The frozen source and two 16x16 premultiplied images stay on the GPU.
+        // A preview owns its stroke and never attaches a live slot.
+        private sealed class PickupBuffer
+        {
+            private RenderTexture ink, next;
+            private uint lastIndex;
+            internal RenderTexture Ink => ink;
+
+            private static RenderTexture Rent()
+            {
+                var texture = ProfiledRenderTexture.GetTemporary(new RenderTextureDescriptor(16, 16, RenderTextureFormat.ARGBHalf, 0)
+                    { useMipMap = true, mipCount = 5, autoGenerateMips = false, sRGB = false });
+                texture.wrapMode = TextureWrapMode.Clamp;
+                texture.filterMode = FilterMode.Trilinear;
+                return texture;
+            }
+
+            internal void Start(RenderTexture saved)
+            {
+                lastIndex = uint.MaxValue;
+                ink = Rent();
+                next = Rent();
+                if (saved != null && saved.IsCreated()) Graphics.CopyTexture(saved, 0, 0, ink, 0, 0);
+                else Clear(ink);
+            }
+
+            internal void Advance(Material material, in PaintStamp stamp, BrushMix mix)
+            {
+                // Symmetry copies and correction of the initial direction share one pickup.
+                if (stamp.pickupIndex != lastIndex && (stamp.pickup.x > 0 || stamp.pickup.z < 1))
+                {
+                    lastIndex = stamp.pickupIndex;
+                    var previous = RenderTexture.active;
+                    try
+                    {
+                        material.SetVector("_PickupCenter", new Vector4(stamp.center.x, stamp.center.y,
+                            stamp.size * mix.pickupRadius, stamp.pickup.y));
+                        material.SetFloat("_PickupWash", stamp.pickup.z);
+                        Graphics.Blit(ink, next, material, 1);
+                        (ink, next) = (next, ink);
+                        if (mix.pickupDetail < 1f) ink.GenerateMips();
+                    }
+                    finally { RenderTexture.active = previous; }
+                }
+                material.SetTexture("_PickupInk", ink);
+                material.SetVector("_PickupBlend", new Vector4(stamp.pickup.x, 4f * (1f - mix.pickupDetail), 0, 0));
+            }
+
+            internal void Release()
+            {
+                ReleaseSmudgeTexture(ref ink);
+                ReleaseSmudgeTexture(ref next);
+            }
+        }
 
         // A trace of ink must not replace the whole transport or Gaussian stroke.
         // Fade out the round endpoint as the other amounts reach half its strength.
@@ -297,6 +356,7 @@ namespace DCFApixels.WhimTex
                     }
                 }
                 Vector4 amounts = default;
+                Vector3 pickup = default;
                 if (parameters.Modulation is BrushMix mix)
                 {
                     bool pen = dynamics?.pressure == true;
@@ -307,14 +367,23 @@ namespace DCFApixels.WhimTex
                         tint.a *= opacityPressure;
                     }
                     else if (pen) tint.a *= (parameters.Erase ? mix.pressureErase : mix.pressurePaint).Evaluate(pressure);
+                    // Share distance integration across both pigment effects and all symmetry copies.
+                    double position = brushDistance + Math.Min(distance, Math.Max(0d, atOffset));
+                    float travel = (float)(position - lastLoadDistance) / Mathf.Max(.5f, parameters.Size);
+                    lastLoadDistance = position;
+                    if (mix.PicksUp)
+                    {
+                        float contact = stampIndex == 0 ? spacing / Mathf.Max(.5f, parameters.Size) : travel;
+                        float amount = mix.pickupAmount * (pen ? mix.pressurePickup.Evaluate(pressure) : 1f);
+                        float retain = mix.pickupRetention * (pen ? mix.pressureRetention.Evaluate(pressure) : 1f);
+                        pickup = new Vector3(amount, amount > 0 ? 1f - Mathf.Pow(retain, contact) : -1f,
+                            mix.reservoir ? Mathf.Exp(-mix.refill * travel) : 1f);
+                    }
                     if (mix.reservoir && mix.paint > 0)
                     {
-                        double at = brushDistance + Math.Min(distance, Math.Max(0d, atOffset));
                         if (stampIndex == 0) paintLoad = mix.load;
-                        float travel = (float)(at - lastLoadDistance) / Mathf.Max(.5f, parameters.Size);
                         float use = parameters.Mix != null ? amounts.x * tint.a : tint.a * opacityPressure;
                         paintLoad = mix.AdvanceLoad(paintLoad, travel, Mathf.Clamp01(use));
-                        lastLoadDistance = at;
                         if (parameters.Mix != null) amounts.x *= paintLoad;
                         else tint.a *= paintLoad;
                     }
@@ -339,6 +408,8 @@ namespace DCFApixels.WhimTex
                     if (parameters.Mix?.smudge > 0)
                         stamp.drag = BrushDrag(j, stamp.center, parameters, amounts.w, size, width, height);
                     stamp.amounts = amounts;
+                    stamp.pickup = pickup;
+                    stamp.pickupIndex = stampIndex;
                     stamp.color = tint;
                     stamp.opacityPressure = opacityPressure;
                     if (dynamic)

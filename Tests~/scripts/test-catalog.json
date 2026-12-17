@@ -952,6 +952,7 @@
       "brush-library-preview",
       "brush-library-large-tips",
       "smudge-mixed-stress",
+      "brush-color-pickup",
       "brush-library-sync-v2",
       "effect-cache-fingerprints",
       "unity-a-owned-window-journal-unity-v2",
@@ -1987,6 +1988,7 @@
       "brush-library-preview",
       "brush-library-large-tips",
       "smudge-mixed-stress",
+      "brush-color-pickup",
       "brush-library-sync-v2",
       "effect-cache-fingerprints",
       "display-channels-v2",
@@ -3988,6 +3990,7 @@
       "brush-library-preview",
       "brush-library-large-tips",
       "smudge-mixed-stress",
+      "brush-color-pickup",
       "brush-library-sync-v2",
       "brush-dynamics-math-v2",
       "brush-flip-v2",
@@ -22031,6 +22034,57 @@
       ],
       "prerequisites": "Idle graphical Test6.6 Editor; reviewed case and framework.",
       "setup": "Alternate mixed pressure strokes with replenishment, depletion, Undo and Redo in a private window.",
+      "teardown": "Joined Cancel/Cleanup drains worker and destroys only GUID-owned resources; FixtureScope restores preferences/focus.",
+      "result": {
+        "kind": "structured"
+      },
+      "supportFiles": [
+        "Tests~/Framework/TestApi.cs",
+        "Tests~/Framework/Unity/UnityCFixture.cs",
+        "Tests~/Cases/Painting/PaintTileHistoryTests.cs"
+      ],
+      "reviewFiles": [],
+      "async": {
+        "entry": "SmudgeBrushTests.Poll",
+        "args": [
+          "$runId"
+        ],
+        "pollMs": 600
+      },
+      "cancel": {
+        "entry": "SmudgeBrushTests.Cancel",
+        "args": [
+          "$runId"
+        ]
+      },
+      "cleanup": {
+        "entry": "SmudgeBrushTests.Cleanup",
+        "args": [
+          "$runId"
+        ]
+      }
+    },
+    {
+      "id": "brush-color-pickup",
+      "file": "Tests~/Cases/Painting/SmudgeBrushTests.cs",
+      "runner": "run_script",
+      "entry": "SmudgeBrushTests.StartPickup",
+      "args": [
+        "$runId"
+      ],
+      "category": "regression",
+      "timeoutMs": 60000,
+      "effects": [
+        "temp-files",
+        "user-state",
+        "windows"
+      ],
+      "groups": [
+        "painting",
+        "canvas"
+      ],
+      "prerequisites": "Idle graphical Test6.6 Editor; reviewed case and framework.",
+      "setup": "Test Color Pickup and measure real canvas, settings and catalogue strokes on owned temporary resources.",
       "teardown": "Joined Cancel/Cleanup drains worker and destroys only GUID-owned resources; FixtureScope restores preferences/focus.",
       "result": {
         "kind": "structured"

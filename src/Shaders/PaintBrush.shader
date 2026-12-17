@@ -20,6 +20,23 @@ Shader "Hidden/WhimTex/PaintBrush"
         Blend [_SrcBlend] [_DstBlend]
         BlendOp [_BlendOperation]
 
+        CGINCLUDE
+        float2 _CanvasSize;
+        float _CanvasWrap;
+        sampler2D _MixSource;
+        float3 _MixRow0, _MixRow1, _MixRow2;
+
+        float4 Pickup(float2 canvas, float lod)
+        {
+            float3 p = float3(canvas, 1);
+            float w = dot(_MixRow2, p);
+            if (abs(w) < 1e-8) return 0;
+            float2 uv = float2(dot(_MixRow0,p), dot(_MixRow1,p)) / w;
+            if (_CanvasWrap < .5 && (any(uv < 0) || any(uv > 1))) return 0;
+            return tex2Dlod(_MixSource, float4(uv, 0, lod));
+        }
+        ENDCG
+
         Pass
         {
             CGPROGRAM
@@ -90,29 +107,17 @@ Shader "Hidden/WhimTex/PaintBrush"
             float _UseSelection, _SelectionWrap;
             float _Hardness;
             float _PencilShape;
-            float2 _CanvasSize;
             float2 _PatternCenter;
             float _BrushSize;
-            float _CanvasWrap;
             float3 _PaintRow0, _PaintRow1, _PaintRow2;
             float _CoverageMask;
             float3 _MaskRow0, _MaskRow1, _MaskRow2;
 
-            sampler2D _MixSource;
+            sampler2D _PickupInk;
+            float2 _PickupBlend;
             float _MixEnabled, _Mixing;
             float4 _MixAmounts;
             float2 _MixDrag;
-            float3 _MixRow0, _MixRow1, _MixRow2;
-
-            float4 Pickup(float2 canvas, float lod)
-            {
-                float3 p = float3(canvas, 1);
-                float w = dot(_MixRow2, p);
-                if (abs(w) < 1e-8) return 0;
-                float2 uv = float2(dot(_MixRow0,p), dot(_MixRow1,p)) / w;
-                if (_CanvasWrap < .5 && (any(uv < 0) || any(uv > 1))) return 0;
-                return tex2Dlod(_MixSource, float4(uv, 0, lod));
-            }
 
             float4 MixBrush(float4 before, float3 ink, float alpha, float2 canvas, float size)
             {
@@ -239,6 +244,12 @@ Shader "Hidden/WhimTex/PaintBrush"
                 }
 
                 float radius = length(brushDelta);
+                UNITY_BRANCH if (_PickupBlend.x > 0)
+                {
+                    float4 pigment = tex2Dlod(_PickupInk, float4(.5 + brushDelta * .5, 0, _PickupBlend.y));
+                    color.rgb += (pigment.rgb - color.rgb * pigment.a) * _PickupBlend.x;
+                    if (_TipStandard > .5) color.rgb = saturate(color.rgb);
+                }
                 float coverage;
                 #if defined(BRUSH_TEXTURE)
                 brushDelta = float2(input.shape.y * brushDelta.x + input.shape.z * brushDelta.y,
@@ -355,6 +366,33 @@ Shader "Hidden/WhimTex/PaintBrush"
                 if (_StampBlendEnabled > .5)
                     return CompositeBrushPixel(tex2D(_Backdrop, input.canvasUv * _BackdropTransform.xy + _BackdropTransform.zw), stamp, 1.0, _StampBlendMode, 0.0, _TipStandard);
                 return stamp;
+            }
+            ENDCG
+        }
+
+        Pass
+        {
+            Blend Off
+            BlendOp Add
+            CGPROGRAM
+            #pragma vertex vert_img
+            #pragma fragment fragPickup
+            #pragma target 3.0
+            #include "UnityCG.cginc"
+
+            sampler2D _MainTex;
+            float4 _PickupCenter;
+            float _PickupWash;
+
+            float4 fragPickup(v2f_img input) : SV_Target
+            {
+                float4 previous = tex2Dlod(_MainTex, float4(input.uv, 0, 0)) * _PickupWash;
+                if (_PickupCenter.w < 0) return previous;
+                float2 sampleUv = _PickupCenter.xy + (input.uv - .5) * _PickupCenter.z / _CanvasSize;
+                float4 captured = Pickup(sampleUv, 0);
+                // A clean brush picks up immediately. Empty canvas leaves the existing pigment alone.
+                float take = previous.a <= .00001 ? 1 : _PickupCenter.w;
+                return previous * (1 - take * captured.a) + captured * take;
             }
             ENDCG
         }

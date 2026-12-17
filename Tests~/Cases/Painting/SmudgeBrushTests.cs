@@ -1575,6 +1575,303 @@ public static class SmudgeBrushTests
         SessionState.SetString("WhimTex.Tests.UnityC." + id, report.ToJson());
     }
 
+    public static string StartPickup(string id)
+    {
+        var job = AsyncFixture.Create(id);
+        job.Worker = MeasurePickup(job, id);
+        return job.Read();
+    }
+
+    static async Task MeasurePickup(AsyncFixture job, string id)
+    {
+        string stats = "";
+        await FixtureContext.RunAsync(job, async cancellation =>
+        {
+            const int width = 512, height = 256;
+            var window = Window(out var doc);
+            doc.width = width; doc.height = height;
+            var layer = Drawing(doc, (x,y) => y < 128 ? Color.blue : Color.green, width, height);
+            Call(Get(window, "toolPreferences"), "Reset");
+            window.ShowUtility();
+            window.position = new Rect(100, 100, 1100, 700);
+            await Task.Delay(250, cancellation);
+            Call(window, "SelectOnlyLayer", layer.Id);
+            var root = window.rootVisualElement;
+            PublicInput.Click(root.Q<Button>("brushTool"));
+            Call(window, "UpdateToolkitCanvasPresentation");
+            var settings = Get(window, "paintSettings");
+            var mixType = Get(settings, "mix").GetType();
+            var mode = mixType.GetMethod("Create", Flags);
+            var recipe = mode.GetParameters()[0].ParameterType;
+            Call(window, "SetBrushRecipe", Enum.Parse(recipe, "Mix"));
+            Set(settings, "brushSize", 32f);
+            Set(settings, "brushColor", Color.red);
+            Set(settings, "brushSpacing", .16f);
+            Set(Get(settings, "dynamics"), "pressure", true);
+            Set(Get(Get(settings, "dynamics"), "pressureFlow"), "enabled", false);
+            Set(window, "brushStrokePreviewScale", 1f);
+            await Task.Delay(250, cancellation);
+            var panel = (Image)Get(window, "brushStrokePreview");
+            var draw = (Action)window.GetType().GetMethod("UpdateBrushStrokePreview", Flags).CreateDelegate(typeof(Action), window);
+            var library = root.Q("brushLibrary");
+            var schedule = (IVisualElementScheduledItem)Get(library, "previews");
+            var row = Activator.CreateInstance(library.GetType().GetNestedType("Row", Flags), Flags, null, new object[] { library }, null);
+            var entryType = library.GetType().GetField("BuiltIn", Flags).FieldType.GetElementType();
+            var entry = Activator.CreateInstance(entryType, Flags, null,
+                new object[] { Path.Combine(S.Temp, "pickup.sebrush"), "User/Test", false, 0L, 0L, 0L }, null);
+            var cache = Get(library, "thumbnails");
+            var storage = typeof(WhimTexWindow).Assembly.GetType("DCFApixels.WhimTex.BrushPresetLibrary", true);
+            object payload = Activator.CreateInstance(storage.GetNestedType("Payload", Flags), true);
+            Set(payload, "pixels", Array.Empty<byte>());
+            var canvas = (VisualElement)Get(window, "toolkitCanvas");
+            var rect = (Rect)canvas.GetType().GetProperty("ImageRect").GetValue(canvas);
+            Vector2 start = (Vector2)Call(canvas, "ToView", new Vector2(rect.x + rect.width * .125f, rect.center.y));
+            var step = (Action<Vector2>)window.GetType().GetMethod("PaintTowardsLayerPoint", Flags).CreateDelegate(typeof(Action<Vector2>), window);
+            var output = S.Temporary(RenderTexture.GetTemporary(width, height, 0, RenderTextureFormat.ARGBHalf, RenderTextureReadWrite.Linear));
+            var pixel = S.Own(new Texture2D(1, 1, TextureFormat.RGBA32, false, true));
+            var clock = new System.Diagnostics.Stopwatch();
+            void Begin(float y = .5f, int button = 0, float pressure = 1f)
+            {
+                Set(window, "paintingMouseButton", button);
+                Set(window, "paintingPressure", pressure);
+                var pos = y == .5f ? start : (Vector2)Call(canvas, "ToView",
+                    new Vector2(rect.x + rect.width * .125f, rect.yMax - rect.height * y));
+                if (!(bool)Call(window, "TryBeginCanvasStroke", pos, false)) throw new Exception("Pickup stroke did not start");
+            }
+            RenderTexture Stroke()
+            {
+                Begin();
+                for (int j = 1; j <= 32; j++) step(new Vector2(.125f + .75f * j / 32, .5f));
+                Call(layer, "BlitStraightSurface", output, 1f);
+                return output;
+            }
+            RenderTexture Panel()
+            {
+                Set(window, "brushStrokePreviewDirty", true);
+                draw();
+                return (RenderTexture)panel.image;
+            }
+            RenderTexture Catalog()
+            {
+                Call(row, "Bind", 0, entry);
+                schedule.Pause();
+                using var render = (System.Collections.Generic.IEnumerator<object>)Call(row, "Render", payload);
+                while (render.MoveNext()) { }
+                return (RenderTexture)((Image)Get(row, "sample")).image;
+            }
+            void ReleaseThumbnail()
+            {
+                Call(row, "Unbind");
+                Call(library, "DropPreview", cache.GetType().GetProperty("First").GetValue(cache));
+            }
+            Color[] Thumbnail()
+            {
+                Set(payload, "settings", JsonUtility.ToJson(Call(storage, "Capture", settings)));
+                try { return ReadSurface(Catalog()).GetPixels(); }
+                finally { ReleaseThumbnail(); }
+            }
+            void Measure(string label, Func<RenderTexture> paint, Action release = null)
+            {
+                var cpu = new double[11]; var total = new double[11];
+                var previous = RenderTexture.active;
+                bool srgb = GL.sRGBWrite;
+                for (int i = -3; i < cpu.Length; ++i)
+                {
+                    cancellation.ThrowIfCancellationRequested();
+                    try
+                    {
+                        GL.sRGBWrite = false;
+                        clock.Restart();
+                        var result = paint();
+                        double issued = clock.Elapsed.TotalMilliseconds;
+                        RenderTexture.active = result;
+                        pixel.ReadPixels(new Rect(0,0,1,1), 0,0,false);
+                        clock.Stop();
+                        if (i >= 0) { cpu[i] = issued; total[i] = clock.Elapsed.TotalMilliseconds; }
+                        T.True(result != null && result.IsCreated(), "Complete " + label);
+                    }
+                    finally
+                    {
+                        RenderTexture.active = previous;
+                        GL.sRGBWrite = srgb;
+                        release?.Invoke();
+                    }
+                }
+                Array.Sort(cpu); Array.Sort(total);
+                stats += $" {label} {cpu[5]:F3}/{total[5]:F3}";
+            }
+            foreach (bool pickup in new[] { false, true })
+            foreach (string action in new[] { "Paint", "Mix" })
+            {
+                var mix = mode.Invoke(null, new[] { Enum.Parse(recipe, action) });
+                if (pickup) Set(mix, "pickup", true);
+                Set(settings, "mix", mix);
+                Set(payload, "settings", JsonUtility.ToJson(Call(storage, "Capture", settings)));
+                stats += $" | {action} {pickup}";
+                Measure("canvas", Stroke, () => Call(window, "CancelPaintingStroke"));
+                Measure("settings", Panel);
+                Measure("catalog", Catalog, ReleaseThumbnail);
+            }
+            stats += $" | settings {panel.image.width}x{panel.image.height}";
+
+            var controls = mode.Invoke(null, new[] { Enum.Parse(recipe, "Paint") });
+            Set(settings, "mix", controls);
+            Set(controls, "pickup", true);
+            Set(controls, "pickupAutoClean", false);
+            Set(controls, "pickupAmount", 1f);
+            Set(controls, "pickupDetail", 1f);
+            Set(controls, "pickupRetention", 1f);
+            Set(controls, "pickupRadius", 1f);
+            var right = Call(window, "BrushForButton", 1);
+            Set(right, "mix", Call(controls, "Copy"));
+            Set(right, "brushSize", 32f);
+            RenderTexture Loaded(object slot) => (RenderTexture)Get(slot, "loadedColor");
+            Begin();
+            step(new Vector2(.5f,.5f));
+            Call(window, "FinishPaintingStroke");
+            var ink = Loaded(settings);
+            T.True(ink != null && ink.width == 16 && ink.height == 16 && Loaded(right) == null, "LMB loads a private 16x16 image");
+            var loaded = ReadSurface(ink);
+            T.True(loaded.GetPixel(8,3).b > .95f && loaded.GetPixel(8,12).g > .95f,
+                $"Tip retains both colors {loaded.GetPixel(8,3)} {loaded.GetPixel(8,12)}");
+            T.True(root.Q<Image>("brushLoadedColor").image == ink, "Swatch shows committed ink");
+            var preview = ReadSurface(Panel()).GetPixels();
+            var thumbnail = Thumbnail();
+            Set(controls, "pickupAmount", .1f);
+            T.True(Difference(thumbnail, Thumbnail()) > 1, "Catalog uses pickup amount on the same background");
+            T.True(Difference(preview, ReadSurface(Panel()).GetPixels()) > .001, "Settings preview shows pickup amount");
+            Set(controls, "pickupAmount", 1f);
+            T.Near(0, Difference(loaded.GetPixels(), ReadSurface(ink).GetPixels()), 0, "Preview leaves live ink alone");
+            Texture2D Probe(float pressure = 1f)
+            {
+                Begin(.25f, 0, pressure);
+                step(new Vector2(.75f,.25f));
+                Call(layer, "BlitStraightSurface", output, 1f);
+                var result = ReadSurface(output);
+                Call(window, "CancelPaintingStroke");
+                return result;
+            }
+            var carried = Probe();
+            T.True(carried.GetPixel(256,58).b > .9f && carried.GetPixel(256,70).g > .9f,
+                $"Transfer both bands to blue canvas {carried.GetPixel(256,58)} {carried.GetPixel(256,70)}");
+            Set(controls, "reservoir", true);
+            Set(controls, "refill", 1f);
+            Set(controls, "depletion", 0f);
+            T.True(Probe().GetPixel(256,70).r > .95f, "Refill gradually replaces captured color with fresh paint");
+            Set(controls, "reservoir", false);
+            Set(controls, "pickupDetail", 0f);
+            var uniform = Probe();
+            foreach (int y in new[] { 58,70 })
+            {
+                var c = uniform.GetPixel(256,y);
+                T.True(Mathf.Abs(c.g - .5f) < .06f && Mathf.Abs(c.b - .5f) < .06f, "Detail zero averages both bands " + c);
+            }
+            Set(controls, "pickupDetail", 1f);
+            Set(controls, "pickupAmount", 0f);
+            var clean = Probe().GetPixels();
+            T.True(clean[256+70*width].r > .95f, "Zero pickup uses palette color");
+            Set(controls, "pickup", false);
+            T.Near(0, Difference(clean, Probe().GetPixels()), 0, "Zero amount matches disabled exactly");
+            Set(controls, "pickup", true);
+            Set(controls, "pickupAmount", 1f);
+            var amount = Get(controls, "pressurePickup");
+            var retention = Get(controls, "pressureRetention");
+            Set(amount, "enabled", true);
+            Set(amount, "curve", AnimationCurve.Linear(0,1,1,0));
+            T.Near(0, Difference(clean, Probe().GetPixels()), .0001, "Amount curve can fully suppress pickup");
+            var half = Probe(.5f).GetPixel(256,70);
+            T.True(Mathf.Abs(half.r-.5f) < .05f && Mathf.Abs(half.g-.5f) < .05f, "Pressure mixes carried green with red " + half);
+            Set(amount, "enabled", false);
+            Set(retention, "enabled", true);
+            Set(retention, "curve", AnimationCurve.Linear(0,1,1,0));
+            T.True(Probe().GetPixel(256,70).b > .95f, "Zero retention immediately switches to blue");
+            T.Near(0, Difference(loaded.GetPixels(), ReadSurface(ink).GetPixels()), 0, "Cancelled stroke preserves ink");
+            Set(amount, "enabled", true);
+            var preset = Call(storage, "Capture", settings);
+            var restored = Get(JsonUtility.FromJson(JsonUtility.ToJson(preset), preset.GetType()), "mix");
+            T.True((bool)Get(restored,"pickup") && !(bool)Get(restored,"pickupAutoClean") &&
+                ((AnimationCurve)Get(Get(restored,"pressurePickup"),"curve")).Evaluate(0)==1 &&
+                (bool)Get(Get(restored,"pressureRetention"),"enabled"), "Preset stores curves and pickup settings");
+            var preferences = Call(settings.GetType(), "DecodePreferences", Call(settings, "EncodePreferences"));
+            T.True((bool)Get(Get(preferences,"mix"),"pickup") && Loaded(preferences) == null, "Preferences carry settings only");
+            Begin(.75f, 1);
+            Call(window, "FinishPaintingStroke");
+            var inkRight = Loaded(right);
+            T.True(inkRight != null && inkRight != ink && ReadSurface(inkRight).GetPixel(8,2).g > .95f, "RMB loads green independently");
+            T.Near(0, Difference(loaded.GetPixels(), ReadSurface(ink).GetPixels()), 0, "RMB leaves LMB intact");
+            T.True(root.Q<Toggle>("brushPressurePickup") != null && root.Q<Toggle>("brushPressureRetention") != null,
+                "Mix pressure controls are available");
+            PublicInput.Click(root.Q<Button>("brushClean"));
+            T.True(Loaded(settings) == null && Loaded(right) == inkRight, "Clean only affects the edited button");
+            Set(controls, "pickupAutoClean", true);
+            Set(amount, "enabled", false);
+            Begin();
+            Call(window, "FinishPaintingStroke");
+            T.True(Loaded(settings) == null, "Auto Clean discards stroke-local color");
+            Set(retention, "enabled", false);
+            // Sample at the very center of the blue/green seam, then retain it on the tip.
+            Set(controls, "pickupRadius", 0f);
+            Begin();
+            step(new Vector2(.75f, .25f));
+            Call(layer, "BlitStraightSurface", output, 1f);
+            var center = ReadSurface(output);
+            Call(window, "CancelPaintingStroke");
+            int mid = Mathf.RoundToInt(height * .35f);
+            var a = center.GetPixel(256,mid - 4);
+            var b = center.GetPixel(256,mid + 4);
+            T.True(a.g > .35f && a.b > .35f && Mathf.Abs(a.g - b.g) < .06f,
+                $"Zero radius carries one center sample {a} {b}");
+            Set(controls, "pickupRadius", 1f);
+            var empty = Drawing(doc, (x,y) => Color.clear, width, height);
+            doc.layers.Remove(empty.Owner);
+            doc.layers.Insert(0, empty.Owner);
+            doc.layers.Insert(0, new ColorFillLayerBehaviour { color = Color.green });
+            Call(doc, "NormalizeModel");
+            Call(window, "SelectOnlyLayer", empty.Id);
+            foreach (var source in new[] { BlurBrushSampleMode.CurrentLayer, BlurBrushSampleMode.BelowLayers, BlurBrushSampleMode.AllLayers })
+            {
+                Set(controls, "sample", source);
+                Begin(.25f);
+                step(new Vector2(.75f,.25f));
+                Call(empty, "BlitStraightSurface", output, 1f);
+                var c = ReadSurface(output).GetPixel(256,64);
+                Call(window, "CancelPaintingStroke");
+                T.True(c.a > .95f && (source == BlurBrushSampleMode.CurrentLayer ? c.r :
+                    source == BlurBrushSampleMode.BelowLayers ? c.b : c.g) > .95f, $"Pickup from {source} on empty layer {c}");
+            }
+
+            var drawer = root.Q("brushDrawerContent");
+            drawer.parent.style.width = 272;
+            Call(Get(window, "brushSettingsBindings"), "Refresh", true);
+            drawer.Q<Toggle>("brushPickupAutoClean").value = false;
+            drawer.Q<Foldout>("brushMixPressure").value = true;
+            drawer.Q<Toggle>("brushPressurePickup").value = true;
+            var strength = drawer.Q<Slider>("brushPickupAmount");
+            strength.value = 42;
+            await Task.Delay(130, cancellation);
+            T.Near(.42f, (float)Get(controls, "pickupAmount"), .0001, "Amount writes back to this slot");
+            T.True(!(bool)Get(controls,"pickupAutoClean") && (bool)Get(amount,"enabled"), "Pickup toggles update the edited brush");
+            var swatch = drawer.Q<Image>("brushLoadedColor").worldBound;
+            var buttonRect = drawer.Q<Button>("brushClean").worldBound;
+            T.True(swatch.width > 0 && swatch.xMax <= buttonRect.xMin + 1 && buttonRect.xMax <= drawer.worldBound.xMax + 1 &&
+                buttonRect.width > 0, $"Swatch and Clean fit the narrow drawer {swatch} {buttonRect}");
+            foreach (string control in new[] { "brushPickupAmount", "brushPickupRadius", "brushPickupDetail", "brushPickupRetention",
+                "brushPickupAutoClean", "brushPressurePickup", "brushPressureRetention" })
+            {
+                var field = drawer.Q(control);
+                var label = field.Q<Label>(className: BaseField<string>.labelUssClassName);
+                var input = field.Q(className: BaseField<string>.inputUssClassName);
+                T.True(label.worldBound.width + 1 >= label.MeasureTextSize(label.text, 0, VisualElement.MeasureMode.Undefined,
+                    0, VisualElement.MeasureMode.Undefined).x && input.worldBound.width > 0 &&
+                    input.worldBound.xMax <= drawer.worldBound.xMax + 1, "Pickup control fits narrow drawer " + control);
+            }
+            S.CloseWindow(window);
+        });
+        var report = JsonUtility.FromJson<WhimTex.Tests.TestResult>(job.Read());
+        report.message += stats;
+        SessionState.SetString("WhimTex.Tests.UnityC." + id, report.ToJson());
+    }
+
     public static string StartMixedStress(string id)
     {
         var job = AsyncFixture.Create(id);

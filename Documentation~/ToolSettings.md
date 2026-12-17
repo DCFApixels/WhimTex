@@ -15,14 +15,22 @@ palette alpha. Stroke randomness stays on the drawing layer during a stroke,
 so using a brush leaves the preset snapshot unchanged. If a referenced tip is
 unavailable, restore the source or reset Tip before painting or saving.
 
-Each button stores four optional pressure curves and the Paint Reservoir
-settings with its mix. The Pressure switch gates all curves. The reservoir
+Each button stores six optional mix pressure curves, Paint Reservoir and
+Color Pickup settings with its mix. The Pressure switch gates all curves. The reservoir
 starts at Initial Load for every stroke. Movement in brush diameters drives
 refill toward a full brush and depletion in proportion to paint output.
 Symmetry copies share one load update per logical stamp. When pressure or
 load changes the balance of a round mix, each dab updates the local transition
 to the dominant Blur or Smudge result. Fixed mixtures use one weight per stroke.
 Remaining paint is transient and never changes the preset or the other button.
+
+Color Pickup samples the same frozen image as Blur and Smudge. Each logical
+dab updates a 16×16 premultiplied linear color buffer. Retention applies per
+brush diameter. Refill dilutes carried pigment with fresh paint. Detail selects
+between the full sample and its average without changing the stored image.
+With Auto Clean off, only a committed stroke replaces that button's loaded color.
+Clean, turning pickup off, replacing the tip or preset, and closing the editor
+release the image. Presets and preferences contain settings and curves only.
 
 The settings panel shares `brushPreviewPressure` and `brushPreviewScale` across
 both buttons. A private Drawing layer replays the sample with the canvas brush

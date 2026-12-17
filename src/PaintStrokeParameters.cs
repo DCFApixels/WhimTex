@@ -52,7 +52,7 @@ namespace DCFApixels.WhimTex
             this = source;
             Mix = recipe == BrushRecipe.Mix ? mix : null;
             bool pressure = Dynamics?.pressure == true && (Erase ? mix.pressureErase : mix.pressurePaint).enabled;
-            Modulation = Mix != null || pressure || (!Erase && mix.reservoir) ? mix : null;
+            Modulation = Mix != null || pressure || (!Erase && (mix.reservoir || mix.PicksUp)) ? mix : null;
             var color = source.Color;
             PaintAlpha = Mathf.Clamp01(color.a);
             // Only the paint component uses the palette's alpha, also in single-action mode.
