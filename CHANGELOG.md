@@ -1338,6 +1338,11 @@ All notable changes to WhimTex are documented in this file.
 
 ### Changed
 
+- Color Pickup batches up to 32 dabs on supported GPUs. Paint can draw a
+  batch together on the canvas and in brush previews. Mix and per-stamp
+  blending keep their compositing order. The serial path remains available
+  on devices without the required compute and texture array support.
+
 - Brush Library downsamples large preset tips on a worker before uploading
   thumbnail textures. Selecting a brush still loads the full tip.
 

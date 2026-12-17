@@ -5,10 +5,17 @@ using UnityEngine.Rendering;
 
 namespace DCFApixels.WhimTex
 {
-    // Only dense Drawing surfaces use this alpha-coverage scan.
     internal static class BrushStrokeCompute
     {
         private static ComputeShader shader;
+        private static ComputeShader Program => shader != null ? shader :
+            shader = AssetDatabase.LoadAssetAtPath<ComputeShader>("Packages/com.dcfapixels.whimtex/src/Shaders/BrushCommit.compute");
+
+        internal const int PickupCapacity = 32; // BatchPickup in BrushCommit.compute
+        internal static ComputeShader PickupProgram => SystemInfo.supportsComputeShaders && SystemInfo.supports2DArrayTextures &&
+            SystemInfo.maxTextureArraySlices >= PickupCapacity && SystemInfo.SupportsRandomWriteOnRenderTextureFormat(RenderTextureFormat.ARGBHalf)
+            ? Program : null;
+
         private static readonly int Surface = Shader.PropertyToID("_BrushSurface");
         private static readonly int Rect = Shader.PropertyToID("_BrushCommitRect");
         private static readonly int Coverage = Shader.PropertyToID("_AlphaCoverage");
@@ -20,9 +27,7 @@ namespace DCFApixels.WhimTex
                 if (!SystemInfo.supportsComputeShaders ||
                     !SystemInfo.IsFormatSupported(GraphicsFormat.R16G16B16A16_SFloat, GraphicsFormatUsage.LoadStore))
                     return false;
-                if (shader == null)
-                    shader = AssetDatabase.LoadAssetAtPath<ComputeShader>("Packages/com.dcfapixels.whimtex/src/Shaders/BrushCommit.compute");
-                return shader != null && shader.HasKernel("ScanCoverage") && shader.IsSupported(shader.FindKernel("ScanCoverage")) &&
+                return Program != null && shader.HasKernel("ScanCoverage") && shader.IsSupported(shader.FindKernel("ScanCoverage")) &&
                     shader.HasKernel("ClearCoverage") && shader.IsSupported(shader.FindKernel("ClearCoverage"));
             }
         }

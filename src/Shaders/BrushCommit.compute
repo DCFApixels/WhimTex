@@ -1,5 +1,6 @@
 #pragma kernel ScanCoverage
 #pragma kernel ClearCoverage
+#pragma kernel BatchPickup
 
 // The qualifier must match the ARGBHalf surface on every graphics backend.
 RWTexture2D<half4> _BrushSurface;
@@ -41,4 +42,46 @@ void ScanCoverage(uint3 thread : SV_DispatchThreadID, uint lane : SV_GroupIndex)
     float alpha = 0;
     if (all(thread.xy < (uint2)_BrushCommitRect.zw)) alpha = _BrushSurface[pixel].a;
     IncludeCoverage(pixel, alpha, lane);
+}
+
+// One thread carries a single point on the tip through the ordered dabs.
+// The source is frozen for the stroke. Only ink depends on the previous dab.
+Texture2D<float4> _PickupSource, _PreviousInk;
+SamplerState sampler_PickupSource;
+RWTexture2DArray<half4> _PickupSlices;
+RWTexture2D<half4> _NextInk;
+float4 _PickupData[2 * 32]; // Per dab: center.xy, diameter, uptake / wash, reserved
+float4 _PickupFrame; // canvas.xy, wrap, count
+float4 _MixRow0, _MixRow1, _MixRow2;
+
+float4 ReadPickup(float2 canvas)
+{
+    float3 p = float3(canvas, 1);
+    float w = dot(_MixRow2.xyz, p);
+    if (abs(w) < 1e-8) return 0;
+    float2 uv = float2(dot(_MixRow0.xyz,p), dot(_MixRow1.xyz,p)) / w;
+    if (_PickupFrame.z < .5 && (any(uv < 0) || any(uv > 1))) return 0;
+    return _PickupSource.SampleLevel(sampler_PickupSource, uv, 0);
+}
+
+[numthreads(8, 8, 1)]
+void BatchPickup(uint3 thread : SV_DispatchThreadID)
+{
+    float2 offset = (thread.xy + .5) / 16.0 - .5;
+    float4 ink = _PreviousInk.Load(int3(thread.xy, 0));
+    [loop] for (int i = 0; i < (int)_PickupFrame.w; i++)
+    {
+        float4 dab = _PickupData[2 * i];
+        ink *= _PickupData[2 * i + 1].x;
+        if (dab.w >= 0)
+        {
+            float4 captured = ReadPickup(dab.xy + offset * dab.z / _PickupFrame.xy);
+            float take = ink.a <= .00001 ? 1 : dab.w;
+            ink = ink * (1 - take * captured.a) + captured * take;
+        }
+        // The serial renderer stores ARGBHalf after every step.
+        ink = f16tof32(f32tof16(ink));
+        _PickupSlices[uint3(thread.xy, i)] = ink;
+    }
+    _NextInk[thread.xy] = ink;
 }

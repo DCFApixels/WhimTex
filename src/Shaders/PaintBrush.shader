@@ -44,6 +44,8 @@ Shader "Hidden/WhimTex/PaintBrush"
             #pragma fragment frag
             #pragma target 3.0
             #pragma multi_compile_local __ BRUSH_DYNAMICS BRUSH_TEXTURE
+            #pragma multi_compile_local __ BRUSH_PICKUP_ARRAY
+            #pragma require 2darray : BRUSH_PICKUP_ARRAY
             #include "UnityCG.cginc"
             #include "HdrColor.cginc"
             float _HdrBlend;
@@ -81,7 +83,7 @@ Shader "Hidden/WhimTex/PaintBrush"
             struct v2f
             {
                 float4 vertex : SV_POSITION;
-                float2 brushUv : TEXCOORD0;
+                float4 brushUv : TEXCOORD0;
                 float2 canvasUv : TEXCOORD1;
                 float3 clipMin : TEXCOORD2;
                 float3 clipMax : TEXCOORD3;
@@ -113,7 +115,11 @@ Shader "Hidden/WhimTex/PaintBrush"
             float _CoverageMask;
             float3 _MaskRow0, _MaskRow1, _MaskRow2;
 
+            #if defined(BRUSH_PICKUP_ARRAY)
+            UNITY_DECLARE_TEX2DARRAY(_PickupBatch);
+            #else
             sampler2D _PickupInk;
+            #endif
             float2 _PickupBlend;
             float _MixEnabled, _Mixing;
             float4 _MixAmounts;
@@ -159,7 +165,7 @@ Shader "Hidden/WhimTex/PaintBrush"
             {
                 v2f output;
                 output.vertex = UnityObjectToClipPos(input.vertex);
-                output.brushUv = input.uv;
+                output.brushUv = float4(input.uv, input.uv);
                 output.canvasUv = input.vertex.xy;
                 output.clipMin = input.clipMin;
                 output.clipMax = input.clipMax;
@@ -167,7 +173,7 @@ Shader "Hidden/WhimTex/PaintBrush"
                 output.tileData = input.tileData;
                 #if defined(BRUSH_SEQUENCE)
                 // Context is constant over each quad. Reuse spare components, staying within eight interpolators.
-                output.brushUv = input.context.zw;
+                output.brushUv.xy = input.context.zw;
                 output.clipData.w = input.context.x;
                 output.tileData.z = input.context.y;
                 #endif
@@ -244,10 +250,19 @@ Shader "Hidden/WhimTex/PaintBrush"
                 }
 
                 float radius = length(brushDelta);
-                UNITY_BRANCH if (_PickupBlend.x > 0)
+                #if defined(BRUSH_PICKUP_ARRAY)
+                float amount = input.brushUv.w;
+                #else
+                float amount = _PickupBlend.x;
+                #endif
+                UNITY_BRANCH if (amount > 0)
                 {
+                    #if defined(BRUSH_PICKUP_ARRAY)
+                    float4 pigment = UNITY_SAMPLE_TEX2DARRAY_LOD(_PickupBatch, float3(.5 + brushDelta * .5, input.brushUv.z), _PickupBlend.y);
+                    #else
                     float4 pigment = tex2Dlod(_PickupInk, float4(.5 + brushDelta * .5, 0, _PickupBlend.y));
-                    color.rgb += (pigment.rgb - color.rgb * pigment.a) * _PickupBlend.x;
+                    #endif
+                    color.rgb += (pigment.rgb - color.rgb * pigment.a) * amount;
                     if (_TipStandard > .5) color.rgb = saturate(color.rgb);
                 }
                 float coverage;

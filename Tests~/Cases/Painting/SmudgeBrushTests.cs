@@ -1664,10 +1664,10 @@ public static class SmudgeBrushTests
                 Call(row, "Unbind");
                 Call(library, "DropPreview", cache.GetType().GetProperty("First").GetValue(cache));
             }
-            Color[] Thumbnail()
+            Texture2D ThumbnailFrame()
             {
                 Set(payload, "settings", JsonUtility.ToJson(Call(storage, "Capture", settings)));
-                try { return ReadSurface(Catalog()).GetPixels(); }
+                try { return ReadSurface(Catalog()); }
                 finally { ReleaseThumbnail(); }
             }
             void Measure(string label, Func<RenderTexture> paint, Action release = null)
@@ -1736,9 +1736,9 @@ public static class SmudgeBrushTests
                 $"Tip retains both colors {loaded.GetPixel(8,3)} {loaded.GetPixel(8,12)}");
             T.True(root.Q<Image>("brushLoadedColor").image == ink, "Swatch shows committed ink");
             var preview = ReadSurface(Panel()).GetPixels();
-            var thumbnail = Thumbnail();
+            var thumbnail = ThumbnailFrame().GetPixels();
             Set(controls, "pickupAmount", .1f);
-            T.True(Difference(thumbnail, Thumbnail()) > 1, "Catalog uses pickup amount on the same background");
+            T.True(Difference(thumbnail, ThumbnailFrame().GetPixels()) > 1, "Catalog uses pickup amount on the same background");
             T.True(Difference(preview, ReadSurface(Panel()).GetPixels()) > .001, "Settings preview shows pickup amount");
             Set(controls, "pickupAmount", 1f);
             T.Near(0, Difference(loaded.GetPixels(), ReadSurface(ink).GetPixels()), 0, "Preview leaves live ink alone");
@@ -1864,6 +1864,98 @@ public static class SmudgeBrushTests
                 T.True(label.worldBound.width + 1 >= label.MeasureTextSize(label.text, 0, VisualElement.MeasureMode.Undefined,
                     0, VisualElement.MeasureMode.Undefined).x && input.worldBound.width > 0 &&
                     input.worldBound.xMax <= drawer.worldBound.xMax + 1, "Pickup control fits narrow drawer " + control);
+            }
+            // Use the serial GPU fallback as a pixel oracle on the same device and the same source.
+            if (SystemInfo.supportsComputeShaders && SystemInfo.supports2DArrayTextures && SystemInfo.maxTextureArraySlices >= 32 &&
+                SystemInfo.SupportsRandomWriteOnRenderTextureFormat(RenderTextureFormat.ARGBHalf))
+            {
+                var compute = AssetDatabase.LoadAssetAtPath<ComputeShader>("Packages/com.dcfapixels.whimtex/src/Shaders/BrushCommit.compute");
+                foreach (var diagnostic in ShaderUtil.GetComputeShaderMessages(compute))
+                    T.True(diagnostic.severity != UnityEditor.Rendering.ShaderCompilerMessageSeverity.Error, diagnostic.message);
+                var brushLayer = Drawing(doc, (x, y) => new Color((x % 43) / 20f, (y % 31) / 34f, ((x + y) % 67) / 59f,
+                    (x * 7 + y * 13) % 19 / 18f), width, height);
+                doc.layers.Remove(brushLayer.Owner);
+                doc.layers.Insert(0, brushLayer.Owner);
+                Call(doc, "NormalizeModel");
+                Call(window, "SelectOnlyLayer", brushLayer.Id);
+                var dynamics = Get(settings, "dynamics");
+                var bufferType = typeof(DrawingLayerBehaviour).GetNestedType("PickupBuffer", Flags);
+                object SerialBuffer() => Activator.CreateInstance(bufferType, Flags, null, new object[] { null }, null);
+                void Identical(Texture2D oldFrame, Texture2D newFrame, string label)
+                {
+                    var x = oldFrame.GetRawTextureData();
+                    var y = newFrame.GetRawTextureData();
+                    T.True(oldFrame.width == newFrame.width && oldFrame.height == newFrame.height &&
+                        x.Length == y.Length, "Same frame dimensions " + label);
+                    for (int i = 0; i < x.Length; i++)
+                    {
+                        if (x[i] == y[i]) continue;
+                        int pixelIndex = i / 16, offset = i / 4 * 4;
+                        throw new Exception($"Changed {label} pixel {pixelIndex % oldFrame.width}, {pixelIndex / oldFrame.width} " +
+                            $"channel {i % 16 / 4} from {BitConverter.ToSingle(x, offset)} to {BitConverter.ToSingle(y, offset)}");
+                    }
+                }
+                Set(settings, "brushSize", 23f);
+                Set(settings, "brushSpacing", .103f);
+                foreach (string kind in new[] { "Paint", "Mix", "Mirror", "Wrap", "Pressure", "Stamp" })
+                {
+                    var active = mode.Invoke(null, new[] { Enum.Parse(recipe, kind == "Mix" ? "Mix" : "Paint") });
+                    Set(settings, "mix", active);
+                    Set(active, "pickup", true);
+                    Set(active, "pickupDetail", kind == "Wrap" ? 1f : kind == "Mirror" ? 0f : .375f);
+                    Set(active, "pickupRadius", .84f);
+                    Set(active, "pickupRetention", .91f);
+                    Set(active, "reservoir", true);
+                    Set(active, "refill", .21f);
+                    Set(Get(active, "pressurePickup"), "enabled", true);
+                    Set(Get(active, "pressureRetention"), "enabled", true);
+                    Set(Get(dynamics, "pressureOpacity"), "enabled", kind == "Pressure");
+                    Set(dynamics, "blendApplication", Enum.Parse(Get(dynamics, "blendApplication").GetType(), kind == "Stamp" ? "Stamp" : "Stroke"));
+                    brushLayer.repeatMode = kind == "Mirror" ? PaintRepeatMode.Mirror : PaintRepeatMode.None;
+                    brushLayer.mirrorAcrossVerticalAxis = kind == "Mirror";
+                    Set(window, "tiledCanvas", kind == "Wrap");
+                    var transform = brushLayer.Owner.transform;
+                    transform.rotation = kind == "Paint" ? 11 : 0;
+                    brushLayer.Owner.transform = transform;
+                    (Texture2D pixels, Texture2D pigment) Render(bool serial)
+                    {
+                        Set(brushLayer, "pickupBuffer", serial ? SerialBuffer() : null);
+                        Begin(.35f, 0, .72f);
+                        Set(window, "paintingPressure", 1f);
+                        step(new Vector2(.14f, .39f));
+                        Set(window, "paintingPressure", .26f);
+                        step(new Vector2(kind == "Wrap" ? 1.04f : .87f, .85f));
+                        Set(window, "paintingPressure", .9f);
+                        step(new Vector2(.76f, .47f));
+                        var buffer = Get(brushLayer, "pickupBuffer");
+                        T.True((Get(buffer, "slices") != null) == !serial, "Selected pickup backend " + kind);
+                        if (!serial) T.True(((RenderTexture)Get(buffer, "slices")).volumeDepth == 32, "Multiple pickup batches " + kind);
+                        var pigment = ReadSurface((RenderTexture)Get(buffer, "ink"));
+                        Call(brushLayer, "BlitStraightSurface", output, 1f);
+                        var pixels = ReadSurface(output);
+                        Call(window, "CancelPaintingStroke");
+                        T.True(Get(buffer, "ink") == null && Get(buffer, "next") == null && Get(buffer, "slices") == null, "Release pickup images " + kind);
+                        return (pixels, pigment);
+                    }
+                    if (kind == "Paint" || kind == "Mix")
+                    {
+                        // Both hosts cache a private layer. Compare a fresh render in each mode.
+                        var rendered = ReadSurface(Panel());
+                        var previewLayer = Get(window, "brushStrokePreviewLayer");
+                        Set(previewLayer, "pickupBuffer", SerialBuffer());
+                        Identical(ReadSurface(Panel()), rendered, kind + " settings");
+                        Set(previewLayer, "pickupBuffer", null);
+                        var icon = ThumbnailFrame();
+                        var grid = ((DrawingLayerBehaviour[])Get(library, "previewLayers"))[2];
+                        Set(grid, "pickupBuffer", SerialBuffer());
+                        Identical(ThumbnailFrame(), icon, kind + " catalog");
+                        Set(grid, "pickupBuffer", null);
+                    }
+                    var serial = Render(true);
+                    var batch = Render(false);
+                    Identical(serial.pigment, batch.pigment, kind + " ink");
+                    Identical(serial.pixels, batch.pixels, kind + " canvas");
+                }
             }
             S.CloseWindow(window);
         });

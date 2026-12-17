@@ -32,6 +32,14 @@ With Auto Clean off, only a committed stroke replaces that button's loaded color
 Clean, turning pickup off, replacing the tip or preset, and closing the editor
 release the image. Presets and preferences contain settings and curves only.
 
+On supported GPUs, one compute dispatch advances each point of the 16×16
+sample through up to 32 dabs in order. Each step rounds to half precision.
+Texture array slices hold the intermediate colors, with one mip generation
+per batch when Detail needs it. Paint draws the batch together. Mix, Per Stamp
+and pressure-controlled opacity still composite in order. The serial shader
+handles devices without compute or half-float array support. The canvas,
+settings preview and library use the same selection rule.
+
 The settings panel shares `brushPreviewPressure` and `brushPreviewScale` across
 both buttons. A private Drawing layer replays the sample with the canvas brush
 commands. Each pass starts with fresh ink and the same background, then cancels
@@ -179,6 +187,11 @@ in the current encoding. One warning describes that reset; later reads and uncha
 do not warn or rewrite it again. The replacement becomes the shared merge baseline.
 
 ## Verification
+
+On supported hardware, `brush-color-pickup` compares the batched renderer
+against the serial shader byte for byte. It covers the loaded color, canvas,
+settings preview and catalog thumbnail. The test also times brush input and
+uncached previews, with a separate measurement that waits for GPU completion.
 
 `tool-preferences-v1` uses GUID-isolated EditorPrefs and unshown owned windows to check
 close/recreate with exact snapshots of all 26 registered sections, cold session reads,

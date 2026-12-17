@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using UnityEngine.Rendering;
 using DCFApixels.WhimTex.TiledPaint;
 
 namespace DCFApixels.WhimTex
@@ -39,18 +40,34 @@ namespace DCFApixels.WhimTex
 
         internal void AttachPickup(PaintToolSettings slot) => pickupSlot = slot;
 
-        // The frozen source and two 16x16 premultiplied images stay on the GPU.
+        // Carry one 16x16 image across segments. Each array slice preserves the ink at one dab.
         // A preview owns its stroke and never attaches a live slot.
         private sealed class PickupBuffer
         {
-            private RenderTexture ink, next;
+            private static readonly Vector4[] data = new Vector4[2 * BrushStrokeCompute.PickupCapacity];
+            private RenderTexture ink, next, slices;
+            private readonly ComputeShader program;
+            private readonly int kernel;
+            internal bool Batched => program != null;
             private uint lastIndex;
             internal RenderTexture Ink => ink;
 
-            private static RenderTexture Rent()
+            internal PickupBuffer(ComputeShader candidate)
             {
+                if (candidate == null || !candidate.HasKernel("BatchPickup")) return;
+                kernel = candidate.FindKernel("BatchPickup");
+                if (candidate.IsSupported(kernel)) program = candidate;
+            }
+
+            private RenderTexture Rent(int depth = 0)
+            {
+                bool mips = depth > 0 || !Batched;
                 var texture = ProfiledRenderTexture.GetTemporary(new RenderTextureDescriptor(16, 16, RenderTextureFormat.ARGBHalf, 0)
-                    { useMipMap = true, mipCount = 5, autoGenerateMips = false, sRGB = false });
+                {
+                    dimension = depth > 0 ? TextureDimension.Tex2DArray : TextureDimension.Tex2D,
+                    volumeDepth = Mathf.Max(1, depth), enableRandomWrite = Batched, sRGB = false,
+                    useMipMap = mips, mipCount = mips ? 5 : 1, autoGenerateMips = false
+                });
                 texture.wrapMode = TextureWrapMode.Clamp;
                 texture.filterMode = FilterMode.Trilinear;
                 return texture;
@@ -65,12 +82,51 @@ namespace DCFApixels.WhimTex
                 else Clear(ink);
             }
 
-            internal void Advance(Material material, in PaintStamp stamp, BrushMix mix)
+            // Symmetry copies and direction correction share the original dab's pickup.
+            private bool NeedsUpdate(in PaintStamp stamp)
             {
-                // Symmetry copies and correction of the initial direction share one pickup.
-                if (stamp.pickupIndex != lastIndex && (stamp.pickup.x > 0 || stamp.pickup.z < 1))
+                if (stamp.pickupIndex == lastIndex || stamp.pickup.x <= 0 && stamp.pickup.z >= 1) return false;
+                lastIndex = stamp.pickupIndex;
+                return true;
+            }
+
+            internal void Batch(Material material, System.Collections.Generic.List<PaintStamp> stamps, int start, int count,
+                in PaintStrokeParameters brush, Vector2Int canvas)
+            {
+                var mix = brush.Modulation;
+                // Only ink is an input. Unity can defer creation of the two write targets until dispatch.
+                if (slices == null || slices.volumeDepth < count)
                 {
-                    lastIndex = stamp.pickupIndex;
+                    ReleaseSmudgeTexture(ref slices);
+                    slices = Rent(Mathf.Max(4, Mathf.NextPowerOfTwo(count)));
+                }
+                for (int i = 0; i < count; i++)
+                {
+                    var stamp = stamps[start + i];
+                    bool update = NeedsUpdate(stamp);
+                    data[2 * i] = new Vector4(stamp.center.x, stamp.center.y, stamp.size * mix.pickupRadius, update ? stamp.pickup.y : -1);
+                    data[2 * i + 1].x = update ? stamp.pickup.z : 1;
+                }
+                program.SetVectorArray("_PickupData", data);
+                program.SetVector("_PickupFrame", new Vector4(canvas.x, canvas.y, brush.WrapCanvas ? 1 : 0, count));
+                program.SetVector("_MixRow0", material.GetVector("_MixRow0"));
+                program.SetVector("_MixRow1", material.GetVector("_MixRow1"));
+                program.SetVector("_MixRow2", material.GetVector("_MixRow2"));
+                program.SetTexture(kernel, "_PickupSource", brush.Sample);
+                program.SetTexture(kernel, "_PreviousInk", ink);
+                program.SetTexture(kernel, "_NextInk", next);
+                program.SetTexture(kernel, "_PickupSlices", slices);
+                program.Dispatch(kernel, 2, 2, 1);
+                (ink, next) = (next, ink);
+                if (mix.pickupDetail < 1f) slices.GenerateMips();
+                material.SetTexture("_PickupBatch", slices);
+                material.SetVector("_PickupBlend", new Vector4(0, 4f * (1f - mix.pickupDetail), 0, 0));
+            }
+
+            internal void AdvanceSingle(Material material, in PaintStamp stamp, BrushMix mix)
+            {
+                if (NeedsUpdate(stamp))
+                {
                     var previous = RenderTexture.active;
                     try
                     {
@@ -91,6 +147,7 @@ namespace DCFApixels.WhimTex
             {
                 ReleaseSmudgeTexture(ref ink);
                 ReleaseSmudgeTexture(ref next);
+                ReleaseSmudgeTexture(ref slices);
             }
         }
 

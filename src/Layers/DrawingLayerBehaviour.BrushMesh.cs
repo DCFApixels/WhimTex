@@ -22,6 +22,7 @@ namespace DCFApixels.WhimTex
             private static bool meshSequence, meshMotion, meshHadSequence;
             private static Vector3 meshColor;
             private static Vector4 meshStamp;
+            private static Vector2 meshPickup;
             private static readonly PaintTileSet meshDrawTiles = new PaintTileSet();
             private static MaterialPropertyBlock tileProperties;
             private static RenderTexture tileBackdrop;
@@ -45,10 +46,11 @@ namespace DCFApixels.WhimTex
                 tiles?.Clear();
             }
 
-            private static void AddBrushMeshVertex(float x, float y, float u, float v, in PaintStamp stamp)
+            private static void AddBrushMeshVertex(float x, float y, in PaintStamp stamp)
             {
                 meshPositions.Add(new Vector3(x, y, 0f));
-                meshUv.Add(new Vector2(u, v));
+                // The pickup variant uses UV0 for the slice and pen amount. Sequence data stays in UV7.
+                meshUv.Add(meshPickup);
                 // Reuse spare clip components; dynamic stamps need no extra UV channel/pass.
                 meshClipMin.Add(new Vector3(stamp.clipRect.x, stamp.clipRect.y, meshMotion ? stamp.dynamicContext.deltaPixels.x : 0f));
                 meshClipMax.Add(new Vector3(stamp.clipRect.z, stamp.clipRect.w, meshMotion ? stamp.dynamicContext.deltaPixels.y : 0f));

@@ -552,7 +552,7 @@ namespace DCFApixels.WhimTex
             }
             if (picking)
             {
-                pickupBuffer ??= new PickupBuffer();
+                pickupBuffer ??= new PickupBuffer(BrushStrokeCompute.PickupProgram);
                 if (ReferenceEquals(pickupBuffer.Ink, null)) pickupBuffer.Start(pickupSlot?.loadedColor);
                 ValidatePaintTexture(pickupBuffer.Ink);
             }
@@ -1394,6 +1394,7 @@ namespace DCFApixels.WhimTex
                     (brush.SampleInCanvasSpace ? ProjectiveMatrix.Identity : canvasToSource).SetShader(material, "_MixRow");
                 }
                 bool stampBlend = !weightMask && brush.StampBlend, pressureOpacity = brush.PressureOpacity;
+                bool batchPickup = pickup?.Batched == true;
                 bool sequential = stampBlend || pressureOpacity;
                 // Only Healing clips individual dabs. Drawing applies selection once during composition.
                 Texture selectionMask = maskCanvasToSource.HasValue ? brush.SelectionMask : null;
@@ -1467,14 +1468,26 @@ namespace DCFApixels.WhimTex
                     using var gpu = profile.Gpu();
                     RenderTexture.active = target;
                     GL.LoadOrtho();
-                    if (!material.SetPass(0)) return default;
+                    if (batchPickup) material.EnableKeyword("BRUSH_PICKUP_ARRAY");
+                    else if (!material.SetPass(0)) return default;
 
-                    // Only feedback modes need the result of the preceding stamp.
+                    // Ink can be prepared together even when compositing needs the preceding stamp.
+                    bool split = sequential || (pickup != null && !batchPickup);
+                    int capacity = batchPickup ? BrushStrokeCompute.PickupCapacity : stamps.Count;
+                    int batchEnd = 0;
+                    meshPickup = default;
                     for (int i = 0; i < stamps.Count; i++)
                     {
-                        if (i == 0 || sequential || pickup != null) BeginBrushMesh(tiles);
+                        bool begin = i == batchEnd;
+                        if (begin)
+                        {
+                            batchEnd = Mathf.Min(i + capacity, stamps.Count);
+                            if (batchPickup) pickup.Batch(material, stamps, i, batchEnd - i, brush, canvas);
+                        }
+                        if (begin || split) BeginBrushMesh(tiles);
                         PaintStamp stamp = stamps[i];
-                        pickup?.Advance(material, stamp, brush.Modulation);
+                        if (batchPickup) meshPickup = new Vector2(i % capacity, stamp.pickup.x);
+                        else pickup?.AdvanceSingle(material, stamp, brush.Modulation);
                         if (mix != null)
                         {
                             material.SetVector("_MixAmounts", stamp.amounts);
@@ -1504,7 +1517,7 @@ namespace DCFApixels.WhimTex
                         }
                         DrawCanvasStamp(stamp, rx, ry, canvasToSource, brush.WrapCanvas,
                             raster == null ? region : (Rect?)null, tiles, ref bounds);
-                        if (sequential || pickup != null || i == stamps.Count - 1)
+                        if (split || i + 1 == batchEnd)
                             EndBrushMesh(target, material, region, preview, raster, stampBlend, pressureOpacity);
                     }
                     return bounds;
@@ -1520,6 +1533,11 @@ namespace DCFApixels.WhimTex
                     if (mix != null || pickup != null) material.SetTexture("_MixSource", null);
                     if (pickup != null)
                     {
+                        if (batchPickup)
+                        {
+                            material.DisableKeyword("BRUSH_PICKUP_ARRAY");
+                            material.SetTexture("_PickupBatch", null);
+                        }
                         material.SetVector("_PickupBlend", Vector4.zero);
                         material.SetTexture("_PickupInk", null);
                         material.SetTexture("_MainTex", null);
@@ -1578,10 +1596,10 @@ namespace DCFApixels.WhimTex
                 bounds = bounds.width <= 0f ? quad
                     : Rect.MinMaxRect(Mathf.Min(bounds.xMin, min.x), Mathf.Min(bounds.yMin, min.y),
                         Mathf.Max(bounds.xMax, max.x), Mathf.Max(bounds.yMax, max.y));
-                AddBrushMeshVertex(min.x,min.y,0,0,in stamp);
-                AddBrushMeshVertex(min.x,max.y,0,1,in stamp);
-                AddBrushMeshVertex(max.x,max.y,1,1,in stamp);
-                AddBrushMeshVertex(max.x,min.y,1,0,in stamp);
+                AddBrushMeshVertex(min.x, min.y, in stamp);
+                AddBrushMeshVertex(min.x, max.y, in stamp);
+                AddBrushMeshVertex(max.x, max.y, in stamp);
+                AddBrushMeshVertex(max.x, min.y, in stamp);
             }
         }
     }
