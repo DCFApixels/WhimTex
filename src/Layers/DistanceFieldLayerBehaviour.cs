@@ -115,6 +115,7 @@ namespace DCFApixels.WhimTex
         [NonSerialized] Texture2D sharpAtlas;
         [NonSerialized] internal RoundPaintField paintField;
         [NonSerialized] NativeArray<byte> sourceSamples;
+        [NonSerialized] ArtisticDistanceField.ContourCache contours;
         [NonSerialized] DistanceFieldSpec sampleSpec;
         [NonSerialized] ulong version;
         [NonSerialized] long bytes;
@@ -134,6 +135,7 @@ namespace DCFApixels.WhimTex
 
         internal void ForgetField()
         {
+            contours = null;
             if (sourceSamples.IsCreated)
             {
                 sourceSamples.Dispose(); sourceSamples = default;
@@ -171,9 +173,11 @@ namespace DCFApixels.WhimTex
                 WhimTexProfiler.NativeCacheBytes(this, size);
                 sampleSpec = spec;
             }
-            using var changed = new NativeArray<byte>(1, Allocator.TempJob);
+            using var changed = new NativeArray<int2>(1, Allocator.TempJob);
             new ChannelJob { input = pixels, samples = sourceSamples, channel = spec.channel, compare = compare, changed = changed }.Run();
-            if (changed[0] == 0) return field;
+            if (changed[0].x > changed[0].y) return field;
+            contours ??= new ArtisticDistanceField.ContourCache();
+            contours.Begin(changed[0] / w);
             if (compare) ReleaseTexture();
             return null;
         }
@@ -183,20 +187,20 @@ namespace DCFApixels.WhimTex
         {
             [ReadOnly] public NativeArray<Color32> input;
             public NativeArray<byte> samples;
-            [WriteOnly] public NativeArray<byte> changed;
+            [WriteOnly] public NativeArray<int2> changed;
             public int channel;
             public bool compare;
             public void Execute()
             {
-                bool dirty = !compare;
+                int first = compare ? input.Length : 0, last = compare ? -1 : input.Length - 1;
                 if (channel == 4)
                 {
                     var values = samples.Reinterpret<float>(1);
                     for (int i = 0; i < input.Length; i++)
                     {
                         float value = DistanceFieldSource.Value(input[i], 4);
-                        if (!dirty && values[i] == value) continue;
-                        dirty = true;
+                        if (compare && values[i] == value) continue;
+                        first = math.min(first, i); last = i;
                         values[i] = value;
                     }
                 }
@@ -207,12 +211,12 @@ namespace DCFApixels.WhimTex
                     for (int i = 0; i < input.Length; i++)
                     {
                         byte value = pixels[4 * i + component];
-                        if (!dirty && samples[i] == value) continue;
-                        dirty = true;
+                        if (compare && samples[i] == value) continue;
+                        first = math.min(first, i); last = i;
                         samples[i] = value;
                     }
                 }
-                changed[0] = dirty ? (byte)1 : (byte)0;
+                changed[0] = new int2(first, last);
             }
         }
 
@@ -235,6 +239,11 @@ namespace DCFApixels.WhimTex
             long size = (long)texture.width * texture.height * (multi ? 16 : 4) + sourceSamples.Length;
             if (sharpAtlas != null) size += (long)sharpAtlas.width * sharpAtlas.height * 16;
             if (key == 0 || size > FieldBudget) return false;
+            if (contours != null)
+            {
+                if (size + contours.Bytes > FieldBudget) contours = null;
+                else size += contours.Bytes;
+            }
             MakeRoom(size);
             entry = resident.AddLast(this); residentDocument = document;
             version = key; field = texture; bytes = size; residentBytes += size;
@@ -293,7 +302,8 @@ namespace DCFApixels.WhimTex
                 var scalar = spec.multi ? scalarScratch : texture.GetRawTextureData<float>();
                 var channels = spec.multi ? texture.GetRawTextureData<float4>() : default;
                 joins = SDFLayerBehaviour.ComputeCachedSourceFieldCore(pixels, scalar, width, height, spec.threshold, spec.channel,
-                    spec.metric, spec.offset, spec.edges, spec.miter, channels, spec.merge, reconstructedCache, spec.sharp, true);
+                    spec.metric, spec.offset, spec.edges, spec.miter, channels, spec.merge, reconstructedCache, spec.sharp, true,
+                    direct ? null : contours);
                 if (!direct) paintField?.Initialize(scalar, pixels, spec.channel);
                 using (DistanceFieldTiming.Measure("output.upload")) texture.Apply(false, true);
                 WhimTexProfiler.TrackTexture(texture, "distance field");

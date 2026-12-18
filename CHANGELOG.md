@@ -1355,8 +1355,10 @@ All notable changes to WhimTex are documented in this file.
   narrow the search to nearby contours for each block of pixels.
   Unrestricted Sharp AA limits the extra work caused by acute corners
   to nearby edges. Edits that leave the selected source channel unchanged
-  can reuse the cached field. Painting still updates the result synchronously,
-  including on a zoomed-out canvas.
+  can reuse the cached field. During local edits, Sharp AA and MTSDF reuse
+  unchanged contour runs, fitted corners, rounded joins and local search
+  trees. Both modes still check the combined boundary and update distances
+  synchronously, including on a zoomed-out canvas.
 
 - Round AA combines pending brush dabs into one update per canvas frame.
   With a direct Drawing input, SDF and Outline can update just the affected

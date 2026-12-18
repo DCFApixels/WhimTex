@@ -146,7 +146,7 @@ namespace DCFApixels.WhimTex
         internal static Texture2D ComputeCachedSourceFieldCore(NativeArray<Color32> source, NativeArray<float> output,
             int width, int height, byte threshold, int channel, DistanceMetric metric, Vector2 offset, SourceEdges edges,
             float miterLimit, NativeArray<float4> multiChannel, float contourMergeDistance, ReconstructedDistanceCache cache, SharpDistanceMode sharpMode,
-            bool uploadJoins = false)
+            bool uploadJoins = false, ArtisticDistanceField.ContourCache contours = null)
         {
             using var timing = DistanceFieldTiming.Measure("field.total");
             ValidateSourceFieldSize(width, height, metric, offset, edges);
@@ -155,6 +155,7 @@ namespace DCFApixels.WhimTex
             offset = NormalizeOffset(offset, width, height, edges);
             var rect = ExpandedFieldRect(width, height, offset, edges);
             int left = rect.x, bottom = rect.y, w = rect.width, h = rect.height;
+            contours?.MapRows(bottom, height, h, edges == SourceEdges.Repeat);
             if (metric == DistanceMetric.EuclideanAntialiased &&
                 (cache == null || (long)w * h * 8 > ReconstructedDistanceCache.BudgetBytes))
             {
@@ -172,7 +173,7 @@ namespace DCFApixels.WhimTex
                 using var channels = new NativeArray<float4>(w * h, Allocator.TempJob, NativeArrayOptions.UninitializedMemory);
                 if (cache != null)
                     cache.ComputeField(extended, distances, channels, w, h, threshold, channel, metric, miterLimit, contourMergeDistance, sharpMode);
-                else DistanceFieldUtility.ComputeMtsdfDistancePhysical(extended, channels, w, h, threshold, channel, contourMergeDistance, sharpMode);
+                else DistanceFieldUtility.ComputeMtsdfDistancePhysical(extended, channels, w, h, threshold, channel, contourMergeDistance, sharpMode, contours);
                 using (DistanceFieldTiming.Measure("source.sample"))
                 new SdfSampleMultiSourceJob { source = channels, output = multiChannel, scalar = output,
                     width = width, height = height, extendedWidth = w, extendedHeight = h,
@@ -186,7 +187,7 @@ namespace DCFApixels.WhimTex
             else
             {
                 joins = uploadJoins && metric == DistanceMetric.Sharp ? new SharpJoinMap(w, h) : null;
-                DistanceFieldUtility.ComputeArtisticDistancePhysical(extended, distances, w, h, threshold, channel, metric, miterLimit, contourMergeDistance, sharpMode, joins);
+                DistanceFieldUtility.ComputeArtisticDistancePhysical(extended, distances, w, h, threshold, channel, metric, miterLimit, contourMergeDistance, sharpMode, joins, contours);
             }
             using (DistanceFieldTiming.Measure("source.sample"))
             new SdfSampleSourceJob { source = distances, output = output, width = width, height = height,
@@ -340,14 +341,15 @@ namespace DCFApixels.WhimTex
         internal static void ComputeArtisticDistancePhysical(
             NativeArray<Color32> input, NativeArray<float> output, int width, int height,
             byte threshold, int sourceChannel, DistanceMetric metric, float miterLimit, float contourMergeDistance,
-            SharpDistanceMode sharpMode = SharpDistanceMode.Unrestricted, SharpJoinMap joins = null)
+            SharpDistanceMode sharpMode = SharpDistanceMode.Unrestricted, SharpJoinMap joins = null,
+            ArtisticDistanceField.ContourCache contours = null)
         {
             ValidatePhysical(input.Length, output.Length, width, height, sourceChannel, metric, miterLimit, contourMergeDistance);
             ValidateSharpMode(sharpMode);
             if (metric != DistanceMetric.EuclideanAntialiased && width > 1 && height > 1)
             {
                 ArtisticDistanceField.Compute(input, output, width, height, threshold, sourceChannel, metric, miterLimit,
-                    metric == DistanceMetric.Sharp || metric == DistanceMetric.MTSDF ? contourMergeDistance : 0f, sharpMode, joins);
+                    metric == DistanceMetric.Sharp || metric == DistanceMetric.MTSDF ? contourMergeDistance : 0f, sharpMode, joins, contours);
                 return;
             }
             using var background = new NativeArray<float>(input.Length, Allocator.TempJob, NativeArrayOptions.UninitializedMemory);
@@ -364,13 +366,14 @@ namespace DCFApixels.WhimTex
 
         internal static void ComputeMtsdfDistancePhysical(
             NativeArray<Color32> input, NativeArray<float4> output, int width, int height, byte threshold, int sourceChannel,
-            float contourMergeDistance, SharpDistanceMode sharpMode = SharpDistanceMode.Unrestricted)
+            float contourMergeDistance, SharpDistanceMode sharpMode = SharpDistanceMode.Unrestricted,
+            ArtisticDistanceField.ContourCache contours = null)
         {
             ValidatePhysical(input.Length, output.Length, width, height, sourceChannel, DistanceMetric.MTSDF, 4f, contourMergeDistance);
             ValidateSharpMode(sharpMode);
             if (width > 1 && height > 1)
             {
-                ArtisticDistanceField.ComputeMultiChannel(input, output, width, height, threshold, sourceChannel, contourMergeDistance, sharpMode);
+                ArtisticDistanceField.ComputeMultiChannel(input, output, width, height, threshold, sourceChannel, contourMergeDistance, sharpMode, contours);
                 return;
             }
             using var scalar = new NativeArray<float>(input.Length, Allocator.TempJob, NativeArrayOptions.UninitializedMemory);

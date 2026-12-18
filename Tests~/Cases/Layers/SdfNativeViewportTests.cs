@@ -181,8 +181,83 @@ public static class SdfNativeViewportTests
         finally { Object.DestroyImmediate(texture); }
     }
 
+    static void IncrementalContours(TestContext t, DistanceMetric metric)
+    {
+        const int size = 96;
+        using var f = new Fixture();
+        f.sdf.metric = metric;
+        var reference = new SDFLayerBehaviour { metric = metric };
+        f.doc.layers.Add(reference.Owner);
+        using var pixels = new Unity.Collections.NativeArray<Color32>(size * size, Unity.Collections.Allocator.TempJob);
+        var mask = pixels;
+        var layer = typeof(DistanceFieldLayerBehaviour);
+        var atlas = layer.GetField("sharpAtlas", F);
+        var cache = layer.GetField("contours", F);
+        ulong revision = 0;
+        void Box(int x, int y, int w, int h, byte alpha = 255)
+        {
+            for (int j = y; j < y + h; j++)
+                for (int i = x; i < x + w; i++) mask[j * size + i] = new Color32(alpha, alpha, alpha, alpha);
+        }
+        static byte[] Bytes(Texture2D texture)
+        {
+            if (texture == null) return Array.Empty<byte>();
+            var read = UnityEngine.Rendering.AsyncGPUReadback.Request(texture, 0);
+            read.WaitForCompletion();
+            if (read.hasError) throw new Exception("Contour field readback failed");
+            return read.GetData<byte>().ToArray();
+        }
+        void Check(string edit, bool reuse = false)
+        {
+            string label = metric + " " + edit;
+            var spec = Call(f.sdf, "Describe", 1f);
+            t.True(Call(f.sdf, "PrepareSharpSource", pixels, size, size, spec) == null, label + " dirty");
+            // The reference bypasses the history entirely, including its very first solve.
+            Texture2D Solve(SDFLayerBehaviour target)
+            {
+                var field = (Texture2D)Call(target, "BuildField", pixels, size, size, spec, false);
+                t.True((bool)Call(target, "RetainField", f.doc, field, ++revision, metric == DistanceMetric.MTSDF), label + " retained");
+                return field;
+            }
+            var actual = Solve(f.sdf);
+            var full = Solve(reference);
+            t.True(Bytes(full).AsSpan().SequenceEqual(Bytes(actual)), label + " native field bits");
+            t.True(Bytes((Texture2D)atlas.GetValue(reference)).AsSpan().SequenceEqual(Bytes((Texture2D)atlas.GetValue(f.sdf))), label + " join bits");
+            Call(reference, "ForgetField");
+            if (!reuse) return;
+            var history = cache.GetValue(f.sdf);
+            foreach (string name in new[] { "reusedPaths", "reusedFits", "reusedTrees" })
+                t.True((int)history.GetType().GetField(name, F).GetValue(history) > 0, label + " " + name);
+        }
+
+        Box(4, 5, 20, 20); Box(5, 40, 16, 16); Box(42, 40, 16, 16); Box(10, 70, 55, 16);
+        Check("initial");
+        Box(21, 42, 3, 5, 176); Check("extend island", true);
+        Box(18, 45, 27, 3); Check("join islands");
+        Box(33, 40, 1, 16, 0); Check("cut bridge");
+        Box(13, 73, 8, 8, 0); Check("hole");
+        Box(16, 76, 2, 2); Check("nested island");
+        Box(4, 5, 20, 20, 0); Check("remove first island");
+        Box(12, 12, 1, 1, 128); Check("threshold contact");
+        f.sdf.sharpMode = SharpDistanceMode.GuardedSharp;
+        f.sdf.sourceChannel = SDFLayerBehaviour.SourceChannel.Luminance;
+        f.sdf.sourceOffset = new Vector2(-2.25f, 1.5f);
+        f.sdf.contourMergeDistance = .75f;
+        foreach (SDFLayerBehaviour.SourceEdges edge in Enum.GetValues(typeof(SDFLayerBehaviour.SourceEdges)))
+        {
+            f.sdf.sourceEdges = edge;
+            Check(edge + " invalidate");
+            Box(0, 0, 12, 5, (byte)(255 - (int)edge * 23)); Check(edge + " border");
+            Box(48, 47, 2, 2, (byte)(15 + (int)edge * 19)); Check(edge + " interior");
+        }
+        Box(0, 0, size, size, 0); Check("clear");
+        Box(68, 48, 12, 16); Check("restart");
+    }
+
     public static string Run() => TestContext.Run("Native SDF across canvas, previews and live stamps", t =>
     {
+        IncrementalContours(t, DistanceMetric.Sharp);
+        IncrementalContours(t, DistanceMetric.MTSDF);
         SharpPainting(t, DistanceMetric.Sharp);
         SharpPainting(t, DistanceMetric.MTSDF);
         using var f = new Fixture();

@@ -22,20 +22,26 @@ namespace DCFApixels.WhimTex
         static int2 CornerKey(float2 p) => (int2)math.round(p * 4096);
 
         static List<List<float2>> ImproveSharpContours(List<List<float2>> contours, HashSet<int2> reliable)
+            => FitSharpContours(contours, reliable, null);
+
+        static List<List<float2>> FitSharpContours(List<List<float2>> contours, HashSet<int2> reliable, ContourCache history)
         {
             using var timing = DistanceFieldTiming.Measure("contour.adaptiveSharp");
             var result = new List<List<float2>>(contours);
             var filled = new List<Path64>();
             var holes = new List<Path64>();
-            var quantized = contours.ConvertAll(QuantizeContour);
             var isHole = new bool[contours.Count];
+            bool hasHoles = false;
             for (int i = 0; i < contours.Count; i++)
-            {
-                isHole[i] = SignedArea(contours[i]) < 0;
-                (isHole[i] ? holes : filled).Add(quantized[i]);
-            }
+                hasHoles |= isHole[i] = SignedArea(contours[i]) < 0;
+            // Without holes there is no opposite-winding geometry to index.
+            var quantized = hasHoles ? contours.ConvertAll(QuantizeContour) : null;
+            if (hasHoles)
+                for (int i = 0; i < contours.Count; i++)
+                    (isHole[i] ? holes : filled).Add(quantized[i]);
             var holeIndex = new ContourIndex(holes);
             var filledIndex = new ContourIndex(filled);
+            var fits = history?.MatchFits(contours, isHole);
             // Keep one complete ring per range. Very long rings run alone;
             // small rings share the same job chain and temporary storage.
             const int batchSamples = 32768;
@@ -45,6 +51,12 @@ namespace DCFApixels.WhimTex
             for (int i = 0; i < contours.Count; i++)
             {
                 var raw = contours[i];
+                if (fits != null && fits[i].result != null)
+                {
+                    result[i] = fits[i].result;
+                    if (fits[i].corners != null) reliable.UnionWith(fits[i].corners);
+                    continue;
+                }
                 float perimeter = 0;
                 var arc = new float[raw.Count + 1];
                 for (int j = 0; j < raw.Count; j++) arc[j + 1] = perimeter += math.distance(raw[j], raw[(j + 1) % raw.Count]);
@@ -112,20 +124,28 @@ namespace DCFApixels.WhimTex
                         !FitIsSafe(quantized[i], QuantizeContour(fitted), obstacles)) continue;
                     result[i] = fitted;
                     reliable.UnionWith(local);
+                    if (fits != null && local.Count != 0)
+                    {
+                        fits[i].corners = new int2[local.Count];
+                        local.CopyTo(fits[i].corners);
+                    }
                 }
                 ranges.Clear();
                 arcs.Clear();
                 total = vertices = 0;
             }
+            history?.SaveFits(fits, result);
             result = NormalizeContours(result);
             // Construct uncertain joins once in geometry. Pixel-by-pixel rejection
             // of a miter is not a substitute for a continuous boundary.
             var rounded = new List<List<float2>>(result.Count);
+            var previous = history?.caps;
+            if (history != null) history.caps = new Dictionary<int2, ContourCache.Cap>();
             var obstacles = new ContourIndex(result.ConvertAll(QuantizeContour));
             for (int i = 0; i < result.Count; i++)
             {
                 var path = result[i];
-                var cap = RoundUncertainCorners(path, reliable);
+                var cap = history == null ? RoundUncertainCorners(path, reliable) : history.Round(path, reliable, previous);
                 rounded.Add(ReferenceEquals(path, cap) || FitIsSafe(obstacles.paths[i], QuantizeContour(cap), obstacles) ? cap : path);
             }
             return rounded;

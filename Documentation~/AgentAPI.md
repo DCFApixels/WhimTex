@@ -1961,6 +1961,13 @@ affected distances. Missing brush history, repeated source edges, nonzero source
 transformed or filtered inputs and unsupported regional texture copies use full evaluation.
 These optimizations add no serialized settings or compute shader requirements.
 
+Sharp AA and MTSDF compare the selected channel after input effects. A retained field
+can reuse closed contours outside the changed rows when empty crossing rows separate
+them. Repeat edges require a full trace. Fitting, rounding and local search trees
+can still be reused when their inputs match. Both unions, topology checks and the
+full distance solve remain synchronous. Contour history counts toward the shared
+field budget, with up to 32 MiB of estimated retained geometry per field.
+
 Bevel, Diamond and Square first fit straight flanks to multiple raw isocontour samples using
 orthogonal least squares. Uniform arc-length samples are at most 0.5 pixels apart; each flank
 has 8 pixels of support. Fits require maximum perpendicular error <= 0.35 pixels and mean

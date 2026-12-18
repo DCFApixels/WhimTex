@@ -57,6 +57,7 @@ namespace DCFApixels.WhimTex
         {
             public SharpDistanceMode sharpMode;
             public SharpJoinMap joins;
+            public ContourCache history;
             public int spatialTree;
             public NativeArray<Feature> features;
             public NativeArray<Node> nodes;
@@ -82,16 +83,16 @@ namespace DCFApixels.WhimTex
         public static void Compute(NativeArray<Color32> input, NativeArray<float> output,
             int width, int height, byte threshold, int channel, DistanceMetric metric, float miterLimit,
             float contourMergeDistance = 0, SharpDistanceMode sharpMode = SharpDistanceMode.Unrestricted,
-            SharpJoinMap joins = null)
+            SharpJoinMap joins = null, ContourCache history = null)
         {
             if (metric == DistanceMetric.MTSDF)
             {
                 using var field = new NativeArray<float4>(output.Length,Allocator.TempJob);
-                ComputeMultiChannel(input,field,width,height,threshold,channel,contourMergeDistance,sharpMode);
+                ComputeMultiChannel(input,field,width,height,threshold,channel,contourMergeDistance,sharpMode,history);
                 new MedianJob { field=field,output=output }.Schedule(output.Length,64).Complete();
                 return;
             }
-            using var geometry = BuildGeometry(input, width, height, threshold, channel, metric, contourMergeDistance, sharpMode, joins);
+            using var geometry = BuildGeometry(input, width, height, threshold, channel, metric, contourMergeDistance, sharpMode, joins, history);
             using var timing = DistanceFieldTiming.Measure("distance.jobs");
             if (metric == DistanceMetric.Bevel || metric == DistanceMetric.Diamond || metric == DistanceMetric.Square)
             {
@@ -116,9 +117,9 @@ namespace DCFApixels.WhimTex
 
         public static void ComputeMultiChannel(NativeArray<Color32> input, NativeArray<float4> output,
             int width, int height, byte threshold, int channel, float contourMergeDistance = 0,
-            SharpDistanceMode sharpMode = SharpDistanceMode.Unrestricted)
+            SharpDistanceMode sharpMode = SharpDistanceMode.Unrestricted, ContourCache history = null)
         {
-            using var geometry = Build(input, width, height, threshold, channel, DistanceMetric.MTSDF, contourMergeDistance, sharpMode);
+            using var geometry = BuildGeometry(input, width, height, threshold, channel, DistanceMetric.MTSDF, contourMergeDistance, sharpMode, null, history);
             using (DistanceFieldTiming.Measure("distance.jobs"))
                 new MultiJob { input = input, output = output, features = geometry.features,
                     segments = geometry.segments, height = height, spatialTree = geometry.spatialTree,
@@ -173,13 +174,15 @@ namespace DCFApixels.WhimTex
             => BuildGeometry(input, width, height, threshold, channel, metric, contourMergeDistance, sharpMode, null);
 
         static Geometry BuildGeometry(NativeArray<Color32> input, int width, int height, byte threshold, int channel,
-            DistanceMetric metric, float contourMergeDistance, SharpDistanceMode sharpMode, SharpJoinMap joins)
+            DistanceMetric metric, float contourMergeDistance, SharpDistanceMode sharpMode, SharpJoinMap joins, ContourCache history = null)
         {
             const Allocator allocator = Allocator.TempJob;
             bool adaptiveSharp = UnrestrictedCorners(metric);
             bool unrestricted = adaptiveSharp && sharpMode == SharpDistanceMode.Unrestricted;
             var reliableSharp = adaptiveSharp ? new HashSet<int2>() : null;
             using var timing = DistanceFieldTiming.Measure("geometry.total");
+            var contours = new List<List<float2>>();
+            int reusedLinks = history?.Prefix(contours) ?? 0;
             List<Vertex> vertices;
             List<Link> links;
             using (DistanceFieldTiming.Measure("contour.extract"))
@@ -218,14 +221,16 @@ namespace DCFApixels.WhimTex
                     vertices[a].links.Add(id); vertices[b].links.Add(id);
                 }
                 int rowsPerBatch = math.max(1, DistanceContourCells.CellsPerBatch / math.max(1, width - 1));
-                for (int firstRow = 0; firstRow + 1 < height; firstRow += rowsPerBatch)
+                int end = history?.end ?? height - 1;
+                for (int firstRow = history?.first ?? 0; firstRow < end; firstRow += rowsPerBatch)
                 {
-                    int rowCount = math.min(rowsPerBatch, height - 1 - firstRow);
+                    int rowCount = math.min(rowsPerBatch, end - firstRow);
                     using var cells = DistanceContourCells.Extract(input, width, height, threshold, channel, firstRow, rowCount);
                     var reader = cells.AsReader();
                     for (int row = 0; row < rowCount; row++)
                     {
                         int count = reader.BeginForEachIndex(row);
+                        if (history?.active != null) history.active[firstRow + row] = count != 0;
                         for (int cellIndex = 0; cellIndex < count; cellIndex++)
                         {
                             var cell = reader.Read<DistanceContourCell>();
@@ -245,7 +250,7 @@ namespace DCFApixels.WhimTex
                                 else
                                 { AddLink(crossings[0], crossings[3]); AddLink(crossings[1], crossings[2]); }
                             }
-                            if (links.Count > 2000000)
+                            if (links.Count + reusedLinks > 2000000)
                                 throw new InvalidOperationException("Distance contour exceeds two million segments. Reduce source detail or resolution.");
                         }
                         reader.EndForEachIndex();
@@ -255,7 +260,6 @@ namespace DCFApixels.WhimTex
             var features = new List<Feature>();
             var paths = adaptiveSharp ? new List<(List<float2> points, bool closed)>() : null;
             int firstFitted = int.MaxValue;
-            var contours = new List<List<float2>>();
             bool hasOpenContours = false;
             bool useAdaptiveSharp = false;
             void Append(List<float2> path, bool closed)
@@ -319,7 +323,9 @@ namespace DCFApixels.WhimTex
                 }
                 // Closed-loop coverage alone cannot explain an open foreground that
                 // crosses the canvas edge. Keep the raw geometry in that case.
+                history?.FinishTrace(contours, cycles && paths.Count == 0);
                 useAdaptiveSharp = adaptiveSharp && !hasOpenContours;
+                if (!useAdaptiveSharp) history?.ClearPrepared();
                 fittedContours = useAdaptiveSharp ? contours : FitContours(contours, metric);
                 // Fitting separate raster components can make their reconstructed regions
                 // overlap. Only the boundary of the filled union may generate joins.
@@ -347,12 +353,13 @@ namespace DCFApixels.WhimTex
                 if (useAdaptiveSharp)
                 {
                     firstFitted = paths.Count;
-                    normalizedContours = ImproveSharpContours(normalizedContours, reliableSharp);
+                    normalizedContours = history == null ? ImproveSharpContours(normalizedContours, reliableSharp)
+                        : FitSharpContours(normalizedContours, reliableSharp, history);
                 }
                 foreach (var path in normalizedContours) Append(path, true);
             }
             using var uploadTiming = DistanceFieldTiming.Measure("geometry.bvhUpload");
-            var result = new Geometry { sharpMode = sharpMode, spatialTree = -1, joins = joins };
+            var result = new Geometry { sharpMode = sharpMode, spatialTree = -1, joins = joins, history = history };
             try
             {
                 var nodes = new List<Node>();
@@ -1647,7 +1654,6 @@ namespace DCFApixels.WhimTex
 
             int featureCount = 0, nodeCount = 0;
             var layout = paths.AsSpan();
-            if (multi) ColorContourEdges(contours, offset, layout, points.AsSpan());
             for (int i = 0; i < layout.Length; i++)
             {
                 ref EdgeRange path = ref layout[i];
@@ -1661,12 +1667,36 @@ namespace DCFApixels.WhimTex
             }
 
             result.features = new NativeArray<Feature>(featureCount, Allocator.TempJob, NativeArrayOptions.UninitializedMemory);
-            if (featureCount == 0) return;
+            if (featureCount == 0)
+            {
+                if (result.history != null) result.history.trees = null;
+                return;
+            }
             for (int i = 0; i < isolated.Count; i++) result.features[i] = isolated[i];
             using var local = new NativeArray<Node>(nodeCount, Allocator.TempJob, NativeArrayOptions.UninitializedMemory);
+            var previous = result.history?.trees;
+            if (previous != null)
+            {
+                for (int i = offset; i < layout.Length; i++)
+                {
+                    ref EdgeRange path = ref layout[i];
+                    if (!path.fitted || !path.closed || path.featureCount == 0) continue;
+                    var ring = contours[i - offset].points;
+                    if (!previous.TryGetValue(ContourCache.Key(ring), out var tree) ||
+                        !tree.Matches(ring, points.AsReadOnlySpan().Slice(path.start, path.count))) continue;
+                    tree.CopyTo(path.firstFeature, path.root, result.features.AsSpan(), local.AsSpan());
+                    path.cosine = tree.cosine;
+                    path.reused = true;
+                    result.history.reusedTrees++;
+                }
+            }
+            if (multi) ColorContourEdges(contours, offset, layout, points.AsSpan());
             using (DistanceFieldTiming.Measure("geometry.localTrees"))
                 new LocalTreesJob { paths = paths, points = points, features = result.features, nodes = local,
                     multi = multi, unrestricted = unrestricted }.Schedule(paths.Length, 4).Complete();
+            if (result.history != null)
+                SaveTrees(result.history, contours, offset, paths.AsReadOnlySpan(), points.AsReadOnlySpan(),
+                    result.features.AsReadOnlySpan(), local.AsReadOnlySpan());
             nodes.Capacity = nodeCount + 3 * paths.Length;
             foreach (var node in local.AsReadOnlySpan()) nodes.Add(node);
             foreach (var path in paths.AsReadOnlySpan())
@@ -1716,7 +1746,7 @@ namespace DCFApixels.WhimTex
             for (int i = offset; i < paths.Length; i++)
             {
                 var path = paths[i];
-                if (!path.hasCorners || path.featureCount == 0) continue;
+                if (path.reused || !path.hasCorners || path.featureCount == 0) continue;
                 batch ??= new ColorWork[math.min(contours.Count, 256)];
                 ref var work = ref batch[count++];
                 work.points = contours[i - offset].points;
@@ -1751,7 +1781,7 @@ namespace DCFApixels.WhimTex
 
         // The contour list defines the order of roots, including ties between islands.
         // A preparation pass counts valid edges before assigning disjoint output ranges.
-        struct EdgePoint
+        internal struct EdgePoint
         {
             public float2 p, direction;
             public bool supported;
@@ -1761,7 +1791,7 @@ namespace DCFApixels.WhimTex
         struct EdgeRange
         {
             public int start, count, firstFeature, featureCount, root;
-            public bool closed, fitted, unresolved, hasCorners, explicitJoins;
+            public bool closed, fitted, unresolved, hasCorners, explicitJoins, reused;
             public float cosine;
             public int EdgeCount => closed ? count : count - 1;
         }
@@ -1869,7 +1899,7 @@ namespace DCFApixels.WhimTex
             public void Execute(int index)
             {
                 EdgeRange path = paths[index];
-                if (path.featureCount == 0) return;
+                if (path.reused || path.featureCount == 0) return;
                 float cosine = 1;
                 int first = path.start, n = path.count, write = path.firstFeature;
                 if (n != 0)

@@ -43,6 +43,10 @@ adjusting SDF **Max Distance** or Outline width reuses the prepared field when a
 making repeated adjustments more responsive without changing the result. Changing the source
 or boundary settings still requires a new calculation.
 
+While painting, **Sharp AA** and **MTSDF** reuse geometry for unchanged contours.
+This helps most on drawings with many separate shapes. When a boundary changes,
+the editor checks joins and holes and updates distances in the same frame.
+
 You can also drag a Project texture onto Canvas View to add it at the top,
 or drop it between rows to choose its position. A newly assigned image keeps its original proportions.
 Assigning an HDR texture to a File layer sets **Color Range** and **Blend Range** to **HDR**.
