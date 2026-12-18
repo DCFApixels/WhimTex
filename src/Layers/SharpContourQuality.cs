@@ -291,6 +291,7 @@ namespace DCFApixels.WhimTex
             patch.Add(end); patch.Add(corner.right); patch.Add(corner.point); patch.Add(corner.left);
             var swept = QuantizeContour(patch);
             Rect64 bounds = InternalClipper.GetBounds(swept);
+            var sweptRing = new RingIndex(swept);
             var query = obstacles.Overlaps(bounds, bounds);
             int previous = -1;
             while (query.Next(out int i))
@@ -305,9 +306,10 @@ namespace DCFApixels.WhimTex
                 long work = 2L * swept.Count * obstacle.Count;
                 if (work > comparisons) { comparisons = 0; return false; }
                 comparisons -= (int)work;
-                if (ContoursCross(swept, obstacle, bounds, other)) return false;
-                foreach (Point64 p in obstacle)
-                    if (InternalClipper.PointInPolygon(p, swept) != PointInPolygonResult.IsOutside) return false;
+                if (ContoursCross(swept, obstacle, bounds, other, ref sweptRing, ref obstacles.rings[i])) return false;
+                var vertices = obstacles.rings[i].Query(bounds);
+                while (vertices.Next(out int j))
+                    if (sweptRing.Locate(obstacle[j]) != PointInPolygonResult.IsOutside) return false;
             }
             comparisons -= obstacles.paths.Count - previous - 1;
             return comparisons >= 0;

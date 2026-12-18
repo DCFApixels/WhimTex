@@ -984,6 +984,26 @@ public static class DistanceFieldTests
         var notch = Path(0,0, 10,0, 10,10, 5.1f,10, 5.1f,3, 4.9f,3, 4.9f,10, 0,10);
         t.True(!(bool)fitGuard.Invoke(null, new object[] { original[0], notch, HoleList(original[1]) }),
             "A new notch crossing a hole is rejected even when every hole vertex retains its membership");
+
+        // Force indexed ray, edge and vertex queries on both sides of the guard.
+        List<float2> LongRing(List<float2> path)
+        {
+            var result = new List<float2>(path);
+            for (int i = 1; i <= 96; i++) result.Insert(i, math.lerp(path[0], path[1], i / 97f));
+            return result;
+        }
+        var longCap = LongRing(capped[0]);
+        var longHole = LongRing(capped[1]);
+        var longCut = LongRing(lostContainment[0]);
+        t.True(!(bool)guard.Invoke(null, new object[] {
+            new List<List<float2>> { longCap, longHole }, new List<List<float2>> { longCut, longHole } }),
+            "Swept closure arc must preserve an indexed tiny hole");
+        t.True(!(bool)fitGuard.Invoke(null, new object[] { longCap, longCut, HoleList(longHole) }),
+            "Indexed fit guard rejects a lost component before union");
+        t.True(!(bool)fitGuard.Invoke(null, new object[] { LongRing(original[0]), LongRing(notch), HoleList(LongRing(original[1])) }),
+            "Indexed fit guard detects new side crossings without a vertex changing membership");
+        t.True((bool)fitGuard.Invoke(null, new object[] { longCap, LongRing(capped[0]), HoleList(longHole) }),
+            "Equal indexed boundaries retain the same containment");
     }
 }
 

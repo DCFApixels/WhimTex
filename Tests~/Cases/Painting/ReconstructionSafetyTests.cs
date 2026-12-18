@@ -17,7 +17,65 @@ public static class ReconstructionSafetyTests
     {
         Signs(t);
         Continuity(t);
+        SpatialSelection(t);
     });
+
+    static void SpatialSelection(TestContext t)
+    {
+        // Non-multiple dimensions exercise the last row/column. Repeated shapes
+        // give exact distance ties, while alternating shapes change RGB ownership.
+        const int width = 101, height = 77;
+        using var input = new NativeArray<Color32>(width * height, Allocator.TempJob);
+        var pixels = input;
+        for (int y = 0; y < 72; y++)
+        for (int x = 0; x < 96; x++)
+        {
+            int u = Math.Abs(x % 12 - 6), v = Math.Abs(y % 12 - 6);
+            bool square = ((x / 12 + y / 12) & 1) == 0;
+            if (square ? Math.Max(u, v) <= 3 : u * u + v * v <= 12)
+                pixels[y * width + x] = new Color32(255, 255, 255, 255);
+        }
+
+        var type = Assembly.GetType("DCFApixels.WhimTex.ArtisticDistanceField", true);
+        var build = type.GetMethod("Build", Static);
+        int tiles = (int)type.GetMethod("TileCount", Static).Invoke(null, new object[] { width, height });
+        foreach (bool multi in new[] { false, true })
+        {
+            var metric = multi ? DistanceMetric.MTSDF : DistanceMetric.Sharp;
+            using var geometry = (IDisposable)build.Invoke(null, new object[] {
+                input, width, height, (byte)128, 0, metric, 0f, SharpDistanceMode.Unrestricted });
+            object Field(string key) => geometry.GetType().GetField(key).GetValue(geometry);
+            int tree = (int)Field("spatialTree");
+            t.True(tree >= 0, metric + " spatial index built");
+            var jobType = type.GetNestedType(multi ? "MultiJob" : "SharpJob", BindingFlags.NonPublic);
+            var job = Activator.CreateInstance(jobType);
+            void Set(string key, object value) => jobType.GetField(key).SetValue(job, value);
+            foreach (var field in jobType.GetFields())
+                if (geometry.GetType().GetField(field.Name) != null) Set(field.Name, Field(field.Name));
+            Set("input", input); Set("threshold", (byte)128); Set("width", width); Set("height", height);
+            Set("unrestricted", true);
+            var execute = jobType.GetMethod("Execute");
+            void Run<T>(NativeArray<T> output, int root) where T : struct
+            {
+                Set("output", output); Set("spatialTree", root);
+                for (int i = 0; i < tiles; i++) execute.Invoke(job, new object[] { i });
+            }
+            void Check<T>() where T : struct
+            {
+                using var expected = new NativeArray<T>(input.Length, Allocator.TempJob);
+                using var actual = new NativeArray<T>(input.Length, Allocator.TempJob);
+                Run(expected, -1);
+                Run(actual, tree);
+                var a = expected.Reinterpret<int>(multi ? 16 : 4);
+                var b = actual.Reinterpret<int>(multi ? 16 : 4);
+                int first = 0;
+                while (first < a.Length && a[first] == b[first]) first++;
+                t.Equal(a.Length, first, metric + " spatial and ordered traversal agree bit for bit");
+                t.True(a[a.Length - 1] != 0, metric + " clipped final tile evaluated");
+            }
+            if (multi) Check<float4>(); else Check<float>();
+        }
+    }
 
     static void Signs(TestContext t)
     {
@@ -79,7 +137,7 @@ public static class ReconstructionSafetyTests
             type.GetMethod("PrepareCornerParameters", Static).Invoke(null, args);
             indices = args[3]; corners = args[4];
             float Sample(float x, float y) => (float)evaluate.Invoke(null, new object[] {
-                new float2(x, y), nativeFeatures, nativeNodes, roots, indices, corners, false, 1f / MathF.Sqrt(5) });
+                new float2(x, y), nativeFeatures, nativeNodes, roots, indices, corners, false, 1f / MathF.Sqrt(5), default(FixedList512Bytes<int>) });
             t.Near(5 / Math.Sqrt(5), Sample(5, 0), .00002, "Verified corner contributes true sharp character at finite-owner tie");
             foreach (float x in new[] { 4.5f, 5f, 5.25f, 5.75f, 6f })
                 t.Near(Sample(x - .00001f, 0), Sample(x + .00001f, 0), .001,

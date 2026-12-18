@@ -305,7 +305,8 @@ namespace DCFApixels.WhimTex
                     // A fixed work budget retains original samples on unusually
                     // complicated cells; it never accepts a partial validation.
                     if (++queries > 64) return false;
-                    float reference = Median(EvaluateContours(origin + t * (float2)direction, features, nodes, roots, cosines, inside, unrestricted, segments).xyz);
+                    var allRoots = new FixedList512Bytes<int>();
+                    float reference = Median(EvaluateContours(origin + t * (float2)direction, features, nodes, roots, cosines, inside, unrestricted, segments, ref allRoots).xyz);
                     if (!math.isfinite(reference) || math.abs(reference) >= EmptyDistance * .5f ||
                         (inside ? -reference : reference) <= .02f) return false;
                     float oldError = math.abs(oldMedian - reference), newError = math.abs(newMedian - reference);
