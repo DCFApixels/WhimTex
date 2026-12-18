@@ -57,7 +57,7 @@ namespace DCFApixels.WhimTex
             return output.ToArray();
         }
 
-        struct Statistics
+        internal struct Statistics
         {
             public float2 origin, center;
             public double xx, xy, yy;
@@ -80,27 +80,55 @@ namespace DCFApixels.WhimTex
             // Keep the original managed trig and residual arithmetic. Strict Burst
             // alone does not promise bit-identical Math trig/float-returning expressions.
             using var residualTiming = DistanceFieldTiming.Measure("contour.fitResiduals");
-            int n = samples.Length, windowCount = flank + 1;
-            float2 At(int i) => samples[i % n];
             for (int i = 0; i < count; i++)
-            {
-                int first = starts[i];
-                Statistics s = statistics[i];
-                double angle = .5 * Math.Atan2(2 * s.xy, s.xx - s.yy);
-                float2 direction = new float2((float)Math.Cos(angle), (float)Math.Sin(angle));
-                if (math.dot(direction, At(first + flank) - At(first)) < 0) direction = -direction;
-                float2 normal = new float2(-direction.y, direction.x);
-                float error = 0;
-                double squares = 0;
-                for (int k = first; k <= first + flank; k++)
-                {
-                    float e = math.abs(math.dot(At(k) - s.origin - s.center, normal));
-                    error = math.max(error, e); squares += e * e;
-                }
-                result[first] = new Line { center = s.origin + s.center, direction = direction,
-                    error = (float)(squares / windowCount), valid = error <= .35f && squares / windowCount <= .025 };
-            }
+                result[starts[i]] = Fit(samples, starts[i], flank, statistics[i], Direction(statistics[i]));
             return result;
+        }
+
+        // Both fitting paths deliberately use the same double-precision Math
+        // calls outside Burst, including conversion of the results to float.
+        internal static float2 Direction(Statistics s)
+        {
+            double angle = .5 * Math.Atan2(2 * s.xy, s.xx - s.yy);
+            return new float2((float)Math.Cos(angle), (float)Math.Sin(angle));
+        }
+
+        internal static Line Fit(ReadOnlySpan<float2> samples, int first, int flank,
+            Statistics s, float2 direction)
+        {
+            int windowCount = flank + 1;
+            int n = samples.Length;
+            if (math.dot(direction, samples[(first + flank) % n] - samples[first]) < 0) direction = -direction;
+            float2 normal = new float2(-direction.y, direction.x);
+            float error = 0;
+            double squares = 0;
+            for (int k = first; k <= first + flank; k++)
+            {
+                float e = math.abs(math.dot(samples[k % n] - s.origin - s.center, normal));
+                error = math.max(error, e); squares += e * e;
+            }
+            return new Line { center = s.origin + s.center, direction = direction,
+                error = (float)(squares / windowCount), valid = error <= .35f && squares / windowCount <= .025 };
+        }
+
+        internal static Statistics MeasureWindow(NativeArray<float2> samples, int offset, int n, int first, int flank)
+        {
+            int count = flank + 1;
+            float2 origin = samples[offset + first];
+            double x = 0, y = 0;
+            for (int k = first; k <= first + flank; k++)
+            {
+                float2 p = samples[offset + k % n] - origin;
+                x += p.x; y += p.y;
+            }
+            float2 center = new float2((float)(x / count), (float)(y / count));
+            double xx = 0, xy = 0, yy = 0;
+            for (int k = first; k <= first + flank; k++)
+            {
+                float2 p = samples[offset + k % n] - origin - center;
+                xx += (double)p.x * p.x; xy += (double)p.x * p.y; yy += (double)p.y * p.y;
+            }
+            return new Statistics { origin = origin, center = center, xx = xx, xy = xy, yy = yy };
         }
 
         [BurstCompile(FloatMode = FloatMode.Strict)]
@@ -112,22 +140,7 @@ namespace DCFApixels.WhimTex
             public int flank;
             public void Execute(int index)
             {
-                int first = starts[index], count = flank + 1, n = samples.Length;
-                float2 origin = samples[first];
-                double x = 0, y = 0;
-                for (int k = first; k <= first + flank; k++)
-                {
-                    float2 p = samples[k % n] - origin;
-                    x += p.x; y += p.y;
-                }
-                float2 center = new float2((float)(x / count), (float)(y / count));
-                double xx = 0, xy = 0, yy = 0;
-                for (int k = first; k <= first + flank; k++)
-                {
-                    float2 p = samples[k % n] - origin - center;
-                    xx += (double)p.x * p.x; xy += (double)p.x * p.y; yy += (double)p.y * p.y;
-                }
-                output[index] = new Statistics { origin = origin, center = center, xx = xx, xy = xy, yy = yy };
+                output[index] = MeasureWindow(samples, 0, samples.Length, starts[index], flank);
             }
         }
 

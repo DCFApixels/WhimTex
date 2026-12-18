@@ -1,5 +1,5 @@
 // Explicit support: Framework/TestApi.cs only. No assets, windows or external fixtures.
-// Package-owned reflection invokes RecoverCorners and DistanceContourFit.Compute.
+// Package-owned reflection invokes RecoverCorners, ImproveSharpContours and DistanceContourFit.Compute.
 // Fit arithmetic remains bit-exact; the adaptive acceptance policy is checked
 // against independent geometry, not frozen to the obsolete two-pixel limit.
 using System;
@@ -28,6 +28,7 @@ public static class DistanceCornerFitTests
             "Exact package-owned RecoverCorners(List<float2>) signature exists");
 
         CheckFitWindows(t, clock);
+        CheckBatchedContours(t, type);
         var fixtures = Fixtures(t);
         t.True(fixtures.Count > 100 && fixtures.Count <= MaximumFixtures, "Bounded nonempty fixture matrix; count=" + fixtures.Count);
         int totalSamples = 0, changedContours = 0, unchangedContours = 0, comparedVertices = 0;
@@ -91,6 +92,46 @@ public static class DistanceCornerFitTests
         t.True(comparedVertices > 0, "Compared ordered finite output coordinates; vertices=" + comparedVertices);
         CheckTime(t, clock, "complete body");
     });
+
+    // Corners next to the wrap point of a ring must only see samples of that ring.
+    // Mix short, beveled and sharp rings and force more than one batch.
+    static void CheckBatchedContours(TestContext t, Type type)
+    {
+        var improve = type.GetMethod("ImproveSharpContours", BindingFlags.Static | BindingFlags.NonPublic);
+        t.True(improve != null, "Adaptive contour reconstruction exists");
+        var rings = new List<List<float2>>();
+        for (int i = 0; i < 24; i++)
+        {
+            float x = i * 320 + .37f, y = i * 3 + .61f;
+            float w = i % 5 == 0 ? 3 : 256 + i;
+            float h = i % 6 == 0 ? 8 : 247 - i;
+            var p = new float2(x, y);
+            rings.Add(new List<float2> { p + new float2(.4f, 0), p + new float2(w, 0),
+                p + new float2(w, h), p + new float2(0, h), p + new float2(0, .4f) });
+        }
+        List<List<float2>> Fit(List<List<float2>> input, HashSet<int2> reliable) =>
+            (List<List<float2>>)improve.Invoke(null, new object[] { input, reliable });
+        // NormalizeContours may change ring ordering and traversal origins.
+        // Compare directed edges including the closing edge, in exact float bits.
+        HashSet<uint4> Edges(List<List<float2>> paths)
+        {
+            var result = new HashSet<uint4>();
+            foreach (var path in paths)
+                for (int i = 0; i < path.Count; i++)
+                    result.Add(new uint4(math.asuint(path[i]), math.asuint(path[(i + 1) % path.Count])));
+            return result;
+        }
+        var expectedCorners = new HashSet<int2>();
+        var reference = new List<List<float2>>();
+        foreach (var ring in rings)
+            reference.AddRange(Fit(new List<List<float2>> { ring }, expectedCorners));
+        var corners = new HashSet<int2>();
+        var actual = Fit(rings, corners);
+        t.True(expectedCorners.Count > 0, "Fixture exercises accepted fitted corners");
+        t.Equal(reference.Count, actual.Count, "Batch preserves separate islands");
+        t.True(expectedCorners.SetEquals(corners), "Batch and isolated fits certify identical corner keys");
+        t.True(Edges(reference).SetEquals(Edges(actual)), "Batch and isolated fits produce bit-identical directed edges");
+    }
 
     static void CheckTime(TestContext test, Stopwatch clock, string label) => test.True(
         clock.ElapsedMilliseconds < BudgetMilliseconds,

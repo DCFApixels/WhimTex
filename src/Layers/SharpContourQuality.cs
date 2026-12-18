@@ -1,5 +1,9 @@
 using System;
 using System.Collections.Generic;
+using Unity.Burst;
+using Unity.Collections;
+using Unity.Collections.LowLevel.Unsafe;
+using Unity.Jobs;
 using Unity.Mathematics;
 using DCFApixels.WhimTex.ThirdParty.Clipper2Lib;
 
@@ -7,8 +11,7 @@ namespace DCFApixels.WhimTex
 {
     internal static partial class ArtisticDistanceField
     {
-        // Raster-only prototype. Agreement between independent support lengths
-        // certifies a corner; no source-vector knowledge or display range is used.
+        // Independent support lengths must agree before a corner can be fitted.
         struct AdaptiveCorner
         {
             public int index, radius, support;
@@ -21,7 +24,7 @@ namespace DCFApixels.WhimTex
         static List<List<float2>> ImproveSharpContours(List<List<float2>> contours, HashSet<int2> reliable)
         {
             using var timing = DistanceFieldTiming.Measure("contour.adaptiveSharp");
-            var result = new List<List<float2>>(contours.Count);
+            var result = new List<List<float2>>(contours);
             var filled = new List<Path64>();
             var holes = new List<Path64>();
             var quantized = contours.ConvertAll(QuantizeContour);
@@ -33,22 +36,86 @@ namespace DCFApixels.WhimTex
             }
             var holeIndex = new ContourIndex(holes);
             var filledIndex = new ContourIndex(filled);
+            // Keep one complete ring per range. Very long rings run alone;
+            // small rings share the same job chain and temporary storage.
+            const int batchSamples = 32768;
+            var ranges = new List<FitRange>();
+            var arcs = new List<float[]>();
+            int total = 0, vertices = 0;
             for (int i = 0; i < contours.Count; i++)
             {
+                var raw = contours[i];
+                float perimeter = 0;
+                var arc = new float[raw.Count + 1];
+                for (int j = 0; j < raw.Count; j++) arc[j + 1] = perimeter += math.distance(raw[j], raw[(j + 1) % raw.Count]);
+                if (perimeter < 8) continue;
+                int count = (int)Math.Ceiling(perimeter / .5f);
+                if (count > 131072) continue;
+                float step = perimeter / count;
+                var range = new FitRange { contour = i, count = count, step = step,
+                    maxGap = (int)Math.Ceiling(3 / step) };
+                for (int length = 2; length <= 16; length *= 2)
+                {
+                    int span = (int)Math.Ceiling(length / step);
+                    if (2 * (span + range.maxGap) >= count) break;
+                    range.spans[range.scales++] = span;
+                }
+                // An accepted corner needs two independent sizes of support.
+                if (range.scales < 2) continue;
+                if (total > 0 && total + count > batchSamples) Flush();
+                range.start = total;
+                range.firstVertex = vertices;
+                range.vertices = raw.Count;
+                vertices += raw.Count + 1;
+                total += count;
+                ranges.Add(range);
+                arcs.Add(arc);
+            }
+            if (total > 0) Flush();
+
+            void Flush()
+            {
+                using var paths = new NativeArray<FitRange>(ranges.ToArray(), Allocator.TempJob);
+                using var samples = new NativeArray<float2>(total, Allocator.TempJob, NativeArrayOptions.UninitializedMemory);
+                using var corners = new NativeArray<AdaptiveCorner>(total, Allocator.TempJob, NativeArrayOptions.UninitializedMemory);
+                using var points = new NativeArray<float3>(vertices, Allocator.TempJob, NativeArrayOptions.UninitializedMemory);
+                var packed = points.AsSpan();
+                for (int p = 0; p < ranges.Count; p++)
+                {
+                    var path = contours[ranges[p].contour];
+                    int start = ranges[p].firstVertex;
+                    float[] arc = arcs[p];
+                    for (int j = 0; j < path.Count; j++) packed[start + j] = new float3(path[j], arc[j]);
+                    packed[start + path.Count] = new float3(path[0], arc[path.Count]);
+                }
+                FitBatch(paths, points, samples, corners);
+
+                // Preserve the original proposal and contour order for topology
+                // checks, including the independent comparison budget per ring.
+                var fittedCorners = corners.AsReadOnlySpan();
                 var local = new HashSet<int2>();
-                // Normalized contours have positive filled outlines and negative
-                // holes. Same-winding fits may overlap: both contours remain in
-                // the NonZero union, including detached AA tip coverage. Opposite
-                // winding could cancel a hole/island, so protect it at both levels.
-                var protectedContours = isHole[i] ? filledIndex : holeIndex;
-                var fitted = FitAdaptiveCorners(contours[i], local, protectedContours);
-                // Retain the whole-contour guard after candidate-local checks.
-                // Interacting fits must not consume a protected component either.
-                if (!ReferenceEquals(fitted, contours[i]) && protectedContours.paths.Count != 0 &&
-                    !FitIsSafe(quantized[i], QuantizeContour(fitted), protectedContours))
-                { fitted = contours[i]; local.Clear(); }
-                result.Add(fitted);
-                reliable.UnionWith(local);
+                var proposals = new List<AdaptiveCorner>();
+                for (int p = 0; p < ranges.Count; p++)
+                {
+                    FitRange range = ranges[p];
+                    int i = range.contour;
+                    proposals.Clear();
+                    for (int j = range.start; j < range.start + range.count; j++)
+                        if (fittedCorners[j].support > 0) proposals.Add(fittedCorners[j]);
+                    if (proposals.Count == 0) continue;
+                    local.Clear();
+                    var obstacles = isHole[i] ? filledIndex : holeIndex;
+                    var fitted = ApplyCorners(contours[i], arcs[p], samples, range, proposals, local, obstacles);
+                    // Same-winding overlaps are resolved by NonZero union. A fit
+                    // must still preserve opposite-winding holes and islands.
+                    if (ReferenceEquals(fitted, contours[i]) || obstacles.paths.Count != 0 &&
+                        !FitIsSafe(quantized[i], QuantizeContour(fitted), obstacles)) continue;
+                    result[i] = fitted;
+                    reliable.UnionWith(local);
+                }
+                ranges.Clear();
+                arcs.Clear();
+                total = vertices = 0;
             }
             result = NormalizeContours(result);
             // Construct uncertain joins once in geometry. Pixel-by-pixel rejection
@@ -64,59 +131,161 @@ namespace DCFApixels.WhimTex
             return rounded;
         }
 
-        static List<float2> FitAdaptiveCorners(List<float2> raw, HashSet<int2> reliable, ContourIndex obstacles)
+        struct FitRange
         {
-            float perimeter = 0;
-            var arc = new float[raw.Count + 1];
-            for (int i = 0; i < raw.Count; i++) arc[i + 1] = perimeter += math.distance(raw[i], raw[(i + 1) % raw.Count]);
-            if (perimeter < 8) return raw;
-            int count = (int)Math.Ceiling(perimeter / .5f);
-            // Pathological noisy masks keep their contour, rather than allocating
-            // unbounded multi-scale fitting work in an interactive prototype.
-            if (count > 131072) return raw;
-            float step = perimeter / count;
-            var samples = new float2[count];
-            int segment = 0;
-            for (int i = 0; i < count; i++)
+            public int contour, firstVertex, vertices, start, count, maxGap, scales;
+            public int4 spans;
+            public float step;
+            public int Sample(int i) => start + (i < 0 ? i + count : i >= count ? i - count : i);
+            public int Window(int i, int scale) => Sample(i) * 4 + scale;
+        }
+
+        static void FitBatch(NativeArray<FitRange> paths, NativeArray<float3> points,
+            NativeArray<float2> samples, NativeArray<AdaptiveCorner> corners)
+        {
+            using var timing = DistanceFieldTiming.Measure("contour.fitBatch");
+            int count = samples.Length;
+            using var owners = new NativeArray<int>(count, Allocator.TempJob, NativeArrayOptions.UninitializedMemory);
+            using var candidates = new NativeArray<byte>(count, Allocator.TempJob);
+            using var windows = new NativeArray<byte>(4 * count, Allocator.TempJob);
+            using var stats = new NativeArray<DistanceContourFit.Statistics>(4 * count, Allocator.TempJob, NativeArrayOptions.UninitializedMemory);
+            using var lines = new NativeArray<DistanceContourFit.Line>(4 * count, Allocator.TempJob, NativeArrayOptions.UninitializedMemory);
+            JobHandle pending = default;
+            try
             {
-                float s = i * step;
-                while (segment + 1 < raw.Count && arc[segment + 1] < s) segment++;
-                samples[i] = math.lerp(raw[segment], raw[(segment + 1) % raw.Count],
-                    (s - arc[segment]) / math.max(1e-10f, arc[segment + 1] - arc[segment]));
+                pending = new MarkWindowsJob { paths = paths, points = points, samples = samples, owners = owners,
+                    candidates = candidates, windows = windows }.Schedule(paths.Length, 1);
+                pending = new WindowStatisticsJob { paths = paths, samples = samples, owners = owners,
+                    windows = windows, stats = stats }.Schedule(windows.Length, 128, pending);
+                pending = new DirectionsJob { windows = windows, stats = stats, lines = lines }
+                    .Schedule(windows.Length, 256, pending);
+                pending = new ResidualsJob { paths = paths, samples = samples, owners = owners,
+                    windows = windows, stats = stats, lines = lines }.Schedule(windows.Length, 128, pending);
+                pending = new AdaptiveProposalsJob { paths = paths, samples = samples, owners = owners,
+                    candidates = candidates, lines = lines, corners = corners }.Schedule(count, 32, pending);
             }
-            int Wrap(int i) => i < 0 ? i + count : i >= count ? i - count : i;
-            float2 At(int i) => samples[Wrap(i)];
-            int probe = (int)Math.Ceiling(2 / step), maxGap = (int)Math.Ceiling(3 / step);
-            var candidates = new List<int>();
-            for (int i = 0; i < count; i++)
-                if (math.dot(math.normalizesafe(At(i) - At(i - probe)), math.normalizesafe(At(i + probe) - At(i))) < .94f)
-                    candidates.Add(i);
-            if (candidates.Count == 0) return raw;
-            var spans = new List<int>();
-            var fits = new List<DistanceContourFit.Line[]>();
-            var required = new bool[count];
-            for (int length = 2; length <= 16; length *= 2)
+            finally { pending.Complete(); }
+        }
+
+        [BurstCompile(FloatMode = FloatMode.Strict)]
+        struct MarkWindowsJob : IJobParallelFor
+        {
+            [ReadOnly] public NativeArray<FitRange> paths;
+            [ReadOnly] public NativeArray<float3> points;
+            // A worker owns the disjoint sample and window intervals of one ring.
+            [NativeDisableParallelForRestriction] public NativeArray<float2> samples;
+            [WriteOnly, NativeDisableParallelForRestriction] public NativeArray<int> owners;
+            [WriteOnly, NativeDisableParallelForRestriction] public NativeArray<byte> candidates, windows;
+
+            public void Execute(int index)
             {
-                int span = (int)Math.Ceiling(length / step);
-                if (2 * (span + maxGap) >= count) break;
-                Array.Clear(required, 0, count);
-                foreach (int i in candidates)
-                    for (int gap = 1; gap <= maxGap; gap++)
-                        required[Wrap(i - gap - span)] = required[Wrap(i + gap)] = true;
-                spans.Add(span); fits.Add(DistanceContourFit.Compute(samples, span, required));
-            }
-            var proposals = new List<AdaptiveCorner>();
-            foreach (int i in candidates)
-            {
-                AdaptiveCorner best = new AdaptiveCorner { score = float.MaxValue };
-                // Keep managed floating-point evaluation for bit-identical joins.
-                // Longer accepted supports always win. Preserve gap order for ties.
-                for (int scale = spans.Count - 1; scale > 0 && best.support == 0; scale--)
-                for (int gap = 1; gap <= maxGap; gap++)
+                FitRange path = paths[index];
+                int segment = path.firstVertex;
+                for (int i = 0; i < path.count; i++)
                 {
-                    int shorter = spans[scale - 1], longer = spans[scale];
-                    var l0 = fits[scale - 1][Wrap(i - gap - shorter)]; var r0 = fits[scale - 1][Wrap(i + gap)];
-                    var l1 = fits[scale][Wrap(i - gap - longer)]; var r1 = fits[scale][Wrap(i + gap)];
+                    float s = i * path.step;
+                    while (segment + 1 < path.firstVertex + path.vertices && points[segment + 1].z < s) segment++;
+                    float3 a = points[segment], b = points[segment + 1];
+                    samples[path.start + i] = math.lerp(a.xy, b.xy, (s - a.z) / math.max(1e-10f, b.z - a.z));
+                }
+                int probe = path.spans.x;
+                for (int i = 0; i < path.count; i++)
+                {
+                    int pos = path.start + i;
+                    owners[pos] = index;
+                    float2 a = samples[pos] - samples[path.Sample(i - probe)];
+                    float2 b = samples[path.Sample(i + probe)] - samples[pos];
+                    if (!(math.dot(math.normalizesafe(a), math.normalizesafe(b)) < .94f)) continue;
+                    candidates[pos] = 1;
+                    for (int scale = 0; scale < path.scales; scale++)
+                    for (int gap = 1; gap <= path.maxGap; gap++)
+                    {
+                        windows[path.Window(i - gap - path.spans[scale], scale)] = 1;
+                        windows[path.Window(i + gap, scale)] = 1;
+                    }
+                }
+            }
+        }
+
+        [BurstCompile(FloatMode = FloatMode.Strict)]
+        struct WindowStatisticsJob : IJobParallelFor
+        {
+            [ReadOnly] public NativeArray<FitRange> paths;
+            [ReadOnly] public NativeArray<float2> samples;
+            [ReadOnly] public NativeArray<int> owners;
+            [ReadOnly] public NativeArray<byte> windows;
+            [WriteOnly] public NativeArray<DistanceContourFit.Statistics> stats;
+
+            public void Execute(int slot)
+            {
+                if (windows[slot] == 0) return;
+                FitRange path = paths[owners[slot / 4]];
+                stats[slot] = DistanceContourFit.MeasureWindow(samples, path.start, path.count,
+                    slot / 4 - path.start, path.spans[slot % 4]);
+            }
+        }
+
+        // Keep the original managed trigonometry on worker threads. Substituting
+        // Burst's trig functions here can change the final float rounding.
+        struct DirectionsJob : IJobParallelFor
+        {
+            [ReadOnly] public NativeArray<byte> windows;
+            [ReadOnly] public NativeArray<DistanceContourFit.Statistics> stats;
+            [WriteOnly] public NativeArray<DistanceContourFit.Line> lines;
+
+            public void Execute(int slot)
+            {
+                if (windows[slot] != 0)
+                    lines[slot] = new DistanceContourFit.Line { direction = DistanceContourFit.Direction(stats[slot]) };
+            }
+        }
+
+        [BurstCompile(FloatMode = FloatMode.Strict)]
+        struct ResidualsJob : IJobParallelFor
+        {
+            [ReadOnly] public NativeArray<FitRange> paths;
+            [ReadOnly] public NativeArray<float2> samples;
+            [ReadOnly] public NativeArray<int> owners;
+            [ReadOnly] public NativeArray<byte> windows;
+            [ReadOnly] public NativeArray<DistanceContourFit.Statistics> stats;
+            public NativeArray<DistanceContourFit.Line> lines;
+
+            public void Execute(int slot)
+            {
+                if (windows[slot] == 0) return;
+                FitRange path = paths[owners[slot / 4]];
+                lines[slot] = DistanceContourFit.Fit(samples.AsReadOnlySpan().Slice(path.start, path.count), slot / 4 - path.start,
+                    path.spans[slot % 4], stats[slot], lines[slot].direction);
+            }
+        }
+
+        // Evaluate candidates in parallel but retain managed float evaluation:
+        // even strict Burst can change support selection at near-tied scores.
+        struct AdaptiveProposalsJob : IJobParallelFor
+        {
+            [ReadOnly] public NativeArray<FitRange> paths;
+            [ReadOnly] public NativeArray<float2> samples;
+            [ReadOnly] public NativeArray<int> owners;
+            [ReadOnly] public NativeArray<byte> candidates;
+            [ReadOnly] public NativeArray<DistanceContourFit.Line> lines;
+            [WriteOnly] public NativeArray<AdaptiveCorner> corners;
+
+            public void Execute(int index)
+            {
+                if (candidates[index] == 0) { corners[index] = default; return; }
+                FitRange path = paths[owners[index]];
+                int i = index - path.start;
+                float step = path.step;
+                AdaptiveCorner best = new AdaptiveCorner { score = float.MaxValue };
+                // Longer accepted supports always win. Preserve gap order for ties.
+                for (int scale = path.scales - 1; scale > 0 && best.support == 0; scale--)
+                for (int gap = 1; gap <= path.maxGap; gap++)
+                {
+                    int shorter = path.spans[scale - 1], longer = path.spans[scale];
+                    var l0 = lines[path.Window(i - gap - shorter, scale - 1)];
+                    var r0 = lines[path.Window(i + gap, scale - 1)];
+                    var l1 = lines[path.Window(i - gap - longer, scale)];
+                    var r1 = lines[path.Window(i + gap, scale)];
                     if (!l0.valid || !r0.valid || !l1.valid || !r1.valid) continue;
                     if (math.dot(l0.direction, l1.direction) < .995f || math.dot(r0.direction, r1.direction) < .995f) continue;
                     if (!IntersectAdaptive(l0, r0, out float2 p0) || !IntersectAdaptive(l1, r1, out float2 point)) continue;
@@ -133,8 +302,8 @@ namespace DCFApixels.WhimTex
                     // Reject smooth, locally straight fits; no artistic minimum angle.
                     if (math.dot(l1.direction, r1.direction) > .94f || math.abs(turn) < 1e-5f) continue;
                     int radius = gap + math.max(1, (int)Math.Ceiling(1 / step));
-                    float2 left = l1.center + math.dot(At(i - radius) - l1.center, l1.direction) * l1.direction;
-                    float2 right = r1.center + math.dot(At(i + radius) - r1.center, r1.direction) * r1.direction;
+                    float2 left = l1.center + math.dot(samples[path.Sample(i - radius)] - l1.center, l1.direction) * l1.direction;
+                    float2 right = r1.center + math.dot(samples[path.Sample(i + radius)] - r1.center, r1.direction) * r1.direction;
                     if (math.dot(point - left, l1.direction) <= .2f || math.dot(right - point, r1.direction) <= .2f) continue;
                     float residual = math.sqrt(l1.error + r1.error);
                     if (agreement + residual + .025f * gap - .005f * longer >= best.score) continue;
@@ -143,12 +312,14 @@ namespace DCFApixels.WhimTex
                     var second = new FitSegment(point, right);
                     for (int k = -radius; k <= radius && error <= .55f * .55f; k++)
                     {
-                        float2 sample = At(i + k);
+                        float2 sample = samples[path.Sample(i + k)];
                         error = math.max(error, math.min(first.DistanceSq(sample), second.DistanceSq(sample)));
                     }
                     if (error > .55f * .55f) continue;
                     float capDistance = float.MaxValue;
-                    for (int k = -gap; k < gap; k++) capDistance = math.min(capDistance, SquaredSegmentDistance(point, At(i + k), At(i + k + 1)));
+                    for (int k = -gap; k < gap; k++)
+                        capDistance = math.min(capDistance, SquaredSegmentDistance(point,
+                            samples[path.Sample(i + k)], samples[path.Sample(i + k + 1)]));
                     float extrapolation = math.min(longer * step * .5f, .75f / math.max(.05f, cosine));
                     if (capDistance > extrapolation * extrapolation) continue;
                     // Among fits passing every acceptance check, longer observed
@@ -158,15 +329,23 @@ namespace DCFApixels.WhimTex
                     if (score >= best.score) continue;
                     best = new AdaptiveCorner { index = i, radius = radius, support = longer, point = point, left = left, right = right, score = score };
                 }
-                if (best.score < float.MaxValue) proposals.Add(best);
+                corners[index] = best.score < float.MaxValue ? best : default;
             }
+        }
+
+        static List<float2> ApplyCorners(List<float2> raw, float[] arc, NativeArray<float2> samples, FitRange path,
+            List<AdaptiveCorner> proposals, HashSet<int2> reliable, ContourIndex obstacles)
+        {
+            int count = path.count;
+            float perimeter = arc[raw.Count], step = path.step;
+            int Wrap(int i) => path.Sample(i) - path.start;
+            float2 At(int i) => samples[path.Sample(i)];
             proposals.Sort((a, b) =>
             {
                 int supportOrder = b.support.CompareTo(a.support);
                 if (supportOrder != 0) return supportOrder;
                 int order = a.score.CompareTo(b.score); return order != 0 ? order : a.index.CompareTo(b.index);
             });
-            if (proposals.Count == 0) return raw;
             var edges = BoundsIndex.Edges(raw);
             var occupied = new bool[count];
             var selected = new List<AdaptiveCorner>();
