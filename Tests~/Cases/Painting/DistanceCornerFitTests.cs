@@ -7,6 +7,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Reflection;
 using DCFApixels.WhimTex;
+using DCFApixels.WhimTex.ThirdParty.Clipper2Lib;
 using Unity.Mathematics;
 using WhimTex.Tests;
 
@@ -32,6 +33,8 @@ public static class DistanceCornerFitTests
         CheckLocalTrees(t, type);
         CheckParallelColoring(t, type);
         CheckContourCleanup(t, type);
+        CheckIndexedContainment(t, type);
+        CheckCornerRegions(t, type);
         CheckNormalizationHistory(t, type);
         var fixtures = Fixtures(t);
         t.True(fixtures.Count > 100 && fixtures.Count <= MaximumFixtures, "Bounded nonempty fixture matrix; count=" + fixtures.Count);
@@ -246,6 +249,64 @@ public static class DistanceCornerFitTests
         t.Equal(serial.Length * 131, parallel.Length, "Every edge is emitted");
         for (int i = 0; i < parallel.Length; i++)
             t.Equal(serial[i % serial.Length], parallel[i], "Ordered contour colour " + i);
+    }
+
+    static void CheckIndexedContainment(TestContext t, Type type)
+    {
+        var ring = type.GetNestedType("RingIndex", BindingFlags.NonPublic);
+        var locate = ring.GetMethod("Locate");
+        // Repeated heights, horizontal runs across the closing edge, local extrema
+        // and a wholly flat path. All coordinates collapse to very few float bounds.
+        const long offset = 6000000000L;
+        foreach (int height in new[] { 0, 1, -1 })
+        {
+            var path = new Path64();
+            for (int i = 0; i < 64; i++)
+                path.Add(new Point64(offset + i * 2, offset + height * (i % 4 < 2 ? 0 : 4)));
+            path.Add(new Point64(offset + 126, offset + height * 8));
+            path.Add(new Point64(offset, offset + height * 8));
+            path.Add(path[0]);
+            var index = Activator.CreateInstance(ring, new object[] { path });
+            for (int y = -8; y <= 8; y += 2)
+            for (int x = -1; x <= 127; x++)
+            {
+                var p = new Point64(offset + x, offset + y);
+                t.Equal(InternalClipper.PointInPolygon(p, path),
+                    (PointInPolygonResult)locate.Invoke(index, new object[] { p }),
+                    $"Indexed contact at {x},{y} on ring {height}");
+            }
+        }
+    }
+
+    static void CheckCornerRegions(TestContext t, Type type)
+    {
+        const BindingFlags hidden = BindingFlags.Static | BindingFlags.NonPublic;
+        var bounds = type.GetMethod("CornerBounds", hidden);
+        var safe = type.GetMethod("FitIsSafe", hidden);
+        var obstacles = type.GetNestedType("ContourIndex", BindingFlags.NonPublic);
+        var quantize = type.GetMethod("QuantizeContour", hidden);
+        Path64 Path(List<float2> points) => (Path64)quantize.Invoke(null, new object[] { points });
+
+        // Replace vertex zero across the traversal origin, between two retained anchors.
+        var raw = new List<float2> { float2.zero, new float2(4, 0), new float2(20, 0),
+            new float2(20, 20), new float2(0, 20), new float2(0, 4) };
+        var fitted = raw.GetRange(1, 5);
+        fitted.Add(new float2(-1, 1));
+        var box = (Rect64)bounds.Invoke(null, new object[] { raw, 6, 7, fitted, 5 });
+        t.True(box.left == -1000000 && box.top == 0 && box.right == 4000000 && box.bottom == 4000000,
+            "Wrap-around bounds include the new tip and both retained anchors");
+        var distant = Path(new List<float2> { new float2(10, 10), new float2(11, 10), new float2(10, 11) });
+        void Check(bool expected, string label, params float2[] points)
+        {
+            var holes = new List<Path64> { distant, Path(new List<float2>(points)) };
+            var index = Activator.CreateInstance(obstacles, new object[] { holes });
+            bool Safe(List<Rect64> changes) => (bool)safe.Invoke(null, new object[] { Path(raw), Path(fitted), index, changes });
+            t.Equal(expected, Safe(null), label + " full check");
+            t.Equal(expected, Safe(new List<Rect64> { box }), label + " local check");
+        }
+        Check(true, "Unaffected island", new float2(7, 7), new float2(8, 7), new float2(7, 8));
+        Check(false, "Contact at box edge", new float2(-1, 1), new float2(-2, 2), new float2(-2, 0));
+        Check(false, "New crossing", new float2(-.5f, -1), new float2(-.5f, 5), new float2(-2, 1));
     }
 
     static void CheckNormalizationHistory(TestContext t, Type type)

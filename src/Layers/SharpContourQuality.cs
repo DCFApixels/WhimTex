@@ -107,6 +107,7 @@ namespace DCFApixels.WhimTex
                 var fittedCorners = corners.AsReadOnlySpan();
                 var local = new HashSet<int2>();
                 var proposals = new List<AdaptiveCorner>();
+                var changes = hasHoles ? new List<Rect64>() : null;
                 for (int p = 0; p < ranges.Count; p++)
                 {
                     FitRange range = ranges[p];
@@ -117,11 +118,12 @@ namespace DCFApixels.WhimTex
                     if (proposals.Count == 0) continue;
                     local.Clear();
                     var obstacles = isHole[i] ? filledIndex : holeIndex;
-                    var fitted = ApplyCorners(contours[i], arcs[p], samples, range, proposals, local, obstacles);
+                    changes?.Clear();
+                    var fitted = ApplyCorners(contours[i], arcs[p], samples, range, proposals, local, obstacles, changes);
                     // Same-winding overlaps are resolved by NonZero union. A fit
                     // must still preserve opposite-winding holes and islands.
                     if (ReferenceEquals(fitted, contours[i]) || obstacles.paths.Count != 0 &&
-                        !FitIsSafe(quantized[i], QuantizeContour(fitted), obstacles)) continue;
+                        !FitIsSafe(quantized[i], QuantizeContour(fitted), obstacles, changes)) continue;
                     result[i] = fitted;
                     reliable.UnionWith(local);
                     if (fits != null && local.Count != 0)
@@ -353,8 +355,20 @@ namespace DCFApixels.WhimTex
             }
         }
 
+        static Rect64 CornerBounds(List<float2> raw, int first, int end, List<float2> fitted, int start)
+        {
+            // Include both unchanged anchors. Interpolated endpoints can differ
+            // from the original segment after rounding to integer coordinates.
+            float2 min = raw[(first + raw.Count - 1) % raw.Count], max = min;
+            void Include(float2 p) { min = math.min(min, p); max = math.max(max, p); }
+            for (int i = first; i <= end; i++) Include(raw[i % raw.Count]);
+            for (int i = start; i < fitted.Count; i++) Include(fitted[i]);
+            Point64 a = QuantizePoint(min), b = QuantizePoint(max);
+            return new Rect64(a.X, a.Y, b.X, b.Y);
+        }
+
         static List<float2> ApplyCorners(List<float2> raw, float[] arc, NativeArray<float2> samples, FitRange path,
-            List<AdaptiveCorner> proposals, HashSet<int2> reliable, ContourIndex obstacles)
+            List<AdaptiveCorner> proposals, HashSet<int2> reliable, ContourIndex obstacles, List<Rect64> changes)
         {
             int count = path.count;
             float perimeter = arc[raw.Count], step = path.step;
@@ -391,20 +405,34 @@ namespace DCFApixels.WhimTex
             var output = new List<float2>(raw.Count);
             int rawIndex = 0;
             while (rawIndex < raw.Count && arc[rawIndex] < startArc) rawIndex++;
-            int cursor = rawIndex;
+            int cursor = rawIndex, firstChange = -1, previousEnd = -1;
             float RawArc(int k) => arc[k % raw.Count] + (k / raw.Count) * perimeter;
             foreach (var corner in selected)
             {
                 float center = startArc + Wrap(corner.index - origin) * step;
                 float from = center - corner.radius * step, to = center + corner.radius * step;
                 while (cursor < rawIndex + raw.Count && RawArc(cursor) < from) output.Add(raw[cursor++ % raw.Count]);
+                int first = cursor, start = output.Count;
                 output.Add(At(corner.index - corner.radius));
                 if (math.distancesq(output[output.Count - 1], corner.left) > 1e-10f) output.Add(corner.left);
                 output.Add(corner.point); reliable.Add(CornerKey(corner.point));
                 output.Add(corner.right);
                 if (math.distancesq(corner.right, At(corner.index + corner.radius)) > 1e-10f) output.Add(At(corner.index + corner.radius));
                 while (cursor < rawIndex + raw.Count && RawArc(cursor) <= to) cursor++;
+                if (changes == null) continue;
+                // Without a retained vertex between replacements their connecting
+                // edge may leave both boxes. Fall back to checking the entire ring.
+                if (first == previousEnd)
+                {
+                    changes.Clear();
+                    changes = null;
+                    continue;
+                }
+                if (firstChange < 0) firstChange = first;
+                previousEnd = cursor;
+                changes.Add(CornerBounds(raw, first, cursor, output, start));
             }
+            if (firstChange + raw.Count <= previousEnd) changes?.Clear();
             while (cursor < rawIndex + raw.Count) output.Add(raw[cursor++ % raw.Count]);
             if (output.Count < 3 || SignedArea(output) * SignedArea(raw) <= 0) { reliable.Clear(); return raw; }
             return output;

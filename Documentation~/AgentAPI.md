@@ -1970,7 +1970,12 @@ between bands separates all edges and the areas swept by simplification. Unchang
 bands can reuse their union and topology checks. Sorting the complete set of minima
 preserves ties. A split that appends paths after the sweep requires a full union
 when any bands were skipped. A topology conflict still rejects simplification across
-the entire union. The full distance solve remains synchronous. Contour history counts
+the entire union. For fitted corners, each replacement box includes the removed
+and inserted vertices and both retained endpoints. Only obstacles disjoint from
+all boxes can skip the final containment and crossing checks. If two replacements
+share no retained vertex between them, including across the ring origin, the
+entire ring is checked. Long rings use indexed integer ray tests at shared vertex
+heights and horizontal runs. The full distance solve remains synchronous. Contour history counts
 toward the shared field budget, with up to 32 MiB of estimated retained geometry per field.
 
 Bevel, Diamond and Square first fit straight flanks to multiple raw isocontour samples using

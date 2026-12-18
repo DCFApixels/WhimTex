@@ -1007,10 +1007,12 @@ namespace DCFApixels.WhimTex
             return result;
         }
 
+        static Point64 QuantizePoint(float2 p) => new Point64(new PointD(p.x, p.y), 1000000);
+
         static Path64 QuantizeContour(List<float2> path)
         {
             var result = new Path64(path.Count);
-            foreach (float2 p in path) result.Add(new Point64(new PointD(p.x, p.y), 1000000));
+            foreach (float2 p in path) result.Add(QuantizePoint(p));
             return result;
         }
 
@@ -1097,9 +1099,18 @@ namespace DCFApixels.WhimTex
         struct RingIndex
         {
             readonly Path64 path;
+            readonly bool horizontal;
             BoundsIndex edges;
 
-            public RingIndex(Path64 path) { this.path = path; edges = default; }
+            public RingIndex(Path64 path)
+            {
+                this.path = path;
+                edges = default;
+                // Clipper classifies a wholly horizontal ring as outside, even on its edges.
+                int i = 1;
+                while (i < path.Count && path[i].Y == path[0].Y) i++;
+                horizontal = i == path.Count;
+            }
 
             public BoundsIndex.Query Query(Rect64 box)
             {
@@ -1120,14 +1131,17 @@ namespace DCFApixels.WhimTex
             public PointInPolygonResult Locate(Point64 p)
             {
                 if (path.Count < 64) return InternalClipper.PointInPolygon(p, path);
+                if (horizontal) return PointInPolygonResult.IsOutside;
                 var ray = Query(new Rect64(long.MinValue, p.Y, p.X, p.Y));
                 bool inside = false;
                 while (ray.Next(out int i))
                 {
                     Point64 a = path[i], b = path[(i + 1) % path.Count];
                     if (a.X > p.X && b.X > p.X) continue;
-                    // Preserve the polygon library's rule at vertices and collinear runs.
-                    if (a.Y == p.Y || b.Y == p.Y) return InternalClipper.PointInPolygon(p, path);
+                    // Test vertex and horizontal contact before the half-open crossing
+                    // rule below. A shared vertex then counts once, a tangent twice or zero.
+                    if (a.Y == p.Y && (a.X == p.X || (b.Y == p.Y && (p.X < a.X) != (p.X < b.X))))
+                        return PointInPolygonResult.IsOn;
                     if ((a.Y < p.Y) == (b.Y < p.Y)) continue;
                     if (a.X >= p.X || b.X >= p.X)
                     {
@@ -1174,7 +1188,7 @@ namespace DCFApixels.WhimTex
             return FitIsSafe(QuantizeContour(original), QuantizeContour(fitted), new ContourIndex(holes));
         }
 
-        static bool FitIsSafe(Path64 before, Path64 after, ContourIndex holes)
+        static bool FitIsSafe(Path64 before, Path64 after, ContourIndex holes, List<Rect64> changes = null)
         {
             if (holes.paths.Count == 0) return true;
             Rect64 oldBounds = InternalClipper.GetBounds(before), newBounds = InternalClipper.GetBounds(after);
@@ -1187,9 +1201,15 @@ namespace DCFApixels.WhimTex
             {
                 var hole = holes.paths[h];
                 Rect64 holeBounds = holes.bounds[h];
-                bool Disjoint(Rect64 bounds) => holeBounds.right < bounds.left || holeBounds.left > bounds.right ||
-                    holeBounds.bottom < bounds.top || holeBounds.top > bounds.bottom;
-                if (Disjoint(oldBounds) && Disjoint(newBounds)) continue;
+                if (!holeBounds.Intersects(oldBounds) && !holeBounds.Intersects(newBounds)) continue;
+                // Only the swept arcs can change winding or crossings. Touching a
+                // box still requires the full test, as does an unbounded replacement.
+                if (changes != null && changes.Count != 0)
+                {
+                    int i = 0;
+                    while (i < changes.Count && !holeBounds.Intersects(changes[i])) i++;
+                    if (i == changes.Count) continue;
+                }
                 // A hole's own outline may be refined; protect other components.
                 if (hole.Count == before.Count)
                 {

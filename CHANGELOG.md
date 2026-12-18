@@ -1359,8 +1359,11 @@ All notable changes to WhimTex are documented in this file.
   unchanged contour runs, fitted corners, rounded joins and local search
   trees. Before and after corner fitting, both modes reuse the combined
   boundary and topology checks for unchanged groups separated by empty
-  horizontal strips. Joining or splitting shapes updates the affected groups
-  and distances in the same frame, including on a zoomed-out canvas.
+  horizontal strips. Corner fitting now checks only nearby holes and islands
+  when the changed arcs have stable endpoints. Aligned vertices and horizontal
+  edges no longer force repeated scans of long contours. Joining or splitting
+  shapes updates the affected groups and distances in the same frame, including
+  on a zoomed-out canvas.
 
 - Round AA combines pending brush dabs into one update per canvas frame.
   With a direct Drawing input, SDF and Outline can update just the affected
