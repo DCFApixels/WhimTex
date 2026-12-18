@@ -33,6 +33,8 @@ namespace DCFApixels.WhimTex
         {
             public float2 minimum, maximum;
             public int start, count, right;
+            // Only in the top-level root list. A group precedes all its children.
+            public int GroupSize => count < 0 ? -count : 0;
         }
 
         internal struct CornerParameters
@@ -335,6 +337,7 @@ namespace DCFApixels.WhimTex
                 }
             }
             else if (array.Length > 0) BuildTree(array, 0, array.Length, nodes);
+            if (roots.Count >= 8) GroupRoots(nodes, ref roots, ref cosines);
             var result = new Geometry { sharpMode = sharpMode };
             try
             {
@@ -354,6 +357,50 @@ namespace DCFApixels.WhimTex
                 return result;
             }
             catch { result.Dispose(); throw; }
+        }
+
+        // Preserve contour order for equal medians. A group's distance lower bound
+        // and minimum cosine can only reject roots the original tests also reject.
+        static void GroupRoots(List<Node> nodes, ref List<int> roots, ref List<float> cosines)
+        {
+            var leaves = roots;
+            var factors = cosines;
+            var tree = roots = new List<int>(leaves.Count * 2);
+            var minima = cosines = new List<float>(leaves.Count * 2);
+            Append(0, leaves.Count / 2);
+            Append(leaves.Count / 2, leaves.Count - leaves.Count / 2);
+
+            void Append(int first, int count)
+            {
+                int slot = tree.Count;
+                int id = nodes.Count;
+                nodes.Add(default);
+                tree.Add(id);
+                minima.Add(1);
+                if (count > 6)
+                {
+                    Append(first, count / 2);
+                    Append(first + count / 2, count - count / 2);
+                }
+                else
+                {
+                    for (int i = first; i < first + count; i++)
+                    {
+                        tree.Add(leaves[i]);
+                        minima.Add(factors[i]);
+                    }
+                }
+                var group = new Node { minimum = new float2(float.MaxValue), maximum = new float2(-float.MaxValue),
+                    count = -(tree.Count - slot - 1) };
+                for (int i = slot + 1; i < tree.Count; i += 1 + nodes[tree[i]].GroupSize)
+                {
+                    Node child = nodes[tree[i]];
+                    group.minimum = math.min(group.minimum, child.minimum);
+                    group.maximum = math.max(group.maximum, child.maximum);
+                    minima[slot] = math.min(minima[slot], minima[i]);
+                }
+                nodes[id] = group;
+            }
         }
 
         static void PrepareCornerParameters(NativeArray<Feature> features, bool sharp, Allocator allocator,
@@ -830,14 +877,116 @@ namespace DCFApixels.WhimTex
             return result;
         }
 
+        // Edges adjacent in the contour are usually adjacent in space. Index contiguous
+        // ranges in linear time. Skip links preserve the original order and tie breaks.
+        readonly struct BoundsIndex
+        {
+            readonly Node[] tree;
+            readonly int count;
+
+            public BoundsIndex(int count, Func<int, (float2 min, float2 max)> bounds)
+            {
+                this.count = count;
+                tree = null;
+                if (count <= 8) return;
+                var nodes = tree = new Node[2 * math.ceilpow2((count + 7) / 8) - 1];
+                int cursor = 0;
+                Build(0, count);
+
+                Node Build(int first, int length)
+                {
+                    int id = cursor++;
+                    Node node = new Node { start = first };
+                    if (length <= 8)
+                    {
+                        node.count = length;
+                        (node.minimum, node.maximum) = bounds(first);
+                        for (int j = first + 1; j < first + length; j++)
+                        {
+                            var box = bounds(j);
+                            node.minimum = math.min(node.minimum, box.min);
+                            node.maximum = math.max(node.maximum, box.max);
+                        }
+                    }
+                    else
+                    {
+                        Node a = Build(first, length / 2), b = Build(first + length / 2, length - length / 2);
+                        node.minimum = math.min(a.minimum, b.minimum);
+                        node.maximum = math.max(a.maximum, b.maximum);
+                    }
+                    node.right = cursor;
+                    return nodes[id] = node;
+                }
+            }
+
+            public static BoundsIndex Edges(List<float2> path) => new BoundsIndex(path.Count, i =>
+            {
+                float2 a = path[i], b = path[(i + 1) % path.Count];
+                return (math.min(a, b), math.max(a, b));
+            });
+
+            public Query Overlaps(float2 min, float2 max) =>
+                new Query { nodes = tree, min = min, max = max, end = tree == null ? count : 0 };
+
+            public struct Query
+            {
+                internal Node[] nodes;
+                internal float2 min, max;
+                internal int end;
+                int cursor, next;
+                public bool Next(out int index)
+                {
+                    while (next >= end)
+                    {
+                        if (nodes == null || cursor >= nodes[0].right) { index = -1; return false; }
+                        var node = nodes[cursor++];
+                        if (math.any(node.maximum < min) || math.any(node.minimum > max)) { cursor = node.right; continue; }
+                        if (node.count == 0) continue;
+                        next = node.start;
+                        end = next + node.count;
+                    }
+                    index = next++;
+                    return true;
+                }
+            }
+        }
+
+        sealed class ContourIndex
+        {
+            internal readonly List<Path64> paths;
+            internal readonly Rect64[] bounds;
+            readonly BoundsIndex index;
+            public ContourIndex(List<Path64> paths)
+            {
+                this.paths = paths;
+                bounds = new Rect64[paths.Count];
+                for (int i = 0; i < paths.Count; i++) bounds[i] = InternalClipper.GetBounds(paths[i]);
+                index = new BoundsIndex(paths.Count, i => (Min(bounds[i]), Max(bounds[i])));
+            }
+
+            // Both boxes are converted monotonically for rejection only. The
+            // exact contact and containment tests still use the integer paths.
+            static float2 Min(Rect64 b) => new float2(b.left, b.top);
+            static float2 Max(Rect64 b) => new float2(b.right, b.bottom);
+            public BoundsIndex.Query Overlaps(Rect64 a, Rect64 b) =>
+                index.Overlaps(math.min(Min(a), Min(b)), math.max(Max(a), Max(b)));
+        }
+
         static bool FittingPreservesHoles(List<float2> original, List<float2> fitted, List<Path64> holes)
         {
             if (ReferenceEquals(original, fitted)) return true;
-            var before = QuantizeContour(original); var after = QuantizeContour(fitted);
+            return FitIsSafe(QuantizeContour(original), QuantizeContour(fitted), new ContourIndex(holes));
+        }
+
+        static bool FitIsSafe(Path64 before, Path64 after, ContourIndex holes)
+        {
+            if (holes.paths.Count == 0) return true;
             Rect64 oldBounds = InternalClipper.GetBounds(before), newBounds = InternalClipper.GetBounds(after);
-            foreach (var hole in holes)
+            var candidates = holes.Overlaps(oldBounds, newBounds);
+            while (candidates.Next(out int h))
             {
-                Rect64 holeBounds = InternalClipper.GetBounds(hole);
+                var hole = holes.paths[h];
+                Rect64 holeBounds = holes.bounds[h];
                 bool Disjoint(Rect64 bounds) => holeBounds.right < bounds.left || holeBounds.left > bounds.right ||
                     holeBounds.bottom < bounds.top || holeBounds.top > bounds.bottom;
                 if (Disjoint(oldBounds) && Disjoint(newBounds)) continue;
@@ -855,14 +1004,16 @@ namespace DCFApixels.WhimTex
                     if (!oldInsideBounds && !newInsideBounds) continue;
                     if (InternalClipper.PointInPolygon(p, before) != InternalClipper.PointInPolygon(p, after)) return false;
                 }
-                if (ContoursCross(before, hole) != ContoursCross(after, hole)) return false;
+                if (ContoursCross(before, hole, oldBounds, holeBounds) != ContoursCross(after, hole, newBounds, holeBounds)) return false;
             }
             return true;
         }
 
         static bool ContoursCross(Path64 a, Path64 b)
+            => ContoursCross(a, b, InternalClipper.GetBounds(a), InternalClipper.GetBounds(b));
+
+        static bool ContoursCross(Path64 a, Path64 b, Rect64 ab, Rect64 bb)
         {
-            Rect64 ab = InternalClipper.GetBounds(a), bb = InternalClipper.GetBounds(b);
             if (ab.right < bb.left || ab.left > bb.right || ab.bottom < bb.top || ab.top > bb.bottom) return false;
             for (int i = 0; i < a.Count; i++)
             {
@@ -884,14 +1035,6 @@ namespace DCFApixels.WhimTex
         static bool CleanupPreservesTopology(List<List<float2>> original, List<List<float2>> cleaned)
         {
             using var timing = DistanceFieldTiming.Measure("contour.topologyGuard");
-            Feature[] Edges(List<List<float2>> paths)
-            {
-                var edges = new List<Feature>();
-                for (int c = 0; c < paths.Count; c++)
-                    for (int i = 0; i < paths[c].Count; i++)
-                        edges.Add(new Feature { a = paths[c][i], b = paths[c][(i + 1) % paths[c].Count], vertex = c, color = i });
-                return edges.ToArray();
-            }
             bool Meets(Point64 aa, Point64 bb, Point64 cc, Point64 dd)
             {
                 // Robust integer predicates at the same precision as the union.
@@ -910,88 +1053,63 @@ namespace DCFApixels.WhimTex
                 // Coincident endpoints are existing point contacts, not a new join.
                 return ac == 0 && ad == 0 && (aa == cc && bb == dd || aa == dd && bb == cc);
             }
-            // Quantization and traversal storage belong to this build, not each edge query.
-            (Point64 a, Point64 b)[] QuantizedEdges(Feature[] edges)
+            // Quantize vertices once. Reuse the same bounds for chord queries and
+            // containment checks. No repeated edge sorting or per-query stacks.
+            var source = new ContourIndex(original.ConvertAll(QuantizeContour));
+            var target = new ContourIndex(cleaned.ConvertAll(QuantizeContour));
+            var sourceEdges = original.ConvertAll(BoundsIndex.Edges);
+            var targetEdges = cleaned.ConvertAll(BoundsIndex.Edges);
+
+            bool Clear(Point64 aa, Point64 bb, float2 a, float2 b, ContourIndex contours,
+                List<BoundsIndex> edges, int path, int first, int last, int n)
             {
-                var result = new (Point64 a, Point64 b)[edges.Length];
-                for (int i = 0; i < edges.Length; i++)
-                    result[i] = (new Point64(new PointD(edges[i].a.x, edges[i].a.y), 1000000),
-                        new Point64(new PointD(edges[i].b.x, edges[i].b.y), 1000000));
-                return result;
-            }
-            var stack = new Stack<int>();
-            bool Clear(float2 a, float2 b, Feature[] edges, (Point64 a, Point64 b)[] quantized, List<Node> nodes, int path, int first, int last, int n)
-            {
-                float2 min = math.min(a, b), max = math.max(a, b);
-                Point64 aa = new Point64(new PointD(a.x, a.y), 1000000), bb = new Point64(new PointD(b.x, b.y), 1000000);
-                stack.Clear();
-                if (nodes.Count > 0) stack.Push(0);
-                while (stack.Count > 0)
+                var box = new Rect64(Math.Min(aa.X, bb.X), Math.Min(aa.Y, bb.Y), Math.Max(aa.X, bb.X), Math.Max(aa.Y, bb.Y));
+                var candidates = contours.Overlaps(box, box);
+                int span = (last - first + n) % n;
+                while (candidates.Next(out int c))
                 {
-                    int nodeId = stack.Pop();
-                    Node node = nodes[nodeId];
-                    if (math.any(node.maximum < min) || math.any(node.minimum > max)) continue;
-                    if (node.count == 0) { stack.Push(node.right); stack.Push(nodeId + 1); continue; }
-                    for (int i = node.start; i < node.start + node.count; i++)
+                    var ring = contours.paths[c];
+                    var hits = edges[c].Overlaps(math.min(a, b), math.max(a, b));
+                    while (hits.Next(out int i))
                     {
-                        Feature edge = edges[i];
-                        int offset = (edge.color - first + n) % n, span = (last - first + n) % n;
-                        if (edge.vertex == path && offset < span) continue;
-                        if (Meets(aa, bb, quantized[i].a, quantized[i].b)) return false;
+                        if (c == path && (i - first + n) % n < span) continue;
+                        if (Meets(aa, bb, ring[i], ring[(i + 1) % ring.Count])) return false;
                     }
                 }
                 return true;
             }
-            var sourceEdges = Edges(original); var sourceNodes = new List<Node>();
-            if (sourceEdges.Length > 0) BuildTree(sourceEdges, 0, sourceEdges.Length, sourceNodes);
-            var targetEdges = Edges(cleaned); var targetNodes = new List<Node>();
-            if (targetEdges.Length > 0) BuildTree(targetEdges, 0, targetEdges.Length, targetNodes);
-            var sourceQuantized = QuantizedEdges(sourceEdges);
-            var targetQuantized = QuantizedEdges(targetEdges);
+            var indices = new Dictionary<float2, int>();
             for (int c = 0; c < original.Count; c++)
             {
-                var indices = new Dictionary<float2, int>();
+                indices.Clear();
                 for (int i = 0; i < original[c].Count; i++)
-                {
-                    if (indices.ContainsKey(original[c][i])) return false;
-                    indices.Add(original[c][i], i);
-                }
+                    if (!indices.TryAdd(original[c][i], i)) return false;
                 for (int i = 0; i < cleaned[c].Count; i++)
                 {
-                    float2 a = cleaned[c][i], b = cleaned[c][(i + 1) % cleaned[c].Count];
+                    int next = (i + 1) % cleaned[c].Count;
+                    float2 a = cleaned[c][i], b = cleaned[c][next];
                     int first = indices[a], last = indices[b], n = original[c].Count;
                     if ((last - first + n) % n == 1) continue;
-                    if (!Clear(a, b, sourceEdges, sourceQuantized, sourceNodes, c, first, last, n) ||
-                        !Clear(a, b, targetEdges, targetQuantized, targetNodes, c, i, (i + 1) % cleaned[c].Count, cleaned[c].Count)) return false;
+                    Point64 aa = target.paths[c][i], bb = target.paths[c][next];
+                    if (!Clear(aa, bb, a, b, source, sourceEdges, c, first, last, n) ||
+                        !Clear(aa, bb, a, b, target, targetEdges, c, i, next, cleaned[c].Count)) return false;
                 }
-            }
-            Path64 Quantize(List<float2> path)
-            {
-                var result = new Path64(path.Count);
-                foreach (float2 p in path) result.Add(new Point64(new PointD(p.x, p.y), 1000000));
-                return result;
             }
             // An intersection-free chord can sweep over an entire small hole/island.
             // Preserve containment AND point-contact states, not only edge crossings.
-            var quantizedContours = new Path64[original.Count];
-            var contourBounds = new Rect64[original.Count];
-            for (int c = 0; c < original.Count; c++)
-            {
-                quantizedContours[c] = Quantize(original[c]);
-                contourBounds[c] = InternalClipper.GetBounds(quantizedContours[c]);
-            }
             for (int c = 0; c < original.Count; c++)
             {
                 if (original[c].Count == cleaned[c].Count) continue;
-                var before = quantizedContours[c]; var after = Quantize(cleaned[c]);
-                Rect64 bounds = contourBounds[c];
-                for (int other = 0; other < original.Count; other++)
+                var before = source.paths[c]; var after = target.paths[c];
+                Rect64 bounds = source.bounds[c];
+                var nearby = source.Overlaps(bounds, bounds);
+                while (nearby.Next(out int other))
                 {
                     if (other == c) continue;
-                    Rect64 otherBounds = contourBounds[other];
+                    Rect64 otherBounds = source.bounds[other];
                     if (otherBounds.right < bounds.left || otherBounds.left > bounds.right ||
                         otherBounds.bottom < bounds.top || otherBounds.top > bounds.bottom) continue;
-                    foreach (Point64 point in quantizedContours[other])
+                    foreach (Point64 point in source.paths[other])
                     {
                         if (point.X < bounds.left || point.X > bounds.right || point.Y < bounds.top || point.Y > bounds.bottom) continue;
                         if (InternalClipper.PointInPolygon(point, before) != InternalClipper.PointInPolygon(point, after)) return false;
@@ -1368,6 +1486,8 @@ namespace DCFApixels.WhimTex
         static readonly FeatureComparer CompareFeaturesX = new FeatureComparer { axis = 0 };
         static readonly FeatureComparer CompareFeaturesY = new FeatureComparer { axis = 1 };
 
+        // Halving the range down to eight features keeps a depth-first walk
+        // below 31 pending entries even for an int-sized array (FixedList128Bytes).
         static int BuildTree(Feature[] features, int start, int count, List<Node> nodes)
         {
             float2 minimum = new float2(float.MaxValue), maximum = new float2(-float.MaxValue);
@@ -1484,7 +1604,8 @@ namespace DCFApixels.WhimTex
             {
                 Node node = nodes[roots[i]];
                 float bound = math.length(math.max(math.max(node.minimum - p, p - node.maximum), 0));
-                if (bound > trueDistance && bound * cosines[i] > bestScalar) continue;
+                if (bound > trueDistance && bound * cosines[i] > bestScalar) { i += node.GroupSize; continue; }
+                if (node.GroupSize != 0) continue;
                 // Keep a contour's color channels together. Mixing channels of unrelated
                 // contours before resolving the median makes their Voronoi switch pop.
                 float4 value = Evaluate(p, features, nodes, DistanceMetric.MTSDF, 4, inside, roots[i], unrestricted, segments);
@@ -1504,7 +1625,7 @@ namespace DCFApixels.WhimTex
             if (metric == DistanceMetric.Sharp) return new float4((inside ? -1 : 1)*EvaluateSharp(p,features,nodes,miterLimit,inside,root));
             float best = EmptyDistance, trueDistance = EmptyDistance;
             float3 channelDistance = new float3(EmptyDistance), pseudo = new float3(EmptyDistance), alignment = new float3(-1);
-            var stack = new FixedList512Bytes<int>();
+            var stack = new FixedList128Bytes<int>();
             stack.Add(root);
             while (stack.Length > 0)
             {
@@ -1540,8 +1661,10 @@ namespace DCFApixels.WhimTex
                             if (metric == DistanceMetric.MTSDF)
                             {
                                 trueDistance = math.min(trueDistance, pointDistance);
-                                for (int c = 0; c < 3; c++) if (pointDistance < channelDistance[c])
-                                { channelDistance[c] = pointDistance; pseudo[c] = (inside ? -1 : 1) * pointDistance; alignment[c] = 1; }
+                                bool3 closer = pointDistance < channelDistance;
+                                channelDistance = math.select(channelDistance, pointDistance, closer);
+                                pseudo = math.select(pseudo, (inside ? -1 : 1) * pointDistance, closer);
+                                alignment = math.select(alignment, 1f, closer);
                             }
                             else best = math.min(best, metric == DistanceMetric.Diamond || metric == DistanceMetric.Square ? Norm(r, metric) : pointDistance);
                             continue;
@@ -1580,6 +1703,12 @@ namespace DCFApixels.WhimTex
                         // adjacent edges different rounding errors far from the contour.
                         float euclidean = math.length(t <= 0 ? r : t >= 1 ? p - f.b : r - t * delta);
                         trueDistance = math.min(trueDistance, euclidean);
+                        // Preserve per-channel ties and the true-distance update even
+                        // when this segment cannot contribute any color channel.
+                        bool3 colors = (new int3(1, 2, 4) & f.color) != 0;
+                        bool3 closer = euclidean < channelDistance - .00001f;
+                        bool3 tied = math.abs(euclidean - channelDistance) <= .00001f;
+                        if (!math.any(colors & (closer | tied))) continue;
                         float2 normal = new float2(direction.y, -direction.x);
                         float signed = math.dot(r, normal);
                         // Perpendicular extension belongs only to this endpoint's corner fan.
@@ -1605,10 +1734,10 @@ namespace DCFApixels.WhimTex
                         // Shared endpoint ties select the support plane on the source's
                         // signed side, not the plane with the largest absolute projection.
                         float edgeAlignment = euclidean > .00001f ? (inside ? -1 : 1) * perp / euclidean : 1;
-                        for (int c = 0; c < 3; c++)
-                            if ((f.color & (1 << c)) != 0 && (euclidean < channelDistance[c] - .00001f ||
-                                (math.abs(euclidean - channelDistance[c]) <= .00001f && edgeAlignment > alignment[c])))
-                            { channelDistance[c] = euclidean; pseudo[c] = perp; alignment[c] = edgeAlignment; }
+                        bool3 wins = colors & (closer | (tied & (edgeAlignment > alignment)));
+                        channelDistance = math.select(channelDistance, euclidean, wins);
+                        pseudo = math.select(pseudo, perp, wins);
+                        alignment = math.select(alignment, edgeAlignment, wins);
                     }
                     else if (t >= 0 && t <= 1)
                         best = math.min(best, math.length(t <= 0 ? r : t >= 1 ? p - f.b : r - t * delta));
@@ -1616,7 +1745,7 @@ namespace DCFApixels.WhimTex
             }
             float sign = inside ? -1 : 1;
             if (metric != DistanceMetric.MTSDF) return new float4(sign * best);
-            for (int c = 0; c < 3; c++) if (channelDistance[c] == EmptyDistance) pseudo[c] = sign * trueDistance;
+            pseudo = math.select(pseudo, sign * trueDistance, channelDistance == EmptyDistance);
             // Neither mode permits the median to reverse the silhouette when
             // competing edges contribute channels from different branches.
             float median = Median(pseudo);
@@ -1630,9 +1759,16 @@ namespace DCFApixels.WhimTex
             float minimumCosine)
         {
             float best = EmptyDistance;
-            var stack = new FixedList512Bytes<int>();
+            var stack = new FixedList128Bytes<int>();
             for (int root = 0; root < roots.Length; root++)
             {
+                Node group = nodes[roots[root]];
+                if (group.GroupSize != 0)
+                {
+                    if (math.length(math.max(math.max(group.minimum - p, p - group.maximum), 0)) * minimumCosine > best)
+                        root += group.GroupSize;
+                    continue;
+                }
                 stack.Add(roots[root]);
                 while (stack.Length > 0)
                 {
@@ -1680,7 +1816,8 @@ namespace DCFApixels.WhimTex
             {
                 Node node = nodes[roots[i]];
                 float bound = math.length(math.max(math.max(node.minimum - p, p - node.maximum), 0));
-                if (bound / safetyLimit > best) continue;
+                if (bound / safetyLimit > best) { i += node.GroupSize; continue; }
+                if (node.GroupSize != 0) continue;
                 // Resolve finite ownership WITHIN each closed boundary first, then
                 // combine its artistic distance. Choosing one Euclidean-nearest island
                 // before its join evaluation makes ordinary offset unions discontinuous.
@@ -1707,7 +1844,7 @@ namespace DCFApixels.WhimTex
             NativeArray<int2> cornerIndices = default, NativeArray<CornerParameters> corners = default)
         {
             float nearest = EmptyDistance, result = EmptyDistance;
-            var stack = new FixedList512Bytes<int>(); stack.Add(root);
+            var stack = new FixedList128Bytes<int>(); stack.Add(root);
             while (stack.Length > 0)
             {
                 int last=stack.Length-1,id=stack[last];stack.RemoveAt(last);

@@ -1342,6 +1342,11 @@ All notable changes to WhimTex are documented in this file.
 
 ### Changed
 
+- Sharp AA and MTSDF in SDF and Outline now fit corners and check contour
+  boundaries faster on complex shapes. Edits that leave the selected source
+  channel unchanged can reuse the cached field. Painting still updates the
+  result synchronously, including on a zoomed-out canvas.
+
 - Round AA combines pending brush dabs into one update per canvas frame.
   With a direct Drawing input, SDF and Outline can update just the affected
   area while painting, even with Max Distance set to 0 (auto).

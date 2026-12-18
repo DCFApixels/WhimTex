@@ -38,9 +38,9 @@ namespace DCFApixels.WhimTex
                         }
                         if (field == null)
                         {
-                            layer.ForgetField();
+                            if (key == 0 || !ArtisticDistanceField.UnrestrictedCorners(spec.metric)) layer.ForgetField();
                             if (drawing != null) layer.paintField = new RoundPaintField(drawing, width, height, radius);
-                            field = BuildDocumentDistance(layer, spec, siblings, index, stack);
+                            field = BuildDocumentDistance(layer, spec, siblings, index, stack, key: key);
                             if (field == null) { layer.ForgetField(); return null; }
                             temporary = true;
                             // Resource preparation can advance the source revision on first use.
@@ -73,7 +73,15 @@ namespace DCFApixels.WhimTex
             bool assemble = first + rows < area.yMax;
             Texture2D Finish(NativeArray<Color32> pixels)
             {
-                if (!patch) return layer.BuildField(pixels, width, height, spec, false);
+                if (!patch)
+                {
+                    if (key != 0 && ArtisticDistanceField.UnrestrictedCorners(spec.metric))
+                    {
+                        var prior = layer.PrepareSharpSource(pixels, width, height, spec);
+                        if (prior != null) return prior;
+                    }
+                    return layer.BuildField(pixels, width, height, spec, false);
+                }
                 using var update = DistanceFieldTiming.Measure("field.patch");
                 return layer.PatchField(pixels, area, write, spec, radius, key);
             }

@@ -122,8 +122,69 @@ public static class SdfNativeViewportTests
         t.Near(0, worst, .00001, label);
     }
 
+    static void SharpPainting(TestContext t, DistanceMetric metric)
+    {
+        using var f = new Fixture();
+        f.sdf.metric = metric;
+        var original = f.Canvas();
+        f.StartStroke();
+        try
+        {
+            f.Stamp(35);
+            var first = f.Canvas(painting: true);
+            t.True(first[128 * Side + 35].r < .5f && original[128 * Side + 35].r > .99f, metric + " first active stamp");
+            f.ExpectWork(t, 1, metric + " active stroke");
+            f.Stamp(105);
+            var second = f.Canvas(painting: true);
+            t.True(second[128 * Side + 105].r < .5f && first[128 * Side + 105].r > .99f, metric + " next stamp is immediate");
+            f.ExpectWork(t, 1, metric + " second stamp");
+            var reduced = f.Canvas(4, true);
+            t.True(reduced[32 * 64 + 26].r < .5f, metric + " pending stroke at reduced zoom");
+            f.ExpectWork(t, 0, metric + " reuse pending field");
+        }
+        finally { Call(f.drawing, "CancelStroke"); }
+        Same(t, original, f.Canvas(), metric + " cancelled stroke");
+
+        var texture = new Texture2D(Side, Side, TextureFormat.RGBA32, false, true) { filterMode = FilterMode.Point };
+        try
+        {
+            var pixels = new Color32[Side * Side];
+            for (int y = 70; y < 180; y++)
+                for (int x = 70; x < 180; x++) pixels[y * Side + x] = new Color32(255,255,255,200);
+            texture.SetPixels32(pixels);
+            texture.Apply();
+            var file = new FileLayerBehaviour { sourceTexture = texture };
+            f.doc.layers.Insert(2, file.Owner);
+            f.sdf.inputMode = EffectInputMode.Previous;
+            Call(f.doc, "NormalizeModel");
+            var before = f.Canvas();
+            texture.SetPixel(70, 128, new Color32(255,0,0,200));
+            texture.Apply();
+            Same(t, before, f.Canvas(), metric + " RGB edit");
+            t.Equal(1, f.reads, metric + " updated source inspected");
+            t.Equal(0, f.fields + f.uploads, metric + " unchanged coverage skips solve and upload");
+            f.Canvas();
+            f.ExpectWork(t, 0, metric + " refreshed dependency key");
+            texture.SetPixel(70, 128, new Color32(255,0,0,135));
+            texture.Apply();
+            var after = f.Canvas();
+            f.ExpectWork(t, 1, metric + " subpixel edge edit with identical threshold sign");
+            t.True(after[128 * Side + 70].r != before[128 * Side + 70].r, metric + " subpixel change visible");
+            f.sdf.sourceChannel = SDFLayerBehaviour.SourceChannel.Luminance;
+            f.Canvas();
+            f.ExpectWork(t, 1, metric + " channel switch");
+            texture.SetPixel(71, 128, new Color32(0,0,0,200));
+            texture.Apply();
+            f.Canvas();
+            f.ExpectWork(t, 1, metric + " luminance changed");
+        }
+        finally { Object.DestroyImmediate(texture); }
+    }
+
     public static string Run() => TestContext.Run("Native SDF across canvas, previews and live stamps", t =>
     {
+        SharpPainting(t, DistanceMetric.Sharp);
+        SharpPainting(t, DistanceMetric.MTSDF);
         using var f = new Fixture();
         var baseline = f.Canvas();
         f.ExpectWork(t, 1, "Initial");

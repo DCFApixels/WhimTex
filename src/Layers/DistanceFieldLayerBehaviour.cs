@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using Unity.Burst;
 using Unity.Collections;
+using Unity.Jobs;
 using Unity.Mathematics;
 using UnityEngine;
 using UnityEngine.Pool;
@@ -57,6 +59,8 @@ namespace DCFApixels.WhimTex
         [NonSerialized] WhimTexDocument residentDocument;
         [NonSerialized] Texture2D field;
         [NonSerialized] internal RoundPaintField paintField;
+        [NonSerialized] NativeArray<byte> sourceSamples;
+        [NonSerialized] DistanceFieldSpec sampleSpec;
         [NonSerialized] ulong version;
         [NonSerialized] long bytes;
         [NonSerialized] internal ReconstructedDistanceCache reconstructedCache;
@@ -75,9 +79,85 @@ namespace DCFApixels.WhimTex
 
         internal void ForgetField()
         {
+            if (sourceSamples.IsCreated)
+            {
+                sourceSamples.Dispose(); sourceSamples = default;
+                WhimTexProfiler.NativeCacheBytes(this, 0);
+            }
             paintField?.Dispose(); paintField = null;
+            ReleaseTexture();
+        }
+
+        void ReleaseTexture()
+        {
             if (entry != null) { resident.Remove(entry); entry = null; residentBytes -= bytes; }
             DestroyField(field); field = null; bytes = 0; version = 0; residentDocument = null;
+        }
+
+        // A source revision can change without affecting the channel the contour uses.
+        // Compare post-FX samples exactly, including coverage below the threshold.
+        internal Texture2D PrepareSharpSource(NativeArray<Color32> pixels, int w, int h, DistanceFieldSpec spec)
+        {
+            // This job indexes the source before the solver's normal validation.
+            if ((uint)spec.channel > 4) throw new ArgumentOutOfRangeException(nameof(spec.channel));
+            bool compare = entry != null && field != null && field.width == w && field.height == h &&
+                sourceSamples.IsCreated && sampleSpec.metric == spec.metric && sampleSpec.channel == spec.channel &&
+                sampleSpec.threshold == spec.threshold && sampleSpec.offset.Equals(spec.offset) && sampleSpec.edges == spec.edges &&
+                sampleSpec.sharp == spec.sharp && sampleSpec.miter == spec.miter && sampleSpec.merge == spec.merge;
+            if (!compare)
+            {
+                ForgetField();
+                int size = pixels.Length * (spec.channel == 4 ? 4 : 1);
+                long total = size + (long)pixels.Length * (spec.multi ? 16 : 4);
+                if (total > FieldBudget) return null;
+                MakeRoom(total);
+                sourceSamples = new NativeArray<byte>(size, Allocator.Persistent, NativeArrayOptions.UninitializedMemory);
+                WhimTexProfiler.NativeCacheBytes(this, size);
+                sampleSpec = spec;
+            }
+            using var changed = new NativeArray<byte>(1, Allocator.TempJob);
+            new ChannelJob { input = pixels, samples = sourceSamples, channel = spec.channel, compare = compare, changed = changed }.Run();
+            if (changed[0] == 0) return field;
+            if (compare) ReleaseTexture();
+            return null;
+        }
+
+        [BurstCompile(FloatMode = FloatMode.Strict)]
+        struct ChannelJob : IJob
+        {
+            [ReadOnly] public NativeArray<Color32> input;
+            public NativeArray<byte> samples;
+            [WriteOnly] public NativeArray<byte> changed;
+            public int channel;
+            public bool compare;
+            public void Execute()
+            {
+                bool dirty = !compare;
+                if (channel == 4)
+                {
+                    var values = samples.Reinterpret<float>(1);
+                    for (int i = 0; i < input.Length; i++)
+                    {
+                        float value = DistanceFieldSource.Value(input[i], 4);
+                        if (!dirty && values[i] == value) continue;
+                        dirty = true;
+                        values[i] = value;
+                    }
+                }
+                else
+                {
+                    var pixels = input.Reinterpret<byte>(4);
+                    int component = channel == 0 ? 3 : channel - 1;
+                    for (int i = 0; i < input.Length; i++)
+                    {
+                        byte value = pixels[4 * i + component];
+                        if (!dirty && samples[i] == value) continue;
+                        dirty = true;
+                        samples[i] = value;
+                    }
+                }
+                changed[0] = dirty ? (byte)1 : (byte)0;
+            }
         }
 
         internal Texture2D PatchField(NativeArray<Color32> pixels, RectInt read, RectInt write,
@@ -90,7 +170,13 @@ namespace DCFApixels.WhimTex
 
         internal bool RetainField(WhimTexDocument document, Texture2D texture, ulong key, bool multi)
         {
-            long size = (long)texture.width * texture.height * (multi ? 16 : 4);
+            if (entry != null && ReferenceEquals(texture, field))
+            {
+                version = key;
+                resident.Remove(entry); resident.AddLast(entry);
+                return true;
+            }
+            long size = (long)texture.width * texture.height * (multi ? 16 : 4) + sourceSamples.Length;
             if (key == 0 || size > FieldBudget) return false;
             MakeRoom(size);
             entry = resident.AddLast(this); residentDocument = document;
