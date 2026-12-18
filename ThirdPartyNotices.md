@@ -283,8 +283,9 @@ dependency is included. It normalizes filled SDF contour regions before join gen
 Local modifications: namespace isolation under `DCFApixels.WhimTex.ThirdParty`,
 explicit 2D compilation via `#undef USINGZ`, a minimal helper facade and a local
 deterministic hash combiner instead of the upstream compatibility shim. Nullable
-annotations are explicitly enabled in `PooledList.cs` for the Unity compilation context. The
-clipping engine and predicates are otherwise unchanged. Copyright headers are retained.
+annotations are explicitly enabled in `PooledList.cs` for the Unity compilation context.
+An internal capacity counter limits retention of clipping buffers between calls.
+Clipping operations and predicates are unchanged. Copyright headers are retained.
 
 Copyright Angus Johnson 2010–2025. Distributed under the Boost Software License 1.0;
 the complete [license text](src/ThirdParty/Clipper2/LICENSE.txt) is included unchanged.

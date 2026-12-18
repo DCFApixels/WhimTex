@@ -138,6 +138,8 @@ namespace DCFApixels.WhimTex
             int first, second, count;
             List<int> extra;
             public int Count => count;
+            public int First => first;
+            public int Other(int incoming) => first == incoming ? second : first;
             public void Add(int link)
             {
                 if (count == 0) first = link;
@@ -176,20 +178,29 @@ namespace DCFApixels.WhimTex
             using (DistanceFieldTiming.Measure("contour.extract"))
             {
                 vertices = new List<Vertex>();
-                var keys = new Dictionary<long, int>();
                 links = new List<Link>();
                 int[] crossings = new int[4];
-                long pixelKeyStart = (long)(width - 1) * height + (long)(height - 1) * width;
-                int VertexAt(long key, float2 point)
+                // Cells arrive in row order. After visiting the top edge of
+                // column x its slot is free for the bottom edge, including at
+                // batch boundaries. Row stamps avoid clearing sparse rows.
+                var horizontal = new (int row, int id)[width];
+                var vertical = new (int row, int id)[width];
+                Dictionary<int, int> centers = null;
+                int VertexAt(ref (int row, int id) edge, int row, float2 point)
                 {
-                    // A contour exactly through a pixel center is shared by horizontal and
-                    // vertical grid edges. Weld it, or quantized soft masks become open paths.
+                    if (edge.row == row + 1) return edge.id;
+                    int id = vertices.Count;
+                    // Horizontal and vertical crossings can coincide exactly at a
+                    // threshold pixel. All incident edges must share that vertex.
                     if (point.x == math.floor(point.x) && point.y == math.floor(point.y))
-                        key = pixelKeyStart + (long)(int)point.y * width + (int)point.x;
-                    if (!keys.TryGetValue(key, out int id))
                     {
-                        id = vertices.Count; keys.Add(key, id); vertices.Add(new Vertex { point = point });
+                        centers ??= new Dictionary<int, int>();
+                        int key = (int)point.y * width + (int)point.x;
+                        if (centers.TryGetValue(key, out int existing)) id = existing;
+                        else centers.Add(key, id);
                     }
+                    if (id == vertices.Count) vertices.Add(new Vertex { point = point });
+                    edge = (row + 1, id);
                     return id;
                 }
                 void AddLink(int a, int b)
@@ -199,7 +210,6 @@ namespace DCFApixels.WhimTex
                     links.Add(new Link { a = a, b = b });
                     vertices[a].links.Add(id); vertices[b].links.Add(id);
                 }
-                long horizontalCount = (long)(width - 1) * height;
                 int rowsPerBatch = math.max(1, DistanceContourCells.CellsPerBatch / math.max(1, width - 1));
                 for (int firstRow = 0; firstRow + 1 < height; firstRow += rowsPerBatch)
                 {
@@ -215,10 +225,10 @@ namespace DCFApixels.WhimTex
                             int x = cell.x, y = cell.y;
                             float a = cell.values.x, b = cell.values.y, c = cell.values.z, d = cell.values.w;
                             int n = 0;
-                            if ((a > 0) != (b > 0)) crossings[n++] = VertexAt((long)y * (width - 1) + x, new float2(x + a / (a - b), y));
-                            if ((b > 0) != (c > 0)) crossings[n++] = VertexAt(horizontalCount + (long)y * width + x + 1, new float2(x + 1, y + b / (b - c)));
-                            if ((c > 0) != (d > 0)) crossings[n++] = VertexAt((long)(y + 1) * (width - 1) + x, new float2(x + d / (d - c), y + 1));
-                            if ((d > 0) != (a > 0)) crossings[n++] = VertexAt(horizontalCount + (long)y * width + x, new float2(x, y + a / (a - d)));
+                            if ((a > 0) != (b > 0)) crossings[n++] = VertexAt(ref horizontal[x], y, new float2(x + a / (a - b), y));
+                            if ((b > 0) != (c > 0)) crossings[n++] = VertexAt(ref vertical[x + 1], y, new float2(x + 1, y + b / (b - c)));
+                            if ((c > 0) != (d > 0)) crossings[n++] = VertexAt(ref horizontal[x], y + 1, new float2(x + d / (d - c), y + 1));
+                            if ((d > 0) != (a > 0)) crossings[n++] = VertexAt(ref vertical[x], y, new float2(x, y + a / (a - d)));
                             if (n == 2) AddLink(crossings[0], crossings[1]);
                             else if (n == 4)
                             {
@@ -249,15 +259,21 @@ namespace DCFApixels.WhimTex
             List<List<float2>> fittedContours;
             using (DistanceFieldTiming.Measure("contour.traceFit"))
             {
-                SplitTouchingBranches(vertices, links, input, width, height, threshold, channel);
-                foreach (var vertex in vertices)
-                    if (vertex.links.Count == 0)
-                        features.Add(new Feature { a = vertex.point, b = vertex.point, vertex = 4, color = 7 });
+                // With degree two everywhere, each component is one cycle. Its
+                // first visited link also marks the entire vertex as processed.
+                bool cycles = vertices.TrueForAll(vertex => vertex.links.Count == 2);
+                if (!cycles)
+                {
+                    SplitTouchingBranches(vertices, links, input, width, height, threshold, channel);
+                    foreach (var vertex in vertices)
+                        if (vertex.links.Count == 0)
+                            features.Add(new Feature { a = vertex.point, b = vertex.point, vertex = 4, color = 7 });
+                }
                 var visited = new bool[links.Count];
-                for (int pass = 0; pass < 2; pass++)
+                for (int pass = cycles ? 1 : 0; pass < 2; pass++)
                 for (int v = 0; v < vertices.Count; v++)
                 {
-                    if (pass == 0 && vertices[v].links.Count != 1) continue;
+                    if (cycles ? visited[vertices[v].links.First] : pass == 0 && vertices[v].links.Count != 1) continue;
                     foreach (int firstLink in vertices[v].links)
                     {
                         if (visited[firstLink]) continue;
@@ -272,6 +288,11 @@ namespace DCFApixels.WhimTex
                             current = link.a == current ? link.b : link.a;
                             if (current == v) { closed = true; break; }
                             path.Add(vertices[current].point);
+                            if (cycles)
+                            {
+                                linkId = vertices[current].links.Other(linkId);
+                                continue;
+                            }
                             linkId = -1;
                             foreach (int candidate in vertices[current].links)
                                 if (!visited[candidate]) { linkId = candidate; break; }
@@ -366,14 +387,57 @@ namespace DCFApixels.WhimTex
         static int BuildSpatialTree(List<Node> nodes, List<int> roots, List<float> cosines, int count)
         {
             if (count < 12) return -1;
-            var boxes = new Feature[count];
+            using var boxes = new NativeArray<Feature>(count, Allocator.TempJob, NativeArrayOptions.UninitializedMemory);
+            using var scales = new NativeArray<float>(cosines.ToArray(), Allocator.TempJob);
+            using var tree = new NativeArray<Node>(2 * count - 1, Allocator.TempJob, NativeArrayOptions.UninitializedMemory);
+            var bounds = boxes.AsSpan();
             for (int i = 0, j = 0; i < roots.Count; i++)
             {
                 Node node = nodes[roots[i]];
                 if (node.GroupSize != 0) continue;
-                boxes[j++] = new Feature { a = node.minimum, b = node.maximum, vertex = i };
+                bounds[j++] = new Feature { a = node.minimum, b = node.maximum, vertex = i };
             }
-            return BuildTree(boxes, 0, count, nodes, cosines);
+            int root = nodes.Count;
+            new SpatialTreeJob { boxes = boxes, scales = scales, tree = tree, offset = root }.Run();
+            foreach (var node in tree.AsReadOnlySpan()) nodes.Add(node);
+            return root;
+        }
+
+        [BurstCompile(FloatMode = FloatMode.Strict)]
+        struct SpatialTreeJob : IJob
+        {
+            public NativeArray<Feature> boxes;
+            [ReadOnly] public NativeArray<float> scales;
+            public NativeArray<Node> tree;
+            public int offset;
+
+            public void Execute()
+            {
+                int cursor = 0;
+                BuildRange(boxes.AsSpan(), ref cursor);
+            }
+
+            float BuildRange(Span<Feature> items, ref int cursor)
+            {
+                int index = cursor++;
+                Node node = PartitionFeatures(items, 1);
+                if (items.Length == 1)
+                {
+                    node.start = items[0].vertex;
+                    node.count = 1;
+                    node.lowerScale = scales[node.start];
+                }
+                else
+                {
+                    int half = items.Length / 2;
+                    float left = BuildRange(items.Slice(0, half), ref cursor);
+                    node.right = offset + cursor;
+                    float right = BuildRange(items.Slice(half), ref cursor);
+                    node.lowerScale = math.min(left, right);
+                }
+                tree[index] = node;
+                return node.lowerScale;
+            }
         }
 
         const int TileSize = 8;
@@ -688,6 +752,11 @@ namespace DCFApixels.WhimTex
             return CollectVertices(original, points, keep, closed);
         }
 
+        // A single exclusive scratch instance across all calls. Bound the
+        // retained pool slots, including intersections discarded by Union.
+        const int MaxClipperCapacity = 256 * 1024;
+        static ClipperD spareClipper;
+
         static List<List<float2>> NormalizeContours(List<List<float2>> contours)
         {
             using var timing = DistanceFieldTiming.Measure("contour.normalize");
@@ -700,7 +769,7 @@ namespace DCFApixels.WhimTex
                 subjects.Add(path);
             }
             // Explicit micropixel quantization, not the library's default .01 px.
-            var clipper = new ClipperD(6);
+            var clipper = System.Threading.Interlocked.Exchange(ref spareClipper, null) ?? new ClipperD(6);
             clipper.AddSubject(subjects);
             var union = new PathsD();
             bool succeeded;
@@ -708,6 +777,11 @@ namespace DCFApixels.WhimTex
                 succeeded = clipper.Execute(ClipType.Union, FillRule.NonZero, union);
             if (!succeeded)
                 throw new InvalidOperationException("Distance contour normalization failed.");
+            if (clipper.RetainedCapacity <= MaxClipperCapacity)
+            {
+                clipper.Clear();
+                System.Threading.Interlocked.CompareExchange(ref spareClipper, clipper, null);
+            }
             var normalized = new List<List<float2>>(union.Count);
             int count = 0;
             foreach (var path in union)
@@ -1549,8 +1623,15 @@ namespace DCFApixels.WhimTex
                     var (path, closed) = contours[i];
                     bool fitted = i >= firstFitted;
                     ranges[i + offset] = new EdgeRange { start = start, count = path.Count, closed = closed, fitted = fitted };
-                    foreach (var p in path)
-                        packed[start++] = new EdgePoint { p = p, supported = !fitted || reliable.Contains(CornerKey(p)) };
+                    if (fitted && reliable.Count == 0)
+                    {
+                        foreach (var p in path) packed[start++] = new EdgePoint { p = p };
+                    }
+                    else
+                    {
+                        foreach (var p in path)
+                            packed[start++] = new EdgePoint { p = p, supported = !fitted || reliable.Contains(CornerKey(p)) };
+                    }
                 }
                 if (contours.Count > 0)
                     new PrepareEdgesJob { points = points, paths = paths, unrestricted = unrestricted, multi = multi }
@@ -1558,22 +1639,12 @@ namespace DCFApixels.WhimTex
             }
 
             int featureCount = 0, nodeCount = 0;
-            var corners = multi ? new List<int>() : null;
             var layout = paths.AsSpan();
+            if (multi) ColorContourEdges(contours, offset, layout, points.AsSpan());
             for (int i = 0; i < layout.Length; i++)
             {
                 ref EdgeRange path = ref layout[i];
                 if (path.featureCount == 0) continue;
-                if (path.hasCorners)
-                {
-                    // Keep the distance-aware coloring and its chain tie breaks in contour order.
-                    var slice = points.AsSpan().Slice(path.start, path.count);
-                    corners.Clear();
-                    for (int j = 0; j < slice.Length; j++)
-                        if (slice[j].mask == 0) corners.Add(j);
-                    int[] colors = ColorDistanceContour(contours[i - offset].points, true, corners);
-                    for (int j = 0; j < slice.Length; j++) slice[j].mask = colors[j];
-                }
                 path.firstFeature = featureCount;
                 path.root = nodeCount;
                 featureCount = checked(featureCount + path.featureCount);
@@ -1594,6 +1665,59 @@ namespace DCFApixels.WhimTex
                 if (path.featureCount == 0) continue;
                 roots.Add(path.root);
                 cosines.Add(path.cosine);
+            }
+        }
+
+        struct ColorWork
+        {
+            public int start;
+            public List<float2> points;
+            public List<int> corners;
+            public int[] colors;
+
+            public void Run() => colors = ColorDistanceContour(points, true, corners);
+        }
+
+        static void ColorContourEdges(List<(List<float2> points, bool closed)> contours, int offset,
+            ReadOnlySpan<EdgeRange> paths, Span<EdgePoint> points)
+        {
+            // Stage only closed paths with corners. Workers operate on managed
+            // inputs. Publish each batch in contour order before building trees.
+            ColorWork[] batch = null;
+            int count = 0;
+            for (int i = offset; i < paths.Length; i++)
+            {
+                var path = paths[i];
+                if (!path.hasCorners || path.featureCount == 0) continue;
+                batch ??= new ColorWork[math.min(contours.Count, 256)];
+                ref var work = ref batch[count++];
+                work.points = contours[i - offset].points;
+                work.start = path.start;
+                work.corners ??= new List<int>();
+                work.corners.Clear();
+                for (int j = 0; j < path.count; j++)
+                    if (points[path.start + j].mask == 0) work.corners.Add(j);
+                if (count == batch.Length)
+                {
+                    ColorBatch(batch, count, points);
+                    count = 0;
+                }
+            }
+            if (count > 0) ColorBatch(batch, count, points);
+        }
+
+        static void ColorBatch(ColorWork[] batch, int count, Span<EdgePoint> points)
+        {
+            if (count >= 32)
+                System.Threading.Tasks.Parallel.For(0, count,
+                    new System.Threading.Tasks.ParallelOptions { MaxDegreeOfParallelism = 4 }, i => batch[i].Run());
+            else
+                for (int i = 0; i < count; i++) batch[i].Run();
+
+            for (int i = 0; i < count; i++)
+            {
+                ref var work = ref batch[i];
+                for (int j = 0; j < work.colors.Length; j++) points[work.start + j].mask = work.colors[j];
             }
         }
 
@@ -1758,21 +1882,12 @@ namespace DCFApixels.WhimTex
 
             float BuildLocalTree(int start, int count, ref int cursor)
             {
-                float2 min = new float2(float.MaxValue), max = new float2(-float.MaxValue);
-                for (int i = start; i < start + count; i++)
-                {
-                    var f = features[i];
-                    min = math.min(min, f.Minimum);
-                    max = math.max(max, f.Maximum);
-                }
                 int id = cursor++;
-                var node = new Node { minimum = min, maximum = max, start = start, count = count };
+                Node node = PartitionFeatures(features.AsSpan().Slice(start, count), 8);
+                node.start = start;
+                node.count = count;
                 if (count > 8)
                 {
-                    // Keep the midpoint keys and the original half split. Equal distances
-                    // can choose different MTSDF channels if the order changes.
-                    var order = new FeatureComparer { axis = max.x - min.x > max.y - min.y ? 0 : 1 };
-                    SortLocalFeatures(features.AsSpan().Slice(start, count), order, 2 * (1 + math.floorlog2(count)));
                     float left = BuildLocalTree(start, count / 2, ref cursor);
                     node.right = cursor;
                     float right = BuildLocalTree(start + count / 2, count - count / 2, ref cursor);
@@ -1799,6 +1914,24 @@ namespace DCFApixels.WhimTex
                 nodes[id] = node;
                 return node.lowerScale;
             }
+        }
+
+        // Both levels must use the same midpoint keys, half splits and tie
+        // order as the managed tree. Only the number of features per leaf differs.
+        static Node PartitionFeatures(Span<Feature> items, int leafSize)
+        {
+            float2 min = new float2(float.MaxValue), max = new float2(-float.MaxValue);
+            foreach (var f in items)
+            {
+                min = math.min(min, f.Minimum);
+                max = math.max(max, f.Maximum);
+            }
+            if (items.Length > leafSize)
+            {
+                var order = new FeatureComparer { axis = max.x - min.x > max.y - min.y ? 0 : 1 };
+                SortLocalFeatures(items, order, 2 * (1 + math.floorlog2(items.Length)));
+            }
+            return new Node { minimum = min, maximum = max };
         }
 
         // MTSDF resolves close channel distances in traversal order. NativeSort
@@ -1890,24 +2023,20 @@ namespace DCFApixels.WhimTex
 
         // Halving the range down to eight features keeps a depth-first walk
         // below 31 pending entries even for an int-sized array (FixedList128Bytes).
-        static int BuildTree(Feature[] features, int start, int count, List<Node> nodes, List<float> rootScales = null)
+        static void BuildTree(Feature[] features, int start, int count, List<Node> nodes)
         {
             float2 minimum = new float2(float.MaxValue), maximum = new float2(-float.MaxValue);
             for (int i = start; i < start + count; i++) { minimum = math.min(minimum, features[i].Minimum); maximum = math.max(maximum, features[i].Maximum); }
             int index = nodes.Count;
-            bool spatial = rootScales != null;
-            int first = spatial ? features[start].vertex : start;
-            nodes.Add(new Node { minimum = minimum, maximum = maximum, start = first, count = count,
-                lowerScale = spatial ? rootScales[first] : 0 });
-            if (count > (spatial ? 1 : 8))
+            nodes.Add(new Node { minimum = minimum, maximum = maximum, start = start, count = count });
+            if (count > 8)
             {
                 Array.Sort(features, start, count, maximum.x - minimum.x > maximum.y - minimum.y ? CompareFeaturesX : CompareFeaturesY);
-                int left = BuildTree(features, start, count / 2, nodes, rootScales);
-                int right = BuildTree(features, start + count / 2, count - count / 2, nodes, rootScales);
-                nodes[index] = new Node { minimum = minimum, maximum = maximum, right = right,
-                    lowerScale = math.min(nodes[left].lowerScale, nodes[right].lowerScale) };
+                BuildTree(features, start, count / 2, nodes);
+                int right = nodes.Count;
+                BuildTree(features, start + count / 2, count - count / 2, nodes);
+                nodes[index] = new Node { minimum = minimum, maximum = maximum, right = right };
             }
-            return index;
         }
 
         internal static float Median(float3 v) => math.max(math.min(v.x, v.y), math.min(math.max(v.x, v.y), v.z));

@@ -31,6 +31,7 @@ public static class DistanceFieldTests
         CheckTouchingBranchPairing(t);
         CheckAsymmetricTouchingBranches(t);
         CheckCoincidentTouchingBranches(t);
+        CheckScanBatchBoundary(t);
         CheckChannels(t);
         CheckDegenerateSizes(t);
         CheckMtsdf(t);
@@ -624,6 +625,38 @@ public static class DistanceFieldTests
             t.Equal(input[i], pixels[i], "MTSDF contour regression preserves input at " + i);
         }
         return result;
+    }
+
+    static void CheckScanBatchBoundary(TestContext t)
+    {
+        // 65536 cells split width 257 at row 256. Removing one empty column
+        // moves the split to row 257 without changing any contour coordinates.
+        const int w = 257, h = 268;
+        Color32[] Mask(int width)
+        {
+            var pixels = new Color32[width * h];
+            for (int y = 247; y <= 265; y++)
+            for (int x = 6; x < 242; x++)
+            {
+                int distance = Math.Abs(x % 16 - 8) + Math.Abs(y - 256);
+                byte alpha = distance < 5 ? (byte)255 : distance == 5 && x < 128 ? (byte)128 : (byte)0;
+                pixels[y * width + x] = new Color32(0, 0, 0, alpha);
+            }
+            return pixels;
+        }
+        var wide = Mask(w);
+        var narrow = Mask(w - 1);
+        var sharp = Compute(t, wide, w, h, DistanceMetric.Sharp);
+        var reference = Compute(t, narrow, w - 1, h, DistanceMetric.Sharp);
+        var multi = ComputeMulti(t, wide, w, h);
+        var referenceMulti = ComputeMulti(t, narrow, w - 1, h);
+        for (int y = 247; y <= 265; y++)
+        for (int x = 0; x < w - 1; x++)
+        {
+            int a = y * w + x, b = a - y;
+            t.Equal(math.asuint(reference[b]), math.asuint(sharp[a]), "Sharp batch boundary " + a);
+            t.Equal(math.asuint(referenceMulti[b]), math.asuint(multi[a]), "MTSDF batch boundary " + a);
+        }
     }
 
     static void CheckChannels(TestContext t)

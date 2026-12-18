@@ -375,6 +375,12 @@ namespace DCFApixels.WhimTex.ThirdParty.Clipper2Lib
     public bool PreserveCollinear { get; set; }
     public bool ReverseSolution { get; set; }
 
+    // Local addition. Clear keeps these buffers, including temporary intersection
+    // and output pools that can be much larger than the final set of contours.
+    internal long RetainedCapacity => (long)_minimaList.Capacity + _intersectList.Capacity +
+      _vertexList.Capacity + _outrecList.Capacity + _scanlineList.Capacity +
+      _horzSegList.Capacity + _horzJoinList.Capacity + _outPtPool.Capacity;
+
 #if USINGZ
     public delegate void ZCallback64(Point64 bot1, Point64 top1,
         Point64 bot2, Point64 top2, ref Point64 intersectPt);

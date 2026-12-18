@@ -30,6 +30,7 @@ public static class DistanceCornerFitTests
         CheckFitWindows(t, clock);
         CheckBatchedContours(t, type);
         CheckLocalTrees(t, type);
+        CheckParallelColoring(t, type);
         CheckContourCleanup(t, type);
         var fixtures = Fixtures(t);
         t.True(fixtures.Count > 100 && fixtures.Count <= MaximumFixtures, "Bounded nonempty fixture matrix; count=" + fixtures.Count);
@@ -179,7 +180,8 @@ public static class DistanceCornerFitTests
                 next.SetValue(f, Direction((i + 1) % n));
                 expected.SetValue(f, first + i);
             }
-            expectedRoots.Add((int)tree.Invoke(null, new object[] { expected, first, n, expectedNodes, null }));
+            expectedRoots.Add(expectedNodes.Count);
+            tree.Invoke(null, new object[] { expected, first, n, expectedNodes });
             first += n;
         }
         foreach (bool multi in new[] { false, true })
@@ -205,6 +207,44 @@ public static class DistanceCornerFitTests
                         "Ordered edge bits " + field.Name + " [" + i + "] multi=" + multi);
             }
         }
+    }
+
+    static void CheckParallelColoring(TestContext t, Type type)
+    {
+        var build = type.GetMethod("BuildContourTrees", BindingFlags.Static | BindingFlags.NonPublic);
+        var args = build.GetParameters();
+        var square = new List<float2> { new float2(0, 0), new float2(1, 0), new float2(1, 1), new float2(0, 1) };
+        var triangle = new List<float2> { new float2(0, 0), new float2(2, 0), new float2(1, 3) };
+        var line = new List<float2> { new float2(3, 4), new float2(5, 6) };
+        int[] Colors(int copies)
+        {
+            var paths = new List<(List<float2>, bool)>();
+            for (int i = 0; i < copies; i++)
+            {
+                paths.Add((square, true));
+                paths.Add((line, false));
+                paths.Add((triangle, true));
+            }
+            using var geometry = (IDisposable)Activator.CreateInstance(args[0].ParameterType, true);
+            build.Invoke(null, new object[] { geometry, Activator.CreateInstance(args[1].ParameterType),
+                paths, int.MaxValue, new HashSet<int2>(), true, true, Activator.CreateInstance(args[7].ParameterType),
+                new List<int>(), new List<float>() });
+            object features = geometry.GetType().GetField("features").GetValue(geometry);
+            var item = features.GetType().GetProperty("Item");
+            var color = item.PropertyType.GetField("color");
+            var result = new int[(int)features.GetType().GetProperty("Length").GetValue(features)];
+            for (int i = 0; i < result.Length; i++)
+                result[i] = (int)color.GetValue(item.GetValue(features, new object[] { i }));
+            return result;
+        }
+
+        // One full parallel batch, skipped open paths and a serial tail.
+        int[] serial = Colors(1), parallel = Colors(131);
+        t.Equal(8, serial.Length, "Square, open segment and triangle");
+        t.True(Array.Exists(serial, mask => (mask & 7) != 7), "Reference contains coloured edges");
+        t.Equal(serial.Length * 131, parallel.Length, "Every edge is emitted");
+        for (int i = 0; i < parallel.Length; i++)
+            t.Equal(serial[i % serial.Length], parallel[i], "Ordered contour colour " + i);
     }
 
     static void CheckContourCleanup(TestContext t, Type type)
