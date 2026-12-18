@@ -2131,6 +2131,14 @@ All notable changes to WhimTex are documented in this file.
 
 ### Fixed
 
+- Sharp AA uses both sides of a fitted corner when sampling a shifted SDF,
+  shading gradients and antialiasing Outline. This reduces rounded-off tips and
+  halos near bevels. The distance field stays single-channel.
+
+- MTSDF keeps narrow tips connected more reliably when the RGB channels are
+  filtered before taking their median. Both corner modes retain the opposite
+  edge at subpixel joins without changing the true-distance alpha channel.
+
 - Sharp AA and MTSDF preserve the source silhouette at threshold pixels and
   retain small tips when fitting corners. This fixes stray pixels far from
   MTSDF contours. Guarded Sharp limits long spikes from very acute tips and

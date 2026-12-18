@@ -19,6 +19,7 @@ namespace DCFApixels.WhimTex
         NativeArray<Color32> input;
         NativeArray<float> distances;
         NativeArray<float4> channels;
+        SharpJoinMap joins;
         int width, height, channel;
         byte threshold;
         DistanceMetric metric;
@@ -34,7 +35,7 @@ namespace DCFApixels.WhimTex
         internal static bool Supports(DistanceMetric algorithm) =>
             algorithm >= DistanceMetric.EuclideanAntialiased && algorithm <= DistanceMetric.MTSDF;
 
-        internal void ComputeField(NativeArray<Color32> source, NativeArray<float> output, NativeArray<float4> multiChannel,
+        internal SharpJoinMap ComputeField(NativeArray<Color32> source, NativeArray<float> output, NativeArray<float4> multiChannel,
             int w, int h, byte boundary, int sourceChannel, DistanceMetric algorithm, float miterLimit,
             float contourMergeDistance, SharpDistanceMode mode)
         {
@@ -47,19 +48,21 @@ namespace DCFApixels.WhimTex
             if (algorithm != DistanceMetric.Sharp && !multi) mode = SharpDistanceMode.Unrestricted;
             if (algorithm != DistanceMetric.Sharp || mode == SharpDistanceMode.Unrestricted) miterLimit = 4;
             if (algorithm != DistanceMetric.Sharp && !multi) contourMergeDistance = 0;
+            bool sharp = algorithm == DistanceMetric.Sharp;
             long bytes = (long)source.Length * (multi ? 20 : 8);
             if (bytes > BudgetBytes)
             {
                 WhimTexProfiler.Event("sdf.cache", "cache", "bypass:budget", bytes);
                 Dispose();
+                var temporary = sharp ? new SharpJoinMap(w, h) : null;
                 if (multiChannel.IsCreated)
                 {
                     DistanceFieldUtility.ComputeMtsdfDistancePhysical(source, multiChannel, w, h, boundary, sourceChannel, contourMergeDistance, mode);
                     new CopyMedianJob { source = multiChannel, output = output }.Schedule(output.Length, 128).Complete();
                 }
-                else DistanceFieldUtility.ComputeArtisticDistancePhysical(source, output, w, h, boundary, sourceChannel, algorithm, miterLimit, contourMergeDistance, mode);
+                else DistanceFieldUtility.ComputeArtisticDistancePhysical(source, output, w, h, boundary, sourceChannel, algorithm, miterLimit, contourMergeDistance, mode, temporary);
                 PreparationCount++; DistanceCount++;
-                return;
+                return temporary;
             }
             bool same = fieldReady && input.IsCreated && width == w && height == h && channel == sourceChannel &&
                 threshold == boundary && metric == algorithm && sharpMode == mode && miter == miterLimit && merge == contourMergeDistance;
@@ -88,7 +91,20 @@ namespace DCFApixels.WhimTex
                     else
                     {
                         distances = new NativeArray<float>(source.Length, Allocator.Persistent, NativeArrayOptions.UninitializedMemory);
-                        DistanceFieldUtility.ComputeArtisticDistancePhysical(input, distances, w, h, boundary, sourceChannel, algorithm, miterLimit, contourMergeDistance, mode);
+                        if (sharp) joins = new SharpJoinMap(w, h);
+                        DistanceFieldUtility.ComputeArtisticDistancePhysical(input, distances, w, h, boundary, sourceChannel, algorithm, miterLimit, contourMergeDistance, mode, joins);
+                        if (joins != null)
+                        {
+                            bytes += joins.Bytes;
+                            if (bytes > BudgetBytes)
+                            {
+                                var temporary = joins;
+                                NativeArray<float>.Copy(distances, output);
+                                Dispose(); PreparationCount++; DistanceCount++;
+                                return temporary;
+                            }
+                            MakeRoom(bytes);
+                        }
                     }
                     width = w; height = h; channel = sourceChannel; threshold = boundary; metric = algorithm;
                     sharpMode = mode; miter = miterLimit; merge = contourMergeDistance;
@@ -108,6 +124,7 @@ namespace DCFApixels.WhimTex
                 }
                 else NativeArray<float>.Copy(distances, output);
             }
+            return joins;
         }
 
         [BurstCompile]
@@ -152,7 +169,7 @@ namespace DCFApixels.WhimTex
             if (input.IsCreated) input.Dispose(); input = default;
             if (distances.IsCreated) distances.Dispose(); distances = default;
             if (channels.IsCreated) channels.Dispose(); channels = default;
-            RetainedBytes = 0; fieldReady = false;
+            joins = null; RetainedBytes = 0; fieldReady = false;
         }
     }
 }

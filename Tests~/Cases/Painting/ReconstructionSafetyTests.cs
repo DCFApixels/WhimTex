@@ -18,7 +18,67 @@ public static class ReconstructionSafetyTests
         Signs(t);
         Continuity(t);
         SpatialSelection(t);
+        MtsdfTips(t);
     });
+
+    // Coverage can stay below threshold along both sides of a subpixel tip.
+    // Integer signs alone cannot detect a detached RGB fragment between texels.
+    static void MtsdfTips(TestContext t)
+    {
+        const int size = 104, samples = 16;
+        var compute = Assembly.GetType("DCFApixels.WhimTex.DistanceFieldUtility", true)
+            .GetMethod("ComputeMtsdfDistance", BindingFlags.Public | BindingFlags.Static);
+        using var input = new NativeArray<Color32>(size * size, Allocator.TempJob);
+        using var field = new NativeArray<float4>(size * size, Allocator.TempJob);
+        var pixels = input;
+        foreach (int angle in new[] { 10, 20 })
+        for (int k = 0; k < 24; k++)
+        {
+            double rotation = k % 8 * Math.PI / 16, c = Math.Cos(rotation), s = Math.Sin(rotation);
+            double x0 = 52 + (k * 7 % 23 - 11) / 23.0 - 16 * c, y0 = 52 + (k * 11 % 17 - 8) / 17.0 - 16 * s;
+            double slope = Math.Tan(angle * Math.PI / 360);
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                double u = (x - x0) * c + (y - y0) * s, v = (y - y0) * c - (x - x0) * s;
+                int covered = 0;
+                if (u >= -1 && u <= 33 && Math.Abs(v) <= u * slope + 1)
+                    for (int j = 0; j < samples; j++)
+                    for (int i = 0; i < samples; i++)
+                    {
+                        double dx = (i + .5) / samples - .5, dy = (j + .5) / samples - .5;
+                        double along = u + dx * c + dy * s;
+                        if (along >= 0 && along <= 32 && Math.Abs(v - dx * s + dy * c) <= along * slope) covered++;
+                    }
+                pixels[y * size + x] = new Color32(255, 255, 255, (byte)Math.Round(255.0 * covered / (samples * samples)));
+            }
+
+            foreach (var mode in new[] { SharpDistanceMode.Unrestricted, SharpDistanceMode.GuardedSharp })
+            {
+                compute.Invoke(null, new object[] { input, field, size, size, (byte)128, 0, 0f, mode });
+                string label = $"MTSDF {mode}, {angle} degrees, phase {k}";
+                double first = double.PositiveInfinity;
+                for (int step = -512; step <= 2560; step++)
+                {
+                    double along = step / 256.0, x = x0 + along * c, y = y0 + along * s;
+                    int index = (int)y * size + (int)x;
+                    float tx = (float)(x - (int)x), ty = (float)(y - (int)y);
+                    float3 rgb = math.lerp(math.lerp(field[index], field[index + 1], tx),
+                        math.lerp(field[index + size], field[index + size + 1], tx), ty).xyz;
+                    float d = math.max(math.min(rgb.x, rgb.y), math.min(math.max(rgb.x, rgb.y), rgb.z));
+                    if (d < -1e-5f) first = Math.Min(first, along);
+                    if (!float.IsFinite(d) || d > 1e-5f && along > first)
+                    {
+                        t.True(false, label + " disconnected or invalid at " + along);
+                        break;
+                    }
+                }
+                // Discarding the isolated tip or replacing RGB with alpha also
+                // removes extra crossings, but loses the reconstructed corner.
+                t.True(Math.Abs(first) < (angle == 10 ? 2 : 1.1), label + " tip displacement " + first);
+            }
+        }
+    }
 
     static void SpatialSelection(TestContext t)
     {

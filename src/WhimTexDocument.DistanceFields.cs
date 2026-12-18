@@ -45,14 +45,16 @@ namespace DCFApixels.WhimTex
                             temporary = true;
                             // Resource preparation can advance the source revision on first use.
                             temporary = !layer.RetainField(this, field, key == 0 ? 0 : CurrentKey(), spec.multi);
-                            if (temporary) layer.ForgetField();
                         }
                     }
                     catch { layer.ForgetField(); throw; }
                 }
                 return layer.Present(field, context, unit);
             }
-            finally { if (temporary) DistanceFieldLayerBehaviour.DestroyField(field); }
+            finally
+            {
+                if (temporary) { layer.ForgetField(); DistanceFieldLayerBehaviour.DestroyField(field); }
+            }
         }
 
         private Texture2D BuildDocumentDistance(DistanceFieldLayerBehaviour layer, DistanceFieldSpec spec,

@@ -18955,7 +18955,7 @@
       ],
       "requiresUnity": true,
       "prerequisites": "Idle matching Editor; package-owned reflection only.",
-      "setup": "CPU-only independent membership XOR and bounded fractional samples of continuous local endpoint candidates.",
+      "setup": "CPU-only membership XOR, fractional endpoint probes, tree traversal and bilinear RGB continuity on 48 supersampled wedges in both corner modes.",
       "teardown": "Dispose owned NativeArrays including boxed typed buffers; no files, assets or borrowed state.",
       "result": {
         "kind": "structured"

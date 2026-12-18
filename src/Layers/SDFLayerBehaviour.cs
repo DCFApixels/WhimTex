@@ -126,6 +126,13 @@ namespace DCFApixels.WhimTex
                 throw new InvalidOperationException("SDF source offset/edge expansion exceeds 64 million pixels. Reduce the source offset or canvas resolution.");
         }
 
+        internal static Vector2 NormalizeOffset(Vector2 offset, int width, int height, SourceEdges edges)
+        {
+            if (edges != SourceEdges.Repeat && edges != SourceEdges.Mirror) return offset;
+            int period = edges == SourceEdges.Mirror ? 2 : 1;
+            return new Vector2(Mathf.Repeat(offset.x, width * period), Mathf.Repeat(offset.y, height * period));
+        }
+
         private static RectInt ExpandedFieldRect(int width, int height, Vector2 offset, SourceEdges edges)
         {
             if (edges == SourceEdges.Mirror) return new RectInt(-1, -1, width + 2, height + 2);
@@ -136,20 +143,16 @@ namespace DCFApixels.WhimTex
             return new RectInt(left, bottom, right - left + 1, top - bottom + 1);
         }
 
-        internal static void ComputeCachedSourceFieldCore(NativeArray<Color32> source, NativeArray<float> output,
+        internal static Texture2D ComputeCachedSourceFieldCore(NativeArray<Color32> source, NativeArray<float> output,
             int width, int height, byte threshold, int channel, DistanceMetric metric, Vector2 offset, SourceEdges edges,
-            float miterLimit, NativeArray<float4> multiChannel, float contourMergeDistance, ReconstructedDistanceCache cache, SharpDistanceMode sharpMode)
+            float miterLimit, NativeArray<float4> multiChannel, float contourMergeDistance, ReconstructedDistanceCache cache, SharpDistanceMode sharpMode,
+            bool uploadJoins = false)
         {
             using var timing = DistanceFieldTiming.Measure("field.total");
             ValidateSourceFieldSize(width, height, metric, offset, edges);
             DistanceFieldUtility.ValidatePhysical(source.Length, output.Length, width, height, channel, metric, miterLimit, contourMergeDistance);
             DistanceFieldUtility.ValidateSharpMode(sharpMode);
-            if (edges == SourceEdges.Repeat || edges == SourceEdges.Mirror)
-            {
-                int period = edges == SourceEdges.Mirror ? 2 : 1;
-                offset.x = Mathf.Repeat(offset.x, width * period);
-                offset.y = Mathf.Repeat(offset.y, height * period);
-            }
+            offset = NormalizeOffset(offset, width, height, edges);
             var rect = ExpandedFieldRect(width, height, offset, edges);
             int left = rect.x, bottom = rect.y, w = rect.width, h = rect.height;
             if (metric == DistanceMetric.EuclideanAntialiased &&
@@ -157,7 +160,7 @@ namespace DCFApixels.WhimTex
             {
                 cache?.Dispose();
                 SdfRoundField.Compute(source, output, width, height, threshold, channel, offset, edges);
-                return;
+                return null;
             }
             using var extended = new NativeArray<Color32>(w * h, Allocator.TempJob, NativeArrayOptions.UninitializedMemory);
             using var distances = new NativeArray<float>(w * h, Allocator.TempJob, NativeArrayOptions.UninitializedMemory);
@@ -175,15 +178,21 @@ namespace DCFApixels.WhimTex
                     width = width, height = height, extendedWidth = w, extendedHeight = h,
                     left = left, bottom = bottom, offset = offset, edges = (int)edges
                 }.Schedule(output.Length, 128).Complete();
-                return;
+                return null;
             }
+            SharpJoinMap joins;
             if (cache != null)
-                cache.ComputeField(extended, distances, default, w, h, threshold, channel, metric, miterLimit, contourMergeDistance, sharpMode);
-            else DistanceFieldUtility.ComputeArtisticDistancePhysical(extended, distances, w, h, threshold, channel, metric, miterLimit, contourMergeDistance, sharpMode);
+                joins = cache.ComputeField(extended, distances, default, w, h, threshold, channel, metric, miterLimit, contourMergeDistance, sharpMode);
+            else
+            {
+                joins = uploadJoins && metric == DistanceMetric.Sharp ? new SharpJoinMap(w, h) : null;
+                DistanceFieldUtility.ComputeArtisticDistancePhysical(extended, distances, w, h, threshold, channel, metric, miterLimit, contourMergeDistance, sharpMode, joins);
+            }
             using (DistanceFieldTiming.Measure("source.sample"))
             new SdfSampleSourceJob { source = distances, output = output, width = width, height = height,
                 extendedWidth = w, extendedHeight = h, left = left, bottom = bottom,
                 offset = offset, edges = (int)edges }.Schedule(output.Length, 128).Complete();
+            return uploadJoins ? joins?.Upload(width, height, new float2(left, bottom)) : null;
         }
 
         public enum DistancePosition
@@ -331,14 +340,14 @@ namespace DCFApixels.WhimTex
         internal static void ComputeArtisticDistancePhysical(
             NativeArray<Color32> input, NativeArray<float> output, int width, int height,
             byte threshold, int sourceChannel, DistanceMetric metric, float miterLimit, float contourMergeDistance,
-            SharpDistanceMode sharpMode = SharpDistanceMode.Unrestricted)
+            SharpDistanceMode sharpMode = SharpDistanceMode.Unrestricted, SharpJoinMap joins = null)
         {
             ValidatePhysical(input.Length, output.Length, width, height, sourceChannel, metric, miterLimit, contourMergeDistance);
             ValidateSharpMode(sharpMode);
             if (metric != DistanceMetric.EuclideanAntialiased && width > 1 && height > 1)
             {
                 ArtisticDistanceField.Compute(input, output, width, height, threshold, sourceChannel, metric, miterLimit,
-                    metric == DistanceMetric.Sharp || metric == DistanceMetric.MTSDF ? contourMergeDistance : 0f, sharpMode);
+                    metric == DistanceMetric.Sharp || metric == DistanceMetric.MTSDF ? contourMergeDistance : 0f, sharpMode, joins);
                 return;
             }
             using var background = new NativeArray<float>(input.Length, Allocator.TempJob, NativeArrayOptions.UninitializedMemory);

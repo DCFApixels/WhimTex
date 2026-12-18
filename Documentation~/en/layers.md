@@ -422,7 +422,11 @@ Convert it to Drawing only when you want to paint directly on it.
 
 For sharp algorithms, SDF and Outline expose **Corner Mode**. **Guarded Sharp** checks endpoint ownership and, for MTSDF, texture interpolation. **Unrestricted** omits those checks. **Miter Limit** controls beveling in Guarded Sharp, except MTSDF. The default remains Unrestricted for comparison.
 
-Sharp AA and MTSDF now try several sizes of straight-side support when recovering corners. Confirmed corners stay sharp; uncertain joins receive small smooth caps. Both Corner Modes retain this contour preparation. For the full quality prototype, choose **Guarded Sharp**. Very acute low-resolution tips can still round or change with Threshold; universal recovery is not guaranteed. The other experimental algorithms are unchanged.
+Sharp AA and MTSDF look for straight sides at several scales. Confirmed corners stay sharp and uncertain joins receive small smooth caps. Both **Corner Mode** settings use this contour preparation. At low resolutions, very acute tips can still round off or shift as **Threshold** changes.
+
+**Sharp AA** uses both sides of a confirmed corner for fractional **Source Offset**, gradient shading and crisp outlines. This helps preserve narrow tips and notches. Ambiguous joins keep the single distance sample. **Linear Data** still stores one distance per pixel. For an export with separate edge channels, use **MTSDF** and **Multi Channel Data**.
+
+When magnifying **MTSDF → MultiChannelData**, bilinearly filter the RGB channels first, then take their median. This preserves both sides of a sharp corner more reliably and helps keep the tip connected. Alpha stores the distance to the contour.
 
 Procedural layers are useful for energy rings, bursts and particle masks. In this example,
 a bright rim is combined with fine radial streaks.

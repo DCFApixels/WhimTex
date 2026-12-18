@@ -9,6 +9,60 @@ using UnityEngine.Pool;
 
 namespace DCFApixels.WhimTex
 {
+    // Source-space lookup for SdfGradient. One header per 8x8 tile points to
+    // at most four pairs of (vertex, reach, orientation) and incident normals.
+    internal sealed class SharpJoinMap
+    {
+        readonly List<float4> records = new List<float4>();
+        readonly int limit;
+        internal bool Full => records.Count >= limit;
+        internal int Bytes => records.Capacity * 16;
+        internal SharpJoinMap(int width, int height) => limit = 128 + width * height / 16;
+        internal void Add(float2 vertex, float reach, float orientation, float4 normals)
+        {
+            records.Add(new float4(vertex, reach, orientation));
+            records.Add(normals);
+        }
+
+        internal Texture2D Upload(int width, int height, float2 origin)
+        {
+            if (records.Count == 0 || Full || !SystemInfo.SupportsTextureFormat(TextureFormat.RGBAFloat)) return null;
+            int columns = (width + 7) / 8, rows = (height + 7) / 8;
+            int first = columns * rows, count = first + records.Count;
+            int stride = math.min(count, math.max(256, (int)math.ceil(math.sqrt(count))));
+            int lines = (count + stride - 1) / stride;
+            if (lines > SystemInfo.maxTextureSize) return null;
+            var atlas = new Texture2D(stride, lines, TextureFormat.RGBAFloat, false, true)
+                { hideFlags = HideFlags.HideAndDontSave, filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
+            try
+            {
+                var data = atlas.GetRawTextureData<float4>().AsSpan();
+                data.Clear();
+                for (int i = 0; i < records.Count; i += 2)
+                {
+                    float4 v = records[i];
+                    v.xy += origin;
+                    int2 lo = math.max(0, (int2)math.floor((v.xy - v.z) / 8));
+                    int2 hi = math.min(new int2(columns - 1, rows - 1), (int2)math.floor((v.xy + v.z) / 8));
+                    data[first + i] = v;
+                    data[first + i + 1] = records[i + 1];
+                    for (int y = lo.y; y <= hi.y; y++)
+                    for (int x = lo.x; x <= hi.x; x++)
+                    {
+                        ref var tile = ref data[y * columns + x];
+                        if (tile.x < 0) continue;
+                        if (tile.w != 0) { tile = new float4(-1); continue; } // Ambiguous, keep scalar.
+                        tile = new float4(first + i, tile.xyz);
+                    }
+                }
+                atlas.Apply(false, true);
+                WhimTexProfiler.TrackTexture(atlas, "sharp joins");
+                return atlas;
+            }
+            catch { DistanceFieldLayerBehaviour.DestroyField(atlas); throw; }
+        }
+    }
+
     internal readonly struct DistanceFieldSpec
     {
         internal readonly DistanceMetric metric;
@@ -58,6 +112,7 @@ namespace DCFApixels.WhimTex
         [NonSerialized] LinkedListNode<DistanceFieldLayerBehaviour> entry;
         [NonSerialized] WhimTexDocument residentDocument;
         [NonSerialized] Texture2D field;
+        [NonSerialized] Texture2D sharpAtlas;
         [NonSerialized] internal RoundPaintField paintField;
         [NonSerialized] NativeArray<byte> sourceSamples;
         [NonSerialized] DistanceFieldSpec sampleSpec;
@@ -92,6 +147,7 @@ namespace DCFApixels.WhimTex
         {
             if (entry != null) { resident.Remove(entry); entry = null; residentBytes -= bytes; }
             DestroyField(field); field = null; bytes = 0; version = 0; residentDocument = null;
+            DestroyField(sharpAtlas); sharpAtlas = null;
         }
 
         // A source revision can change without affecting the channel the contour uses.
@@ -177,6 +233,7 @@ namespace DCFApixels.WhimTex
                 return true;
             }
             long size = (long)texture.width * texture.height * (multi ? 16 : 4) + sourceSamples.Length;
+            if (sharpAtlas != null) size += (long)sharpAtlas.width * sharpAtlas.height * 16;
             if (key == 0 || size > FieldBudget) return false;
             MakeRoom(size);
             entry = resident.AddLast(this); residentDocument = document;
@@ -219,7 +276,11 @@ namespace DCFApixels.WhimTex
         }
 
         internal Texture2D BuildField(NativeArray<Color32> pixels, int width, int height, DistanceFieldSpec spec, bool direct)
+            => BuildTextures(pixels, width, height, spec, direct, out sharpAtlas);
+
+        Texture2D BuildTextures(NativeArray<Color32> pixels, int width, int height, DistanceFieldSpec spec, bool direct, out Texture2D joins)
         {
+            joins = null;
             if (direct && ReconstructedDistanceCache.Supports(spec.metric)) reconstructedCache ??= new ReconstructedDistanceCache();
             else ReleaseDistancePreparation();
             if (!direct) MakeRoom((long)width * height * (spec.multi ? 16 : 4));
@@ -231,14 +292,14 @@ namespace DCFApixels.WhimTex
                 using var scalarScratch = spec.multi ? new NativeArray<float>(pixels.Length, Allocator.TempJob, NativeArrayOptions.UninitializedMemory) : default;
                 var scalar = spec.multi ? scalarScratch : texture.GetRawTextureData<float>();
                 var channels = spec.multi ? texture.GetRawTextureData<float4>() : default;
-                SDFLayerBehaviour.ComputeCachedSourceFieldCore(pixels, scalar, width, height, spec.threshold, spec.channel,
-                    spec.metric, spec.offset, spec.edges, spec.miter, channels, spec.merge, reconstructedCache, spec.sharp);
+                joins = SDFLayerBehaviour.ComputeCachedSourceFieldCore(pixels, scalar, width, height, spec.threshold, spec.channel,
+                    spec.metric, spec.offset, spec.edges, spec.miter, channels, spec.merge, reconstructedCache, spec.sharp, true);
                 if (!direct) paintField?.Initialize(scalar, pixels, spec.channel);
                 using (DistanceFieldTiming.Measure("output.upload")) texture.Apply(false, true);
                 WhimTexProfiler.TrackTexture(texture, "distance field");
                 return texture;
             }
-            catch { DestroyField(texture); throw; }
+            catch { DestroyField(joins); joins = null; DestroyField(texture); throw; }
         }
 
         // Direct callers supply an external RT without a dependency stamp. Keep exact pixel validation on that path.
@@ -249,18 +310,21 @@ namespace DCFApixels.WhimTex
             float unit = context.pixelScale / context.scaleMultiplier;
             var spec = Describe(unit);
             SDFLayerBehaviour.ValidateSourceFieldSize(context.width, context.height, spec.metric, spec.offset, spec.edges);
-            Texture2D input = null, built = null;
+            Texture2D input = null, built = null, joins = null;
             try
             {
                 using (DistanceFieldTiming.Measure("input.readback"))
                     input = WhimTexDocument.CopyToTexture2D(context.input, uploadToGpu: false);
-                built = BuildField(input.GetRawTextureData<Color32>(), context.width, context.height, spec, true);
-                return Present(built, context, unit);
+                built = BuildTextures(input.GetRawTextureData<Color32>(), context.width, context.height, spec, true, out joins);
+                return PresentTextures(built, context, unit, joins);
             }
-            finally { DestroyField(input); DestroyField(built); }
+            finally { DestroyField(input); DestroyField(built); DestroyField(joins); }
         }
 
         internal RenderTexture Present(Texture2D source, in LayerRenderContext context, float unit)
+            => PresentTextures(source, context, unit, sharpAtlas);
+
+        RenderTexture PresentTextures(Texture2D source, in LayerRenderContext context, float unit, Texture2D joins)
         {
             using var submit = DistanceFieldTiming.Measure("output.submit");
             if (material == null)
@@ -271,6 +335,16 @@ namespace DCFApixels.WhimTex
                 if (this is OutlineLayerBehaviour) material.EnableKeyword("WHIMTEX_OUTLINE");
             }
             ConfigurePresentation(material, source.width, source.height, unit);
+            if (joins != null)
+            {
+                var spec = Describe(unit);
+                var offset = SDFLayerBehaviour.NormalizeOffset(spec.offset, source.width, source.height, spec.edges);
+                material.EnableKeyword("WHIMTEX_SHARP_JOINS");
+                material.SetTexture("_SharpJoins", joins);
+                material.SetVector("_SharpSource", new Vector4(offset.x, offset.y, (float)spec.edges,
+                    spec.sharp == SharpDistanceMode.GuardedSharp ? spec.miter : 0));
+            }
+            else material.DisableKeyword("WHIMTEX_SHARP_JOINS");
             RenderTexture previous = RenderTexture.active, level = null;
             bool srgb = GL.sRGBWrite;
             try

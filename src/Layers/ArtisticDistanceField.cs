@@ -17,6 +17,7 @@ namespace DCFApixels.WhimTex
         const int UnresolvedContour = 8;
         const int NoStartExtension = 16, NoEndExtension = 32;
         const float RasterMiterLimit = 4;
+        const float TexelDiagonal = 1.41421356f;
 
         internal static bool UnrestrictedCorners(DistanceMetric metric) =>
             metric == DistanceMetric.Sharp || metric == DistanceMetric.MTSDF;
@@ -55,6 +56,7 @@ namespace DCFApixels.WhimTex
         internal sealed class Geometry : IDisposable
         {
             public SharpDistanceMode sharpMode;
+            public SharpJoinMap joins;
             public int spatialTree;
             public NativeArray<Feature> features;
             public NativeArray<Node> nodes;
@@ -79,7 +81,8 @@ namespace DCFApixels.WhimTex
 
         public static void Compute(NativeArray<Color32> input, NativeArray<float> output,
             int width, int height, byte threshold, int channel, DistanceMetric metric, float miterLimit,
-            float contourMergeDistance = 0, SharpDistanceMode sharpMode = SharpDistanceMode.Unrestricted)
+            float contourMergeDistance = 0, SharpDistanceMode sharpMode = SharpDistanceMode.Unrestricted,
+            SharpJoinMap joins = null)
         {
             if (metric == DistanceMetric.MTSDF)
             {
@@ -88,7 +91,7 @@ namespace DCFApixels.WhimTex
                 new MedianJob { field=field,output=output }.Schedule(output.Length,64).Complete();
                 return;
             }
-            using var geometry = Build(input, width, height, threshold, channel, metric, contourMergeDistance, sharpMode);
+            using var geometry = BuildGeometry(input, width, height, threshold, channel, metric, contourMergeDistance, sharpMode, joins);
             using var timing = DistanceFieldTiming.Measure("distance.jobs");
             if (metric == DistanceMetric.Bevel || metric == DistanceMetric.Diamond || metric == DistanceMetric.Square)
             {
@@ -167,6 +170,10 @@ namespace DCFApixels.WhimTex
         static Geometry Build(NativeArray<Color32> input, int width, int height,
             byte threshold, int channel, DistanceMetric metric, float contourMergeDistance = 0,
             SharpDistanceMode sharpMode = SharpDistanceMode.Unrestricted)
+            => BuildGeometry(input, width, height, threshold, channel, metric, contourMergeDistance, sharpMode, null);
+
+        static Geometry BuildGeometry(NativeArray<Color32> input, int width, int height, byte threshold, int channel,
+            DistanceMetric metric, float contourMergeDistance, SharpDistanceMode sharpMode, SharpJoinMap joins)
         {
             const Allocator allocator = Allocator.TempJob;
             bool adaptiveSharp = UnrestrictedCorners(metric);
@@ -345,7 +352,7 @@ namespace DCFApixels.WhimTex
                 foreach (var path in normalizedContours) Append(path, true);
             }
             using var uploadTiming = DistanceFieldTiming.Measure("geometry.bvhUpload");
-            var result = new Geometry { sharpMode = sharpMode, spatialTree = -1 };
+            var result = new Geometry { sharpMode = sharpMode, spatialTree = -1, joins = joins };
             try
             {
                 var nodes = new List<Node>();
@@ -1645,6 +1652,8 @@ namespace DCFApixels.WhimTex
             {
                 ref EdgeRange path = ref layout[i];
                 if (path.featureCount == 0) continue;
+                if (result.joins != null && path.fitted && path.closed)
+                    CaptureJoins(result.joins, points.AsReadOnlySpan().Slice(path.start, path.count));
                 path.firstFeature = featureCount;
                 path.root = nodeCount;
                 featureCount = checked(featureCount + path.featureCount);
@@ -1665,6 +1674,25 @@ namespace DCFApixels.WhimTex
                 if (path.featureCount == 0) continue;
                 roots.Add(path.root);
                 cosines.Add(path.cosine);
+            }
+        }
+
+        // The two incident segments are still adjacent here. The BVH reorders them.
+        static void CaptureJoins(SharpJoinMap joins, ReadOnlySpan<EdgePoint> loop)
+        {
+            for (int i = 0; i < loop.Length && !joins.Full; i++)
+            {
+                var point = loop[i];
+                if (!point.supported) continue;
+                var prev = loop[i == 0 ? loop.Length - 1 : i - 1];
+                var next = loop[i + 1 == loop.Length ? 0 : i + 1];
+                float2 a = prev.direction, b = point.direction;
+                float turn = a.x * b.y - a.y * b.x;
+                // Only well-supported turns. Stop before either finite flank ends.
+                if (math.abs(turn) < .02f || math.dot(a, b) > .5f) continue;
+                float reach = math.min(math.distance(prev.p, point.p), math.distance(next.p, point.p));
+                if (reach < 2) continue;
+                joins.Add(point.p, math.min(6, reach - .5f), math.sign(turn), new float4(a.y, -a.x, b.y, -b.x));
             }
         }
 
@@ -2279,9 +2307,22 @@ namespace DCFApixels.WhimTex
                             bool cornerFan = (f.color & (UnresolvedContour | endpointFlag)) == 0 && cosine >= 1e-6f &&
                                 turn != 0 && inside == (turn < 0) &&
                                 math.dot(endpointDelta, incoming) >= 0 && math.dot(endpointDelta, outgoing) <= 0;
-                            // Outside the fan the supporting line has no authority
-                            // over the sign of the finite endpoint distance.
-                            if (!cornerFan) perp = inside ? -euclidean : euclidean;
+                            // At a bend within one colored flank, a sample across the
+                            // opposite flank can be outside the shape but behind this
+                            // edge. Keep the finite length and orient it at the joint.
+                            if (!cornerFan)
+                            {
+                                bool negative = inside;
+                                if (euclidean <= TexelDiagonal && (f.color & 7) != 7)
+                                {
+                                    // Smooth edges share one normal at the endpoint.
+                                    // A colored corner keeps each flank's own normal.
+                                    float2 tangent = (f.color & endpointFlag) != 0 ? incoming + outgoing : direction;
+                                    float side = endpointDelta.x * tangent.y - endpointDelta.y * tangent.x;
+                                    if (side != 0) negative = side < 0;
+                                }
+                                perp = negative ? -euclidean : euclidean;
+                            }
                             else if (!unrestricted) perp = GuardProjection(perp, inside ? -euclidean : euclidean, cosine);
                         }
                         // Shared endpoint ties select the support plane on the source's
@@ -2303,7 +2344,19 @@ namespace DCFApixels.WhimTex
             // competing edges contribute channels from different branches.
             float median = Median(pseudo);
             if (median * sign < 0 || (!unrestricted && median == 0 && trueDistance > .5f))
-                pseudo = new float3(sign * trueDistance);
+            {
+                // A fitted edge can cross a partially covered sample. Snapping
+                // all three channels to alpha erases the opposite flank of a
+                // narrow tip. Only constrain the two nearest channels there.
+                bool3 nearest = channelDistance <= trueDistance + .00001f;
+                if (trueDistance < .5f && math.cmax(channelDistance) <= TexelDiagonal &&
+                    math.csum(math.select(new int3(0), new int3(1), nearest)) == 2)
+                {
+                    float limit = math.any(!nearest & (pseudo * sign < 0)) ? 0 : sign * trueDistance;
+                    pseudo = math.select(pseudo, limit, nearest);
+                }
+                else pseudo = new float3(sign * trueDistance);
+            }
             return new float4(pseudo, sign * trueDistance);
         }
 

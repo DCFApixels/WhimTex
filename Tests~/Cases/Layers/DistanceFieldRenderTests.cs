@@ -202,6 +202,7 @@ public static class DistanceFieldRenderTests
             t.True(channels[37 * Size + 37].a < .5f, "MTSDF bypasses artistic inversion/profile/position");
             CheckComposition(t, source, objects);
             CheckMtsdfStarFalloff(t, objects);
+            CheckSharpTips(t, doc, context, input, source, read);
             var shader = Shader.Find("Hidden/WhimTex/SdfGradient");
             t.True(shader != null && !ShaderUtil.ShaderHasError(shader), "SDF shader compiles");
             CheckControls(t, doc);
@@ -214,6 +215,81 @@ public static class DistanceFieldRenderTests
             for (int i = objects.Count - 1; i >= 0; i--) if (objects[i] != null) UnityEngine.Object.DestroyImmediate(objects[i]);
         }
     });
+
+    static void CheckSharpTips(TestContext t, WhimTexDocument doc, object context, RenderTexture input,
+        Texture2D source, Texture2D read)
+    {
+        var sdf = new SDFLayerBehaviour { metric = DistanceMetric.Sharp, maxDistanceNormalization = 1,
+            encoding = SDFLayerBehaviour.OutputEncoding.LinearData };
+        var outline = new OutlineLayerBehaviour { metric = DistanceMetric.Sharp, outlineWidth = 0, fillCenter = true };
+        doc.layers.Add(sdf.Owner);
+        doc.layers.Add(outline.Owner);
+        Color[] Render(DistanceFieldLayerBehaviour layer)
+        {
+            RenderTexture.active = input;
+            var result = (RenderTexture)layer.GetType().GetMethod("Render", Hidden).Invoke(layer, new[] { context });
+            try
+            {
+                RenderTexture.active = result;
+                read.ReadPixels(new Rect(0, 0, Size, Size), 0, 0);
+                return read.GetPixels();
+            }
+            finally { RenderTexture.active = input; RenderTexture.ReleaseTemporary(result); }
+        }
+
+        // 64x64 independent area reference. A subpixel 10-degree wedge contains
+        // no fully covered texel near the apex. Test both polarities of the join.
+        double c = Math.Cos(3 * Math.PI / 8), s = Math.Sin(3 * Math.PI / 8);
+        double x0 = 52 + 8.0 / 23 - 16 * c, y0 = 52 + 7.0 / 17 - 16 * s;
+        double slope = Math.Tan(Math.PI / 36);
+        var mask = new Color32[Size * Size];
+        var reference = new double[Size * Size];
+        foreach (bool hole in new[] { false, true })
+        {
+            for (int y = 0; y < Size; y++)
+            for (int x = 0; x < Size; x++)
+            {
+                int hits = 0;
+                if (x >= 42 && x <= 62 && y >= 36 && y <= 70)
+                for (int v = 0; v < 64; v++)
+                for (int u = 0; u < 64; u++)
+                {
+                    double dx = x - x0 + (u - 31.5) / 64, dy = y - y0 + (v - 31.5) / 64;
+                    double along = dx * c + dy * s;
+                    if (along <= 32 && Math.Abs(dy * c - dx * s) <= slope * along) hits++;
+                }
+                double area = (hole ? 4096 - hits : hits) / 4096.0;
+                reference[y * Size + x] = area;
+                mask[y * Size + x] = new Color32(255, 255, 255, (byte)Math.Round(area * 255));
+            }
+            source.SetPixels32(mask); source.Apply();
+            GL.sRGBWrite = false; Graphics.Blit(source, input);
+            foreach (var mode in new[] { SharpDistanceMode.Unrestricted, SharpDistanceMode.GuardedSharp })
+            {
+                sdf.sharpMode = outline.sharpMode = mode;
+                var filled = Render(outline);
+                double error = 0;
+                double area = 0;
+                for (int y = 0; y < Size; y++)
+                for (int x = 0; x < Size; x++)
+                {
+                    if ((x-x0)*(x-x0) + (y-y0)*(y-y0) >= 36) continue;
+                    int i = y * Size + x;
+                    area += hole ? 1 - reference[i] : reference[i];
+                    error += Math.Abs(filled[i].a - reference[i]);
+                }
+                t.True(error < .15 * area, $"{mode} hole={hole} tip coverage error {error} of {area}");
+                float Sample(float offset)
+                {
+                    sdf.sourceOffset = new Vector2((float)(46 - x0 - c * offset), (float)(38 - y0 - s * offset));
+                    return (hole ? -1 : 1) * (2 * Render(sdf)[38 * Size + 46].r - 1);
+                }
+                t.True(Sample(.5f) < 0, $"{mode} hole={hole} resolves the interior at half a pixel");
+                t.True(Sample(-.5f) > 0, $"{mode} hole={hole} keeps the exterior");
+                t.True(Sample(.5f) < 0, $"{mode} hole={hole} reuses the same fitted join");
+            }
+        }
+    }
 
     static void CheckMtsdfStarFalloff(TestContext t, List<UnityEngine.Object> owned)
     {

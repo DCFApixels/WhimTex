@@ -390,7 +390,11 @@ Shape 保持可编辑：它能像其他图层一样使用剪贴蒙版、混合�
 
 SDF 和 Outline 的尖角算法提供 **Corner Mode**。**Guarded Sharp** 检查延伸是否属于最近边界，并对 MTSDF 检查纹理插值。**Unrestricted** 跳过这些检查。**Miter Limit** 在 Guarded Sharp 中控制斜切，MTSDF 除外。默认仍为 Unrestricted，以便比较。
 
-Sharp AA 和 MTSDF 现在使用多种长度的边界片段重建角点。可靠的角点保持尖锐，不确定的连接采用小幅平滑过渡；两种 Corner Mode 都保留此轮廓准备过程。要体验完整的质量改进，请选择 **Guarded Sharp**。低分辨率下非常尖锐的顶点仍可能变圆，或随 Threshold 改变；不保证完全恢复。其他实验算法保持不变。
+Sharp AA 和 MTSDF 在多个尺度上查找直边。可靠的角点保持尖锐，不确定的连接采用小幅平滑过渡。两种 **Corner Mode** 都这样处理轮廓。在低分辨率下，很尖的顶点仍可能变圆或随 **Threshold** 的调整而移动。
+
+**Sharp AA** 在 **Source Offset** 具有小数部分、应用渐变或绘制清晰描边时，会同时考虑可靠角点的两条边，从而更好地保留细尖和凹口。无法确定边的归属时，仍使用原有的单一距离。**Linear Data** 仍为每个像素保存一个距离。若要分别导出边的通道，请选择 **MTSDF** 和 **Multi Channel Data**。
+
+放大 **MTSDF → MultiChannelData** 时，先对 RGB 各通道进行双线性过滤，再取中位数。这样能更好地保留尖角的两条边，减少尖端断裂。Alpha 通道存储到轮廓的距离。
 
 程序化图层适合制作能量环、爆发效果和粒子遮罩。
 这个示例将明亮的边缘与细微的径向条纹结合在一起。
