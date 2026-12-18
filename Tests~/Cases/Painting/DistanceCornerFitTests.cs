@@ -32,6 +32,7 @@ public static class DistanceCornerFitTests
         CheckLocalTrees(t, type);
         CheckParallelColoring(t, type);
         CheckContourCleanup(t, type);
+        CheckNormalizationHistory(t, type);
         var fixtures = Fixtures(t);
         t.True(fixtures.Count > 100 && fixtures.Count <= MaximumFixtures, "Bounded nonempty fixture matrix; count=" + fixtures.Count);
         int totalSamples = 0, changedContours = 0, unchangedContours = 0, comparedVertices = 0;
@@ -245,6 +246,51 @@ public static class DistanceCornerFitTests
         t.Equal(serial.Length * 131, parallel.Length, "Every edge is emitted");
         for (int i = 0; i < parallel.Length; i++)
             t.Equal(serial[i % serial.Length], parallel[i], "Ordered contour colour " + i);
+    }
+
+    static void CheckNormalizationHistory(TestContext t, Type type)
+    {
+        const BindingFlags hidden = BindingFlags.Static | BindingFlags.NonPublic;
+        var full = type.GetMethod("NormalizeContours", hidden);
+        var update = type.GetMethod("NormalizeIncremental", hidden);
+        var history = type.GetNestedType("ContourCache", BindingFlags.NonPublic);
+        var cache = Activator.CreateInstance(history, true);
+        var input = new List<List<float2>>();
+        object[] args = { input, cache, null };
+        void Check(string label, bool expectReuse = false)
+        {
+            history.GetMethod("Begin", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(cache, new object[] { new int2(0, 1) });
+            var expected = (List<List<float2>>)full.Invoke(null, new object[] { input });
+            var actual = (List<List<float2>>)update.Invoke(null, args);
+            t.Equal(expected.Count, actual.Count, label + " path count");
+            for (int i = 0; i < expected.Count; i++) CheckOrderedBits(t, expected[i], actual[i], label + " " + i);
+            if (expectReuse)
+                t.True((int)history.GetField("reusedRings", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(cache) > 0,
+                    label + " reused a separated band");
+        }
+
+        // Tied heights across islands, two distinct local minima within each
+        // island. Reordering the input changes the sweep's unstable sort order.
+        for (int row = 0; row < 3; row++)
+        for (int col = 0; col < 18; col++)
+        {
+            int x = 8 * col, y = row * 12;
+            input.Add(new List<float2> { new float2(x, y), new float2(x + 2, y + .02f),
+                new float2(x + 5, y), new float2(x + 5, y + 4), new float2(x + 3, y + 3), new float2(x, y + 5) });
+        }
+        Check("first normalization");
+        input.Reverse();
+        Check("tie order", true);
+        input.RemoveAt(17);
+        Check("remove island", true);
+        input.Add(new List<float2> { new float2(2, 0), new float2(1, -1), new float2(3, -1) });
+        Check("contact veto", true);
+        input.RemoveAt(input.Count - 1);
+        Check("restore gap");
+        input.Add(new List<float2> { new float2(1, 2), new float2(2, 2), new float2(2, 14), new float2(1, 14) });
+        Check("bridge between bands", true);
+        input.Add(new List<float2> { new float2(30, 50), new float2(40, 60), new float2(40, 50), new float2(30, 60) });
+        Check("crossed path");
     }
 
     static void CheckContourCleanup(TestContext t, Type type)

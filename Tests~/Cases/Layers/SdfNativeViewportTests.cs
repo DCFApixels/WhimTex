@@ -226,7 +226,7 @@ public static class SdfNativeViewportTests
             Call(reference, "ForgetField");
             if (!reuse) return;
             var history = cache.GetValue(f.sdf);
-            foreach (string name in new[] { "reusedPaths", "reusedFits", "reusedTrees" })
+            foreach (string name in new[] { "reusedPaths", "reusedFits", "reusedTrees", "reusedBands", "reusedRings" })
                 t.True((int)history.GetType().GetField(name, F).GetValue(history) > 0, label + " " + name);
         }
 

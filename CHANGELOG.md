@@ -1357,8 +1357,10 @@ All notable changes to WhimTex are documented in this file.
   to nearby edges. Edits that leave the selected source channel unchanged
   can reuse the cached field. During local edits, Sharp AA and MTSDF reuse
   unchanged contour runs, fitted corners, rounded joins and local search
-  trees. Both modes still check the combined boundary and update distances
-  synchronously, including on a zoomed-out canvas.
+  trees. Before and after corner fitting, both modes reuse the combined
+  boundary and topology checks for unchanged groups separated by empty
+  horizontal strips. Joining or splitting shapes updates the affected groups
+  and distances in the same frame, including on a zoomed-out canvas.
 
 - Round AA combines pending brush dabs into one update per canvas frame.
   With a direct Drawing input, SDF and Outline can update just the affected

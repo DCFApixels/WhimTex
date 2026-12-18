@@ -44,8 +44,9 @@ making repeated adjustments more responsive without changing the result. Changin
 or boundary settings still requires a new calculation.
 
 While painting, **Sharp AA** and **MTSDF** reuse geometry for unchanged contours.
-This helps most on drawings with many separate shapes. When a boundary changes,
-the editor checks joins and holes and updates distances in the same frame.
+This helps most when empty horizontal strips separate groups of shapes. As you
+connect shapes or cut holes, the editor recalculates the affected boundaries
+and updates distances in the same frame.
 
 You can also drag a Project texture onto Canvas View to add it at the top,
 or drop it between rows to choose its position. A newly assigned image keeps its original proportions.

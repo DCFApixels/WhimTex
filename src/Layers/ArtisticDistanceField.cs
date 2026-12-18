@@ -333,7 +333,9 @@ namespace DCFApixels.WhimTex
             byte[] signChanges = null;
             using (DistanceFieldTiming.Measure("contour.normalizeFeatures"))
             {
-                var normalizedContours = NormalizeContours(fittedContours);
+                var normalizedContours = useAdaptiveSharp && history != null
+                    ? NormalizeIncremental(fittedContours, history, ref history.beforeFit)
+                    : NormalizeContours(fittedContours);
                 if (!adaptiveSharp && normalizedContours.Count < fittedContours.Count && metric != DistanceMetric.EuclideanAntialiased)
                 {
                     // Merging a detached AA tip can leave a tiny cap between its
@@ -775,6 +777,11 @@ namespace DCFApixels.WhimTex
         {
             using var timing = DistanceFieldTiming.Measure("contour.normalize");
             if (contours.Count == 0) return contours;
+            return Cleanup(UnionContours(contours, null));
+        }
+
+        static List<List<float2>> UnionContours(List<List<float2>> contours, Normalization plan)
+        {
             var subjects = new PathsD(contours.Count);
             foreach (var contour in contours)
             {
@@ -785,12 +792,16 @@ namespace DCFApixels.WhimTex
             // Explicit micropixel quantization, not the library's default .01 px.
             var clipper = System.Threading.Interlocked.Exchange(ref spareClipper, null) ?? new ClipperD(6);
             clipper.AddSubject(subjects);
+            plan?.SelectDirty(clipper.SortedMinima());
+            clipper.ClosedPathMinima = plan?.origins;
             var union = new PathsD();
             bool succeeded;
             using (DistanceFieldTiming.Measure("contour.union"))
                 succeeded = clipper.Execute(ClipType.Union, FillRule.NonZero, union);
             if (!succeeded)
                 throw new InvalidOperationException("Distance contour normalization failed.");
+            if (plan != null) plan.deferred = clipper.HasDeferredOutput;
+            clipper.ClosedPathMinima = null;
             if (clipper.RetainedCapacity <= MaxClipperCapacity)
             {
                 clipper.Clear();
@@ -806,6 +817,11 @@ namespace DCFApixels.WhimTex
                 count += contour.Count;
                 if (count > 2000000) throw new InvalidOperationException("Normalized distance contour exceeds two million segments.");
             }
+            return normalized;
+        }
+
+        static List<List<float2>> Cleanup(List<List<float2>> normalized)
+        {
             // Intersections can leave tiny redundant flanks. Remove them with a
             // tighter budget, but never cross another boundary or close a narrow gap.
             var cleaned = new List<List<float2>>(normalized.Count);

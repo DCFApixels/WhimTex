@@ -146,6 +146,7 @@ namespace DCFApixels.WhimTex.ThirdParty.Clipper2Lib
   internal class OutRec
   {
     public int idx;
+    internal int sourceMinimum;
     public int outPtCount;
     public OutRec? owner;
     public Active? frontEdge;
@@ -787,14 +788,28 @@ namespace DCFApixels.WhimTex.ThirdParty.Clipper2Lib
       _hasOpenPaths = false;
     }
 
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected void Reset()
+    // Local addition. A caller caching independent scan bands may remove
+    // complete ranges after the normal sort, preserving all equal-Y ties.
+    internal List<LocalMinima> SortedMinima()
     {
       if (!_isSortedMinimaList)
       {
         _minimaList.Sort(new LocMinSorter());
         _isSortedMinimaList = true;
       }
+      return _minimaList;
+    }
+
+    private int _scanOutputCount;
+    internal bool HasDeferredOutput { get; private set; }
+    // Optional output provenance for reordering independent polygons after a sort.
+    internal List<int>? ClosedPathMinima;
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected void Reset()
+    {
+      SortedMinima();
+      _scanOutputCount = 0;
 
       _scanlineList.EnsureCapacity(_minimaList.Count);
       for (int i = _minimaList.Count - 1; i >= 0; i--)
@@ -1254,6 +1269,7 @@ namespace DCFApixels.WhimTex.ThirdParty.Clipper2Lib
           if (contributing)
           {
             AddLocalMinPoly(leftBound, rightBound, leftBound.bot, true);
+            leftBound.outrec!.sourceMinimum = _currentLocMin - 1;
             if (!IsHorizontal(leftBound))
               CheckJoinLeft(leftBound, leftBound.bot);
           }
@@ -1485,6 +1501,7 @@ namespace DCFApixels.WhimTex.ThirdParty.Clipper2Lib
       int idx = _outrecList.Count;
       OutRec result = _outrecList.Add();
       result.idx = idx;
+      result.sourceMinimum = -1;
       return result;
     }
 
@@ -1904,7 +1921,8 @@ namespace DCFApixels.WhimTex.ThirdParty.Clipper2Lib
         DoTopOfScanbeam(y);
         while (PopHorz(out ae)) DoHorizontal(ae!);
       }
-      if (_succeeded) ProcessHorzJoins(); 
+      _scanOutputCount = _outrecList.Count;
+      if (_succeeded) ProcessHorzJoins();
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -3066,9 +3084,15 @@ private void DoHorizontal(Active horz)
           // closed paths should always return a Positive orientation
           // except when ReverseSolution == true
           if (BuildPath(outrec.pts, ReverseSolution, false, path))
+          {
             solutionClosed.Add(path);
+            ClosedPathMinima?.Add(outrec.sourceMinimum);
+          }
         }
       }
+      // Local addition. Horizontal joins and self-intersection splits can
+      // append paths after the sweep, outside their original scan band.
+      HasDeferredOutput = _outrecList.Count != _scanOutputCount;
       return true;
     }
 

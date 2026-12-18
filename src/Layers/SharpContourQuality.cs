@@ -135,7 +135,7 @@ namespace DCFApixels.WhimTex
                 total = vertices = 0;
             }
             history?.SaveFits(fits, result);
-            result = NormalizeContours(result);
+            result = history == null ? NormalizeContours(result) : NormalizeIncremental(result, history, ref history.afterFit);
             // Construct uncertain joins once in geometry. Pixel-by-pixel rejection
             // of a miter is not a substitute for a continuous boundary.
             var rounded = new List<List<float2>>(result.Count);

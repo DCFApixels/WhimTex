@@ -12,7 +12,8 @@ namespace DCFApixels.WhimTex
         {
             const int Limit = 32 * 1024 * 1024;
             internal int Bytes { get; private set; }
-            internal int reusedPaths, reusedFits, reusedTrees;
+            internal int reusedPaths, reusedFits, reusedTrees, reusedBands, reusedRings;
+            internal Normalization beforeFit, afterFit;
             int2 dirty;
             internal bool[] active;
             internal int first, end;
@@ -22,7 +23,7 @@ namespace DCFApixels.WhimTex
             internal void Begin(int2 rows)
             {
                 dirty = rows;
-                Bytes = reusedPaths = reusedFits = reusedTrees = 0;
+                Bytes = reusedPaths = reusedFits = reusedTrees = reusedBands = reusedRings = 0;
             }
 
             // Include the bilinear orientation probes. Stop only on rows that
@@ -161,6 +162,7 @@ namespace DCFApixels.WhimTex
             {
                 fits = null; solids = holes = null;
                 caps = null; trees = null;
+                beforeFit = afterFit = null;
             }
 
             // Rounding depends only on this ring and its reliable corner flags.

@@ -1964,9 +1964,14 @@ These optimizations add no serialized settings or compute shader requirements.
 Sharp AA and MTSDF compare the selected channel after input effects. A retained field
 can reuse closed contours outside the changed rows when empty crossing rows separate
 them. Repeat edges require a full trace. Fitting, rounding and local search trees
-can still be reused when their inputs match. Both unions, topology checks and the
-full distance solve remain synchronous. Contour history counts toward the shared
-field budget, with up to 32 MiB of estimated retained geometry per field.
+can still be reused when their inputs match. The two NonZero unions independently
+partition contours into horizontal bands before and after fitting. An empty gap
+between bands separates all edges and the areas swept by simplification. Unchanged
+bands can reuse their union and topology checks. Sorting the complete set of minima
+preserves ties. A split that appends paths after the sweep requires a full union
+when any bands were skipped. A topology conflict still rejects simplification across
+the entire union. The full distance solve remains synchronous. Contour history counts
+toward the shared field budget, with up to 32 MiB of estimated retained geometry per field.
 
 Bevel, Diamond and Square first fit straight flanks to multiple raw isocontour samples using
 orthogonal least squares. Uniform arc-length samples are at most 0.5 pixels apart; each flank
