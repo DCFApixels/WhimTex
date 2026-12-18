@@ -6,10 +6,10 @@ import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 const context = new TestContext("RenameMarkerCleanup source/reference tests");
 const assert = context.assert;
-context.case("RenameMarkerCleanup original assertion inputs and source contracts", async () => {
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
+const read = name => fs.readFileSync(path.join(root, name), 'utf8');
 
-  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
-  const read = name => fs.readFileSync(path.join(root, name), 'utf8');
+context.case('Document readers use explicit records without Unity rename markers', () => {
   function scan(directory) {
     for (const file of fs.readdirSync(path.join(root, directory), { withFileTypes: true })) {
       const name = path.join(directory, file.name);
@@ -19,10 +19,21 @@ context.case("RenameMarkerCleanup original assertion inputs and source contracts
     }
   }
   scan('src');
-  const serializer = read('src/WhimTexDocumentSerializer.cs');
-  assert.doesNotMatch(serializer, /FindMovedType|MovedTypeNames|MatchesMovedName|AttributesNamed|StringMember/);
-  assert.match(serializer, /RecordSkippedField/);
-  assert.match(serializer, /_missingTypeNames\.Add\(name\)/);
+  const facade = read('src/WhimTexDocumentSerializer.cs');
+  const storage = read('src/WhimTexDocumentJson.Storage.cs');
+  const preservation = read('src/StoragePreservation.cs');
+  const records = read('src/WhimTexDocumentStorage.cs');
+  for (const source of [facade, storage, records, preservation, read('src/WhimTexDocumentTypes.cs')])
+    assert.doesNotMatch(source, /FindMovedType|MovedTypeNames|MatchesMovedName|AttributesNamed|StringMember/);
+  assert.match(facade, /WhimTexDocumentJson\.DeserializeStorage\(/);
+  assert.match(records, /StoragePreservation\.Read\([^;]*DocumentRecord\.Schema/);
+  assert.match(storage, /WhimTexDocumentStorage\.ReadPreserving\([^)]*ref\s+(\w+)\)[^]*?\.storagePreservation\s*=\s*\1;/,
+    'Keep unknown fields with the loaded document');
+  assert.match(preservation, /if\s*\(\w+\.OpaqueTypes\s*!=\s*0\)\s*throw new WhimTexDocumentException\(/,
+    'Reject unknown concrete types instead of guessing by former name');
+});
+
+context.case('Frozen FX sources authenticate the original presets and current metadata has no rename aliases', () => {
   const directory = 'Tests~/Fixtures/ShaderFX0125';
   const manifest = JSON.parse(read(directory + '/manifest.json'));
   assert.equal(manifest.packageVersion, '0.12.5');
@@ -46,6 +57,5 @@ context.case("RenameMarkerCleanup original assertion inputs and source contracts
     assert.doesNotMatch(read(file), /formerlyserializedas|formerlySerializedAs|HasFormerName/);
   for (const file of fs.readdirSync(path.join(root, 'src/FXPresets')).filter(file => file.endsWith('.hlsl')))
     assert.doesNotMatch(read('src/FXPresets/' + file), /@formerlyserializedas/, file);
-
 });
 await finish(context);

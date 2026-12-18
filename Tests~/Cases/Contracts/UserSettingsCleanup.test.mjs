@@ -30,9 +30,13 @@ context.case("UserSettingsCleanup original assertion inputs and source contracts
   assert.doesNotMatch(tools, /blurOpacity/);
   assert.match(tools, /SaveToolPreferences\(\)/);
   assert.doesNotMatch(tools, /EditorPrefs\./);
-  assert.match(read('src/WhimTexWindow.ToolPreferences.cs'), /preferences\.Register\("paint"/);
+  const preferences = read('src/WhimTexWindow.ToolPreferences.cs');
+  assert.match(preferences, /RegisterBrush\(0,\s*"paint",\s*"brushPreset",/, 'Left mouse button keeps the primary brush keys');
+  assert.match(preferences, /RegisterBrush\(1,\s*"paintRight",\s*"rightBrushPreset",/, 'Right mouse button uses separate brush keys');
+  assert.match(preferences, /preferences\.Register\(key,\s*\(\)\s*=>\s*BrushForButton\(button\)/);
+  assert.match(preferences, /preferences\.Register\(presetKey,\s*\(\)\s*=>\s*BrushForButton\(button\)\.Preset\b/);
   assert.match(tools, /BindCanvasSettingsRow\([^]*?TrackToolPreferenceChanges\(row\)/);
-  assert.match(read('src/WhimTexWindow.ToolPreferences.cs'), /RegisterCallback<ChangeEvent<T>>[^]*?TrickleDown\.TrickleDown/);
+  assert.match(preferences, /RegisterCallback<ChangeEvent<T>>[^]*?TrickleDown\.TrickleDown/);
   const folder = settings.split('internal static string DefaultPresetsFolder')[1].split('internal static bool TrySetPresetsFolder')[0];
   assert.match(folder, /Environment\.SpecialFolder\.LocalApplicationData/);
   assert.doesNotMatch(folder, /Directory\.|File\.|AssetDatabase\./);
