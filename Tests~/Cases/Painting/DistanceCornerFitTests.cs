@@ -1,5 +1,5 @@
 // Explicit support: Framework/TestApi.cs only. No assets, windows or external fixtures.
-// Package-owned reflection invokes RecoverCorners, ImproveSharpContours and DistanceContourFit.Compute.
+// Package-owned reflection covers contour fitting, local trees and the managed reference builder.
 // Fit arithmetic remains bit-exact; the adaptive acceptance policy is checked
 // against independent geometry, not frozen to the obsolete two-pixel limit.
 using System;
@@ -29,6 +29,7 @@ public static class DistanceCornerFitTests
 
         CheckFitWindows(t, clock);
         CheckBatchedContours(t, type);
+        CheckLocalTrees(t, type);
         var fixtures = Fixtures(t);
         t.True(fixtures.Count > 100 && fixtures.Count <= MaximumFixtures, "Bounded nonempty fixture matrix; count=" + fixtures.Count);
         int totalSamples = 0, changedContours = 0, unchangedContours = 0, comparedVertices = 0;
@@ -131,6 +132,78 @@ public static class DistanceCornerFitTests
         t.Equal(reference.Count, actual.Count, "Batch preserves separate islands");
         t.True(expectedCorners.SetEquals(corners), "Batch and isolated fits certify identical corner keys");
         t.True(Edges(reference).SetEquals(Edges(actual)), "Batch and isolated fits produce bit-identical directed edges");
+    }
+
+    // Build the reference with the managed tree used by the other distance
+    // modes. Near ties in MTSDF depend on which edge is visited first.
+    static void CheckLocalTrees(TestContext t, Type type)
+    {
+        const BindingFlags hidden = BindingFlags.Static | BindingFlags.NonPublic;
+        var batch = type.GetMethod("BuildContourTrees", hidden);
+        var tree = type.GetMethod("BuildTree", hidden);
+        t.True(batch != null && tree != null, "Package-owned contour and reference tree builders exist");
+        var args = batch.GetParameters();
+        var feature = args[1].ParameterType.GetGenericArguments()[0];
+        var a = feature.GetField("a");
+        var b = feature.GetField("b");
+        var prev = feature.GetField("previousDirection");
+        var next = feature.GetField("nextDirection");
+        var paths = new List<(List<float2> points, bool closed)>();
+        // This non-axis-aligned edge distinguishes rounded products from a
+        // single rounding of the dot product when normalizing a direction.
+        paths.Add((new List<float2> { float2.zero, new float2(-.0222549438f, 7.093231f), new float2(1, 1) }, true));
+        foreach (int n in new[] { 8, 9, 16, 17, 32, 33, 40, 65, 256, 512, 1024 })
+        {
+            // Mirrored keys and almost-sorted runs exercise the heap cutoff.
+            var ring = new List<float2>();
+            for (int i = 0; i < n; i++)
+                ring.Add(new float2(math.min(i, n - i), (i < n / 2 ? 0 : 1) + .125f * (i & 1)));
+            paths.Add((ring, true));
+        }
+        int total = 0;
+        foreach (var path in paths) total += path.points.Count;
+        var expected = Array.CreateInstance(feature, total);
+        var expectedNodes = (System.Collections.IList)Activator.CreateInstance(args[7].ParameterType);
+        var expectedRoots = new List<int>();
+        int first = 0;
+        foreach (var (p, _) in paths)
+        {
+            int n = p.Count;
+            float2 Direction(int i) => math.normalizesafe(p[(i + 1) % n] - p[i]);
+            for (int i = 0; i < n; i++)
+            {
+                object f = Activator.CreateInstance(feature);
+                a.SetValue(f, p[i]); b.SetValue(f, p[(i + 1) % n]);
+                prev.SetValue(f, Direction((i + n - 1) % n));
+                next.SetValue(f, Direction((i + 1) % n));
+                expected.SetValue(f, first + i);
+            }
+            expectedRoots.Add((int)tree.Invoke(null, new object[] { expected, first, n, expectedNodes, null }));
+            first += n;
+        }
+        foreach (bool multi in new[] { false, true })
+        {
+            using var geometry = (IDisposable)Activator.CreateInstance(args[0].ParameterType, true);
+            var roots = new List<int>();
+            var nodes = (System.Collections.IList)Activator.CreateInstance(args[7].ParameterType);
+            batch.Invoke(null, new object[] { geometry, Activator.CreateInstance(args[1].ParameterType),
+                paths, 0, new HashSet<int2>(), multi, true, nodes, roots, new List<float>() });
+            t.Equal(expectedNodes.Count, nodes.Count, "Packed trees use the exact node count");
+            t.Equal(paths.Count, roots.Count, "Every closed contour owns one tree");
+            for (int i = 0; i < roots.Count; i++)
+                t.Equal(expectedRoots[i], roots[i], "Tree ranges preserve root order " + i);
+            object actual = geometry.GetType().GetField("features").GetValue(geometry);
+            t.Equal(total, (int)actual.GetType().GetProperty("Length").GetValue(actual), "One feature per finite edge");
+            var item = actual.GetType().GetProperty("Item");
+            var fields = new[] { a, b, prev, next };
+            for (int i = 0; i < total; i++)
+            {
+                object output = item.GetValue(actual, new object[] { i }), reference = expected.GetValue(i);
+                foreach (var field in fields)
+                    t.Equal(math.asuint((float2)field.GetValue(reference)), math.asuint((float2)field.GetValue(output)),
+                        "Ordered edge bits " + field.Name + " [" + i + "] multi=" + multi);
+            }
+        }
     }
 
     static void CheckTime(TestContext test, Stopwatch clock, string label) => test.True(

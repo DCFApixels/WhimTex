@@ -236,16 +236,15 @@ namespace DCFApixels.WhimTex
                 }
             }
             var features = new List<Feature>();
-            var ranges = new List<int2>();
+            var paths = adaptiveSharp ? new List<(List<float2> points, bool closed)>() : null;
+            int firstFitted = int.MaxValue;
             var contours = new List<List<float2>>();
             bool hasOpenContours = false;
             bool useAdaptiveSharp = false;
             void Append(List<float2> path, bool closed)
             {
-                int first = features.Count;
-                AddFeatures(path, closed, metric, features, unrestricted,
-                    useAdaptiveSharp && closed ? reliableSharp : null);
-                if (features.Count > first) ranges.Add(new int2(first, features.Count - first));
+                if (adaptiveSharp) paths.Add((path, closed));
+                else AddSimpleFeatures(path, closed, metric, features);
             }
             List<List<float2>> fittedContours;
             using (DistanceFieldTiming.Measure("contour.traceFit"))
@@ -254,7 +253,6 @@ namespace DCFApixels.WhimTex
                 foreach (var vertex in vertices)
                     if (vertex.links.Count == 0)
                         features.Add(new Feature { a = vertex.point, b = vertex.point, vertex = 4, color = 7 });
-                if (features.Count > 0) ranges.Add(new int2(0, features.Count));
                 var visited = new bool[links.Count];
                 for (int pass = 0; pass < 2; pass++)
                 for (int v = 0; v < vertices.Count; v++)
@@ -319,42 +317,33 @@ namespace DCFApixels.WhimTex
                         signChanges = ReconstructedSignChanges(beforeMerge, normalizedContours, width, height);
                 }
                 if (useAdaptiveSharp)
+                {
+                    firstFitted = paths.Count;
                     normalizedContours = ImproveSharpContours(normalizedContours, reliableSharp);
+                }
                 foreach (var path in normalizedContours) Append(path, true);
             }
             using var uploadTiming = DistanceFieldTiming.Measure("geometry.bvhUpload");
-            var array = features.ToArray();
-            var nodes = new List<Node>();
-            var roots = new List<int>(); var cosines = new List<float>();
-            bool localSharp = metric == DistanceMetric.Sharp && unrestricted;
-            if (adaptiveSharp)
-            {
-                foreach (int2 range in ranges)
-                {
-                    float cosine = 1;
-                    if (metric == DistanceMetric.MTSDF)
-                    {
-                        for (int i = range.x; i < range.x + range.y; i++)
-                        {
-                            Feature f = array[i];
-                            float2 direction = math.normalizesafe(f.b - f.a);
-                            cosine = math.min(cosine, math.sqrt(math.max(0, (1 + math.dot(f.previousDirection, direction)) * .5f)));
-                            cosine = math.min(cosine, math.sqrt(math.max(0, (1 + math.dot(direction, f.nextDirection)) * .5f)));
-                        }
-                    }
-                    int root = BuildTree(array, range.x, range.y, nodes, sharp: localSharp);
-                    roots.Add(root);
-                    cosines.Add(localSharp ? nodes[root].lowerScale : cosine);
-                }
-            }
-            else if (array.Length > 0) BuildTree(array, 0, array.Length, nodes);
-            if (roots.Count >= 8) GroupRoots(nodes, ref roots, ref cosines);
-            int spatial = metric == DistanceMetric.MTSDF || localSharp
-                ? BuildSpatialTree(nodes, roots, cosines, ranges.Count) : -1;
-            var result = new Geometry { sharpMode = sharpMode, spatialTree = spatial };
+            var result = new Geometry { sharpMode = sharpMode, spatialTree = -1 };
             try
             {
-                result.features = new NativeArray<Feature>(array, allocator);
+                var nodes = new List<Node>();
+                var roots = new List<int>(); var cosines = new List<float>();
+                if (adaptiveSharp)
+                {
+                    BuildContourTrees(result, features, paths, firstFitted, reliableSharp,
+                        metric == DistanceMetric.MTSDF, unrestricted, nodes, roots, cosines);
+                    int count = roots.Count;
+                    if (count >= 8) GroupRoots(nodes, ref roots, ref cosines);
+                    if (metric == DistanceMetric.MTSDF || unrestricted)
+                        result.spatialTree = BuildSpatialTree(nodes, roots, cosines, count);
+                }
+                else
+                {
+                    var array = features.ToArray();
+                    if (array.Length > 0) BuildTree(array, 0, array.Length, nodes);
+                    result.features = new NativeArray<Feature>(array, allocator);
+                }
                 result.nodes = new NativeArray<Node>(nodes.ToArray(), allocator);
                 result.roots = new NativeArray<int>(roots.ToArray(), allocator);
                 result.rootCosines = new NativeArray<float>(cosines.ToArray(), allocator);
@@ -363,10 +352,10 @@ namespace DCFApixels.WhimTex
                     : new NativeArray<byte>(0, allocator);
                 PrepareCornerParameters(result.features, metric == DistanceMetric.Sharp,
                     allocator, out result.cornerIndices, out result.corners);
-                result.segments = new NativeArray<SegmentParameters>(metric == DistanceMetric.MTSDF ? array.Length : 0,
+                result.segments = new NativeArray<SegmentParameters>(metric == DistanceMetric.MTSDF ? result.features.Length : 0,
                     allocator, NativeArrayOptions.UninitializedMemory);
                 if (result.segments.Length > 0)
-                    new SegmentParametersJob { features = result.features, output = result.segments }.Schedule(array.Length, 64).Complete();
+                    new SegmentParametersJob { features = result.features, output = result.segments }.Schedule(result.segments.Length, 64).Complete();
                 return result;
             }
             catch { result.Dispose(); throw; }
@@ -1565,55 +1554,12 @@ namespace DCFApixels.WhimTex
                 math.lerp(DistanceFieldSource.Value(input[y1 * width + x], channel), DistanceFieldSource.Value(input[y1 * width + x1], channel), math.frac(p.x)), math.frac(p.y));
         }
 
-        static void AddFeatures(List<float2> path, bool closed, DistanceMetric metric, List<Feature> features, bool unrestricted = false,
-            HashSet<int2> reliableSharp = null)
+        static void AddSimpleFeatures(List<float2> path, bool closed, DistanceMetric metric, List<Feature> features)
         {
             int n = path.Count, edgeCount = closed ? n : n - 1;
             float perimeter = 0;
-            for (int i=0;i<edgeCount;i++) perimeter += math.distance(path[i],path[(i+1)%n]);
-            // Preserve tiny raster components geometrically, but do not extend
-            // their unresolvable corner angles into distant miter/pseudo rays.
-            bool unresolved = reliableSharp == null && !unrestricted && closed && perimeter < 4;
-            bool HasSupport(int index, int step, float2 direction)
-            {
-                float length = 0;
-                for (int k=0;k<edgeCount;k++)
-                {
-                    int other = index+step;
-                    if (!closed && (other < 0 || other >= n)) return false;
-                    other = (other+n)%n;
-                    float2 d = step*(path[other]-path[index]);
-                    float distance = math.length(d);
-                    if (distance > .000001f)
-                    {
-                        if (math.dot(d/distance,direction) < .995f) return false;
-                        length += distance;
-                        if (length >= 2) return true;
-                    }
-                    index = other;
-                }
-                return false;
-            }
-            var supported = new bool[n];
-            if (!unresolved && (metric == DistanceMetric.Sharp || metric == DistanceMetric.MTSDF))
-                for (int i=0;i<n;i++)
-                {
-                    if (reliableSharp != null && !reliableSharp.Contains(CornerKey(path[i]))) continue;
-                    if (unrestricted) { supported[i] = true; continue; }
-                    // Union and cleanup can leave a fitted tip in place but cut
-                    // off one of its flanks. Check support on the final boundary.
-                    float2 incoming = math.normalizesafe(path[i]-path[(i+n-1)%n]);
-                    float2 outgoing = math.normalizesafe(path[(i+1)%n]-path[i]);
-                    supported[i] = HasSupport(i,-1,incoming) && HasSupport(i,1,outgoing);
-                }
-            var corners = new List<int>();
-            if (closed)
-                for (int i = 0; i < n; i++)
-                    if ((reliableSharp == null || supported[i]) && math.dot(math.normalizesafe(path[i] - path[(i + n - 1) % n]), math.normalizesafe(path[(i + 1) % n] - path[i])) < .8660254f)
-                        corners.Add(i);
-            int[] colors = new int[edgeCount];
-            for (int i = 0; i < edgeCount; i++) colors[i] = 7;
-            if (metric == DistanceMetric.MTSDF) colors = ColorDistanceContour(path, closed, corners);
+            for (int i = 0; i < edgeCount; i++) perimeter += math.distance(path[i], path[(i + 1) % n]);
+            bool unresolved = closed && perimeter < 4;
             for (int i = 0; i < edgeCount; i++)
             {
                 int j = (i + 1) % n;
@@ -1621,32 +1567,380 @@ namespace DCFApixels.WhimTex
                 if (math.lengthsq(direction) < .5f) continue;
                 float2 previous = i > 0 || closed ? math.normalizesafe(path[i] - path[(i + n - 1) % n]) : direction;
                 float2 next = j + 1 < n || closed ? math.normalizesafe(path[(j + 1) % n] - path[j]) : direction;
-                int flags = (reliableSharp != null || !unrestricted) && (metric == DistanceMetric.Sharp || metric == DistanceMetric.MTSDF)
-                    ? (supported[i] ? 0 : NoStartExtension) | (supported[j] ? 0 : NoEndExtension) : 0;
                 features.Add(new Feature { a = path[i], b = path[j], previousDirection = previous, nextDirection = next,
-                    color = (unresolved ? 7 | UnresolvedContour : colors[i]) | flags });
-                if (metric == DistanceMetric.Sharp || metric == DistanceMetric.Bevel)
+                    color = unresolved ? 7 | UnresolvedContour : 7 });
+                if (metric == DistanceMetric.Bevel)
                     features.Add(new Feature { a = path[i], b = path[i], previousDirection = previous, nextDirection = direction,
                         color = unresolved ? UnresolvedContour : 0, vertex = !closed && i == 0 ? 2 : 1 });
             }
-            if (!closed && (metric == DistanceMetric.Sharp || metric == DistanceMetric.Bevel))
+            if (!closed && metric == DistanceMetric.Bevel)
             {
                 float2 direction = math.normalizesafe(path[n - 1] - path[n - 2]);
                 features.Add(new Feature { a = path[n - 1], b = path[n - 1], previousDirection = direction, nextDirection = direction, vertex = 3 });
             }
         }
 
-        sealed class FeatureComparer : IComparer<Feature>
+        static void BuildContourTrees(Geometry result, List<Feature> isolated,
+            List<(List<float2> points, bool closed)> contours, int firstFitted, HashSet<int2> reliable,
+            bool multi, bool unrestricted, List<Node> nodes, List<int> roots, List<float> cosines)
+        {
+            int offset = isolated.Count > 0 ? 1 : 0, pointCount = 0;
+            foreach (var path in contours) pointCount = checked(pointCount + path.points.Count);
+            using var paths = new NativeArray<EdgeRange>(contours.Count + offset, Allocator.TempJob);
+            using var points = new NativeArray<EdgePoint>(pointCount, Allocator.TempJob, NativeArrayOptions.UninitializedMemory);
+            using (DistanceFieldTiming.Measure("contour.prepareEdges"))
+            {
+                var packed = points.AsSpan();
+                var ranges = paths.AsSpan();
+                if (offset != 0) ranges[0] = new EdgeRange { featureCount = isolated.Count };
+                int start = 0;
+                for (int i = 0; i < contours.Count; i++)
+                {
+                    var (path, closed) = contours[i];
+                    bool fitted = i >= firstFitted;
+                    ranges[i + offset] = new EdgeRange { start = start, count = path.Count, closed = closed, fitted = fitted };
+                    foreach (var p in path)
+                        packed[start++] = new EdgePoint { p = p, supported = !fitted || reliable.Contains(CornerKey(p)) };
+                }
+                if (contours.Count > 0)
+                    new PrepareEdgesJob { points = points, paths = paths, unrestricted = unrestricted, multi = multi }
+                        .Schedule(paths.Length, 8).Complete();
+            }
+
+            int featureCount = 0, nodeCount = 0;
+            var corners = multi ? new List<int>() : null;
+            var layout = paths.AsSpan();
+            for (int i = 0; i < layout.Length; i++)
+            {
+                ref EdgeRange path = ref layout[i];
+                if (path.featureCount == 0) continue;
+                if (path.hasCorners)
+                {
+                    // Keep the distance-aware coloring and its chain tie breaks in contour order.
+                    var slice = points.AsSpan().Slice(path.start, path.count);
+                    corners.Clear();
+                    for (int j = 0; j < slice.Length; j++)
+                        if (slice[j].mask == 0) corners.Add(j);
+                    int[] colors = ColorDistanceContour(contours[i - offset].points, true, corners);
+                    for (int j = 0; j < slice.Length; j++) slice[j].mask = colors[j];
+                }
+                path.firstFeature = featureCount;
+                path.root = nodeCount;
+                featureCount = checked(featureCount + path.featureCount);
+                nodeCount = checked(nodeCount + LocalNodeCount(path.featureCount));
+            }
+
+            result.features = new NativeArray<Feature>(featureCount, Allocator.TempJob, NativeArrayOptions.UninitializedMemory);
+            if (featureCount == 0) return;
+            for (int i = 0; i < isolated.Count; i++) result.features[i] = isolated[i];
+            using var local = new NativeArray<Node>(nodeCount, Allocator.TempJob, NativeArrayOptions.UninitializedMemory);
+            using (DistanceFieldTiming.Measure("geometry.localTrees"))
+                new LocalTreesJob { paths = paths, points = points, features = result.features, nodes = local,
+                    multi = multi, unrestricted = unrestricted }.Schedule(paths.Length, 4).Complete();
+            nodes.Capacity = nodeCount + 3 * paths.Length;
+            foreach (var node in local.AsReadOnlySpan()) nodes.Add(node);
+            foreach (var path in paths.AsReadOnlySpan())
+            {
+                if (path.featureCount == 0) continue;
+                roots.Add(path.root);
+                cosines.Add(path.cosine);
+            }
+        }
+
+        // The contour list defines the order of roots, including ties between islands.
+        // A preparation pass counts valid edges before assigning disjoint output ranges.
+        struct EdgePoint
+        {
+            public float2 p, direction;
+            public bool supported;
+            public int mask;
+        }
+
+        struct EdgeRange
+        {
+            public int start, count, firstFeature, featureCount, root;
+            public bool closed, fitted, unresolved, hasCorners, explicitJoins;
+            public float cosine;
+            public int EdgeCount => closed ? count : count - 1;
+        }
+
+        // The Editor's managed dot rounds once after both products. Rounding
+        // each product to float in Burst moves some fitted joins by one ULP.
+        static float EdgeDot(float2 a, float2 b) => (float)((double)a.x * b.x + (double)a.y * b.y);
+        static float EdgeLength(float2 d) => math.sqrt(EdgeDot(d, d));
+        static float2 EdgeDirection(float2 d)
+        {
+            float lengthSquared = EdgeDot(d, d);
+            return lengthSquared > math.FLT_MIN_NORMAL ? d * math.rsqrt(lengthSquared) : default;
+        }
+
+        [BurstCompile(FloatMode = FloatMode.Strict)]
+        struct PrepareEdgesJob : IJobParallelFor
+        {
+            public NativeArray<EdgeRange> paths;
+            // Each path owns its vertices, including the wrap from last to first.
+            [NativeDisableParallelForRestriction] public NativeArray<EdgePoint> points;
+            public bool unrestricted, multi;
+
+            public void Execute(int index)
+            {
+                EdgeRange path = paths[index];
+                int n = path.count, first = path.start;
+                if (n == 0) return; // Isolated threshold samples already have point features.
+                float perimeter = 0;
+                int edges = 0;
+                for (int i = 0; i < path.EdgeCount; i++)
+                {
+                    var p = points[first + i];
+                    float2 d = points[first + (i + 1) % n].p - p.p;
+                    p.direction = EdgeDirection(d);
+                    if (math.lengthsq(p.direction) >= .5f) edges++;
+                    if (!unrestricted && !path.fitted && path.closed) perimeter += EdgeLength(d);
+                    points[first + i] = p;
+                }
+
+                // Guarded joins require support on the final boundary after union.
+                path.unresolved = !unrestricted && !path.fitted && path.closed && perimeter < 4;
+                for (int i = 0; i < n; i++)
+                {
+                    var p = points[first + i];
+                    float2 incoming = points[first + (i + n - 1) % n].direction;
+                    if (!unrestricted)
+                        p.supported = p.supported && !path.unresolved &&
+                            HasSupport(path, i, -1, incoming) && HasSupport(path, i, 1, p.direction);
+                    bool corner = multi && path.closed && (!path.fitted || p.supported) &&
+                        EdgeDot(incoming, p.direction) < .8660254f;
+                    path.hasCorners |= corner;
+                    p.mask = corner ? 0 : 7;
+                    points[first + i] = p;
+                }
+                // Only fitted loops have redundant joins. Raw paths include coincident
+                // zero-area contacts whose distinct pairs of rays must stay explicit.
+                path.explicitJoins = !multi && (!unrestricted || !path.closed || !path.fitted);
+                path.featureCount = path.explicitJoins ? 2 * edges + (path.closed ? 0 : 1) : edges;
+                paths[index] = path;
+            }
+
+            bool HasSupport(EdgeRange path, int i, int step, float2 direction)
+            {
+                float length = 0;
+                for (int k = 0; k < path.EdgeCount; k++)
+                {
+                    int j = i + step;
+                    if (!path.closed && (j < 0 || j >= path.count)) return false;
+                    j = (j + path.count) % path.count;
+                    float2 d = step * (points[path.start + j].p - points[path.start + i].p);
+                    float distance = EdgeLength(d);
+                    if (distance > .000001f)
+                    {
+                        if (EdgeDot(d / distance, direction) < .995f) return false;
+                        length += distance;
+                        if (length >= 2) return true;
+                    }
+                    i = j;
+                }
+                return false;
+            }
+        }
+
+        // At the last full level the groups have eight or more features each.
+        // Every group longer than eight splits once more. A full binary tree with
+        // L leaves occupies 2L-1 consecutive slots in pre-order.
+        static int LocalNodeCount(int count)
+        {
+            if (count <= 8) return 1;
+            int groups = 1 << math.floorlog2(count / 8);
+            int leaves = groups + math.min(groups, count - 8 * groups);
+            return 2 * leaves - 1;
+        }
+
+        [BurstCompile(FloatMode = FloatMode.Strict)]
+        struct LocalTreesJob : IJobParallelFor
+        {
+            [ReadOnly] public NativeArray<EdgePoint> points;
+            public NativeArray<EdgeRange> paths;
+            // Prefix sums assign a separate feature slice and subtree to each job.
+            [NativeDisableParallelForRestriction] public NativeArray<Feature> features;
+            [NativeDisableParallelForRestriction] public NativeArray<Node> nodes;
+            public bool unrestricted, multi;
+
+            public void Execute(int index)
+            {
+                EdgeRange path = paths[index];
+                if (path.featureCount == 0) return;
+                float cosine = 1;
+                int first = path.start, n = path.count, write = path.firstFeature;
+                if (n != 0)
+                {
+                    for (int i = 0; i < path.EdgeCount; i++)
+                    {
+                        int j = (i + 1) % n;
+                        EdgePoint a = points[first + i], b = points[first + j];
+                        float2 direction = a.direction;
+                        if (math.lengthsq(direction) < .5f) continue;
+                        float2 prev = i > 0 || path.closed ? points[first + (i + n - 1) % n].direction : direction;
+                        float2 next = j + 1 < n || path.closed ? b.direction : direction;
+                        int flags = (a.supported ? 0 : NoStartExtension) | (b.supported ? 0 : NoEndExtension);
+                        features[write++] = new Feature { a = a.p, b = b.p, previousDirection = prev, nextDirection = next,
+                            color = (path.unresolved ? 7 | UnresolvedContour : a.mask) | flags };
+                        if (multi)
+                        {
+                            cosine = math.min(cosine, math.sqrt(math.max(0, (1 + EdgeDot(prev, direction)) * .5f)));
+                            cosine = math.min(cosine, math.sqrt(math.max(0, (1 + EdgeDot(direction, next)) * .5f)));
+                        }
+                        else if (path.explicitJoins)
+                            features[write++] = new Feature { a = a.p, b = a.p, previousDirection = prev, nextDirection = direction,
+                                color = path.unresolved ? UnresolvedContour : 0, vertex = !path.closed && i == 0 ? 2 : 1 };
+                    }
+                    if (!multi && !path.closed)
+                    {
+                        float2 end = points[first + n - 1].p;
+                        float2 direction = points[first + n - 2].direction;
+                        features[write] = new Feature { a = end, b = end, previousDirection = direction, nextDirection = direction, vertex = 3 };
+                    }
+                }
+                else if (multi) cosine = math.sqrt(.5f);
+                int cursor = path.root;
+                float lower = BuildLocalTree(path.firstFeature, path.featureCount, ref cursor);
+                path.cosine = multi ? cosine : unrestricted ? lower : 1;
+                paths[index] = path;
+            }
+
+            float BuildLocalTree(int start, int count, ref int cursor)
+            {
+                float2 min = new float2(float.MaxValue), max = new float2(-float.MaxValue);
+                for (int i = start; i < start + count; i++)
+                {
+                    var f = features[i];
+                    min = math.min(min, f.Minimum);
+                    max = math.max(max, f.Maximum);
+                }
+                int id = cursor++;
+                var node = new Node { minimum = min, maximum = max, start = start, count = count };
+                if (count > 8)
+                {
+                    // Keep the midpoint keys and the original half split. Equal distances
+                    // can choose different MTSDF channels if the order changes.
+                    var order = new FeatureComparer { axis = max.x - min.x > max.y - min.y ? 0 : 1 };
+                    SortLocalFeatures(features.AsSpan().Slice(start, count), order, 2 * (1 + math.floorlog2(count)));
+                    float left = BuildLocalTree(start, count / 2, ref cursor);
+                    node.right = cursor;
+                    float right = BuildLocalTree(start + count / 2, count - count / 2, ref cursor);
+                    node.start = node.count = 0;
+                    node.lowerScale = math.min(left, right);
+                }
+                else if (!multi && unrestricted)
+                {
+                    // Only enabled endpoints can reduce the finite-distance bound.
+                    float scale = 1;
+                    for (int i = start; i < start + count; i++)
+                    {
+                        Feature f = features[i];
+                        if (f.vertex != 0 || (f.color & UnresolvedContour) != 0 ||
+                            (f.color & (NoStartExtension | NoEndExtension)) == (NoStartExtension | NoEndExtension)) continue;
+                        float2 direction = EdgeDirection(f.b - f.a);
+                        if ((f.color & NoStartExtension) == 0)
+                            scale = math.min(scale, .5f * EdgeLength(f.previousDirection + direction));
+                        if ((f.color & NoEndExtension) == 0)
+                            scale = math.min(scale, .5f * EdgeLength(direction + f.nextDirection));
+                    }
+                    node.lowerScale = math.max(0, scale - .0001f);
+                }
+                nodes[id] = node;
+                return node.lowerScale;
+            }
+        }
+
+        // MTSDF resolves close channel distances in traversal order. NativeSort
+        // and Array.Sort can permute equal keys differently at the heap cutoff.
+        // Match the Editor's range-based depth budget and stop sifting on equality.
+        static void SortLocalFeatures(Span<Feature> items, FeatureComparer order, int depth)
+        {
+            while (items.Length > 16)
+            {
+                if (depth-- == 0)
+                {
+                    for (int i = items.Length / 2 - 1; i >= 0; i--) Sift(items, i, order);
+                    while (items.Length > 1)
+                    {
+                        Swap(items, 0, items.Length - 1);
+                        items = items.Slice(0, items.Length - 1);
+                        Sift(items, 0, order);
+                    }
+                    return;
+                }
+
+                int last = items.Length - 1, mid = last / 2;
+                if (order.Compare(items[0], items[mid]) > 0) Swap(items, 0, mid);
+                if (order.Compare(items[0], items[last]) > 0) Swap(items, 0, last);
+                if (order.Compare(items[mid], items[last]) > 0) Swap(items, mid, last);
+                Feature pivot = items[mid];
+                Swap(items, mid, last - 1);
+                int left = 0, right = last - 1;
+                while (true)
+                {
+                    while (order.Compare(items[++left], pivot) < 0) { }
+                    while (order.Compare(pivot, items[--right]) < 0) { }
+                    if (left >= right) break;
+                    Swap(items, left, right);
+                }
+                Swap(items, left, last - 1);
+                SortLocalFeatures(items.Slice(left + 1), order, depth);
+                items = items.Slice(0, left);
+            }
+            // The three-item sorting network can reorder ties differently from insertion.
+            if (items.Length == 3)
+            {
+                if (order.Compare(items[0], items[1]) > 0) Swap(items, 0, 1);
+                if (order.Compare(items[0], items[2]) > 0) Swap(items, 0, 2);
+                if (order.Compare(items[1], items[2]) > 0) Swap(items, 1, 2);
+                return;
+            }
+            for (int i = 1; i < items.Length; i++)
+            {
+                Feature value = items[i];
+                int j = i;
+                while (j > 0 && order.Compare(value, items[j - 1]) < 0)
+                {
+                    items[j] = items[j - 1];
+                    j--;
+                }
+                items[j] = value;
+            }
+        }
+
+        static void Sift(Span<Feature> items, int parent, FeatureComparer order)
+        {
+            Feature value = items[parent];
+            while (parent < items.Length / 2)
+            {
+                int child = 2 * parent + 1;
+                if (child + 1 < items.Length && order.Compare(items[child], items[child + 1]) < 0) child++;
+                if (order.Compare(value, items[child]) >= 0) break;
+                items[parent] = items[child];
+                parent = child;
+            }
+            items[parent] = value;
+        }
+
+        static void Swap(Span<Feature> items, int a, int b)
+        {
+            Feature temp = items[a];
+            items[a] = items[b];
+            items[b] = temp;
+        }
+
+        struct FeatureComparer : IComparer<Feature>
         {
             public int axis;
             public int Compare(Feature a, Feature b) => (a.a[axis] + a.b[axis]).CompareTo(b.a[axis] + b.b[axis]);
         }
-        static readonly FeatureComparer CompareFeaturesX = new FeatureComparer { axis = 0 };
-        static readonly FeatureComparer CompareFeaturesY = new FeatureComparer { axis = 1 };
+        static readonly IComparer<Feature> CompareFeaturesX = new FeatureComparer { axis = 0 };
+        static readonly IComparer<Feature> CompareFeaturesY = new FeatureComparer { axis = 1 };
 
         // Halving the range down to eight features keeps a depth-first walk
         // below 31 pending entries even for an int-sized array (FixedList128Bytes).
-        static int BuildTree(Feature[] features, int start, int count, List<Node> nodes, List<float> rootScales = null, bool sharp = false)
+        static int BuildTree(Feature[] features, int start, int count, List<Node> nodes, List<float> rootScales = null)
         {
             float2 minimum = new float2(float.MaxValue), maximum = new float2(-float.MaxValue);
             for (int i = start; i < start + count; i++) { minimum = math.min(minimum, features[i].Minimum); maximum = math.max(maximum, features[i].Maximum); }
@@ -1658,30 +1952,10 @@ namespace DCFApixels.WhimTex
             if (count > (spatial ? 1 : 8))
             {
                 Array.Sort(features, start, count, maximum.x - minimum.x > maximum.y - minimum.y ? CompareFeaturesX : CompareFeaturesY);
-                int left = BuildTree(features, start, count / 2, nodes, rootScales, sharp);
-                int right = BuildTree(features, start + count / 2, count - count / 2, nodes, rootScales, sharp);
+                int left = BuildTree(features, start, count / 2, nodes, rootScales);
+                int right = BuildTree(features, start + count / 2, count - count / 2, nodes, rootScales);
                 nodes[index] = new Node { minimum = minimum, maximum = maximum, right = right,
                     lowerScale = math.min(nodes[left].lowerScale, nodes[right].lowerScale) };
-            }
-            else if (sharp)
-            {
-                // In a corner fan the larger support projection is at least
-                // finite distance * cos(half turn). Only enabled endpoints
-                // can reduce this bound. Keep a margin for normalization.
-                float scale = 1;
-                for (int i = start; i < start + count; i++)
-                {
-                    Feature f = features[i];
-                    if (f.vertex != 0 || (f.color & UnresolvedContour) != 0) continue;
-                    float2 direction = math.normalizesafe(f.b - f.a);
-                    if ((f.color & NoStartExtension) == 0)
-                        scale = math.min(scale, .5f * math.length(f.previousDirection + direction));
-                    if ((f.color & NoEndExtension) == 0)
-                        scale = math.min(scale, .5f * math.length(direction + f.nextDirection));
-                }
-                Node leaf = nodes[index];
-                leaf.lowerScale = math.max(0, scale - .0001f);
-                nodes[index] = leaf;
             }
             return index;
         }
