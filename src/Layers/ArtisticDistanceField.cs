@@ -680,42 +680,12 @@ namespace DCFApixels.WhimTex
             List<float2> original = points;
             if (closed && recoverCorners && metric != DistanceMetric.EuclideanAntialiased)
                 points = RecoverCorners(points);
-            var ordered = new List<float2>(points);
-            if (closed) ordered.Add(points[0]);
-            var keep = new bool[ordered.Count];
-            keep[0] = keep[ordered.Count - 1] = true;
-            int opposite = ordered.Count / 2;
-            keep[opposite] = true;
-            var pending = new Stack<int2>();
-            pending.Push(new int2(0, opposite)); pending.Push(new int2(opposite, ordered.Count - 1));
-            while (pending.Count > 0)
-            {
-                int2 range = pending.Pop();
-                float2 a = ordered[range.x], delta = ordered[range.y] - a;
-                float length = math.lengthsq(delta), best = tolerance * tolerance;
-                int selected = -1;
-                for (int i = range.x + 1; i < range.y; i++)
-                {
-                    float t = length > 1e-12f ? math.saturate(math.dot(ordered[i] - a, delta) / length) : 0;
-                    float error = math.lengthsq(ordered[i] - a - t * delta);
-                    if (error > best) { best = error; selected = i; }
-                }
-                if (selected >= 0)
-                {
-                    keep[selected] = true;
-                    pending.Push(new int2(range.x, selected)); pending.Push(new int2(selected, range.y));
-                }
-            }
-            var result = new List<float2>();
-            for (int i = 0; i < ordered.Count - (closed ? 1 : 0); i++) if (keep[i]) result.Add(ordered[i]);
-            if (closed)
-            {
-                float originalArea = SignedArea(original), simplifiedArea = SignedArea(result);
-                if (result.Count < 3 || math.abs(simplifiedArea) < 1e-8f || originalArea * simplifiedArea <= 0 ||
-                    math.abs(simplifiedArea) < .8f * math.abs(originalArea))
-                    result = new List<float2>(original);
-            }
-            return result;
+            var ordered = new float2[points.Count + (closed ? 1 : 0)];
+            points.CopyTo(ordered);
+            if (closed) ordered[points.Count] = points[0];
+            var keep = new byte[ordered.Length];
+            SelectVertices(ordered, keep, new int2[ordered.Length], tolerance);
+            return CollectVertices(original, points, keep, closed);
         }
 
         static List<List<float2>> NormalizeContours(List<List<float2>> contours)
@@ -751,14 +721,7 @@ namespace DCFApixels.WhimTex
             // Intersections can leave tiny redundant flanks. Remove them with a
             // tighter budget, but never cross another boundary or close a narrow gap.
             var cleaned = new List<List<float2>>(normalized.Count);
-            bool changed = false;
-            foreach (var path in normalized)
-            {
-                var result = Simplify(path, true, DistanceMetric.Bevel, false, .05f);
-                changed |= result.Count != path.Count;
-                cleaned.Add(result);
-            }
-            if (!changed) return normalized;
+            if (!SimplifyContours(normalized, cleaned)) return normalized;
             return CleanupPreservesTopology(normalized, cleaned) ? cleaned : normalized;
         }
 
@@ -1006,6 +969,8 @@ namespace DCFApixels.WhimTex
                 internal float2 min, max;
                 internal int end;
                 int cursor, next;
+                public static Query Single(int index) => new Query { next = index, end = index + 1 };
+
                 public bool Next(out int index)
                 {
                     while (next >= end)
@@ -1176,32 +1141,16 @@ namespace DCFApixels.WhimTex
         static bool CleanupPreservesTopology(List<List<float2>> original, List<List<float2>> cleaned)
         {
             using var timing = DistanceFieldTiming.Measure("contour.topologyGuard");
-            bool Meets(Point64 aa, Point64 bb, Point64 cc, Point64 dd)
-            {
-                // Robust integer predicates at the same precision as the union.
-                if (Math.Max(aa.X, bb.X) < Math.Min(cc.X, dd.X) || Math.Max(cc.X, dd.X) < Math.Min(aa.X, bb.X) ||
-                    Math.Max(aa.Y, bb.Y) < Math.Min(cc.Y, dd.Y) || Math.Max(cc.Y, dd.Y) < Math.Min(aa.Y, bb.Y)) return false;
-                int ac = InternalClipper.CrossProductSign(aa, bb, cc), ad = InternalClipper.CrossProductSign(aa, bb, dd);
-                int ca = InternalClipper.CrossProductSign(cc, dd, aa), cb = InternalClipper.CrossProductSign(cc, dd, bb);
-                if (ac * ad < 0 && ca * cb < 0) return true;
-                bool On(Point64 p, Point64 x, Point64 y) => p.X >= Math.Min(x.X, y.X) && p.X <= Math.Max(x.X, y.X) &&
-                    p.Y >= Math.Min(x.Y, y.Y) && p.Y <= Math.Max(x.Y, y.Y);
-                bool Endpoint(Point64 p, Point64 x, Point64 y) => p == x || p == y;
-                if (ac == 0 && On(cc, aa, bb) && !Endpoint(cc, aa, bb) ||
-                    ad == 0 && On(dd, aa, bb) && !Endpoint(dd, aa, bb) ||
-                    ca == 0 && On(aa, cc, dd) && !Endpoint(aa, cc, dd) ||
-                    cb == 0 && On(bb, cc, dd) && !Endpoint(bb, cc, dd)) return true;
-                // Coincident endpoints are existing point contacts, not a new join.
-                return ac == 0 && ad == 0 && (aa == cc && bb == dd || aa == dd && bb == cc);
-            }
             // Quantize vertices once. Reuse the same bounds for chord queries and
             // containment checks. No repeated edge sorting or per-query stacks.
             var source = new ContourIndex(original.ConvertAll(QuantizeContour));
             var target = new ContourIndex(cleaned.ConvertAll(QuantizeContour));
+            var scope = CheckIsolatedContours(original, cleaned, source, target);
 
             bool Clear(Point64 aa, Point64 bb, Rect64 box, ContourIndex contours, int path, int first, int last, int n)
             {
-                var candidates = contours.Overlaps(box, box);
+                var candidates = scope[path] == CleanupScope.OwnContour
+                    ? BoundsIndex.Query.Single(path) : contours.Overlaps(box, box);
                 int span = (last - first + n) % n;
                 while (candidates.Next(out int c))
                 {
@@ -1220,6 +1169,7 @@ namespace DCFApixels.WhimTex
             var indices = new Dictionary<float2, int>();
             for (int c = 0; c < original.Count; c++)
             {
+                if (scope[c] == CleanupScope.Verified) continue;
                 // Clearing a large ring's dictionary for every subsequent island
                 // would scale with the largest ring, even for four-point paths.
                 if (indices.Count > 256 && indices.Count > original[c].Count * 8) indices = new Dictionary<float2, int>();
@@ -1240,7 +1190,7 @@ namespace DCFApixels.WhimTex
 
                     // A chord replaces only this arc. Outside their joint bounds
                     // the winding and boundary contact of every vertex are unchanged.
-                    if (original.Count == 1) continue;
+                    if (scope[c] == CleanupScope.OwnContour) continue;
                     for (int j = (first + 1) % n; j != last; j = (j + 1) % n)
                     {
                         Point64 p = source.paths[c][j];

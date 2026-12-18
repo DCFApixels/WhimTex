@@ -1342,16 +1342,17 @@ All notable changes to WhimTex are documented in this file.
 
 ### Changed
 
-- Sharp AA and MTSDF in SDF and Outline now fit corners, prepare edges and
-  build distance search trees for multiple contours in parallel. Boundary
-  checks stay local to affected regions. Unrestricted Sharp AA skips
-  duplicate joins on fitted closed contours.
+- Sharp AA and MTSDF in SDF and Outline now simplify contours, fit corners,
+  prepare edges and build distance search trees in parallel. WhimTex checks
+  small isolated contours in batches and keeps full checks for neighboring
+  edges and holes wherever contour bounds touch or overlap. Unrestricted
+  Sharp AA skips duplicate joins on fitted closed contours.
   On drawings with many separate shapes, MTSDF and unrestricted Sharp AA
   narrow the search to nearby contours for each block of pixels.
   Unrestricted Sharp AA limits the extra work caused by acute corners
-  to nearby edges. Edits that leave the selected
-  source channel unchanged can reuse the cached field. Painting still updates
-  the result synchronously, including on a zoomed-out canvas.
+  to nearby edges. Edits that leave the selected source channel unchanged
+  can reuse the cached field. Painting still updates the result synchronously,
+  including on a zoomed-out canvas.
 
 - Round AA combines pending brush dabs into one update per canvas frame.
   With a direct Drawing input, SDF and Outline can update just the affected

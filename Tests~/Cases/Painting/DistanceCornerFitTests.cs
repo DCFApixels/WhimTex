@@ -30,6 +30,7 @@ public static class DistanceCornerFitTests
         CheckFitWindows(t, clock);
         CheckBatchedContours(t, type);
         CheckLocalTrees(t, type);
+        CheckContourCleanup(t, type);
         var fixtures = Fixtures(t);
         t.True(fixtures.Count > 100 && fixtures.Count <= MaximumFixtures, "Bounded nonempty fixture matrix; count=" + fixtures.Count);
         int totalSamples = 0, changedContours = 0, unchangedContours = 0, comparedVertices = 0;
@@ -204,6 +205,61 @@ public static class DistanceCornerFitTests
                         "Ordered edge bits " + field.Name + " [" + i + "] multi=" + multi);
             }
         }
+    }
+
+    static void CheckContourCleanup(TestContext t, Type type)
+    {
+        const BindingFlags hidden = BindingFlags.Static | BindingFlags.NonPublic;
+        var simplify = type.GetMethod("SimplifyContours", hidden);
+        var guard = type.GetMethod("CleanupPreservesTopology", hidden);
+        t.True(simplify != null && guard != null, "Contour cleanup entry points exist");
+
+        // The bottom edge is exactly horizontal after removing point 1. Only
+        // the point strictly above the tolerance must survive the split.
+        var rings = new List<List<float2>>();
+        var expected = new List<List<float2>>();
+        for (int i = 0; i < 48; i++)
+        {
+            float x = i * 4, y = math.asfloat(math.asuint(.05f) - 1u + (uint)(i % 3));
+            var ring = new List<float2> { new float2(x, 0), new float2(x + 1, y), new float2(x + 2, 0),
+                new float2(x + 2, 2), new float2(x + 1, 2), new float2(x, 2) };
+            rings.Add(ring);
+            var reduced = new List<float2>(ring);
+            reduced.RemoveAt(4);
+            if (i % 3 != 2) reduced.RemoveAt(1);
+            expected.Add(reduced);
+        }
+        var tiny = new List<float2> { float2.zero, new float2(.1f, 0), new float2(.2f, 0),
+            new float2(.2f, .1f), new float2(0, .1f) };
+        rings.Add(tiny);
+        expected.Add(tiny);
+        var actual = new List<List<float2>>();
+        t.True((bool)simplify.Invoke(null, new object[] { rings, actual }), "Batch removed redundant points");
+        t.Equal(rings.Count, actual.Count, "Contour order and count");
+        for (int i = 0; i < rings.Count; i++) CheckOrderedBits(t, expected[i], actual[i], "Cleanup contour " + i);
+
+        bool Safe() => (bool)guard.Invoke(null, new object[] { rings, actual });
+        rings.RemoveAt(rings.Count - 1);
+        actual.RemoveAt(actual.Count - 1);
+        t.True(Safe(), "Separated contours can simplify together");
+        // Only the two bounds touch. The tip lies inside the proposed chord.
+        var tip = new List<float2> { new float2(1, 0), new float2(0, -1), new float2(2, -1) };
+        rings.Add(tip);
+        actual.Add(tip);
+        t.True(!Safe(), "A new contact at touching bounds vetoes the entire cleanup");
+
+        // Isolated contours still need self-intersection checks. At this scale
+        // the quantized orientation products no longer fit into a signed long.
+        var notch = new List<float2> { new float2(0, 0), new float2(6000, 0), new float2(6000, 6000),
+            new float2(4000, 6000), new float2(4000, 2000), new float2(2000, 2000),
+            new float2(2000, 6000), new float2(0, 6000) };
+        rings.Clear();
+        actual.Clear();
+        rings.Add(notch);
+        var cut = new List<float2>(notch);
+        cut.RemoveAt(1);
+        actual.Add(cut);
+        t.True(!Safe(), "An isolated chord crossing its own notch must fail");
     }
 
     static void CheckTime(TestContext test, Stopwatch clock, string label) => test.True(
