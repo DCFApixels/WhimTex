@@ -1703,7 +1703,7 @@ namespace DCFApixels.WhimTex
                 for (int i = offset; i < layout.Length; i++)
                 {
                     ref EdgeRange path = ref layout[i];
-                    if (!path.fitted || !path.closed || path.featureCount == 0) continue;
+                    if (!path.CacheTree) continue;
                     var ring = contours[i - offset].points;
                     if (!previous.TryGetValue(ContourCache.Key(ring), out var tree) ||
                         !tree.Matches(ring, points.AsReadOnlySpan().Slice(path.start, path.count))) continue;
@@ -1813,10 +1813,14 @@ namespace DCFApixels.WhimTex
 
         struct EdgeRange
         {
+            const int MaxUncachedFeatures = 64;
             public int start, count, firstFeature, featureCount, root;
             public bool closed, fitted, unresolved, hasCorners, explicitJoins, reused;
             public float cosine;
             public int EdgeCount => closed ? count : count - 1;
+            // Rebuilding small trees in Burst is cheaper than copying them, except
+            // when reuse also avoids MTSDF corner coloring.
+            public bool CacheTree => fitted && closed && featureCount > 0 && (hasCorners || featureCount > MaxUncachedFeatures);
         }
 
         // The Editor's managed dot rounds once after both products. Rounding

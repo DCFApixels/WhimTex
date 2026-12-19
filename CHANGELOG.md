@@ -1357,8 +1357,10 @@ All notable changes to WhimTex are documented in this file.
   Unrestricted Sharp AA limits the extra work caused by acute corners
   to nearby edges. Edits that leave the selected source channel unchanged
   can reuse the cached field. During local edits, Sharp AA and MTSDF reuse
-  unchanged contour runs, fitted corners, rounded joins and local search
-  trees. Before and after corner fitting, both modes reuse the combined
+  unchanged contour runs, fitted corners, rounded joins and large local
+  search trees. They rebuild small trees in Burst to save memory on dense
+  patterns. MTSDF keeps small trees when they also save edge coloring work.
+  Before and after corner fitting, both modes reuse the combined
   boundary and topology checks for unchanged groups separated by empty
   horizontal strips. Corner fitting now checks only nearby holes and islands
   when the changed arcs have stable endpoints. Aligned vertices and horizontal

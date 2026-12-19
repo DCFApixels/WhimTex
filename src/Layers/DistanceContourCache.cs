@@ -237,14 +237,15 @@ namespace DCFApixels.WhimTex
             ReadOnlySpan<EdgeRange> paths, ReadOnlySpan<EdgePoint> points, ReadOnlySpan<Feature> features, ReadOnlySpan<Node> nodes)
         {
             var previous = cache.trees;
-            cache.trees = new Dictionary<int2, ContourCache.Tree>();
+            cache.trees = null;
             for (int i = offset; i < paths.Length; i++)
             {
                 var path = paths[i];
-                if (!path.fitted || !path.closed || path.featureCount == 0) continue;
+                if (!path.CacheTree) continue;
                 var ring = contours[i - offset].points;
                 int count = LocalNodeCount(path.featureCount);
                 if (!cache.Reserve(384 + ring.Capacity * 8 + path.count + path.featureCount * 40 + count * 32)) break;
+                cache.trees ??= new Dictionary<int2, ContourCache.Tree>();
                 var key = ContourCache.Key(ring);
                 if (path.reused)
                 {

@@ -231,6 +231,14 @@ public static class SdfNativeViewportTests
         }
 
         Box(4, 5, 20, 20); Box(5, 40, 16, 16); Box(42, 40, 16, 16); Box(10, 70, 55, 16);
+        Check("small rectangles");
+        var state = cache.GetValue(f.sdf);
+        var trees = state.GetType().GetField("trees", F).GetValue(state) as System.Collections.IDictionary;
+        t.Equal(metric == DistanceMetric.MTSDF ? 4 : 0, trees?.Count ?? 0, metric + " only colored small trees retained");
+
+        // Keep the large fitted contour in a separate band from the edited island.
+        Box(30, 5, 63, 5);
+        for (int x = 30; x < 93; x += 3) Box(x, 10, 1, 15);
         Check("initial");
         Box(21, 42, 3, 5, 176); Check("extend island", true);
         Box(18, 45, 27, 3); Check("join islands");
