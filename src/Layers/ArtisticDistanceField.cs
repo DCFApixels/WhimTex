@@ -98,7 +98,7 @@ namespace DCFApixels.WhimTex
             {
                 new SimpleMetricJob { input = input, output = output, features = geometry.features,
                     nodes = geometry.nodes, signChanges = geometry.signChanges, width = width,
-                    threshold = threshold, channel = channel, metric = metric, miterLimit = math.max(1, miterLimit) }
+                    threshold = threshold, channel = channel, metric = metric }
                     .Schedule(output.Length, 64).Complete();
                 return;
             }
@@ -168,13 +168,8 @@ namespace DCFApixels.WhimTex
             public VertexLinks links;
         }
 
-        static Geometry Build(NativeArray<Color32> input, int width, int height,
-            byte threshold, int channel, DistanceMetric metric, float contourMergeDistance = 0,
-            SharpDistanceMode sharpMode = SharpDistanceMode.Unrestricted)
-            => BuildGeometry(input, width, height, threshold, channel, metric, contourMergeDistance, sharpMode, null);
-
         static Geometry BuildGeometry(NativeArray<Color32> input, int width, int height, byte threshold, int channel,
-            DistanceMetric metric, float contourMergeDistance, SharpDistanceMode sharpMode, SharpJoinMap joins, ContourCache history = null)
+            DistanceMetric metric, float contourMergeDistance, SharpDistanceMode sharpMode, SharpJoinMap joins, ContourCache history)
         {
             const Allocator allocator = Allocator.TempJob;
             bool adaptiveSharp = UnrestrictedCorners(metric);
@@ -341,7 +336,7 @@ namespace DCFApixels.WhimTex
                     // Merging a detached AA tip can leave a tiny cap between its
                     // supported flanks. Stabilize that joined boundary once, with
                     // convex cap enclosure rather than erasing covered samples.
-                    normalizedContours = NormalizeContours(FitContoursCore(normalizedContours, metric, true));
+                    normalizedContours = NormalizeContours(FitContours(normalizedContours, metric, true));
                 }
                 if (contourMergeDistance > 0 && adaptiveSharp)
                 {
@@ -355,8 +350,7 @@ namespace DCFApixels.WhimTex
                 if (useAdaptiveSharp)
                 {
                     firstFitted = paths.Count;
-                    normalizedContours = history == null ? ImproveSharpContours(normalizedContours, reliableSharp)
-                        : FitSharpContours(normalizedContours, reliableSharp, history);
+                    normalizedContours = FitSharpContours(normalizedContours, reliableSharp, history);
                 }
                 foreach (var path in normalizedContours) Append(path, true);
             }
@@ -825,7 +819,7 @@ namespace DCFApixels.WhimTex
             // Intersections can leave tiny redundant flanks. Remove them with a
             // tighter budget, but never cross another boundary or close a narrow gap.
             var cleaned = new List<List<float2>>(normalized.Count);
-            if (!SimplifyContours(normalized, cleaned)) return normalized;
+            if (!SimplifyBatch(normalized, cleaned, false)) return normalized;
             return CleanupPreservesTopology(normalized, cleaned) ? cleaned : normalized;
         }
 
@@ -963,10 +957,7 @@ namespace DCFApixels.WhimTex
             return true;
         }
 
-        static List<List<float2>> FitContours(List<List<float2>> contours, DistanceMetric metric)
-            => FitContoursCore(contours, metric, false);
-
-        static List<List<float2>> FitContoursCore(List<List<float2>> contours, DistanceMetric metric, bool encloseCaps)
+        static List<List<float2>> FitContours(List<List<float2>> contours, DistanceMetric metric, bool encloseCaps = false)
         {
             var holes = new List<Path64>();
             foreach (var path in contours)
@@ -996,7 +987,7 @@ namespace DCFApixels.WhimTex
                     if (!same) protectedHoles.Add(hole);
                 }
                 var recovered = metric != DistanceMetric.EuclideanAntialiased
-                    ? RecoverCornersCore(path, protectedHoles, encloseCaps) : path;
+                    ? RecoverCorners(path, protectedHoles, encloseCaps) : path;
                 if (protectedHoles.Count > 0 && !ReferenceEquals(path, recovered) && !FittingPreservesHoles(path, recovered, protectedHoles)) recovered = path;
                 var fitted = encloseCaps ? recovered : Simplify(recovered, true, metric, false);
                 // An enclosing fitted tip must not sweep across an independent
@@ -1353,10 +1344,7 @@ namespace DCFApixels.WhimTex
         // Fit the raw isocontour, before RDP chooses individual edges. Arc-length
         // weighting and orthogonal least squares avoid grid-axis and short-edge bias.
         // The budgets describe raster uncertainty, not a promise to recover vectors.
-        static List<float2> RecoverCorners(List<float2> raw)
-            => RecoverCornersCore(raw, null);
-
-        static List<float2> RecoverCornersCore(List<float2> raw, List<Path64> holes, bool encloseCaps = false)
+        static List<float2> RecoverCorners(List<float2> raw, List<Path64> holes = null, bool encloseCaps = false)
         {
             using var timing = DistanceFieldTiming.Measure("contour.cornerFit");
             const float spacing = .5f, support = 8f;
@@ -1398,8 +1386,7 @@ namespace DCFApixels.WhimTex
             if (candidates.Count == 0) return raw;
             var fitted = DistanceContourFit.Compute(samples, flank, required);
             var proposals = new List<FittedCorner>();
-            foreach (var candidate in encloseCaps ? DistanceContourFit.ProposeEnclosed(samples,fitted,candidates,flank,step)
-                : DistanceContourFit.Propose(samples,fitted,candidates,flank,step))
+            foreach (var candidate in DistanceContourFit.Propose(samples, fitted, candidates, flank, step, encloseCaps))
             {
                 if (candidate.score >= float.MaxValue) continue;
                 var corner = new FittedCorner {
@@ -1769,7 +1756,7 @@ namespace DCFApixels.WhimTex
             public List<int> corners;
             public int[] colors;
 
-            public void Run() => colors = ColorDistanceContour(points, true, corners);
+            public void Run() => colors = ColorDistanceContour(points, corners);
         }
 
         static void ColorContourEdges(List<(List<float2> points, bool closed)> contours, int offset,
@@ -2156,17 +2143,16 @@ namespace DCFApixels.WhimTex
             public int width, channel;
             public byte threshold;
             public DistanceMetric metric;
-            public float miterLimit;
             public void Execute(int index)
             {
                 bool inside = DistanceFieldSource.IsObject(input[index], channel, threshold);
                 if (signChanges.Length > 0 && signChanges[index] != 0) inside = !inside;
                 float2 point = new float2(index % width, index / width);
                 output[index] = metric == DistanceMetric.Bevel
-                    ? Evaluate(point, features, nodes, DistanceMetric.Bevel, miterLimit, inside).x
+                    ? Evaluate(point, features, nodes, DistanceMetric.Bevel, inside).x
                     : metric == DistanceMetric.Diamond
-                        ? Evaluate(point, features, nodes, DistanceMetric.Diamond, miterLimit, inside).x
-                        : Evaluate(point, features, nodes, DistanceMetric.Square, miterLimit, inside).x;
+                        ? Evaluate(point, features, nodes, DistanceMetric.Diamond, inside).x
+                        : Evaluate(point, features, nodes, DistanceMetric.Square, inside).x;
             }
         }
 
@@ -2255,7 +2241,7 @@ namespace DCFApixels.WhimTex
                 if (node.GroupSize != 0) continue;
                 // Keep a contour's color channels together. Mixing channels of unrelated
                 // contours before resolving the median makes their Voronoi switch pop.
-                float4 value = Evaluate(p, features, nodes, DistanceMetric.MTSDF, 4, inside, roots[i], unrestricted, segments);
+                float4 value = Evaluate(p, features, nodes, DistanceMetric.MTSDF, inside, roots[i], unrestricted, segments);
                 trueDistance = math.min(trueDistance, math.abs(value.w));
                 float scalar = math.abs(Median(value.xyz));
                 if (scalar < bestScalar) { bestScalar = scalar; best = value; }
@@ -2265,11 +2251,10 @@ namespace DCFApixels.WhimTex
         }
 
         static float4 Evaluate(float2 p, NativeArray<Feature> features, NativeArray<Node> nodes,
-            DistanceMetric metric, float miterLimit, bool inside, int root = 0, bool unrestricted = true,
+            DistanceMetric metric, bool inside, int root = 0, bool unrestricted = true,
             NativeArray<SegmentParameters> segments = default)
         {
             if (nodes.Length == 0) return new float4(inside ? -EmptyDistance : EmptyDistance);
-            if (metric == DistanceMetric.Sharp) return new float4((inside ? -1 : 1)*EvaluateSharp(p,features,nodes,miterLimit,inside,root));
             float best = EmptyDistance, trueDistance = EmptyDistance;
             float3 channelDistance = new float3(EmptyDistance), pseudo = new float3(EmptyDistance), alignment = new float3(-1);
             var stack = new FixedList128Bytes<int>();
@@ -2281,7 +2266,6 @@ namespace DCFApixels.WhimTex
                 float2 gap = math.max(math.max(node.minimum - p, p - node.maximum), 0);
                 float bound = metric == DistanceMetric.Diamond ? gap.x + gap.y
                     : metric == DistanceMetric.Square ? math.cmax(gap) : math.length(gap);
-                if (metric == DistanceMetric.Sharp) bound /= miterLimit;
                 if (bound > (metric == DistanceMetric.MTSDF ? math.cmax(channelDistance) : best) + .00001f) continue;
                 if (node.count == 0)
                 {
@@ -2324,13 +2308,9 @@ namespace DCFApixels.WhimTex
                         if (f.vertex == 1 && math.abs(turn) > .00001f && inside != (turn < 0)) continue;
                         float2 bisector = math.normalizesafe(n1 + n2);
                         float cosine = math.dot(n1, bisector);
-                        float distance;
-                        if (cosine < .0001f || math.dot(f.previousDirection, f.nextDirection) > .99999f) distance = math.length(r);
-                        else if (metric == DistanceMetric.Bevel || 1f / cosine > miterLimit)
-                            distance = math.abs(math.dot(r, bisector)) / cosine;
-                        else distance = inside
-                            ? math.max(-math.dot(r, n1), -math.dot(r, n2))
-                            : math.max(math.dot(r, n1), math.dot(r, n2));
+                        // Only Bevel emits explicit join features in this evaluator.
+                        float distance = cosine < .0001f || math.dot(f.previousDirection, f.nextDirection) > .99999f
+                            ? math.length(r) : math.abs(math.dot(r, bisector)) / cosine;
                         best = math.min(best, distance);
                         continue;
                     }
@@ -2339,13 +2319,13 @@ namespace DCFApixels.WhimTex
                         best = math.min(best, SegmentMetric(r, f.b - f.a, metric));
                         continue;
                     }
-                    bool prepared = segments.IsCreated && segments.Length == features.Length;
-                    SegmentParameters parameters = prepared ? segments[i] : default;
-                    float2 delta = prepared ? parameters.delta : f.b - f.a;
-                    float len2 = prepared ? parameters.lengthSquared : math.lengthsq(delta), t = math.dot(r, delta) / len2;
+                    SegmentParameters parameters = metric == DistanceMetric.MTSDF ? segments[i] : default;
+                    float2 delta = metric == DistanceMetric.MTSDF ? parameters.delta : f.b - f.a;
+                    float len2 = metric == DistanceMetric.MTSDF ? parameters.lengthSquared : math.lengthsq(delta);
+                    float t = math.dot(r, delta) / len2;
                     if (metric == DistanceMetric.MTSDF)
                     {
-                        float2 direction = prepared ? parameters.direction : delta * math.rsqrt(len2);
+                        float2 direction = parameters.direction;
                         // Use the shared endpoint exactly. Reconstructing B as A+delta gives
                         // adjacent edges different rounding errors far from the contour.
                         float euclidean = math.length(t <= 0 ? r : t >= 1 ? p - f.b : r - t * delta);
@@ -2367,8 +2347,8 @@ namespace DCFApixels.WhimTex
                             float2 incoming = t < 0 ? f.previousDirection : direction;
                             float2 outgoing = t < 0 ? direction : f.nextDirection;
                             float2 endpointDelta = t < 0 ? r : p - f.b;
-                            float turn = prepared ? (t < 0 ? parameters.turns.x : parameters.turns.y) : incoming.x * outgoing.y - incoming.y * outgoing.x;
-                            float cosine = prepared ? (t < 0 ? parameters.cosines.x : parameters.cosines.y) : math.length(incoming + outgoing) * .5f;
+                            float turn = t < 0 ? parameters.turns.x : parameters.turns.y;
+                            float cosine = t < 0 ? parameters.cosines.x : parameters.cosines.y;
                             int endpointFlag = t < 0 ? NoStartExtension : NoEndExtension;
                             bool cornerFan = (f.color & (UnresolvedContour | endpointFlag)) == 0 && cosine >= 1e-6f &&
                                 turn != 0 && inside == (turn < 0) &&
@@ -2490,8 +2470,8 @@ namespace DCFApixels.WhimTex
         }
 
         static float EvaluateSharpContours(float2 p, NativeArray<Feature> features, NativeArray<Node> nodes,
-            NativeArray<int> roots, float miterLimit, bool inside, float safetyLimit = RasterMiterLimit,
-            NativeArray<int2> cornerIndices = default, NativeArray<CornerParameters> corners = default)
+            NativeArray<int> roots, float miterLimit, bool inside, float safetyLimit,
+            NativeArray<int2> cornerIndices, NativeArray<CornerParameters> corners)
         {
             float best = EmptyDistance;
             for (int i = 0; i < roots.Length; i++)
@@ -2503,7 +2483,7 @@ namespace DCFApixels.WhimTex
                 // Resolve finite ownership WITHIN each closed boundary first, then
                 // combine its artistic distance. Choosing one Euclidean-nearest island
                 // before its join evaluation makes ordinary offset unions discontinuous.
-                best = math.min(best, EvaluateSharp(p, features, nodes, miterLimit, inside, roots[i], safetyLimit, cornerIndices, corners));
+                best = math.min(best, EvaluateSharp(p, features, nodes, miterLimit, inside, roots[i], cornerIndices, corners));
             }
             return best;
         }
@@ -2522,8 +2502,8 @@ namespace DCFApixels.WhimTex
         // Select by distance to FINITE geometry first. A remote supporting line
         // must not win merely because its angular distance is very small.
         static float EvaluateSharp(float2 p, NativeArray<Feature> features, NativeArray<Node> nodes,
-            float miterLimit, bool inside, int root, float safetyLimit = RasterMiterLimit,
-            NativeArray<int2> cornerIndices = default, NativeArray<CornerParameters> corners = default)
+            float miterLimit, bool inside, int root,
+            NativeArray<int2> cornerIndices, NativeArray<CornerParameters> corners)
         {
             float nearest = EmptyDistance, result = EmptyDistance;
             var stack = new FixedList128Bytes<int>(); stack.Add(root);
@@ -2542,7 +2522,7 @@ namespace DCFApixels.WhimTex
                     float finite=math.length(t<=0?r:t>=1?p-f.b:r-t*d);
                     if (finite > nearest+.00001f) continue;
                     float artistic=finite;
-                    if (f.vertex==0 && (t<0 || t>1) && cornerIndices.IsCreated && cornerIndices.Length == features.Length)
+                    if (f.vertex == 0 && (t < 0 || t > 1))
                     {
                         int cornerIndex = t < 0 ? cornerIndices[i].x : cornerIndices[i].y;
                         if (cornerIndex >= 0)
@@ -2559,25 +2539,6 @@ namespace DCFApixels.WhimTex
                             }
                         }
                     }
-                    else if (f.vertex==0 && (t<0 || t>1))
-                    {
-                        float2 direction=d*math.rsqrt(len2);
-                        float2 incoming=t<0?f.previousDirection:direction,outgoing=t<0?direction:f.nextDirection;
-                        float2 delta=t<0?r:p-f.b;
-                        float turn=incoming.x*outgoing.y-incoming.y*outgoing.x;
-                        float2 n1=new float2(incoming.y,-incoming.x),n2=new float2(outgoing.y,-outgoing.x);
-                        float2 bisector=math.normalizesafe(n1+n2);
-                        float cosine=math.length(n1+n2)*.5f;
-                        int flag=t<0?NoStartExtension:NoEndExtension;
-                        if ((f.color & (UnresolvedContour | flag))==0 && turn!=0 && inside==(turn<0) &&
-                            cosine>=1e-6f && math.dot(delta,incoming)>=0 && math.dot(delta,outgoing)<=0)
-                        {
-                            artistic=1/cosine>miterLimit ? math.abs(math.dot(delta,bisector))/cosine
-                                : inside ? math.max(-math.dot(delta,n1),-math.dot(delta,n2))
-                                : math.max(math.dot(delta,n1),math.dot(delta,n2));
-                            artistic = GuardProjection(artistic, finite, cosine);
-                        }
-                    }
                     // Equal finite distances may involve a separate microcomponent.
                     // Prefer the conservative tie rather than inventing a new ray.
                     if (finite < nearest-.00001f) { nearest=finite;result=artistic; }
@@ -2585,29 +2546,6 @@ namespace DCFApixels.WhimTex
                 }
             }
             return result;
-        }
-
-        static float FiniteDistance(float2 p, NativeArray<Feature> features, NativeArray<Node> nodes, NativeArray<int> roots)
-        {
-            float best=EmptyDistance;
-            var stack=new FixedList512Bytes<int>();
-            for (int root=0;root<roots.Length;root++)
-            {
-                stack.Add(roots[root]);
-                while(stack.Length>0)
-                {
-                int last=stack.Length-1,id=stack[last];stack.RemoveAt(last);Node node=nodes[id];
-                if(math.length(math.max(math.max(node.minimum-p,p-node.maximum),0))>best)continue;
-                if(node.count==0){stack.Add(node.right);stack.Add(id+1);continue;}
-                for(int i=node.start;i<node.start+node.count;i++)
-                {
-                    Feature f=features[i];if(f.vertex!=0&&f.vertex!=4)continue;
-                    float2 d=f.b-f.a,r=p-f.a;float len2=math.lengthsq(d),t=len2>1e-12f?math.saturate(math.dot(r,d)/len2):0;
-                    best=math.min(best,math.length(t<=0?r:t>=1?p-f.b:r-t*d));
-                }
-                }
-            }
-            return best;
         }
 
         static float SegmentMetric(float2 r, float2 delta, DistanceMetric metric)

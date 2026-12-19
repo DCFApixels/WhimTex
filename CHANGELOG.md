@@ -1350,7 +1350,8 @@ All notable changes to WhimTex are documented in this file.
   grid crossings across rows and walks unbranched loops directly. Both modes
   skip lookups when no corners are confirmed and build the top-level search
   tree in Burst. They reuse one set of Clipper buffers between calculations
-  and discard oversized buffers. MTSDF colors independent contours in parallel.
+  and discard oversized buffers. MTSDF colors independent contours in parallel
+  and reuses each closed contour's ordered corner indices for edge coloring.
   On drawings with many separate shapes, MTSDF and unrestricted Sharp AA
   narrow the search to nearby contours for each block of pixels.
   Unrestricted Sharp AA limits the extra work caused by acute corners

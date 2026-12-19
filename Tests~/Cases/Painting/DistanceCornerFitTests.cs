@@ -23,10 +23,9 @@ public static class DistanceCornerFitTests
         var clock = Stopwatch.StartNew();
         var type = typeof(SDFLayerBehaviour).Assembly.GetType("DCFApixels.WhimTex.ArtisticDistanceField", false);
         t.True(type != null, "Package-owned ArtisticDistanceField exists");
-        var recover = type.GetMethod("RecoverCorners", BindingFlags.Static | BindingFlags.NonPublic,
-            null, new[] { typeof(List<float2>) }, null);
+        var recover = type.GetMethod("RecoverCorners", BindingFlags.Static | BindingFlags.NonPublic);
         t.True(recover != null && recover.ReturnType == typeof(List<float2>),
-            "Exact package-owned RecoverCorners(List<float2>) signature exists");
+            "The package contour fitter returns a vertex list");
 
         CheckFitWindows(t, clock);
         CheckBatchedContours(t, type);
@@ -56,7 +55,7 @@ public static class DistanceCornerFitTests
                 fixture.name + " bounded per-contour and aggregate arc-length samples; total=" + totalSamples);
 
             var productionInput = new List<float2>(fixture.points);
-            var actual = (List<float2>)recover.Invoke(null, new object[] { productionInput });
+            var actual = (List<float2>)recover.Invoke(null, new object[] { productionInput, null, false });
             CheckTime(t, clock, fixture.name + " production");
             t.True(actual != null, fixture.name + " production returns a list");
             CheckFinite(t, actual, fixture.name + " production output");
@@ -104,7 +103,7 @@ public static class DistanceCornerFitTests
     // Mix short, beveled and sharp rings and force more than one batch.
     static void CheckBatchedContours(TestContext t, Type type)
     {
-        var improve = type.GetMethod("ImproveSharpContours", BindingFlags.Static | BindingFlags.NonPublic);
+        var improve = type.GetMethod("FitSharpContours", BindingFlags.Static | BindingFlags.NonPublic);
         t.True(improve != null, "Adaptive contour reconstruction exists");
         var rings = new List<List<float2>>();
         for (int i = 0; i < 24; i++)
@@ -117,7 +116,7 @@ public static class DistanceCornerFitTests
                 p + new float2(w, h), p + new float2(0, h), p + new float2(0, .4f) });
         }
         List<List<float2>> Fit(List<List<float2>> input, HashSet<int2> reliable) =>
-            (List<List<float2>>)improve.Invoke(null, new object[] { input, reliable });
+            (List<List<float2>>)improve.Invoke(null, new object[] { input, reliable, null });
         // NormalizeContours may change ring ordering and traversal origins.
         // Compare directed edges including the closing edge, in exact float bits.
         HashSet<uint4> Edges(List<List<float2>> paths)
@@ -357,7 +356,7 @@ public static class DistanceCornerFitTests
     static void CheckContourCleanup(TestContext t, Type type)
     {
         const BindingFlags hidden = BindingFlags.Static | BindingFlags.NonPublic;
-        var simplify = type.GetMethod("SimplifyContours", hidden);
+        var simplify = type.GetMethod("SimplifyBatch", hidden);
         var guard = type.GetMethod("CleanupPreservesTopology", hidden);
         t.True(simplify != null && guard != null, "Contour cleanup entry points exist");
 
@@ -381,7 +380,7 @@ public static class DistanceCornerFitTests
         rings.Add(tiny);
         expected.Add(tiny);
         var actual = new List<List<float2>>();
-        t.True((bool)simplify.Invoke(null, new object[] { rings, actual }), "Batch removed redundant points");
+        t.True((bool)simplify.Invoke(null, new object[] { rings, actual, false }), "Batch removed redundant points");
         t.Equal(rings.Count, actual.Count, "Contour order and count");
         for (int i = 0; i < rings.Count; i++) CheckOrderedBits(t, expected[i], actual[i], "Cleanup contour " + i);
 

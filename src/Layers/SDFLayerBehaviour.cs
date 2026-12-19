@@ -278,50 +278,6 @@ namespace DCFApixels.WhimTex
         }
     }
 
-    [BurstCompile]
-    internal struct SdfTwoColorOutputJob : IJobParallelFor
-    {
-        [ReadOnly] public NativeArray<float> signedDistances;
-        [WriteOnly] public NativeArray<Color> output;
-        public float4 left;
-        public float4 right;
-        public float maxDistance;
-        public int distancePosition;
-        public bool inverted;
-
-        public void Execute(int index)
-        {
-            float distance = signedDistances[index];
-            switch (distancePosition)
-            {
-                case (int)SDFLayerBehaviour.DistancePosition.Outside:
-                    distance = math.max(distance, 0f);
-                    break;
-                case (int)SDFLayerBehaviour.DistancePosition.Inside:
-                    distance = math.max(-distance, 0f);
-                    break;
-                case (int)SDFLayerBehaviour.DistancePosition.Center:
-                    distance = math.abs(distance);
-                    break;
-            }
-
-            float normalized = distancePosition == (int)SDFLayerBehaviour.DistancePosition.Signed
-                ? (distance + maxDistance) / (2f * maxDistance)
-                : distance / maxDistance;
-            normalized = math.saturate(normalized);
-            if (inverted)
-                normalized = 1f - normalized;
-
-            float4 color = math.lerp(left, right, normalized);
-            output[index] = HdrUtility.Decode(new Color(color.x, color.y, color.z, color.w));
-        }
-
-        private static byte ToByte(float value)
-        {
-            return (byte)math.round(value * 255f);
-        }
-    }
-
     internal static class DistanceFieldUtility
     {
         public static void ComputeSignedDistance(
@@ -455,21 +411,6 @@ namespace DCFApixels.WhimTex
             {
                 input = input, output = output, other = other, threshold = threshold, sourceChannel = sourceChannel
             }.Schedule(output.Length, 128, verticalField).Complete();
-        }
-    }
-
-    [BurstCompile]
-    internal struct DistanceCoverageJob : IJobParallelFor
-    {
-        [ReadOnly] public NativeArray<Color32> input;
-        [NativeDisableParallelForRestriction] public NativeArray<byte> coverageFlags;
-        public byte threshold;
-        public int sourceChannel;
-        [NativeSetThreadIndex] private int threadIndex;
-        public void Execute(int index)
-        {
-            bool isObject = DistanceFieldSource.IsObject(input[index], sourceChannel, threshold);
-            coverageFlags[threadIndex * 2 + (isObject ? 0 : 1)] = 1;
         }
     }
 

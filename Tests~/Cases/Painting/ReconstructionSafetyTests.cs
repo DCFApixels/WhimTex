@@ -97,13 +97,13 @@ public static class ReconstructionSafetyTests
         }
 
         var type = Assembly.GetType("DCFApixels.WhimTex.ArtisticDistanceField", true);
-        var build = type.GetMethod("Build", Static);
+        var build = type.GetMethod("BuildGeometry", Static);
         int tiles = (int)type.GetMethod("TileCount", Static).Invoke(null, new object[] { width, height });
         foreach (bool multi in new[] { false, true })
         {
             var metric = multi ? DistanceMetric.MTSDF : DistanceMetric.Sharp;
             using var geometry = (IDisposable)build.Invoke(null, new object[] {
-                input, width, height, (byte)128, 0, metric, 0f, SharpDistanceMode.Unrestricted });
+                input, width, height, (byte)128, 0, metric, 0f, SharpDistanceMode.Unrestricted, null, null });
             object Field(string key) => geometry.GetType().GetField(key).GetValue(geometry);
             int tree = (int)Field("spatialTree");
             t.True(tree >= 0, metric + " spatial index built");

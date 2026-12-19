@@ -26,13 +26,7 @@ namespace DCFApixels.WhimTex
             public bool stableFlanks;
         }
 
-        internal static Proposal[] Propose(float2[] samples, Line[] lines, List<int> candidates, int flank, float step)
-            => ProposeCore(samples,lines,candidates,flank,step,false);
-
-        internal static Proposal[] ProposeEnclosed(float2[] samples, Line[] lines, List<int> candidates, int flank, float step)
-            => ProposeCore(samples,lines,candidates,flank,step,true);
-
-        static Proposal[] ProposeCore(float2[] samples, Line[] lines, List<int> candidates, int flank, float step, bool encloseCaps)
+        internal static Proposal[] Propose(float2[] samples, Line[] lines, List<int> candidates, int flank, float step, bool encloseCaps)
         {
             int n = samples.Length;
             bool[] required = null;

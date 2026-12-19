@@ -65,7 +65,9 @@ context.case('Round preserves the sampled threshold-crossing AA baseline', () =>
         'Round retains its AA path while two-dimensional artistic modes use contour geometry');
     assert.match(sdf, /ComputeAntialiasedSignedDistance\(input,\s*output,\s*background,\s*width,\s*height,\s*threshold,\s*sourceChannel\)/,
         'Round scalar path calls the preserved AA computation');
-    for (const job of ['DistanceCoverageJob', 'ContourCrossingsJob', 'ExactDistanceTransformPassJob', 'FinalizeContourDistanceJob'])
+    assert.match(sdf, /ContourCrossingsJob crossings[\s\S]*?collectCoverage = true[\s\S]*?if \(!hasObject \|\| !hasBackground\)/,
+        'The first crossing pass detects uniform masks before the distance transform');
+    for (const job of ['ContourCrossingsJob', 'ExactDistanceTransformPassJob', 'FinalizeContourDistanceJob'])
         assert.ok(sdf.includes(job), 'Round AA pipeline retains ' + job);
     assert.match(sdf, /if\s*\(\(a\s*>\s*threshold\)\s*!=\s*\(b\s*>\s*threshold\)\)/,
         'Crossings use the strict sample threshold sign');

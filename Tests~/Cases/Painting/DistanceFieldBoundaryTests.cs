@@ -51,8 +51,7 @@ public static class DistanceFieldBoundaryTests
             multi = utility.GetMethod("ComputeMtsdfDistance", entry, null, new[] {
                 typeof(NativeArray<Color32>), typeof(NativeArray<float4>), typeof(int), typeof(int),
                 typeof(byte), typeof(int), typeof(float), typeof(SharpDistanceMode) }, null);
-            build = artistic.GetMethod("Build", BindingFlags.NonPublic | BindingFlags.Static, null, new[] {
-                typeof(NativeArray<Color32>), typeof(int), typeof(int), typeof(byte), typeof(int), typeof(DistanceMetric), typeof(float), typeof(SharpDistanceMode) }, null);
+            build = artistic.GetMethod("BuildGeometry", BindingFlags.NonPublic | BindingFlags.Static);
             test.True(scalar != null && multi != null && build != null, "Required package-owned SDF entries exist");
         }
 
@@ -131,8 +130,8 @@ public static class DistanceFieldBoundaryTests
         {
             CheckTime(); Calls++;
             using var pixels = new NativeArray<Color32>(input, Allocator.TempJob);
-            using var geometry = (IDisposable)build.Invoke(null, new object[] { pixels, width, height, threshold, 0, mode, 0f, SharpDistanceMode.GuardedSharp });
-            // Nonpublic reflection is restricted to package-owned Build/Geometry/Feature.
+            using var geometry = (IDisposable)build.Invoke(null, new object[] { pixels, width, height, threshold, 0, mode, 0f, SharpDistanceMode.GuardedSharp, null, null });
+            // Nonpublic reflection is restricted to package-owned BuildGeometry/Geometry/Feature.
             // NativeArray is inspected through its PUBLIC Length and Item properties.
             const BindingFlags fields = BindingFlags.Public | BindingFlags.Instance;
             object array = geometry.GetType().GetField("features", fields).GetValue(geometry);

@@ -21,9 +21,6 @@ namespace DCFApixels.WhimTex
 
         static int2 CornerKey(float2 p) => (int2)math.round(p * 4096);
 
-        static List<List<float2>> ImproveSharpContours(List<List<float2>> contours, HashSet<int2> reliable)
-            => FitSharpContours(contours, reliable, null);
-
         static List<List<float2>> FitSharpContours(List<List<float2>> contours, HashSet<int2> reliable, ContourCache history)
         {
             using var timing = DistanceFieldTiming.Measure("contour.adaptiveSharp");

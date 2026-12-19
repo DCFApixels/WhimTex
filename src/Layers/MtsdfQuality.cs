@@ -13,35 +13,28 @@ namespace DCFApixels.WhimTex
         // Independent, bounded distance-aware coloring. Hard constraints are the
         // corner-chain adjacencies; nearby nonadjacent edges supply soft costs.
         // There is deliberately no all-pairs graph or cross-contour recoloring.
-        static int[] ColorDistanceContour(List<float2> path, bool closed, List<int> corners)
+        // Only closed loops are queued. Each worker owns an ordered list
+        // of unique corner indices and can insert the two split points in it.
+        static int[] ColorDistanceContour(List<float2> path, List<int> starts)
         {
-            int count = path.Count, edgeCount = math.max(0, closed ? count : count - 1);
-            var masks = new int[edgeCount];
-            for (int i = 0; i < edgeCount; i++) masks[i] = 7;
-            if (edgeCount < 2 || corners.Count == 0) return masks;
-
-            var starts = new List<int>(corners.Count + 3);
-            if (!closed) starts.Add(0);
-            foreach (int corner in corners)
-                if (corner >= 0 && corner < edgeCount) starts.Add(corner);
-            starts.Sort();
-            int unique = 0;
-            for (int i = 0; i < starts.Count; i++)
-                if (unique == 0 || starts[i] != starts[unique - 1]) starts[unique++] = starts[i];
-            if (unique < starts.Count) starts.RemoveRange(unique, starts.Count - unique);
-            if (starts.Count == 0) return masks;
+            int count = path.Count;
+            var masks = new int[count];
             // A one-corner closed loop still needs distinct colors on the two
             // sides of that corner. Add two smooth, artificial chain boundaries.
-            if (closed && starts.Count == 1 && edgeCount >= 3)
+            if (starts.Count == 1 && count >= 3)
             {
                 int first = starts[0];
-                starts.Add((first + math.max(1, edgeCount / 3)) % edgeCount);
-                starts.Add((first + math.max(2, 2 * edgeCount / 3)) % edgeCount);
+                starts.Add((first + math.max(1, count / 3)) % count);
+                starts.Add((first + math.max(2, 2 * count / 3)) % count);
                 starts.Sort();
             }
             int chains = starts.Count;
-            if (chains < 2) return masks;
-            var edgeChains = new int[edgeCount];
+            if (chains < 2)
+            {
+                Array.Fill(masks, 7);
+                return masks;
+            }
+            var edgeChains = new int[count];
             var colors = new int[chains];
             for (int chain = 0; chain < chains; chain++)
             {
@@ -49,14 +42,11 @@ namespace DCFApixels.WhimTex
                 // choose the third color. A repeating 0/1/2 pattern locks every
                 // vertex of a 3k-cycle against any one-vertex recoloring.
                 colors[chain] = chain & 1;
-                if (closed && chain == chains - 1 && colors[chain] == colors[0])
+                if (chain == chains - 1 && colors[chain] == colors[0])
                     colors[chain] = 2;
-                int end = chain + 1 < chains ? starts[chain + 1] : closed ? starts[0] : edgeCount;
-                for (int edge = starts[chain]; ; edge = (edge + 1) % edgeCount)
-                {
+                int end = starts[(chain + 1) % chains];
+                for (int edge = starts[chain]; edge != end; edge = (edge + 1) % count)
                     edgeChains[edge] = chain;
-                    if (edge + 1 == end || closed && (edge + 1) % edgeCount == end) break;
-                }
             }
 
             // Very complicated contours retain valid topology-only coloring.
@@ -73,8 +63,8 @@ namespace DCFApixels.WhimTex
                 float cellSize = math.max(2, math.sqrt(math.max(0, extent.x * extent.y) / maxCells));
                 if (math.isfinite(cellSize))
                 {
-                    var cells = new Dictionary<int2, QualityColorBucket>(math.min(edgeCount, maxCells));
-                    for (int edge = 0; edge < edgeCount; edge++)
+                    var cells = new Dictionary<int2, QualityColorBucket>(math.min(count, maxCells));
+                    for (int edge = 0; edge < count; edge++)
                     {
                         float2 a = path[edge], b = path[(edge + 1) % count];
                         if (!math.all(math.isfinite(a)) || !math.all(math.isfinite(b))) continue;
@@ -94,8 +84,8 @@ namespace DCFApixels.WhimTex
                                     {
                                         int other = bucket.edges[k], otherChain = edgeChains[other];
                                         budget--;
-                                        if (chain == otherChain || math.abs(chain - otherChain) == 1 ||
-                                            closed && math.abs(chain - otherChain) == chains - 1) continue;
+                                        int gap = math.abs(chain - otherChain);
+                                        if (gap <= 1 || gap == chains - 1) continue;
                                         float distance = QualitySegmentDistanceSquared(a, b, path[other], path[(other + 1) % count]);
                                         if (!math.isfinite(distance)) continue;
                                         RememberQualityNeighbor(neighbors, distances, chain, otherChain, distance, neighborsPerChain);
@@ -114,8 +104,8 @@ namespace DCFApixels.WhimTex
                         for (int ordinal = 0; ordinal < chains; ordinal++)
                         {
                             int chain = (sweep & 1) == 0 ? ordinal : chains - 1 - ordinal;
-                            int before = chain > 0 ? colors[chain - 1] : closed ? colors[chains - 1] : -1;
-                            int after = chain + 1 < chains ? colors[chain + 1] : closed ? colors[0] : -1;
+                            int before = colors[chain == 0 ? chains - 1 : chain - 1];
+                            int after = colors[(chain + 1) % chains];
                             int selected = colors[chain];
                             double best = QualityColorCost(neighbors, distances, colors, chain, selected, neighborsPerChain);
                             for (int color = 0; color < 3; color++)
@@ -128,7 +118,7 @@ namespace DCFApixels.WhimTex
                         }
                 }
             }
-            for (int i = 0; i < edgeCount; i++) masks[i] = 7 ^ (1 << colors[edgeChains[i]]);
+            for (int i = 0; i < count; i++) masks[i] = 7 ^ (1 << colors[edgeChains[i]]);
             return masks;
         }
 

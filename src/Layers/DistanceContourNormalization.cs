@@ -204,7 +204,7 @@ namespace DCFApixels.WhimTex
 
             bool job;
 
-            // Retain the same arithmetic as SimplifyContours, including the
+            // Retain the same arithmetic as SimplifyBatch, including the
             // managed fallback for a short last batch. If a batch crosses that
             // threshold, recheck all rings instead of mixing rounding modes.
             internal List<List<float2>> Clean(List<List<float2>> raw, ContourCache cache, out bool valid)

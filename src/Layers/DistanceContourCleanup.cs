@@ -60,9 +60,6 @@ namespace DCFApixels.WhimTex
 
         // Keep loops intact across batches. A single large loop can exceed
         // the scratch budget, but never needs more than one slot per point.
-        static bool SimplifyContours(List<List<float2>> input, List<List<float2>> output)
-            => SimplifyBatch(input, output, false);
-
         static bool SimplifyBatch(List<List<float2>> input, List<List<float2>> output, bool forceJob)
         {
             bool changed = false;

@@ -655,10 +655,8 @@ public static class DistanceRasterCornerTests
             var artistic = assembly.GetType("DCFApixels.WhimTex.ArtisticDistanceField", true);
             var utility = assembly.GetType("DCFApixels.WhimTex.DistanceFieldUtility", true);
             const BindingFlags entry = BindingFlags.Public | BindingFlags.Static;
-            build = artistic.GetMethod("Build", BindingFlags.NonPublic | BindingFlags.Static, null,
-                new[] { typeof(NativeArray<Color32>), typeof(int), typeof(int), typeof(byte), typeof(int), typeof(DistanceMetric), typeof(float), typeof(SharpDistanceMode) }, null);
-            recover = artistic.GetMethod("RecoverCorners", BindingFlags.NonPublic | BindingFlags.Static, null,
-                new[] { typeof(List<float2>) }, null);
+            build = artistic.GetMethod("BuildGeometry", BindingFlags.NonPublic | BindingFlags.Static);
+            recover = artistic.GetMethod("RecoverCorners", BindingFlags.NonPublic | BindingFlags.Static);
             scalar = utility.GetMethod("ComputeArtisticDistance", entry, null,
                 new[] { typeof(NativeArray<Color32>), typeof(NativeArray<float>), typeof(int), typeof(int),
                     typeof(byte), typeof(int), typeof(DistanceMetric), typeof(float), typeof(float), typeof(SharpDistanceMode) }, null);
@@ -676,7 +674,7 @@ public static class DistanceRasterCornerTests
         {
             Begin();
             using var pixels = new NativeArray<Color32>(input, Allocator.TempJob);
-            using var geometry = (IDisposable)build.Invoke(null, new object[] { pixels, size, size, threshold, 0, metric, 0f, SharpDistanceMode.GuardedSharp });
+            using var geometry = (IDisposable)build.Invoke(null, new object[] { pixels, size, size, threshold, 0, metric, 0f, SharpDistanceMode.GuardedSharp, null, null });
             // Private members belong to this package. NativeArray is read only
             // through its public Length/Item API, never reflected Unity internals.
             const BindingFlags fields = BindingFlags.Public | BindingFlags.Instance;
@@ -738,7 +736,7 @@ public static class DistanceRasterCornerTests
         public List<float2> Recover(List<float2> input)
         {
             Begin();
-            var result = (List<float2>)recover.Invoke(null, new object[] { input });
+            var result = (List<float2>)recover.Invoke(null, new object[] { input, null, false });
             CheckTime(); return result;
         }
 

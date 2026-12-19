@@ -400,13 +400,12 @@ public static class DistanceFieldTests
         // Inspect package-owned geometry because both pairings have the same union of finite
         // segments. Numeric join directions distinguish the positive left/right wedges.
         var artistic = typeof(SDFLayerBehaviour).Assembly.GetType("DCFApixels.WhimTex.ArtisticDistanceField", true);
-        var build = artistic.GetMethod("Build", BindingFlags.Static | BindingFlags.NonPublic, null,
-            new[] { typeof(NativeArray<Color32>), typeof(int), typeof(int), typeof(byte), typeof(int), typeof(DistanceMetric), typeof(float), typeof(SharpDistanceMode) }, null);
+        var build = artistic.GetMethod("BuildGeometry", BindingFlags.Static | BindingFlags.NonPublic);
         t.True(build != null, "Package contour builder is available for explicit branch inspection");
         using var pixels = new NativeArray<Color32>(input, Allocator.TempJob);
         foreach (var mode in new[] { DistanceMetric.Sharp, DistanceMetric.Bevel })
         {
-            using var geometry = (IDisposable)build.Invoke(null, new object[] { pixels, 3, 3, (byte)128, 0, mode, 0f, SharpDistanceMode.Unrestricted });
+            using var geometry = (IDisposable)build.Invoke(null, new object[] { pixels, 3, 3, (byte)128, 0, mode, 0f, SharpDistanceMode.Unrestricted, null, null });
             const BindingFlags fields = BindingFlags.Public | BindingFlags.Instance;
             object features = geometry.GetType().GetField("features", fields).GetValue(geometry);
             Type arrayType = features.GetType(), featureType = arrayType.GetGenericArguments()[0];
@@ -544,11 +543,10 @@ public static class DistanceFieldTests
         // Only the package-owned builder/features are nonpublic. NativeArray access uses
         // its public Length/Item properties, and geometry is disposed after the copied snapshot.
         var artistic = typeof(SDFLayerBehaviour).Assembly.GetType("DCFApixels.WhimTex.ArtisticDistanceField", true);
-        var build = artistic.GetMethod("Build", BindingFlags.Static | BindingFlags.NonPublic, null,
-            new[] { typeof(NativeArray<Color32>), typeof(int), typeof(int), typeof(byte), typeof(int), typeof(DistanceMetric), typeof(float), typeof(SharpDistanceMode) }, null);
+        var build = artistic.GetMethod("BuildGeometry", BindingFlags.Static | BindingFlags.NonPublic);
         t.True(build != null, "Package builder is available for touching-branch regression inspection");
         using var pixels = new NativeArray<Color32>(input, Allocator.TempJob);
-        using var geometry = (IDisposable)build.Invoke(null, new object[] { pixels, 3, 3, (byte)128, 0, mode, 0f, SharpDistanceMode.Unrestricted });
+        using var geometry = (IDisposable)build.Invoke(null, new object[] { pixels, 3, 3, (byte)128, 0, mode, 0f, SharpDistanceMode.Unrestricted, null, null });
         const BindingFlags fields = BindingFlags.Public | BindingFlags.Instance;
         object features = geometry.GetType().GetField("features", fields).GetValue(geometry);
         Type arrayType = features.GetType(), featureType = arrayType.GetGenericArguments()[0];
@@ -798,7 +796,7 @@ public static class DistanceFieldTests
         const int size = 128;
         int isolatedTips = 0;
         var artistic = typeof(SDFLayerBehaviour).Assembly.GetType("DCFApixels.WhimTex.ArtisticDistanceField", true);
-        var build = artistic.GetMethod("Build", BindingFlags.Static | BindingFlags.NonPublic);
+        var build = artistic.GetMethod("BuildGeometry", BindingFlags.Static | BindingFlags.NonPublic);
         foreach (float angle in new[] { 0f, 17f, 37f, 90f })
         foreach (float shift in new[] { .13f, .61f })
         {
@@ -811,7 +809,7 @@ public static class DistanceFieldTests
             using var pixels = new NativeArray<Color32>(input, Allocator.TempJob);
             foreach (byte threshold in new byte[] { 128, 143, 192, 224, 225, 226, 227, 228, 229, 240 })
             {
-                using var geometry = (IDisposable)build.Invoke(null, new object[] { pixels, size, size, threshold, 0, DistanceMetric.MTSDF, 0f, SharpDistanceMode.Unrestricted });
+                using var geometry = (IDisposable)build.Invoke(null, new object[] { pixels, size, size, threshold, 0, DistanceMetric.MTSDF, 0f, SharpDistanceMode.Unrestricted, null, null });
                 object array = geometry.GetType().GetField("features").GetValue(geometry);
                 int count = (int)array.GetType().GetProperty("Length").GetValue(array);
                 var item = array.GetType().GetProperty("Item");
@@ -919,7 +917,7 @@ public static class DistanceFieldTests
             var circle = new List<float2>();
             for (int i = 0; i < 360; i++)
             { double a = i * Math.PI / 180; circle.Add(new float2(100.3f + radius * (float)Math.Cos(a), 99.7f + radius * (float)Math.Sin(a))); }
-            var result = (List<float2>)recover.Invoke(null, new object[] { circle });
+            var result = (List<float2>)recover.Invoke(null, new object[] { circle, null, false });
             t.True(ReferenceEquals(circle, result), "A smooth circle is not classified as a hard corner; radius=" + radius);
         }
         var polygon = new[] { new float2(-30, -25), new float2(30, -25), new float2(30, 22),
@@ -936,7 +934,7 @@ public static class DistanceFieldTests
             var shifted = new List<float2>();
             for (int i = 0; i < raw.Count; i++) shifted.Add(raw[(i + seam) % raw.Count]);
             if (reverse) shifted.Reverse();
-            var result = (List<float2>)recover.Invoke(null, new object[] { shifted });
+            var result = (List<float2>)recover.Invoke(null, new object[] { shifted, null, false });
             foreach (float2 p in result)
             {
                 double distance = double.MaxValue;
