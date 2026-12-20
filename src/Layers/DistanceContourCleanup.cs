@@ -222,7 +222,7 @@ namespace DCFApixels.WhimTex
                 var points = vertices.AsReadOnlySpan();
                 var original = points.Slice(range.start, range.original);
                 var reduced = points.Slice(range.start + range.original, range.reduced);
-                // Match the managed dictionary's duplicate check before mapping
+                // Match the managed duplicate check before mapping
                 // the ordered subsequence. Leave ambiguous cases to that path.
                 for (int i = 0; i < original.Length; i++)
                     for (int j = 0; j < i; j++)

@@ -406,6 +406,24 @@ public static class DistanceCornerFitTests
         cut.RemoveAt(1);
         actual.Add(cut);
         t.True(!Safe(), "An isolated chord crossing its own notch must fail");
+
+        // Exceed the short-ring job limit and remove an entire run on the closing arc.
+        var square = new List<float2> { new float2(0, 0), new float2(80, 0), new float2(80, 80), new float2(0, 80) };
+        var dense = new List<float2>(square);
+        for (int y = 79; y > 0; y--) dense.Add(new float2(0, y));
+        rings[0] = dense;
+        actual[0] = square;
+        t.True(Safe(), "The closing chord skips only the replaced edges up to vertex zero");
+        dense.Add(dense[10]);
+        t.True(!Safe(), "A repeated source vertex still vetoes cleanup");
+        dense.RemoveAt(dense.Count - 1);
+        actual[0] = new List<float2> { square[0], square[2], square[1], square[3] };
+        t.True(!Safe(), "Reject a broken subsequence without running past the source ring");
+        actual[0] = square;
+        var touching = new List<float2> { new float2(0, 40), new float2(-1, 39), new float2(-1, 41) };
+        rings.Add(touching);
+        actual.Add(touching);
+        t.True(!Safe(), "A neighbouring tip on the closing chord still vetoes cleanup");
     }
 
     static void CheckTime(TestContext test, Stopwatch clock, string label) => test.True(

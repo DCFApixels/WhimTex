@@ -1364,7 +1364,9 @@ All notable changes to WhimTex are documented in this file.
   patterns. MTSDF keeps small trees when they also save edge coloring work.
   Before and after corner fitting, both modes reuse the combined
   boundary and topology checks for unchanged groups separated by empty
-  horizontal strips. Corner fitting now checks only nearby holes and islands
+  horizontal strips. Both modes skip redundant sorting when edges stay in
+  order, find scanlines faster and match simplified vertices in a single pass.
+  Corner fitting now checks only nearby holes and islands
   when the changed arcs have stable endpoints. Aligned vertices and horizontal
   edges no longer force repeated scans of long contours. Joining or splitting
   shapes updates the affected groups and distances in the same frame, including

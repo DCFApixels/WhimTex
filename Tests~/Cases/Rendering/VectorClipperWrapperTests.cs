@@ -88,6 +88,14 @@ public static class VectorClipperWrapperTests
             t.Equal(Canonical(Reference(rawInputs, rawRules)), Canonical(Current(rawInputs, rawRules)), "raw fill rules " + seed);
         }
         t.Equal(800, cases, "resolved/compound matrix");
+        // Independent expectations for an inversion and an equal-X contact.
+        var bow = new Path64 { new Point64(0, 0), new Point64(8, 8), new Point64(0, 8), new Point64(8, 0) };
+        t.Equal("0,0;8,0;4,4;|0,8;4,4;8,8;", Canonical(Resolve(new Paths64 { bow })),
+            "Crossing edges split at their intersection");
+        Path64 Square(long x) => new Path64 { new Point64(x, x), new Point64(x + 4, x),
+            new Point64(x + 4, x + 4), new Point64(x, x + 4) };
+        t.Equal("0,0;4,0;4,4;0,4;|4,4;8,4;8,8;4,8;", Canonical(Resolve(new Paths64 { Square(0), Square(4) })),
+            "A shared extremum preserves both paths and their orientation");
         var touching = Resolve(Fixture(0), Fixture(1), ClipType.Union, FillRule.EvenOdd);
         t.True(Canonical(touching) != Canonical(Reference(new[] { touching }, new[] { VectorFillRule.NonZero })),
             "Retained counterexample: Clipper output cannot be assumed stable under another union");

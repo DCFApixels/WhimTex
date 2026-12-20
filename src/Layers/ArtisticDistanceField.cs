@@ -1309,38 +1309,49 @@ namespace DCFApixels.WhimTex
                 ? new NativeArray<int2>(capacity, Allocator.TempJob, NativeArrayOptions.UninitializedMemory) : default;
             var pending = arcs.IsCreated ? arcs.AsSpan() : Span<int2>.Empty;
             int offset = 0, queued = 0;
-            var indices = new Dictionary<float2, int>();
+            var seen = new HashSet<float2>();
             for (int c = 0; c < original.Count; c++)
             {
                 int start = offset;
-                offset += original[c].Count;
+                var ring = original[c];
+                int n = ring.Count;
+                offset += n;
                 if (scope[c] == CleanupScope.Verified) continue;
-                // Clearing a large ring's dictionary for every subsequent island
-                // would scale with the largest ring, even for four-point paths.
-                if (indices.Count > 256 && indices.Count > original[c].Count * 8) indices = new Dictionary<float2, int>();
-                else indices.Clear();
-                for (int i = 0; i < original[c].Count; i++)
-                    if (!indices.TryAdd(original[c][i], i)) return false;
-                if (original[c].Count == cleaned[c].Count) continue;
-                for (int i = 0; i < cleaned[c].Count; i++)
+                // Avoid clearing a large ring's set for every subsequent small island.
+                if (seen.Count > 256 && seen.Count > n * 8) seen = new HashSet<float2>();
+                else seen.Clear();
+                for (int i = 0; i < n; i++)
+                    if (!seen.Add(ring[i])) return false;
+                var reduced = cleaned[c];
+                if (n == reduced.Count) continue;
+
+                // Simplification retains vertex zero and visits the rest in order.
+                // Reject the entire cleanup if that subsequence cannot be matched.
+                if (reduced.Count < 3 || reduced.Count > n || !ring[0].Equals(reduced[0])) return false;
+                int cursor = 0;
+                for (int i = 0; i < reduced.Count; i++)
                 {
-                    int next = (i + 1) % cleaned[c].Count;
-                    float2 a = cleaned[c][i], b = cleaned[c][next];
-                    int first = indices[a], last = indices[b], n = original[c].Count;
-                    if ((last - first + n) % n == 1) continue;
+                    int first = cursor, next = i + 1 == reduced.Count ? 0 : i + 1;
+                    if (next == 0) cursor = n; // The closing arc ends past the last edge.
+                    else
+                    {
+                        float2 end = reduced[next];
+                        cursor++;
+                        while (cursor < n && !ring[cursor].Equals(end)) cursor++;
+                        if (cursor == n) return false;
+                    }
+                    if (cursor == first + 1) continue;
                     Point64 aa = target.paths[c][i], bb = target.paths[c][next];
                     var box = new Rect64(Math.Min(aa.X, bb.X), Math.Min(aa.Y, bb.Y), Math.Max(aa.X, bb.X), Math.Max(aa.Y, bb.Y));
-                    // Simplification keeps vertex zero and the original order.
-                    // The closing arc ends just past the ring's final edge.
                     if (!pending.IsEmpty)
-                        pending[queued++] = new int2(start + first, start + (last == 0 ? n : last));
-                    else if (!Clear(aa, bb, box, source, c, first, last, n) ||
-                             !Clear(aa, bb, box, target, c, i, next, cleaned[c].Count)) return false;
+                        pending[queued++] = new int2(start + first, start + cursor);
+                    else if (!Clear(aa, bb, box, source, c, first, cursor, n) ||
+                             !Clear(aa, bb, box, target, c, i, next, reduced.Count)) return false;
 
                     // A chord replaces only this arc. Outside their joint bounds
                     // the winding and boundary contact of every vertex are unchanged.
                     if (scope[c] == CleanupScope.OwnContour) continue;
-                    for (int j = (first + 1) % n; j != last; j = (j + 1) % n)
+                    for (int j = first + 1; j < cursor; j++)
                     {
                         Point64 p = source.paths[c][j];
                         box.left = Math.Min(box.left, p.X); box.right = Math.Max(box.right, p.X);

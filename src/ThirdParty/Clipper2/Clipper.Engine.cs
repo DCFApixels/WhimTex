@@ -825,10 +825,17 @@ namespace DCFApixels.WhimTex.ThirdParty.Clipper2Lib
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private void InsertScanline(long y)
     {
-      int index = _scanlineList.BinarySearch(y);
-      if (index >= 0) return;
-      index = ~index;
-      _scanlineList.Insert(index, y);
+      // Compare scanline coordinates directly in the per-vertex search.
+      int lo = 0, hi = _scanlineList.Count;
+      while (lo < hi)
+      {
+        int mid = lo + ((hi - lo) >> 1);
+        long value = _scanlineList[mid];
+        if (value == y) return;
+        if (value < y) lo = mid + 1;
+        else hi = mid;
+      }
+      _scanlineList.Insert(lo, y);
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -1880,21 +1887,19 @@ namespace DCFApixels.WhimTex.ThirdParty.Clipper2Lib
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private void AdjustCurrXAndCopyToSEL(long topY)
+    private bool UpdateXAndCheckOrder(long topY)
     {
-      Active? ae = _actives;
-      _sel = ae;
-      while (ae != null)
+      // Only a strict inversion generates intersections in the stable merge.
+      // Keep computing X for every edge even after finding the first one.
+      long previous = long.MinValue;
+      bool ordered = true;
+      for (Active? ae = _actives; ae != null; ae = ae.nextInAEL)
       {
-        ae.prevInSEL = ae.prevInAEL;
-        ae.nextInSEL = ae.nextInAEL;
-        ae.jump = ae.nextInSEL;
-        // it is safe to ignore 'joined' edges here because
-        // if necessary they will be split in IntersectEdges()
         ae.curX = TopX(ae, topY);
-        // NB don't update ae.curr.Y yet (see AddNewIntersectNode)
-        ae = ae.nextInAEL;
+        ordered &= previous <= ae.curX;
+        previous = ae.curX;
       }
+      return ordered;
     }
 
     protected void ExecuteInternal(ClipType ct, FillRule fillRule)
@@ -1917,20 +1922,17 @@ namespace DCFApixels.WhimTex.ThirdParty.Clipper2Lib
         _currentBotY = y; // bottom of scanbeam
         if (!PopScanline(out y))
           break; // y new top of scanbeam
-        DoIntersections(y);
-        DoTopOfScanbeam(y);
+        bool intersected = BuildIntersectList(y);
+        if (intersected)
+        {
+          ProcessIntersectList();
+          DisposeIntersectNodes();
+        }
+        DoTopOfScanbeam(y, intersected);
         while (PopHorz(out ae)) DoHorizontal(ae!);
       }
       _scanOutputCount = _outrecList.Count;
       if (_succeeded) ProcessHorzJoins();
-    }
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private void DoIntersections(long topY)
-    {
-      if (!BuildIntersectList(topY)) return;
-      ProcessIntersectList();
-      DisposeIntersectNodes();
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -2005,11 +2007,15 @@ namespace DCFApixels.WhimTex.ThirdParty.Clipper2Lib
 
     private bool BuildIntersectList(long topY)
     {
-      if (_actives?.nextInAEL == null) return false;
+      if (UpdateXAndCheckOrder(topY)) return false;
 
-      // Calculate edge positions at the top of the current scanbeam, and from this
-      // we will determine the intersections required to reach these new positions.
-      AdjustCurrXAndCopyToSEL(topY);
+      _sel = _actives;
+      for (Active? ae = _actives; ae != null; ae = ae.nextInAEL)
+      {
+        ae.prevInSEL = ae.prevInAEL;
+        ae.nextInSEL = ae.nextInAEL;
+        ae.jump = ae.nextInSEL;
+      }
 
       // Find all edge intersections in the current scanbeam using a stable merge
       // sort that ensures only adjacent edges are intersecting. Intersect info is
@@ -2333,7 +2339,7 @@ private void DoHorizontal(Active horz)
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private void DoTopOfScanbeam(long y)
+    private void DoTopOfScanbeam(long y, bool intersected)
     {
       _sel = null; // sel_ is reused to flag horizontals (see PushHorz below)
       Active? ae = _actives;
@@ -2356,7 +2362,8 @@ private void DoHorizontal(Active horz)
           if (IsHorizontal(ae))
             PushHorz(ae); // horizontals are processed later
         }
-        else // i.e. not the top of the edge
+        // ProcessIntersectList can overwrite the X computed for this level.
+        else if (intersected)
           ae.curX = TopX(ae, y);
 
         ae = ae.nextInAEL;
