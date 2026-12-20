@@ -1016,39 +1016,52 @@ namespace DCFApixels.WhimTex
 
             public bool Empty => count == 0;
 
+            public interface IBounds
+            {
+                (float2 min, float2 max) Get(int index);
+            }
+
+            struct ManagedBounds : IBounds
+            {
+                public Func<int, (float2 min, float2 max)> bounds;
+                public (float2 min, float2 max) Get(int index) => bounds(index);
+            }
+
             public BoundsIndex(int count, Func<int, (float2 min, float2 max)> bounds)
             {
                 this.count = count;
                 tree = null;
                 if (count <= 8) return;
-                var nodes = tree = new Node[2 * math.ceilpow2((count + 7) / 8) - 1];
+                tree = new Node[LocalNodeCount(count)];
                 int cursor = 0;
-                Build(0, count);
+                Build(tree, new ManagedBounds { bounds = bounds }, 0, count, ref cursor);
+            }
 
-                Node Build(int first, int length)
+            public static Node Build<T>(Span<Node> nodes, T bounds, int first, int length, ref int cursor)
+                where T : struct, IBounds
+            {
+                int id = cursor++;
+                Node node = new Node { start = first };
+                if (length <= 8)
                 {
-                    int id = cursor++;
-                    Node node = new Node { start = first };
-                    if (length <= 8)
+                    node.count = length;
+                    (node.minimum, node.maximum) = bounds.Get(first);
+                    for (int j = first + 1; j < first + length; j++)
                     {
-                        node.count = length;
-                        (node.minimum, node.maximum) = bounds(first);
-                        for (int j = first + 1; j < first + length; j++)
-                        {
-                            var box = bounds(j);
-                            node.minimum = math.min(node.minimum, box.min);
-                            node.maximum = math.max(node.maximum, box.max);
-                        }
+                        var box = bounds.Get(j);
+                        node.minimum = math.min(node.minimum, box.min);
+                        node.maximum = math.max(node.maximum, box.max);
                     }
-                    else
-                    {
-                        Node a = Build(first, length / 2), b = Build(first + length / 2, length - length / 2);
-                        node.minimum = math.min(a.minimum, b.minimum);
-                        node.maximum = math.max(a.maximum, b.maximum);
-                    }
-                    node.right = cursor;
-                    return nodes[id] = node;
                 }
+                else
+                {
+                    Node a = Build(nodes, bounds, first, length / 2, ref cursor);
+                    Node b = Build(nodes, bounds, first + length / 2, length - length / 2, ref cursor);
+                    node.minimum = math.min(a.minimum, b.minimum);
+                    node.maximum = math.max(a.maximum, b.maximum);
+                }
+                node.right = cursor;
+                return nodes[id] = node;
             }
 
             public static BoundsIndex Edges(List<float2> path) => new BoundsIndex(path.Count, i =>
@@ -1060,9 +1073,9 @@ namespace DCFApixels.WhimTex
             public Query Overlaps(float2 min, float2 max) =>
                 new Query { nodes = tree, min = min, max = max, end = tree == null ? count : 0 };
 
-            public struct Query
+            public ref struct Query
             {
-                internal Node[] nodes;
+                internal ReadOnlySpan<Node> nodes;
                 internal float2 min, max;
                 internal int end;
                 int cursor, next;
@@ -1072,9 +1085,10 @@ namespace DCFApixels.WhimTex
                 {
                     while (next >= end)
                     {
-                        if (nodes == null || cursor >= nodes[0].right) { index = -1; return false; }
-                        var node = nodes[cursor++];
-                        if (math.any(node.maximum < min) || math.any(node.minimum > max)) { cursor = node.right; continue; }
+                        if (nodes.IsEmpty || cursor >= nodes[0].right) { index = -1; return false; }
+                        ref readonly var node = ref nodes[cursor++];
+                        if (node.maximum.x < min.x || node.minimum.x > max.x ||
+                            node.maximum.y < min.y || node.minimum.y > max.y) { cursor = node.right; continue; }
                         if (node.count == 0) continue;
                         next = node.start;
                         end = next + node.count;
@@ -1281,9 +1295,25 @@ namespace DCFApixels.WhimTex
                 }
                 return true;
             }
+            // Each replacement removes at least one vertex and adds one chord.
+            // Avoid packing all edges for a few changes in otherwise dense input.
+            const int minChords = 128, maxEdgesPerChord = 128;
+            int edges = 0, capacity = 0;
+            for (int c = 0; c < original.Count; c++)
+            {
+                edges += original[c].Count;
+                if (scope[c] != CleanupScope.Verified)
+                    capacity += math.min(cleaned[c].Count, original[c].Count - cleaned[c].Count);
+            }
+            using var arcs = capacity >= minChords && capacity * maxEdgesPerChord >= edges
+                ? new NativeArray<int2>(capacity, Allocator.TempJob, NativeArrayOptions.UninitializedMemory) : default;
+            var pending = arcs.IsCreated ? arcs.AsSpan() : Span<int2>.Empty;
+            int offset = 0, queued = 0;
             var indices = new Dictionary<float2, int>();
             for (int c = 0; c < original.Count; c++)
             {
+                int start = offset;
+                offset += original[c].Count;
                 if (scope[c] == CleanupScope.Verified) continue;
                 // Clearing a large ring's dictionary for every subsequent island
                 // would scale with the largest ring, even for four-point paths.
@@ -1300,8 +1330,12 @@ namespace DCFApixels.WhimTex
                     if ((last - first + n) % n == 1) continue;
                     Point64 aa = target.paths[c][i], bb = target.paths[c][next];
                     var box = new Rect64(Math.Min(aa.X, bb.X), Math.Min(aa.Y, bb.Y), Math.Max(aa.X, bb.X), Math.Max(aa.Y, bb.Y));
-                    if (!Clear(aa, bb, box, source, c, first, last, n) ||
-                        !Clear(aa, bb, box, target, c, i, next, cleaned[c].Count)) return false;
+                    // Simplification keeps vertex zero and the original order.
+                    // The closing arc ends just past the ring's final edge.
+                    if (!pending.IsEmpty)
+                        pending[queued++] = new int2(start + first, start + (last == 0 ? n : last));
+                    else if (!Clear(aa, bb, box, source, c, first, last, n) ||
+                             !Clear(aa, bb, box, target, c, i, next, cleaned[c].Count)) return false;
 
                     // A chord replaces only this arc. Outside their joint bounds
                     // the winding and boundary contact of every vertex are unchanged.
@@ -1328,7 +1362,7 @@ namespace DCFApixels.WhimTex
                     }
                 }
             }
-            return true;
+            return queued == 0 || CheckChords(source.paths, edges, arcs, queued);
         }
 
         struct FittedLine { public float2 center, direction; public float error; }

@@ -259,6 +259,82 @@ namespace DCFApixels.WhimTex
             }
         }
 
+        struct CleanupEdge
+        {
+            public Point64 a, b;
+
+            public (float2 min, float2 max) Bounds()
+            {
+                float2 p = new float2(a.X, a.Y), q = new float2(b.X, b.Y);
+                return (math.min(p, q), math.max(p, q));
+            }
+        }
+
+        // The reduced boundary contains only original edges and replacement
+        // chords. Index their union once. Verified islands cannot touch any
+        // other ring, so their original edges alone suffice.
+        static bool CheckChords(List<Path64> paths, int originalCount, NativeArray<int2> arcs, int count)
+        {
+            using var edges = new NativeArray<CleanupEdge>(originalCount + count, Allocator.TempJob, NativeArrayOptions.UninitializedMemory);
+            var packed = edges.AsSpan();
+            int cursor = 0;
+            foreach (var path in paths)
+                for (int i = 0; i < path.Count; i++)
+                    packed[cursor++] = new CleanupEdge { a = path[i], b = path[(i + 1) % path.Count] };
+            foreach (var arc in arcs.AsReadOnlySpan().Slice(0, count))
+                packed[cursor++] = new CleanupEdge { a = packed[arc.x].a, b = packed[arc.y - 1].b };
+
+            using var nodes = new NativeArray<Node>(LocalNodeCount(edges.Length), Allocator.TempJob, NativeArrayOptions.UninitializedMemory);
+            using var rejected = new NativeArray<byte>(count, Allocator.TempJob);
+            new BuildCleanupIndexJob { edges = edges, nodes = nodes }.Run();
+            new CheckChordsJob { edges = edges, nodes = nodes, arcs = arcs, rejected = rejected }
+                .Schedule(count, 32).Complete();
+            foreach (byte invalid in rejected.AsReadOnlySpan())
+                if (invalid != 0) return false;
+            return true;
+        }
+
+        [BurstCompile(FloatMode = FloatMode.Strict)]
+        struct BuildCleanupIndexJob : IJob, BoundsIndex.IBounds
+        {
+            [ReadOnly] public NativeArray<CleanupEdge> edges;
+            public NativeArray<Node> nodes;
+
+            public (float2 min, float2 max) Get(int index) => edges[index].Bounds();
+
+            public void Execute()
+            {
+                int cursor = 0;
+                BoundsIndex.Build(nodes.AsSpan(), this, 0, edges.Length, ref cursor);
+            }
+        }
+
+        [BurstCompile(FloatMode = FloatMode.Strict)]
+        struct CheckChordsJob : IJobParallelFor
+        {
+            [ReadOnly] public NativeArray<CleanupEdge> edges;
+            [ReadOnly] public NativeArray<Node> nodes;
+            [ReadOnly] public NativeArray<int2> arcs;
+            public NativeArray<byte> rejected;
+
+            public void Execute(int index)
+            {
+                int own = edges.Length - rejected.Length + index;
+                var chord = edges[own];
+                var arc = arcs[index];
+                var box = chord.Bounds();
+                var hits = new BoundsIndex.Query { nodes = nodes.AsReadOnlySpan(), min = box.min, max = box.max };
+                while (hits.Next(out int i))
+                {
+                    if (i == own || (i >= arc.x && i < arc.y)) continue;
+                    var edge = edges[i];
+                    if (!Meets(chord.a, chord.b, edge.a, edge.b)) continue;
+                    rejected[index] = 1;
+                    return;
+                }
+            }
+        }
+
         static bool Meets(Point64 aa, Point64 bb, Point64 cc, Point64 dd)
         {
             // Robust integer predicates at the same precision as the union.

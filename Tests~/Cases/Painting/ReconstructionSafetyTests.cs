@@ -18,8 +18,54 @@ public static class ReconstructionSafetyTests
         Signs(t);
         Continuity(t);
         SpatialSelection(t);
+        CleanupTopology(t);
         MtsdfTips(t);
     });
+
+    static void CleanupTopology(TestContext t)
+    {
+        var check = Assembly.GetType("DCFApixels.WhimTex.ArtisticDistanceField", true)
+            .GetMethod("CleanupPreservesTopology", Static);
+        // Exercise the same closing chord in the small and batched paths. Split
+        // a distant straight side into pairs without changing its geometry.
+        foreach (int pairs in new[] { 0, 128 })
+        {
+            var source = new List<float2> { new float2(0, 0), new float2(0, 4) };
+            var target = new List<float2>(source);
+            for (int i = 1; i <= pairs * 2; i++)
+            {
+                var p = new float2(i / 256f, 4);
+                source.Add(p);
+                if ((i & 1) == 0) target.Add(p);
+            }
+            int tip = source.Count, kept = target.Count;
+            var tail = new[] { new float2(2, 1), new float2(4, 4), new float2(4, 0) };
+            source.AddRange(tail);
+            target.AddRange(tail);
+            source.Add(new float2(2, -2));
+            var before = new List<List<float2>> { source };
+            var after = new List<List<float2>> { target };
+            bool Accept() => (bool)check.Invoke(null, new object[] { before, after });
+            string label = "Cleanup with " + pairs + " extra chords: ";
+            source[tip] = target[kept] = new float2(2, .000001f);
+            t.True(Accept(), label + "one quantization unit of clearance");
+            source[tip] = target[kept] = new float2(2, 0);
+            t.True(!Accept(), label + "new point contact");
+            source[tip] = target[kept] = new float2(2, -.1f);
+            t.True(!Accept(), label + "closing chord crosses an original edge");
+            source[tip] = target[kept] = new float2(2, 1);
+            var hole = new List<float2> { new float2(2, -1), new float2(1.9f, -.8f), new float2(2.1f, -.8f) };
+            before.Add(hole);
+            after.Add(hole);
+            t.True(!Accept(), label + "a swept hole rejects the entire cleanup");
+
+            // Both new segments miss all original edges but cross one another.
+            before[1] = new List<float2> { new float2(9, 0), new float2(8, 2), new float2(12, 2),
+                new float2(11, 0), new float2(10, 1), new float2(8, 3), new float2(8, -2), new float2(10, -1) };
+            after[1] = new List<float2> { before[1][0], before[1][3], before[1][4], before[1][7] };
+            t.True(!Accept(), label + "chord against another chord in a later ring");
+        }
+    }
 
     // Coverage can stay below threshold along both sides of a subpixel tip.
     // Integer signs alone cannot detect a detached RGB fragment between texels.
