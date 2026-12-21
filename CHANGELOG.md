@@ -1366,6 +1366,8 @@ All notable changes to WhimTex are documented in this file.
   boundary and topology checks for unchanged groups separated by empty
   horizontal strips. Both modes skip redundant sorting when edges stay in
   order, find scanlines faster and match simplified vertices in a single pass.
+  They also build search bounds from shared vertices, round contour coordinates
+  faster and reuse consecutive vectors when computing areas.
   Corner fitting now checks only nearby holes and islands
   when the changed arcs have stable endpoints. Aligned vertices and horizontal
   edges no longer force repeated scans of long contours. Joining or splitting

@@ -79,10 +79,22 @@ namespace DCFApixels.WhimTex.ThirdParty.Clipper2Lib
 #endif
     }
 
+    // Compare the exact remainder. Adding 0.5 first can round a value just below a tie up to it.
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static long RoundScaled(double value)
+    {
+      const double limit = 1L << 52;
+      if (!(value >= -limit && value <= limit))
+        return (long) Math.Round(value, MidpointRounding.AwayFromZero);
+      long whole = (long)value;
+      double fraction = value - whole;
+      return whole + (fraction >= 0.5 ? 1 : fraction <= -0.5 ? -1 : 0);
+    }
+
     public Point64(PointD pt, double scale)
     {
-      X = (long) Math.Round(pt.x * scale, MidpointRounding.AwayFromZero);
-      Y = (long) Math.Round(pt.y * scale, MidpointRounding.AwayFromZero);
+      X = RoundScaled(pt.x * scale);
+      Y = RoundScaled(pt.y * scale);
 #if USINGZ
       Z = pt.z;
 #endif

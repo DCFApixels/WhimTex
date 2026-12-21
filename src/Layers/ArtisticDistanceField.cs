@@ -1018,23 +1018,59 @@ namespace DCFApixels.WhimTex
 
             public interface IBounds
             {
-                (float2 min, float2 max) Get(int index);
+                (float2 min, float2 max) Leaf(int first, int end);
             }
 
             struct ManagedBounds : IBounds
             {
                 public Func<int, (float2 min, float2 max)> bounds;
-                public (float2 min, float2 max) Get(int index) => bounds(index);
+
+                public (float2 min, float2 max) Leaf(int first, int end)
+                {
+                    var box = bounds(first);
+                    for (int i = first + 1; i < end; i++)
+                    {
+                        var next = bounds(i);
+                        box.min = math.min(box.min, next.min);
+                        box.max = math.max(box.max, next.max);
+                    }
+                    return box;
+                }
             }
 
-            public BoundsIndex(int count, Func<int, (float2 min, float2 max)> bounds)
+            struct RingBounds : IBounds
+            {
+                public Path64 path;
+
+                public (float2 min, float2 max) Leaf(int first, int end)
+                {
+                    // Adjacent edges share vertices. Include the last endpoint, wrapping at the closing edge.
+                    Point64 min = path[first], max = min;
+                    for (int i = first + 1; i <= end; i++)
+                    {
+                        Point64 p = path[i == path.Count ? 0 : i];
+                        if (p.X < min.X) min.X = p.X;
+                        if (p.Y < min.Y) min.Y = p.Y;
+                        if (p.X > max.X) max.X = p.X;
+                        if (p.Y > max.Y) max.Y = p.Y;
+                    }
+                    return (new float2(min.X, min.Y), new float2(max.X, max.Y));
+                }
+            }
+
+            BoundsIndex(int count, Node[] tree)
             {
                 this.count = count;
-                tree = null;
-                if (count <= 8) return;
-                tree = new Node[LocalNodeCount(count)];
+                this.tree = tree;
+            }
+
+            static BoundsIndex Create<T>(int count, T bounds) where T : struct, IBounds
+            {
+                if (count <= 8) return new BoundsIndex(count, null);
+                var nodes = new Node[LocalNodeCount(count)];
                 int cursor = 0;
-                Build(tree, new ManagedBounds { bounds = bounds }, 0, count, ref cursor);
+                Build(nodes, bounds, 0, count, ref cursor);
+                return new BoundsIndex(count, nodes);
             }
 
             public static Node Build<T>(Span<Node> nodes, T bounds, int first, int length, ref int cursor)
@@ -1045,13 +1081,7 @@ namespace DCFApixels.WhimTex
                 if (length <= 8)
                 {
                     node.count = length;
-                    (node.minimum, node.maximum) = bounds.Get(first);
-                    for (int j = first + 1; j < first + length; j++)
-                    {
-                        var box = bounds.Get(j);
-                        node.minimum = math.min(node.minimum, box.min);
-                        node.maximum = math.max(node.maximum, box.max);
-                    }
+                    (node.minimum, node.maximum) = bounds.Leaf(first, first + length);
                 }
                 else
                 {
@@ -1064,7 +1094,12 @@ namespace DCFApixels.WhimTex
                 return nodes[id] = node;
             }
 
-            public static BoundsIndex Edges(List<float2> path) => new BoundsIndex(path.Count, i =>
+            public static BoundsIndex Edges(Path64 path) => Create(path.Count, new RingBounds { path = path });
+
+            public static BoundsIndex Create(int count, Func<int, (float2 min, float2 max)> bounds) =>
+                Create(count, new ManagedBounds { bounds = bounds });
+
+            public static BoundsIndex Edges(List<float2> path) => Create(path.Count, i =>
             {
                 float2 a = path[i], b = path[(i + 1) % path.Count];
                 return (math.min(a, b), math.max(a, b));
@@ -1120,16 +1155,7 @@ namespace DCFApixels.WhimTex
             public BoundsIndex.Query Query(Rect64 box)
             {
                 if (path.Count <= 8) return new BoundsIndex.Query { end = path.Count };
-                if (edges.Empty)
-                {
-                    var ring = path;
-                    edges = new BoundsIndex(ring.Count, i =>
-                    {
-                        Point64 a = ring[i], b = ring[(i + 1) % ring.Count];
-                        return (new float2(Math.Min(a.X, b.X), Math.Min(a.Y, b.Y)),
-                            new float2(Math.Max(a.X, b.X), Math.Max(a.Y, b.Y)));
-                    });
-                }
+                if (edges.Empty) edges = BoundsIndex.Edges(path);
                 return edges.Overlaps(new float2(box.left, box.top), new float2(box.right, box.bottom));
             }
 
@@ -1176,7 +1202,7 @@ namespace DCFApixels.WhimTex
                     bounds[i] = InternalClipper.GetBounds(paths[i]);
                     rings[i] = new RingIndex(paths[i]);
                 }
-                index = new BoundsIndex(paths.Count, i => (Min(bounds[i]), Max(bounds[i])));
+                index = BoundsIndex.Create(paths.Count, i => (Min(bounds[i]), Max(bounds[i])));
             }
 
             // Both boxes are converted monotonically for rejection only. The
@@ -1630,11 +1656,12 @@ namespace DCFApixels.WhimTex
         {
             if (points.Count < 3) return 0;
             float sum = 0;
-            float2 origin = points[0];
-            for (int i = 1; i + 1 < points.Count; i++)
+            float2 origin = points[0], a = points[1] - origin;
+            for (int i = 2; i < points.Count; i++)
             {
-                float2 a = points[i] - origin, b = points[i + 1] - origin;
+                float2 b = points[i] - origin;
                 sum += a.x * b.y - a.y * b.x;
+                a = b;
             }
             return sum * .5f;
         }

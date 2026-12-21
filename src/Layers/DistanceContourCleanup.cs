@@ -300,7 +300,18 @@ namespace DCFApixels.WhimTex
             [ReadOnly] public NativeArray<CleanupEdge> edges;
             public NativeArray<Node> nodes;
 
-            public (float2 min, float2 max) Get(int index) => edges[index].Bounds();
+            public (float2 min, float2 max) Leaf(int first, int end)
+            {
+                // This array mixes rings and replacement chords. Each edge needs both endpoints.
+                var box = edges[first].Bounds();
+                for (int i = first + 1; i < end; i++)
+                {
+                    var next = edges[i].Bounds();
+                    box.min = math.min(box.min, next.min);
+                    box.max = math.max(box.max, next.max);
+                }
+                return box;
+            }
 
             public void Execute()
             {

@@ -32,6 +32,7 @@ public static class DistanceCornerFitTests
         CheckLocalTrees(t, type);
         CheckParallelColoring(t, type);
         CheckContourCleanup(t, type);
+        CheckScaledCoordinates(t);
         CheckIndexedContainment(t, type);
         CheckCornerRegions(t, type);
         CheckNormalizationHistory(t, type);
@@ -250,10 +251,35 @@ public static class DistanceCornerFitTests
             t.Equal(serial[i % serial.Length], parallel[i], "Ordered contour colour " + i);
     }
 
+    static void CheckScaledCoordinates(TestContext t)
+    {
+        // Test both sides of a tie, including the predecessor of 0.5 where adding 0.5 loses a bit.
+        foreach (double tie in new[] { .5, 1.5, 123456.5, 4503599627370495.5, 4503599627370496d })
+        for (int step = -1; step <= 1; step++)
+        foreach (double scale in new[] { 1d, 1e6 })
+        {
+            double x = BitConverter.Int64BitsToDouble(BitConverter.DoubleToInt64Bits(tie) + step) / scale;
+            var point = new Point64(new PointD(x, -x), scale);
+            long expected = (long)Math.Round(x * scale, MidpointRounding.AwayFromZero);
+            t.True(point.X == expected && point.Y == -expected, $"Scaled midpoint {tie}, step {step}, scale {scale}");
+        }
+    }
+
     static void CheckIndexedContainment(TestContext t, Type type)
     {
         var ring = type.GetNestedType("RingIndex", BindingFlags.NonPublic);
         var locate = ring.GetMethod("Locate");
+        // Only the wrapped endpoint extends the final leaf down to y=0.
+        var closed = new Path64 { new Point64(0, 0), new Point64(64, 0) };
+        for (int x = 64; x >= 0; x--) closed.Add(new Point64(x, 64));
+        var rectangle = Activator.CreateInstance(ring, new object[] { closed });
+        foreach (int x in new[] { -1, 0, 1, 64, 65 })
+        {
+            var p = new Point64(x, 1);
+            t.Equal(InternalClipper.PointInPolygon(p, closed),
+                (PointInPolygonResult)locate.Invoke(rectangle, new object[] { p }), $"Closing edge at {x}");
+        }
+
         // Repeated heights, horizontal runs across the closing edge, local extrema
         // and a wholly flat path. All coordinates collapse to very few float bounds.
         const long offset = 6000000000L;

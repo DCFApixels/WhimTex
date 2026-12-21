@@ -289,6 +289,8 @@ The SDF contour cache can inspect sorted minima, omit independent scan bands,
 track the originating minimum of each output and detect paths appended after the sweep.
 The sweep uses a direct integer search for scanline insertion. When active edges
 remain ordered, it reuses their projected positions and skips the auxiliary sort.
+Scaled PointD coordinates use the fractional remainder for midpoint rounding
+through ±2⁵² and retain the original rounding routine outside that range.
 Clipping operations and predicates are unchanged. Copyright headers are retained.
 
 Copyright Angus Johnson 2010–2025. Distributed under the Boost Software License 1.0;
