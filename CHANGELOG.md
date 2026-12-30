@@ -1343,17 +1343,16 @@ All notable changes to WhimTex are documented in this file.
 ### Changed
 
 - Sharp AA and MTSDF in SDF and Outline now simplify contours, fit corners,
-  prepare edges and build distance search trees in parallel. WhimTex checks
-  small isolated contours in batches. Both modes rule out distant edges
-  faster and use Burst to check large batches of new segments against the
-  original edges and each other in parallel. Checks for point contacts,
+  prepare edges and build distance search trees in parallel. Both modes
+  use Burst to detect repeated vertices and check intersections and hole
+  containment using one index of original and replacement edges. Checks for point contacts,
   narrow gaps and holes still finish in the same frame. Unrestricted Sharp AA
   skips duplicate joins on fitted closed contours. Tracing reuses
   grid crossings across rows and walks unbranched loops directly. Both modes
   skip lookups when no corners are confirmed and build the top-level search
   tree in Burst. They reuse one set of Clipper buffers between calculations
-  and discard oversized buffers. MTSDF colors independent contours in parallel
-  and reuses each closed contour's ordered corner indices for edge coloring.
+  and discard oversized buffers. MTSDF colors edges directly in the prepared
+  contour buffers with Burst, including long contours that change on every stroke.
   On drawings with many separate shapes, MTSDF and unrestricted Sharp AA
   narrow the search to nearby contours for each block of pixels.
   MTSDF skips more distant contours and branches that cannot improve any

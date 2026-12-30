@@ -220,8 +220,10 @@ public static class DistanceCornerFitTests
         var square = new List<float2> { new float2(0, 0), new float2(1, 0), new float2(1, 1), new float2(0, 1) };
         var triangle = new List<float2> { new float2(0, 0), new float2(2, 0), new float2(1, 3) };
         var line = new List<float2> { new float2(3, 4), new float2(5, 6) };
-        int[] Colors(int copies)
+        int[] Colors(int copies, bool singleCorner = false)
         {
+            var reliable = new HashSet<int2>();
+            if (singleCorner) reliable.Add(new int2(0, 4096)); // Last corner of the square.
             var paths = new List<(List<float2>, bool)>();
             for (int i = 0; i < copies; i++)
             {
@@ -231,7 +233,7 @@ public static class DistanceCornerFitTests
             }
             using var geometry = (IDisposable)Activator.CreateInstance(args[0].ParameterType, true);
             build.Invoke(null, new object[] { geometry, Activator.CreateInstance(args[1].ParameterType),
-                paths, int.MaxValue, new HashSet<int2>(), true, true, Activator.CreateInstance(args[7].ParameterType),
+                paths, singleCorner ? 0 : int.MaxValue, reliable, true, true, Activator.CreateInstance(args[7].ParameterType),
                 new List<int>(), new List<float>() });
             object features = geometry.GetType().GetField("features").GetValue(geometry);
             var item = features.GetType().GetProperty("Item");
@@ -242,13 +244,21 @@ public static class DistanceCornerFitTests
             return result;
         }
 
-        // One full parallel batch, skipped open paths and a serial tail.
+        // Multiple batches with skipped open paths and an incomplete last batch.
         int[] serial = Colors(1), parallel = Colors(131);
         t.Equal(8, serial.Length, "Square, open segment and triangle");
         t.True(Array.Exists(serial, mask => (mask & 7) != 7), "Reference contains coloured edges");
         t.Equal(serial.Length * 131, parallel.Length, "Every edge is emitted");
         for (int i = 0; i < parallel.Length; i++)
             t.Equal(serial[i % serial.Length], parallel[i], "Ordered contour colour " + i);
+
+        // The two synthetic split points wrap onto edges 0 and 1. Number
+        // the chains in traversal order, then leave unsupported edges white.
+        var split = Colors(1, true);
+        int[] expected = { 6, 5, 5, 3, 7, 7, 7, 7 };
+        t.Equal(expected.Length, split.Length, "Single corner feature count");
+        for (int i = 0; i < expected.Length; i++)
+            t.Equal(expected[i], split[i] & 7, "Wrapped single corner colour " + i);
     }
 
     static void CheckScaledCoordinates(TestContext t)
@@ -433,7 +443,7 @@ public static class DistanceCornerFitTests
         actual.Add(cut);
         t.True(!Safe(), "An isolated chord crossing its own notch must fail");
 
-        // Exceed the short-ring job limit and remove an entire run on the closing arc.
+        // Remove an entire run on the closing arc of a long ring.
         var square = new List<float2> { new float2(0, 0), new float2(80, 0), new float2(80, 80), new float2(0, 80) };
         var dense = new List<float2>(square);
         for (int y = 79; y > 0; y--) dense.Add(new float2(0, y));
@@ -450,6 +460,18 @@ public static class DistanceCornerFitTests
         rings.Add(touching);
         actual.Add(touching);
         t.True(!Safe(), "A neighbouring tip on the closing chord still vetoes cleanup");
+
+        // The chord skips the tip without crossing the small ring. A second
+        // replacement on the same boundary must also participate in the ray test.
+        var cap = new List<float2> { new float2(0, 0), new float2(2, -2), new float2(4, 0),
+            new float2(4, 4), new float2(2, 6), new float2(0, 4) };
+        var box = new List<float2> { cap[0], cap[2], cap[3], cap[5] };
+        var hole = new List<float2> { new float2(2, 1), new float2(2, 2), new float2(3, 1) };
+        rings[0] = cap; actual[0] = box;
+        rings[1] = actual[1] = hole;
+        t.True(Safe(), "An untouched hole between two replacement chords is preserved");
+        for (int i = 0; i < hole.Count; i++) hole[i] = new float2(2, 5) + (hole[i] - 2) * .25f;
+        t.True(!Safe(), "A hole wholly inside a removed cap vetoes both replacements");
     }
 
     static void CheckTime(TestContext test, Stopwatch clock, string label) => test.True(

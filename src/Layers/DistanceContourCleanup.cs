@@ -134,134 +134,17 @@ namespace DCFApixels.WhimTex
             }
         }
 
-        enum CleanupScope : byte { AllContours, OwnContour, Verified }
-
-        // Cleanup only removes vertices. Every chord and the entire region it
-        // sweeps lie inside the source box. Even a single shared endpoint must
-        // keep both paths in the full contact and containment checks.
-        static bool IsIsolated(ContourIndex source, int path)
-        {
-            Rect64 box = source.bounds[path];
-            var nearby = source.Overlaps(box, box);
-            while (nearby.Next(out int other))
-            {
-                if (other == path) continue;
-                Rect64 bounds = source.bounds[other];
-                if (bounds.right >= box.left && bounds.left <= box.right &&
-                    bounds.bottom >= box.top && bounds.top <= box.bottom) return false;
-            }
-            return true;
-        }
-
         struct CleanupRange
         {
-            public int path, start, original, reduced;
-            public bool verified;
-        }
-
-        struct CleanupPoint
-        {
-            public float2 point;
-            public Point64 quantized;
-        }
-
-        static CleanupScope[] CheckIsolatedContours(List<List<float2>> original, List<List<float2>> reduced,
-            ContourIndex source, ContourIndex target)
-        {
-            const int maxRingSize = 64;
-            var scope = new CleanupScope[original.Count];
-            var batch = new List<CleanupRange>();
-            int length = 0;
-            for (int i = 0; i < original.Count; i++)
-            {
-                int n = original[i].Count, m = reduced[i].Count;
-                if (n == m || !IsIsolated(source, i)) continue;
-                scope[i] = CleanupScope.OwnContour;
-                // Use the existing edge index for long rings. The short-ring
-                // job compares all non-replaced edges and needs bounded work.
-                if (n > maxRingSize || m < 3 || m > n) continue;
-                if (length + n + m > CleanupBatchVertices) Flush();
-                batch.Add(new CleanupRange { path = i, start = length, original = n, reduced = m });
-                length += n + m;
-            }
-            if (length != 0) Flush();
-            return scope;
-
-            void Flush()
-            {
-                using var ranges = new NativeArray<CleanupRange>(batch.ToArray(), Allocator.TempJob);
-                using var vertices = new NativeArray<CleanupPoint>(length, Allocator.TempJob, NativeArrayOptions.UninitializedMemory);
-                var packed = vertices.AsSpan();
-                int cursor = 0;
-                foreach (var range in batch)
-                {
-                    int i = range.path;
-                    for (int j = 0; j < range.original; j++)
-                        packed[cursor++] = new CleanupPoint { point = original[i][j], quantized = source.paths[i][j] };
-                    for (int j = 0; j < range.reduced; j++)
-                        packed[cursor++] = new CleanupPoint { point = reduced[i][j], quantized = target.paths[i][j] };
-                }
-
-                new CheckIsolatedJob { ranges = ranges, vertices = vertices }.Schedule(batch.Count, 8).Complete();
-                foreach (var range in ranges.AsReadOnlySpan())
-                    if (range.verified) scope[range.path] = CleanupScope.Verified;
-                batch.Clear();
-                length = 0;
-            }
-        }
-
-        [BurstCompile(FloatMode = FloatMode.Strict)]
-        struct CheckIsolatedJob : IJobParallelFor
-        {
-            public NativeArray<CleanupRange> ranges;
-            [ReadOnly] public NativeArray<CleanupPoint> vertices;
-
-            public void Execute(int index)
-            {
-                CleanupRange range = ranges[index];
-                var points = vertices.AsReadOnlySpan();
-                var original = points.Slice(range.start, range.original);
-                var reduced = points.Slice(range.start + range.original, range.reduced);
-                // Match the managed duplicate check before mapping
-                // the ordered subsequence. Leave ambiguous cases to that path.
-                for (int i = 0; i < original.Length; i++)
-                    for (int j = 0; j < i; j++)
-                        if (math.all(original[i].point == original[j].point)) return;
-
-                var indices = new FixedList128Bytes<byte>();
-                int cursor = 0;
-                for (int i = 0; i < reduced.Length; i++)
-                {
-                    while (cursor < original.Length && math.any(original[cursor].point != reduced[i].point)) cursor++;
-                    if (cursor == original.Length) return;
-                    indices.Add((byte)cursor++);
-                }
-                for (int i = 0; i < reduced.Length; i++)
-                {
-                    int next = (i + 1) % reduced.Length;
-                    int first = indices[i], span = (indices[next] - first + original.Length) % original.Length;
-                    if (span == 1) continue;
-                    Point64 a = reduced[i].quantized, b = reduced[next].quantized;
-                    if (!Clear(a, b, original, first, span) || !Clear(a, b, reduced, i, 1)) return;
-                }
-                range.verified = true;
-                ranges[index] = range;
-            }
-
-            static bool Clear(Point64 a, Point64 b, ReadOnlySpan<CleanupPoint> ring, int first, int span)
-            {
-                for (int i = 0; i < ring.Length; i++)
-                {
-                    if ((i - first + ring.Length) % ring.Length < span) continue;
-                    if (Meets(a, b, ring[i].quantized, ring[(i + 1) % ring.Length].quantized)) return false;
-                }
-                return true;
-            }
+            public int start, original, reduced;
+            public bool sourceHorizontal, targetHorizontal;
         }
 
         struct CleanupEdge
         {
             public Point64 a, b;
+            public int ring;
+            public bool removed;
 
             public (float2 min, float2 max) Bounds()
             {
@@ -270,25 +153,51 @@ namespace DCFApixels.WhimTex
             }
         }
 
-        // The reduced boundary contains only original edges and replacement
-        // chords. Index their union once. Verified islands cannot touch any
-        // other ring, so their original edges alone suffice.
-        static bool CheckChords(List<Path64> paths, int originalCount, NativeArray<int2> arcs, int count)
+        // One index contains the original edges followed by all replacement
+        // chords. The reduced ring consists of the retained edges and its chords.
+        static bool CleanupPreservesTopology(List<List<float2>> original, List<List<float2>> cleaned)
         {
-            using var edges = new NativeArray<CleanupEdge>(originalCount + count, Allocator.TempJob, NativeArrayOptions.UninitializedMemory);
-            var packed = edges.AsSpan();
-            int cursor = 0;
-            foreach (var path in paths)
-                for (int i = 0; i < path.Count; i++)
-                    packed[cursor++] = new CleanupEdge { a = path[i], b = path[(i + 1) % path.Count] };
-            foreach (var arc in arcs.AsReadOnlySpan().Slice(0, count))
-                packed[cursor++] = new CleanupEdge { a = packed[arc.x].a, b = packed[arc.y - 1].b };
+            using var timing = DistanceFieldTiming.Measure("contour.topologyGuard");
+            if (original.Count != cleaned.Count) return false;
+            if (original.Count == 0) return true;
+            using var ranges = new NativeArray<CleanupRange>(original.Count, Allocator.TempJob);
+            var layout = ranges.AsSpan();
+            int length = 0, edgeCount = 0, capacity = 0;
+            for (int i = 0; i < original.Count; i++)
+            {
+                int n = original[i].Count, m = cleaned[i].Count;
+                if (m != n && (m < 3 || m > n)) return false;
+                layout[i] = new CleanupRange { start = length, original = n, reduced = m };
+                length += n + (n == m ? 0 : m);
+                edgeCount += n;
+                // Each chord removes at least one vertex.
+                capacity += math.min(m, n - m);
+            }
 
-            using var nodes = new NativeArray<Node>(LocalNodeCount(edges.Length), Allocator.TempJob, NativeArrayOptions.UninitializedMemory);
-            using var rejected = new NativeArray<byte>(count, Allocator.TempJob);
-            new BuildCleanupIndexJob { edges = edges, nodes = nodes }.Run();
-            new CheckChordsJob { edges = edges, nodes = nodes, arcs = arcs, rejected = rejected }
-                .Schedule(count, 32).Complete();
+            const NativeArrayOptions raw = NativeArrayOptions.UninitializedMemory;
+            using var points = new NativeArray<float2>(length, Allocator.TempJob, raw);
+            var packed = points.AsSpan();
+            int cursor = 0;
+            for (int i = 0; i < original.Count; i++)
+            {
+                foreach (var p in original[i]) packed[cursor++] = p;
+                if (original[i].Count != cleaned[i].Count)
+                    foreach (var p in cleaned[i]) packed[cursor++] = p;
+            }
+            using var edges = new NativeArray<CleanupEdge>(edgeCount + capacity, Allocator.TempJob, raw);
+            using var arcs = new NativeArray<int2>(capacity, Allocator.TempJob, raw);
+            using var nodes = new NativeArray<Node>(LocalNodeCount(edges.Length), Allocator.TempJob, raw);
+            using var count = new NativeReference<int>(Allocator.TempJob);
+            using (DistanceFieldTiming.Measure("contour.cleanupIndex"))
+                new BuildCleanupIndexJob { points = points, ranges = ranges, edges = edges, arcs = arcs,
+                    nodes = nodes, edgeCount = edgeCount, count = count }.Run();
+            int chords = count.Value;
+            if (chords <= 0) return chords == 0;
+
+            using var rejected = new NativeArray<byte>(chords, Allocator.TempJob);
+            using (DistanceFieldTiming.Measure("contour.cleanupChords"))
+                new CheckChordsJob { edges = edges, edgeCount = edgeCount, ranges = ranges,
+                    nodes = nodes, arcs = arcs, rejected = rejected }.Schedule(chords, 32).Complete();
             foreach (byte invalid in rejected.AsReadOnlySpan())
                 if (invalid != 0) return false;
             return true;
@@ -297,12 +206,16 @@ namespace DCFApixels.WhimTex
         [BurstCompile(FloatMode = FloatMode.Strict)]
         struct BuildCleanupIndexJob : IJob, BoundsIndex.IBounds
         {
-            [ReadOnly] public NativeArray<CleanupEdge> edges;
+            [ReadOnly] public NativeArray<float2> points;
+            public NativeArray<CleanupRange> ranges;
+            public NativeArray<CleanupEdge> edges;
+            public NativeArray<int2> arcs;
             public NativeArray<Node> nodes;
+            public int edgeCount;
+            public NativeReference<int> count;
 
             public (float2 min, float2 max) Leaf(int first, int end)
             {
-                // This array mixes rings and replacement chords. Each edge needs both endpoints.
                 var box = edges[first].Bounds();
                 for (int i = first + 1; i < end; i++)
                 {
@@ -313,10 +226,81 @@ namespace DCFApixels.WhimTex
                 return box;
             }
 
+            static bool HasDuplicate(ReadOnlySpan<float2> ring)
+            {
+                // Compare the original floats, before micropixel quantization.
+                if (ring.Length <= 16)
+                {
+                    for (int i = 1; i < ring.Length; i++)
+                        for (int j = 0; j < i; j++)
+                            if (math.all(ring[i] == ring[j])) return true;
+                    return false;
+                }
+                // Pixel-aligned floats share low bits. Mix the high bits into
+                // the bucket index bijectively, preserving exact equality.
+                using var seen = new NativeHashSet<uint2>(ring.Length, Allocator.Temp);
+                for (int i = 0; i < ring.Length; i++)
+                {
+                    uint2 key = math.asuint(math.select(ring[i], float2.zero, ring[i] == 0)) * 0x9E3779B9u;
+                    if (!seen.Add(key ^ (key >> 16))) return true;
+                }
+                return false;
+            }
+
             public void Execute()
             {
-                int cursor = 0;
-                BoundsIndex.Build(nodes.AsSpan(), this, 0, edges.Length, ref cursor);
+                count.Value = -1; // Any ambiguous ring vetoes simplification of the entire batch.
+                int offset = 0, queued = 0;
+                var data = points.AsReadOnlySpan();
+                var packed = edges.AsSpan();
+                for (int c = 0; c < ranges.Length; c++)
+                {
+                    var range = ranges[c];
+                    int n = range.original, m = range.reduced;
+                    var ring = data.Slice(range.start, n);
+                    if (HasDuplicate(ring)) return;
+                    if (n == 0) continue;
+
+                    int start = offset;
+                    offset += n;
+                    var source = packed.Slice(start, n);
+                    Point64 firstPoint = QuantizePoint(ring[0]), a = firstPoint;
+                    range.sourceHorizontal = range.targetHorizontal = true;
+                    for (int i = 0; i < n; i++)
+                    {
+                        var b = i + 1 == n ? firstPoint : QuantizePoint(ring[i + 1]);
+                        source[i] = new CleanupEdge { a = a, b = b, ring = c };
+                        range.sourceHorizontal &= b.Y == firstPoint.Y;
+                        a = b;
+                    }
+                    if (n == m) continue;
+
+                    // The simplifier retains vertex zero and walks in order.
+                    var reduced = data.Slice(range.start + n, m);
+                    if (math.any(ring[0] != reduced[0])) return;
+                    int cursor = 0;
+                    for (int i = 0; i < m; i++)
+                    {
+                        int first = cursor;
+                        range.targetHorizontal &= source[first].a.Y == firstPoint.Y;
+                        if (i + 1 == m) cursor = n;
+                        else
+                        {
+                            cursor++;
+                            while (cursor < n && math.any(ring[cursor] != reduced[i + 1])) cursor++;
+                            if (cursor == n) return;
+                        }
+                        if (cursor == first + 1) continue;
+                        for (int j = first; j < cursor; j++) source[j].removed = true;
+                        arcs[queued] = new int2(start + first, start + cursor);
+                        packed[edgeCount + queued++] = new CleanupEdge { a = source[first].a, b = source[cursor - 1].b, ring = c };
+                    }
+                    ranges[c] = range;
+                }
+                count.Value = queued;
+                if (queued == 0) return;
+                int next = 0;
+                BoundsIndex.Build(nodes.AsSpan(), this, 0, edgeCount + queued, ref next);
             }
         }
 
@@ -324,25 +308,61 @@ namespace DCFApixels.WhimTex
         struct CheckChordsJob : IJobParallelFor
         {
             [ReadOnly] public NativeArray<CleanupEdge> edges;
+            [ReadOnly] public NativeArray<CleanupRange> ranges;
             [ReadOnly] public NativeArray<Node> nodes;
             [ReadOnly] public NativeArray<int2> arcs;
+            public int edgeCount;
             public NativeArray<byte> rejected;
 
             public void Execute(int index)
             {
-                int own = edges.Length - rejected.Length + index;
+                int own = edgeCount + index;
                 var chord = edges[own];
                 var arc = arcs[index];
-                var box = chord.Bounds();
-                var hits = new BoundsIndex.Query { nodes = nodes.AsReadOnlySpan(), min = box.min, max = box.max };
+                // The changed region is bounded by the chord and its original
+                // arc. Check containment even if no edge crosses the chord.
+                long left = chord.b.X, right = left, top = chord.b.Y, bottom = top;
+                for (int i = arc.x; i < arc.y; i++)
+                {
+                    var p = edges[i].a;
+                    left = Math.Min(left, p.X); right = Math.Max(right, p.X);
+                    top = Math.Min(top, p.Y); bottom = Math.Max(bottom, p.Y);
+                }
+                var hits = new BoundsIndex.Query { nodes = nodes.AsReadOnlySpan(),
+                    min = new float2(left, top), max = new float2(right, bottom) };
                 while (hits.Next(out int i))
                 {
                     if (i == own || (i >= arc.x && i < arc.y)) continue;
                     var edge = edges[i];
-                    if (!Meets(chord.a, chord.b, edge.a, edge.b)) continue;
-                    rejected[index] = 1;
-                    return;
+                    var p = edge.a;
+                    if (Meets(chord.a, chord.b, p, edge.b) ||
+                        (i < edgeCount && edge.ring != chord.ring &&
+                         p.X >= left && p.X <= right && p.Y >= top && p.Y <= bottom &&
+                         !SameLocation(chord.ring, p)))
+                    {
+                        rejected[index] = 1;
+                        return;
+                    }
                 }
+            }
+
+            bool SameLocation(int ring, Point64 p)
+            {
+                var range = ranges[ring];
+                var before = PointInPolygonResult.IsOutside;
+                var after = PointInPolygonResult.IsOutside;
+                var ray = new BoundsIndex.Query { nodes = nodes.AsReadOnlySpan(),
+                    min = new float2(long.MinValue, p.Y), max = new float2(p.X, p.Y) };
+                while (ray.Next(out int i))
+                {
+                    var edge = edges[i];
+                    if (edge.ring != ring) continue;
+                    if (i < edgeCount && !range.sourceHorizontal)
+                        AccumulateCrossing(edge.a, edge.b, p, ref before);
+                    if (!edge.removed && !range.targetHorizontal)
+                        AccumulateCrossing(edge.a, edge.b, p, ref after);
+                }
+                return before == after;
             }
         }
 

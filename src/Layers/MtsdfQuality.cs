@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using Unity.Burst;
 using Unity.Collections;
 using Unity.Collections.LowLevel.Unsafe;
@@ -10,66 +9,76 @@ namespace DCFApixels.WhimTex
 {
     internal static partial class ArtisticDistanceField
     {
-        // Independent, bounded distance-aware coloring. Hard constraints are the
-        // corner-chain adjacencies; nearby nonadjacent edges supply soft costs.
-        // There is deliberately no all-pairs graph or cross-contour recoloring.
-        // Only closed loops are queued. Each worker owns an ordered list
-        // of unique corner indices and can insert the two split points in it.
-        static int[] ColorDistanceContour(List<float2> path, List<int> starts)
+        // Each path owns a disjoint slice. Color it before the local tree reorders edges.
+        [BurstCompile(FloatMode = FloatMode.Strict)]
+        struct ColorContoursJob : IJobParallelFor
         {
-            int count = path.Count;
-            var masks = new int[count];
-            // A one-corner closed loop still needs distinct colors on the two
-            // sides of that corner. Add two smooth, artificial chain boundaries.
-            if (starts.Count == 1 && count >= 3)
+            [ReadOnly] public NativeArray<EdgeRange> paths;
+            [NativeDisableParallelForRestriction] public NativeArray<EdgePoint> points;
+
+            public void Execute(int index)
             {
-                int first = starts[0];
-                starts.Add((first + math.max(1, count / 3)) % count);
-                starts.Add((first + math.max(2, 2 * count / 3)) % count);
-                starts.Sort();
+                var path = paths[index];
+                if (path.reused || !path.hasCorners || path.featureCount == 0) return;
+                ColorDistanceContour(points.AsSpan().Slice(path.start, path.count));
             }
-            int chains = starts.Count;
+        }
+
+        static void ColorDistanceContour(Span<EdgePoint> path)
+        {
+            int count = path.Length, chains = 0, corner = 0;
+            for (int i = 0; i < count; i++)
+                if (path[i].mask == 0) { chains++; corner = i; }
+
+            // A single corner still needs different colors on its two sides.
+            if (chains == 1 && count >= 3)
+            {
+                path[(corner + count / 3) % count].mask = 0;
+                path[(corner + 2 * count / 3) % count].mask = 0;
+                chains = 3;
+            }
             if (chains < 2)
             {
-                Array.Fill(masks, 7);
-                return masks;
+                for (int i = 0; i < count; i++) path[i].mask = 7;
+                return;
             }
-            var edgeChains = new int[count];
-            var colors = new int[chains];
-            for (int chain = 0; chain < chains; chain++)
+
+            // Reuse the mask as a temporary chain index. Edges before the first
+            // corner belong to the last chain, including across the closing edge.
+            int currentChain = -1;
+            for (int i = 0; i < count; i++)
             {
-                // Start mostly bipartite so proximity relaxation can actually
-                // choose the third color. A repeating 0/1/2 pattern locks every
-                // vertex of a 3k-cycle against any one-vertex recoloring.
-                colors[chain] = chain & 1;
-                if (chain == chains - 1 && colors[chain] == colors[0])
-                    colors[chain] = 2;
-                int end = starts[(chain + 1) % chains];
-                for (int edge = starts[chain]; edge != end; edge = (edge + 1) % count)
-                    edgeChains[edge] = chain;
+                if (path[i].mask == 0) currentChain++;
+                path[i].mask = currentChain < 0 ? chains - 1 : currentChain;
             }
+            using var colorBuffer = new NativeArray<int>(chains, Allocator.Temp, NativeArrayOptions.UninitializedMemory);
+            var colors = colorBuffer.AsSpan();
+            for (int i = 0; i < chains; i++) colors[i] = i & 1;
+            if ((chains & 1) != 0) colors[chains - 1] = 2;
 
             // Very complicated contours retain valid topology-only coloring.
             // These bounds affect the optional optimization, not the contour.
             const int maxChains = 16384, neighborsPerChain = 8, maxCells = 32768;
-            if (chains <= maxChains)
+            if (chains > 3 && chains <= maxChains)
             {
-                var neighbors = new int[chains * neighborsPerChain];
-                var distances = new float[neighbors.Length];
+                using var neighborBuffer = new NativeArray<int>(chains * neighborsPerChain, Allocator.Temp, NativeArrayOptions.UninitializedMemory);
+                var neighbors = neighborBuffer.AsSpan();
+                using var distanceBuffer = new NativeArray<float>(neighbors.Length, Allocator.Temp, NativeArrayOptions.UninitializedMemory);
+                var distances = distanceBuffer.AsSpan();
                 for (int i = 0; i < neighbors.Length; i++) { neighbors[i] = -1; distances[i] = float.MaxValue; }
-                float2 minimum = path[0], maximum = path[0];
-                for (int i = 1; i < count; i++) { minimum = math.min(minimum, path[i]); maximum = math.max(maximum, path[i]); }
+                float2 minimum = path[0].p, maximum = path[0].p;
+                for (int i = 1; i < count; i++) { minimum = math.min(minimum, path[i].p); maximum = math.max(maximum, path[i].p); }
                 float2 extent = maximum - minimum;
                 float cellSize = math.max(2, math.sqrt(math.max(0, extent.x * extent.y) / maxCells));
                 if (math.isfinite(cellSize))
                 {
-                    var cells = new Dictionary<int2, QualityColorBucket>(math.min(count, maxCells));
+                    var cells = new NativeHashMap<int2, QualityColorBucket>(math.min(count, maxCells), Allocator.Temp);
                     for (int edge = 0; edge < count; edge++)
                     {
-                        float2 a = path[edge], b = path[(edge + 1) % count];
+                        float2 a = path[edge].p, b = path[(edge + 1) % count].p;
                         if (!math.all(math.isfinite(a)) || !math.all(math.isfinite(b))) continue;
-                        int chain = edgeChains[edge], budget = 96;
-                        int steps = (int)math.clamp(math.ceil(math.distance(a, b) / cellSize), 1, 8);
+                        int chain = path[edge].mask, budget = 96;
+                        int steps = (int)math.clamp(math.ceil(EdgeLength(a - b) / cellSize), 1, 8);
                         int2 previousCell = new int2(int.MinValue);
                         for (int sample = 0; sample <= steps; sample++)
                         {
@@ -82,11 +91,11 @@ namespace DCFApixels.WhimTex
                                     if (!cells.TryGetValue(cell + new int2(x, y), out var bucket)) continue;
                                     for (int k = 0; k < bucket.edges.Length && budget > 0; k++)
                                     {
-                                        int other = bucket.edges[k], otherChain = edgeChains[other];
+                                        int other = bucket.edges[k], otherChain = path[other].mask;
                                         budget--;
                                         int gap = math.abs(chain - otherChain);
                                         if (gap <= 1 || gap == chains - 1) continue;
-                                        float distance = QualitySegmentDistanceSquared(a, b, path[other], path[(other + 1) % count]);
+                                        float distance = QualitySegmentDistanceSquared(a, b, path[other].p, path[(other + 1) % count].p);
                                         if (!math.isfinite(distance)) continue;
                                         RememberQualityNeighbor(neighbors, distances, chain, otherChain, distance, neighborsPerChain);
                                         RememberQualityNeighbor(neighbors, distances, otherChain, chain, distance, neighborsPerChain);
@@ -94,10 +103,11 @@ namespace DCFApixels.WhimTex
                                 }
                             bool exists = cells.TryGetValue(cell, out var current);
                             if (!exists && cells.Count >= maxCells) continue;
-                            current.Add(edge, edgeChains);
+                            current.Add(edge, path);
                             cells[cell] = current;
                         }
                     }
+                    cells.Dispose();
                     // A few deterministic relaxation sweeps, never violating a
                     // corner adjacency even when soft proximity costs conflict.
                     for (int sweep = 0; sweep < 3; sweep++)
@@ -118,23 +128,22 @@ namespace DCFApixels.WhimTex
                         }
                 }
             }
-            for (int i = 0; i < count; i++) masks[i] = 7 ^ (1 << colors[edgeChains[i]]);
-            return masks;
+            for (int i = 0; i < count; i++) path[i].mask = 7 ^ (1 << colors[path[i].mask]);
         }
 
         struct QualityColorBucket
         {
             public FixedList64Bytes<int> edges;
-            public void Add(int edge, int[] chains)
+            public void Add(int edge, ReadOnlySpan<EdgePoint> path)
             {
                 for (int i = 0; i < edges.Length; i++)
-                    if (chains[edges[i]] == chains[edge]) { edges[i] = edge; return; }
+                    if (path[edges[i]].mask == path[edge].mask) { edges[i] = edge; return; }
                 if (edges.Length < 8) edges.Add(edge);
                 else edges[edge % 8] = edge;
             }
         }
 
-        static void RememberQualityNeighbor(int[] neighbors, float[] distances, int chain, int other, float distance, int capacity)
+        static void RememberQualityNeighbor(Span<int> neighbors, Span<float> distances, int chain, int other, float distance, int capacity)
         {
             int first = chain * capacity, worst = first;
             for (int i = first; i < first + capacity; i++)
@@ -145,7 +154,7 @@ namespace DCFApixels.WhimTex
             if (distance < distances[worst]) { neighbors[worst] = other; distances[worst] = distance; }
         }
 
-        static double QualityColorCost(int[] neighbors, float[] distances, int[] colors, int chain, int color, int capacity)
+        static double QualityColorCost(Span<int> neighbors, Span<float> distances, ReadOnlySpan<int> colors, int chain, int color, int capacity)
         {
             double result = 0;
             for (int i = chain * capacity; i < (chain + 1) * capacity; i++)
@@ -170,8 +179,9 @@ namespace DCFApixels.WhimTex
         static float QualityPointSegmentDistanceSquared(float2 p, float2 a, float2 b)
         {
             float2 delta = b - a;
-            float length = math.lengthsq(delta);
-            return math.distancesq(p, a + delta * (length > 1e-16f ? math.saturate(math.dot(p - a, delta) / length) : 0));
+            float length = EdgeDot(delta, delta);
+            float2 residual = p - (a + delta * (length > 1e-16f ? math.saturate(EdgeDot(p - a, delta) / length) : 0));
+            return EdgeDot(residual, residual);
         }
 
         // Only texture interpolation changes: RGB's median at every integer

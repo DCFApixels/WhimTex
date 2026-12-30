@@ -1121,7 +1121,6 @@ namespace DCFApixels.WhimTex
                 internal float2 min, max;
                 internal int end;
                 int cursor, next;
-                public static Query Single(int index) => new Query { next = index, end = index + 1 };
 
                 public bool Next(out int index)
                 {
@@ -1139,6 +1138,26 @@ namespace DCFApixels.WhimTex
                     return true;
                 }
             }
+        }
+
+        // Each crossing toggles parity. A point exactly on an edge takes
+        // precedence over parity, including horizontal contacts and shared tips.
+        static void AccumulateCrossing(Point64 a, Point64 b, Point64 p, ref PointInPolygonResult state)
+        {
+            if (state == PointInPolygonResult.IsOn || (a.X > p.X && b.X > p.X)) return;
+            if (a.Y == p.Y && (a.X == p.X || (b.Y == p.Y && (p.X < a.X) != (p.X < b.X))))
+            {
+                state = PointInPolygonResult.IsOn;
+                return;
+            }
+            if ((a.Y < p.Y) == (b.Y < p.Y)) return;
+            if (a.X >= p.X || b.X >= p.X)
+            {
+                int sign = InternalClipper.CrossProductSign(a, b, p);
+                if (sign == 0) { state = PointInPolygonResult.IsOn; return; }
+                if ((sign < 0) != (a.Y < p.Y)) return;
+            }
+            state = state == PointInPolygonResult.IsOutside ? PointInPolygonResult.IsInside : PointInPolygonResult.IsOutside;
         }
 
         // Query only the edges hit by the horizontal ray. Float bounds can
@@ -1171,25 +1190,13 @@ namespace DCFApixels.WhimTex
                 if (path.Count < 64) return InternalClipper.PointInPolygon(p, path);
                 if (horizontal) return PointInPolygonResult.IsOutside;
                 var ray = Query(new Rect64(long.MinValue, p.Y, p.X, p.Y));
-                bool inside = false;
+                var state = PointInPolygonResult.IsOutside;
                 while (ray.Next(out int i))
                 {
-                    Point64 a = path[i], b = path[(i + 1) % path.Count];
-                    if (a.X > p.X && b.X > p.X) continue;
-                    // Test vertex and horizontal contact before the half-open crossing
-                    // rule below. A shared vertex then counts once, a tangent twice or zero.
-                    if (a.Y == p.Y && (a.X == p.X || (b.Y == p.Y && (p.X < a.X) != (p.X < b.X))))
-                        return PointInPolygonResult.IsOn;
-                    if ((a.Y < p.Y) == (b.Y < p.Y)) continue;
-                    if (a.X >= p.X || b.X >= p.X)
-                    {
-                        int sign = InternalClipper.CrossProductSign(a, b, p);
-                        if (sign == 0) return PointInPolygonResult.IsOn;
-                        if ((sign < 0) != (a.Y < p.Y)) continue;
-                    }
-                    inside = !inside;
+                    AccumulateCrossing(path[i], path[(i + 1) % path.Count], p, ref state);
+                    if (state == PointInPolygonResult.IsOn) break;
                 }
-                return inside ? PointInPolygonResult.IsInside : PointInPolygonResult.IsOutside;
+                return state;
             }
         }
 
@@ -1298,115 +1305,6 @@ namespace DCFApixels.WhimTex
                 }
             }
             return false;
-        }
-
-        static bool CleanupPreservesTopology(List<List<float2>> original, List<List<float2>> cleaned)
-        {
-            using var timing = DistanceFieldTiming.Measure("contour.topologyGuard");
-            // Quantize vertices once. Reuse the same bounds for chord queries and
-            // containment checks. No repeated edge sorting or per-query stacks.
-            var source = new ContourIndex(original.ConvertAll(QuantizeContour));
-            var target = new ContourIndex(cleaned.ConvertAll(QuantizeContour));
-            var scope = CheckIsolatedContours(original, cleaned, source, target);
-
-            bool Clear(Point64 aa, Point64 bb, Rect64 box, ContourIndex contours, int path, int first, int last, int n)
-            {
-                var candidates = scope[path] == CleanupScope.OwnContour
-                    ? BoundsIndex.Query.Single(path) : contours.Overlaps(box, box);
-                int span = (last - first + n) % n;
-                while (candidates.Next(out int c))
-                {
-                    Rect64 bounds = contours.bounds[c];
-                    if (bounds.right < box.left || bounds.left > box.right || bounds.bottom < box.top || bounds.top > box.bottom) continue;
-                    var ring = contours.paths[c];
-                    var hits = contours.rings[c].Query(box);
-                    while (hits.Next(out int i))
-                    {
-                        if (c == path && (i - first + n) % n < span) continue;
-                        if (Meets(aa, bb, ring[i], ring[(i + 1) % ring.Count])) return false;
-                    }
-                }
-                return true;
-            }
-            // Each replacement removes at least one vertex and adds one chord.
-            // Avoid packing all edges for a few changes in otherwise dense input.
-            const int minChords = 128, maxEdgesPerChord = 128;
-            int edges = 0, capacity = 0;
-            for (int c = 0; c < original.Count; c++)
-            {
-                edges += original[c].Count;
-                if (scope[c] != CleanupScope.Verified)
-                    capacity += math.min(cleaned[c].Count, original[c].Count - cleaned[c].Count);
-            }
-            using var arcs = capacity >= minChords && capacity * maxEdgesPerChord >= edges
-                ? new NativeArray<int2>(capacity, Allocator.TempJob, NativeArrayOptions.UninitializedMemory) : default;
-            var pending = arcs.IsCreated ? arcs.AsSpan() : Span<int2>.Empty;
-            int offset = 0, queued = 0;
-            var seen = new HashSet<float2>();
-            for (int c = 0; c < original.Count; c++)
-            {
-                int start = offset;
-                var ring = original[c];
-                int n = ring.Count;
-                offset += n;
-                if (scope[c] == CleanupScope.Verified) continue;
-                // Avoid clearing a large ring's set for every subsequent small island.
-                if (seen.Count > 256 && seen.Count > n * 8) seen = new HashSet<float2>();
-                else seen.Clear();
-                for (int i = 0; i < n; i++)
-                    if (!seen.Add(ring[i])) return false;
-                var reduced = cleaned[c];
-                if (n == reduced.Count) continue;
-
-                // Simplification retains vertex zero and visits the rest in order.
-                // Reject the entire cleanup if that subsequence cannot be matched.
-                if (reduced.Count < 3 || reduced.Count > n || !ring[0].Equals(reduced[0])) return false;
-                int cursor = 0;
-                for (int i = 0; i < reduced.Count; i++)
-                {
-                    int first = cursor, next = i + 1 == reduced.Count ? 0 : i + 1;
-                    if (next == 0) cursor = n; // The closing arc ends past the last edge.
-                    else
-                    {
-                        float2 end = reduced[next];
-                        cursor++;
-                        while (cursor < n && !ring[cursor].Equals(end)) cursor++;
-                        if (cursor == n) return false;
-                    }
-                    if (cursor == first + 1) continue;
-                    Point64 aa = target.paths[c][i], bb = target.paths[c][next];
-                    var box = new Rect64(Math.Min(aa.X, bb.X), Math.Min(aa.Y, bb.Y), Math.Max(aa.X, bb.X), Math.Max(aa.Y, bb.Y));
-                    if (!pending.IsEmpty)
-                        pending[queued++] = new int2(start + first, start + cursor);
-                    else if (!Clear(aa, bb, box, source, c, first, cursor, n) ||
-                             !Clear(aa, bb, box, target, c, i, next, reduced.Count)) return false;
-
-                    // A chord replaces only this arc. Outside their joint bounds
-                    // the winding and boundary contact of every vertex are unchanged.
-                    if (scope[c] == CleanupScope.OwnContour) continue;
-                    for (int j = first + 1; j < cursor; j++)
-                    {
-                        Point64 p = source.paths[c][j];
-                        box.left = Math.Min(box.left, p.X); box.right = Math.Max(box.right, p.X);
-                        box.top = Math.Min(box.top, p.Y); box.bottom = Math.Max(box.bottom, p.Y);
-                    }
-                    var nearby = source.Overlaps(box, box);
-                    while (nearby.Next(out int other))
-                    {
-                        if (other == c) continue;
-                        Rect64 bounds = source.bounds[other];
-                        if (bounds.right < box.left || bounds.left > box.right || bounds.bottom < box.top || bounds.top > box.bottom) continue;
-                        var vertices = source.rings[other].Query(box);
-                        while (vertices.Next(out int vertex))
-                        {
-                            Point64 p = source.paths[other][vertex];
-                            if (p.X < box.left || p.X > box.right || p.Y < box.top || p.Y > box.bottom) continue;
-                            if (source.rings[c].Locate(p) != target.rings[c].Locate(p)) return false;
-                        }
-                    }
-                }
-            }
-            return queued == 0 || CheckChords(source.paths, edges, arcs, queued);
         }
 
         struct FittedLine { public float2 center, direction; public float error; }
@@ -1792,7 +1690,9 @@ namespace DCFApixels.WhimTex
                     result.history.reusedTrees++;
                 }
             }
-            if (multi) ColorContourEdges(contours, offset, layout, points.AsSpan());
+            if (multi)
+                using (DistanceFieldTiming.Measure("geometry.edgeColors"))
+                    new ColorContoursJob { paths = paths, points = points }.Schedule(paths.Length, 8).Complete();
             using (DistanceFieldTiming.Measure("geometry.localTrees"))
                 new LocalTreesJob { paths = paths, points = points, features = result.features, nodes = local,
                     multi = multi, unrestricted = unrestricted }.Schedule(paths.Length, 4).Complete();
@@ -1825,59 +1725,6 @@ namespace DCFApixels.WhimTex
                 float reach = math.min(math.distance(prev.p, point.p), math.distance(next.p, point.p));
                 if (reach < 2) continue;
                 joins.Add(point.p, math.min(6, reach - .5f), math.sign(turn), new float4(a.y, -a.x, b.y, -b.x));
-            }
-        }
-
-        struct ColorWork
-        {
-            public int start;
-            public List<float2> points;
-            public List<int> corners;
-            public int[] colors;
-
-            public void Run() => colors = ColorDistanceContour(points, corners);
-        }
-
-        static void ColorContourEdges(List<(List<float2> points, bool closed)> contours, int offset,
-            ReadOnlySpan<EdgeRange> paths, Span<EdgePoint> points)
-        {
-            // Stage only closed paths with corners. Workers operate on managed
-            // inputs. Publish each batch in contour order before building trees.
-            ColorWork[] batch = null;
-            int count = 0;
-            for (int i = offset; i < paths.Length; i++)
-            {
-                var path = paths[i];
-                if (path.reused || !path.hasCorners || path.featureCount == 0) continue;
-                batch ??= new ColorWork[math.min(contours.Count, 256)];
-                ref var work = ref batch[count++];
-                work.points = contours[i - offset].points;
-                work.start = path.start;
-                work.corners ??= new List<int>();
-                work.corners.Clear();
-                for (int j = 0; j < path.count; j++)
-                    if (points[path.start + j].mask == 0) work.corners.Add(j);
-                if (count == batch.Length)
-                {
-                    ColorBatch(batch, count, points);
-                    count = 0;
-                }
-            }
-            if (count > 0) ColorBatch(batch, count, points);
-        }
-
-        static void ColorBatch(ColorWork[] batch, int count, Span<EdgePoint> points)
-        {
-            if (count >= 32)
-                System.Threading.Tasks.Parallel.For(0, count,
-                    new System.Threading.Tasks.ParallelOptions { MaxDegreeOfParallelism = 4 }, i => batch[i].Run());
-            else
-                for (int i = 0; i < count; i++) batch[i].Run();
-
-            for (int i = 0; i < count; i++)
-            {
-                ref var work = ref batch[i];
-                for (int j = 0; j < work.colors.Length; j++) points[work.start + j].mask = work.colors[j];
             }
         }
 
