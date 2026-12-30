@@ -212,7 +212,7 @@ public static class ReconstructionSafetyTests
         var type = Assembly.GetType("DCFApixels.WhimTex.ArtisticDistanceField", true);
         var featureType = type.GetNestedType("Feature", BindingFlags.NonPublic);
         var nodeType = type.GetNestedType("Node", BindingFlags.NonPublic);
-        var evaluate = type.GetMethod("EvaluateUnrestrictedSharp", Static);
+        var evaluate = type.GetMethod("EvaluateSharp", Static);
         t.True(featureType != null && nodeType != null && evaluate != null, "Exact package kernel types");
         var features = Array.CreateInstance(featureType, 3);
         float2 incoming = math.normalize(new float2(10, 5)), outgoing = math.normalize(new float2(-10, 5));
@@ -242,8 +242,10 @@ public static class ReconstructionSafetyTests
             object[] args = { nativeFeatures, true, Allocator.TempJob, null, null };
             type.GetMethod("PrepareCornerParameters", Static).Invoke(null, args);
             indices = args[3]; corners = args[4];
-            float Sample(float x, float y) => (float)evaluate.Invoke(null, new object[] {
-                new float2(x, y), nativeFeatures, nativeNodes, roots, indices, corners, false, 1f / MathF.Sqrt(5), default(FixedList512Bytes<int>) });
+            float Sample(float x, float y, bool unrestricted = true) => (float)evaluate.Invoke(null, new object[] {
+                new float2(x, y), nativeFeatures, nativeNodes, roots, indices, corners, false, 1f / MathF.Sqrt(5), 4f, unrestricted, default(FixedList512Bytes<int>) });
+            t.Near(5, Sample(5, 0, false), .00002, "Guarded tie keeps the larger projection");
+            t.Near(4, Sample(6, 0, false), .00002, "Guarded mode keeps the nearer finite wall");
             t.Near(5 / Math.Sqrt(5), Sample(5, 0), .00002, "Verified corner contributes true sharp character at finite-owner tie");
             foreach (float x in new[] { 4.5f, 5f, 5.25f, 5.75f, 6f })
                 t.Near(Sample(x - .00001f, 0), Sample(x + .00001f, 0), .001,

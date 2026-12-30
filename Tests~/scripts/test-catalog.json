@@ -463,6 +463,20 @@
       "distance-field-cold-outline-1024",
       "distance-field-cold-rings-512"
     ],
+    "sdf-contours": [
+      "distance-field-v2",
+      "distance-contour-extraction-v1",
+      "distance-corner-fit-v1",
+      "distance-merge-geometry-v1",
+      "distance-merge-fields-v1",
+      "distance-reconstruction-safety-v1",
+      "distance-classic-remap-cache-v1",
+      "sdf-native-viewport"
+    ],
+    "sdf-contour-timings": [
+      "distance-field-performance-star-512",
+      "distance-field-performance-rings-512"
+    ],
     "sdf-native": [
       "sdf-native-edges",
       "sdf-round-paint",

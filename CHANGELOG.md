@@ -1342,6 +1342,10 @@ All notable changes to WhimTex are documented in this file.
 
 ### Changed
 
+- Simplified contour tracing, corner projection and spatial tree traversal in
+  SDF and Outline. Sharp AA and MTSDF still update during each brush stroke.
+  Cached distance fields now evict the least recently used entry directly.
+
 - Sharp AA and MTSDF in SDF and Outline now simplify contours, fit corners,
   prepare edges and build distance search trees in parallel. Both modes
   use Burst to detect repeated vertices and check intersections and hole

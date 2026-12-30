@@ -128,13 +128,13 @@ namespace DCFApixels.WhimTex
                 internal int2[] corners;
             }
 
-            internal Dictionary<int2, Fit> fits;
-            internal List<List<float2>> solids, holes;
+            Dictionary<int2, Fit> fits;
+            List<List<float2>> solids, holes;
             internal Dictionary<int2, Tree> trees;
 
             // The fit checks against the complete set of opposite-winding
             // obstacles, including a comparison budget in traversal order.
-            internal static bool SameObstacles(List<List<float2>> a, List<List<float2>> b)
+            static bool SameObstacles(List<List<float2>> a, List<List<float2>> b)
             {
                 if (a == null || a.Count != b.Count) return false;
                 for (int i = 0; i < a.Count; i++)
@@ -142,12 +142,13 @@ namespace DCFApixels.WhimTex
                 return true;
             }
 
+            void ClearFits() { fits = null; solids = holes = null; }
+
             internal Fit[] MatchFits(List<List<float2>> paths, bool[] isHole)
             {
                 var previous = fits;
-                fits = null;
                 var oldSolids = solids; var oldHoles = holes;
-                solids = holes = null;
+                ClearFits();
                 long size = 256;
                 foreach (var path in paths) size += 256 + 8L * path.Capacity;
                 if (size > Limit || !Reserve((int)size)) return null;
@@ -186,14 +187,14 @@ namespace DCFApixels.WhimTex
                     int size = fit.result == fit.source ? 0 : 96 + 8 * fit.result.Capacity;
                     if (fit.corners != null) size += 32 + 8 * fit.corners.Length;
                     if (Reserve(size)) continue;
-                    fits = null; solids = holes = null;
+                    ClearFits();
                     break;
                 }
             }
 
             internal void ClearPrepared()
             {
-                fits = null; solids = holes = null;
+                ClearFits();
                 caps = null; trees = null;
                 beforeFit = afterFit = null;
             }
@@ -215,7 +216,15 @@ namespace DCFApixels.WhimTex
                 }
             }
 
-            internal Dictionary<int2, Cap> caps;
+            Dictionary<int2, Cap> caps;
+
+            internal Dictionary<int2, Cap> BeginRounding()
+            {
+                var previous = caps;
+                caps = new Dictionary<int2, Cap>();
+                return previous;
+            }
+
             internal List<float2> Round(List<float2> ring, HashSet<int2> reliable, Dictionary<int2, Cap> previous)
             {
                 var key = Key(ring);
@@ -262,6 +271,56 @@ namespace DCFApixels.WhimTex
                         if (slice[i].count == 0) slice[i].right += node - root;
                         else slice[i].start += edge - firstFeature;
                     }
+                }
+            }
+
+            internal void RestoreTrees(List<(List<float2> points, bool closed)> contours, int offset,
+                Span<EdgeRange> paths, ReadOnlySpan<EdgePoint> points, Span<Feature> features, Span<Node> nodes)
+            {
+                if (trees == null) return;
+                for (int i = offset; i < paths.Length; i++)
+                {
+                    ref EdgeRange path = ref paths[i];
+                    if (!path.CacheTree) continue;
+                    var ring = contours[i - offset].points;
+                    if (!trees.TryGetValue(Key(ring), out var tree) ||
+                        !tree.Matches(ring, points.Slice(path.start, path.count))) continue;
+                    tree.CopyTo(path.firstFeature, path.root, features, nodes);
+                    path.cosine = tree.cosine;
+                    path.reused = true;
+                    reusedTrees++;
+                }
+            }
+
+            internal void SaveTrees(List<(List<float2> points, bool closed)> contours, int offset,
+                ReadOnlySpan<EdgeRange> paths, ReadOnlySpan<EdgePoint> points, ReadOnlySpan<Feature> features, ReadOnlySpan<Node> nodes)
+            {
+                var previous = trees;
+                trees = null;
+                for (int i = offset; i < paths.Length; i++)
+                {
+                    var path = paths[i];
+                    if (!path.CacheTree) continue;
+                    var ring = contours[i - offset].points;
+                    int count = LocalNodeCount(path.featureCount);
+                    if (!Reserve(384 + ring.Capacity * 8 + path.count + path.featureCount * 40 + count * 32)) break;
+                    trees ??= new Dictionary<int2, Tree>();
+                    var key = Key(ring);
+                    if (path.reused)
+                    {
+                        var retained = previous[key];
+                        retained.path = ring;
+                        trees[key] = retained;
+                        continue;
+                    }
+                    var flags = new bool[path.count];
+                    for (int j = 0; j < path.count; j++) flags[j] = points[path.start + j].supported;
+                    trees[key] = new Tree
+                    {
+                        path = ring, supported = flags, cosine = path.cosine, firstFeature = path.firstFeature, root = path.root,
+                        edges = features.Slice(path.firstFeature, path.featureCount).ToArray(),
+                        nodes = nodes.Slice(path.root, count).ToArray()
+                    };
                 }
             }
         }
@@ -478,36 +537,5 @@ namespace DCFApixels.WhimTex
             return math.abs(SignedArea(points)) > 1e-8f;
         }
 
-        static void SaveTrees(ContourCache cache, List<(List<float2> points, bool closed)> contours, int offset,
-            ReadOnlySpan<EdgeRange> paths, ReadOnlySpan<EdgePoint> points, ReadOnlySpan<Feature> features, ReadOnlySpan<Node> nodes)
-        {
-            var previous = cache.trees;
-            cache.trees = null;
-            for (int i = offset; i < paths.Length; i++)
-            {
-                var path = paths[i];
-                if (!path.CacheTree) continue;
-                var ring = contours[i - offset].points;
-                int count = LocalNodeCount(path.featureCount);
-                if (!cache.Reserve(384 + ring.Capacity * 8 + path.count + path.featureCount * 40 + count * 32)) break;
-                cache.trees ??= new Dictionary<int2, ContourCache.Tree>();
-                var key = ContourCache.Key(ring);
-                if (path.reused)
-                {
-                    var retained = previous[key];
-                    retained.path = ring;
-                    cache.trees[key] = retained;
-                    continue;
-                }
-                var flags = new bool[path.count];
-                for (int j = 0; j < path.count; j++) flags[j] = points[path.start + j].supported;
-                cache.trees[key] = new ContourCache.Tree
-                {
-                    path = ring, supported = flags, cosine = path.cosine, firstFeature = path.firstFeature, root = path.root,
-                    edges = features.Slice(path.firstFeature, path.featureCount).ToArray(),
-                    nodes = nodes.Slice(path.root, count).ToArray()
-                };
-            }
-        }
     }
 }

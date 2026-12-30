@@ -364,7 +364,7 @@ namespace DCFApixels.WhimTex
             }
         }
 
-        static bool Meets(Point64 aa, Point64 bb, Point64 cc, Point64 dd)
+        static bool Meets(Point64 aa, Point64 bb, Point64 cc, Point64 dd, bool includeEndpoints = false)
         {
             // Robust integer predicates at the same precision as the union.
             if (Math.Max(aa.X, bb.X) < Math.Min(cc.X, dd.X) || Math.Max(cc.X, dd.X) < Math.Min(aa.X, bb.X) ||
@@ -374,13 +374,355 @@ namespace DCFApixels.WhimTex
             if (ac * ad < 0 && ca * cb < 0) return true;
             bool On(Point64 p, Point64 x, Point64 y) => p.X >= Math.Min(x.X, y.X) && p.X <= Math.Max(x.X, y.X) &&
                 p.Y >= Math.Min(x.Y, y.Y) && p.Y <= Math.Max(x.Y, y.Y);
-            bool Endpoint(Point64 p, Point64 x, Point64 y) => p == x || p == y;
-            if (ac == 0 && On(cc, aa, bb) && !Endpoint(cc, aa, bb) ||
-                ad == 0 && On(dd, aa, bb) && !Endpoint(dd, aa, bb) ||
-                ca == 0 && On(aa, cc, dd) && !Endpoint(aa, cc, dd) ||
-                cb == 0 && On(bb, cc, dd) && !Endpoint(bb, cc, dd)) return true;
-            // Coincident endpoints are existing point contacts, not a new join.
-            return ac == 0 && ad == 0 && (aa == cc && bb == dd || aa == dd && bb == cc);
+            // Cleanup keeps existing point contacts. A weld must reject new ones.
+            bool Contact(Point64 p, Point64 x, Point64 y) => On(p, x, y) && (includeEndpoints || p != x && p != y);
+            return ac == 0 && Contact(cc, aa, bb) || ad == 0 && Contact(dd, aa, bb) ||
+                ca == 0 && Contact(aa, cc, dd) || cb == 0 && Contact(bb, cc, dd) ||
+                ac == 0 && ad == 0 && (aa == cc && bb == dd || aa == dd && bb == cc);
         }
+
+        static Point64 QuantizePoint(float2 p) => new Point64(new PointD(p.x, p.y), 1000000);
+
+        static Path64 QuantizeContour(List<float2> path)
+        {
+            var result = new Path64(path.Count);
+            foreach (float2 p in path) result.Add(QuantizePoint(p));
+            return result;
+        }
+
+        // Edges adjacent in the contour are usually adjacent in space. Index contiguous
+        // ranges in linear time. Skip links preserve the original order and tie breaks.
+        readonly struct BoundsIndex
+        {
+            readonly Node[] tree;
+            readonly int count;
+
+            public bool Empty => count == 0;
+
+            public interface IBounds
+            {
+                (float2 min, float2 max) Leaf(int first, int end);
+            }
+
+            struct ManagedBounds : IBounds
+            {
+                public Func<int, (float2 min, float2 max)> bounds;
+
+                public (float2 min, float2 max) Leaf(int first, int end)
+                {
+                    var box = bounds(first);
+                    for (int i = first + 1; i < end; i++)
+                    {
+                        var next = bounds(i);
+                        box.min = math.min(box.min, next.min);
+                        box.max = math.max(box.max, next.max);
+                    }
+                    return box;
+                }
+            }
+
+            struct RingBounds : IBounds
+            {
+                public Path64 path;
+
+                public (float2 min, float2 max) Leaf(int first, int end)
+                {
+                    // Adjacent edges share vertices. Include the last endpoint, wrapping at the closing edge.
+                    Point64 min = path[first], max = min;
+                    for (int i = first + 1; i <= end; i++)
+                    {
+                        Point64 p = path[i == path.Count ? 0 : i];
+                        if (p.X < min.X) min.X = p.X;
+                        if (p.Y < min.Y) min.Y = p.Y;
+                        if (p.X > max.X) max.X = p.X;
+                        if (p.Y > max.Y) max.Y = p.Y;
+                    }
+                    return (new float2(min.X, min.Y), new float2(max.X, max.Y));
+                }
+            }
+
+            BoundsIndex(int count, Node[] tree)
+            {
+                this.count = count;
+                this.tree = tree;
+            }
+
+            static BoundsIndex Create<T>(int count, T bounds) where T : struct, IBounds
+            {
+                if (count <= 8) return new BoundsIndex(count, null);
+                var nodes = new Node[LocalNodeCount(count)];
+                int cursor = 0;
+                Build(nodes, bounds, 0, count, ref cursor);
+                return new BoundsIndex(count, nodes);
+            }
+
+            public static Node Build<T>(Span<Node> nodes, T bounds, int first, int length, ref int cursor)
+                where T : struct, IBounds
+            {
+                int id = cursor++;
+                Node node = new Node { start = first };
+                if (length <= 8)
+                {
+                    node.count = length;
+                    (node.minimum, node.maximum) = bounds.Leaf(first, first + length);
+                }
+                else
+                {
+                    Node a = Build(nodes, bounds, first, length / 2, ref cursor);
+                    Node b = Build(nodes, bounds, first + length / 2, length - length / 2, ref cursor);
+                    node.minimum = math.min(a.minimum, b.minimum);
+                    node.maximum = math.max(a.maximum, b.maximum);
+                }
+                node.right = cursor;
+                return nodes[id] = node;
+            }
+
+            public static BoundsIndex Edges(Path64 path) => Create(path.Count, new RingBounds { path = path });
+
+            public static BoundsIndex Create(int count, Func<int, (float2 min, float2 max)> bounds) =>
+                Create(count, new ManagedBounds { bounds = bounds });
+
+            public static BoundsIndex Edges(List<float2> path) => Create(path.Count, i =>
+            {
+                float2 a = path[i], b = path[(i + 1) % path.Count];
+                return (math.min(a, b), math.max(a, b));
+            });
+
+            public Query Overlaps(float2 min, float2 max) =>
+                new Query { nodes = tree, min = min, max = max, end = tree == null ? count : 0 };
+
+            public ref struct Query
+            {
+                internal ReadOnlySpan<Node> nodes;
+                internal float2 min, max;
+                internal int end;
+                int cursor, next;
+
+                public bool Next(out int index)
+                {
+                    while (next >= end)
+                    {
+                        if (nodes.IsEmpty || cursor >= nodes[0].right) { index = -1; return false; }
+                        ref readonly var node = ref nodes[cursor++];
+                        if (node.maximum.x < min.x || node.minimum.x > max.x ||
+                            node.maximum.y < min.y || node.minimum.y > max.y) { cursor = node.right; continue; }
+                        if (node.count == 0) continue;
+                        next = node.start;
+                        end = next + node.count;
+                    }
+                    index = next++;
+                    return true;
+                }
+            }
+        }
+
+        // Each crossing toggles parity. A point exactly on an edge takes
+        // precedence over parity, including horizontal contacts and shared tips.
+        static void AccumulateCrossing(Point64 a, Point64 b, Point64 p, ref PointInPolygonResult state)
+        {
+            if (state == PointInPolygonResult.IsOn || (a.X > p.X && b.X > p.X)) return;
+            if (a.Y == p.Y && (a.X == p.X || (b.Y == p.Y && (p.X < a.X) != (p.X < b.X))))
+            {
+                state = PointInPolygonResult.IsOn;
+                return;
+            }
+            if ((a.Y < p.Y) == (b.Y < p.Y)) return;
+            if (a.X >= p.X || b.X >= p.X)
+            {
+                int sign = InternalClipper.CrossProductSign(a, b, p);
+                if (sign == 0) { state = PointInPolygonResult.IsOn; return; }
+                if ((sign < 0) != (a.Y < p.Y)) return;
+            }
+            state = state == PointInPolygonResult.IsOutside ? PointInPolygonResult.IsInside : PointInPolygonResult.IsOutside;
+        }
+
+        // Query only the edges hit by the horizontal ray. Float bounds can
+        // admit extra edges, but all contact and winding tests use Point64.
+        struct RingIndex
+        {
+            readonly Path64 path;
+            readonly bool horizontal;
+            BoundsIndex edges;
+
+            public RingIndex(Path64 path)
+            {
+                this.path = path;
+                edges = default;
+                // Clipper classifies a wholly horizontal ring as outside, even on its edges.
+                int i = 1;
+                while (i < path.Count && path[i].Y == path[0].Y) i++;
+                horizontal = i == path.Count;
+            }
+
+            public BoundsIndex.Query Query(Rect64 box)
+            {
+                if (path.Count <= 8) return new BoundsIndex.Query { end = path.Count };
+                if (edges.Empty) edges = BoundsIndex.Edges(path);
+                return edges.Overlaps(new float2(box.left, box.top), new float2(box.right, box.bottom));
+            }
+
+            public PointInPolygonResult Locate(Point64 p)
+            {
+                if (path.Count < 64) return InternalClipper.PointInPolygon(p, path);
+                if (horizontal) return PointInPolygonResult.IsOutside;
+                var ray = Query(new Rect64(long.MinValue, p.Y, p.X, p.Y));
+                var state = PointInPolygonResult.IsOutside;
+                while (ray.Next(out int i))
+                {
+                    AccumulateCrossing(path[i], path[(i + 1) % path.Count], p, ref state);
+                    if (state == PointInPolygonResult.IsOn) break;
+                }
+                return state;
+            }
+        }
+
+        sealed class ContourIndex
+        {
+            internal readonly List<Path64> paths;
+            internal readonly Rect64[] bounds;
+            internal readonly RingIndex[] rings;
+            readonly BoundsIndex index;
+            public ContourIndex(List<Path64> paths)
+            {
+                this.paths = paths;
+                bounds = new Rect64[paths.Count];
+                rings = new RingIndex[paths.Count];
+                for (int i = 0; i < paths.Count; i++)
+                {
+                    bounds[i] = InternalClipper.GetBounds(paths[i]);
+                    rings[i] = new RingIndex(paths[i]);
+                }
+                index = BoundsIndex.Create(paths.Count, i => (Min(bounds[i]), Max(bounds[i])));
+            }
+
+            // Both boxes are converted monotonically for rejection only. The
+            // exact contact and containment tests still use the integer paths.
+            static float2 Min(Rect64 b) => new float2(b.left, b.top);
+            static float2 Max(Rect64 b) => new float2(b.right, b.bottom);
+            public BoundsIndex.Query Overlaps(Rect64 a, Rect64 b) =>
+                index.Overlaps(math.min(Min(a), Min(b)), math.max(Max(a), Max(b)));
+        }
+
+        static bool FittingPreservesHoles(List<float2> original, List<float2> fitted, List<Path64> holes)
+        {
+            if (ReferenceEquals(original, fitted)) return true;
+            return FitIsSafe(QuantizeContour(original), fitted, new ContourIndex(holes));
+        }
+
+        // Quantization is monotone on each axis. These are the exact bounds
+        // of QuantizeContour, including contacts on the rounded boundary.
+        static Rect64 QuantizedBounds(List<float2> path)
+        {
+            if (path.Count == 0) return default;
+            float2 min = path[0], max = min;
+            for (int i = 1; i < path.Count; i++)
+            {
+                float2 p = path[i];
+                min = math.min(min, p);
+                max = math.max(max, p);
+            }
+            Point64 lo = QuantizePoint(min), hi = QuantizePoint(max);
+            return new Rect64(lo.X, lo.Y, hi.X, hi.Y);
+        }
+
+        static bool FitIsSafe(Path64 before, List<float2> proposed, ContourIndex holes,
+            List<Rect64> changes = null, int self = -1)
+        {
+            if (holes.paths.Count == 0 || (self >= 0 && holes.paths.Count == 1)) return true;
+            Rect64 oldBounds = self >= 0 ? holes.bounds[self] : InternalClipper.GetBounds(before);
+            // Fits already have opposite-winding obstacles. Only the rounding
+            // pass includes the candidate itself in the index.
+            Path64 after = self < 0 ? QuantizeContour(proposed) : null;
+            Rect64 newBounds = after == null ? QuantizedBounds(proposed) : InternalClipper.GetBounds(after);
+            var oldRing = new RingIndex(before);
+            var newRing = after == null ? default : new RingIndex(after);
+            var both = new Rect64(Math.Min(oldBounds.left, newBounds.left), Math.Min(oldBounds.top, newBounds.top),
+                Math.Max(oldBounds.right, newBounds.right), Math.Max(oldBounds.bottom, newBounds.bottom));
+            var candidates = holes.Overlaps(oldBounds, newBounds);
+            while (candidates.Next(out int h))
+            {
+                if (h == self) continue;
+                Rect64 holeBounds = holes.bounds[h];
+                if (!holeBounds.Intersects(oldBounds) && !holeBounds.Intersects(newBounds)) continue;
+                // Only the swept arcs can change winding or crossings. Touching a
+                // box still requires the full test, as does an unbounded replacement.
+                if (changes != null && changes.Count != 0)
+                {
+                    int i = 0;
+                    while (i < changes.Count && !holeBounds.Intersects(changes[i])) i++;
+                    if (i == changes.Count) continue;
+                }
+                var hole = holes.paths[h];
+                // A hole's own outline may be refined; protect other components.
+                if (hole.Count == before.Count)
+                {
+                    bool same = true;
+                    for (int i = 0; i < hole.Count; i++) if (hole[i] != before[i]) { same = false; break; }
+                    if (same) continue;
+                }
+                if (after == null)
+                {
+                    after = QuantizeContour(proposed);
+                    newRing = new RingIndex(after);
+                }
+                ref var obstacle = ref holes.rings[h];
+                var vertices = obstacle.Query(both);
+                while (vertices.Next(out int vertex))
+                {
+                    Point64 p = hole[vertex];
+                    bool oldInsideBounds = p.X >= oldBounds.left && p.X <= oldBounds.right && p.Y >= oldBounds.top && p.Y <= oldBounds.bottom;
+                    bool newInsideBounds = p.X >= newBounds.left && p.X <= newBounds.right && p.Y >= newBounds.top && p.Y <= newBounds.bottom;
+                    if (!oldInsideBounds && !newInsideBounds) continue;
+                    if (oldRing.Locate(p) != newRing.Locate(p)) return false;
+                }
+                if (ContoursCross(before, hole, oldBounds, holeBounds, ref oldRing, ref obstacle) !=
+                    ContoursCross(after, hole, newBounds, holeBounds, ref newRing, ref obstacle)) return false;
+            }
+            return true;
+        }
+
+        static bool ContoursCross(Path64 a, Path64 b)
+        {
+            var first = new RingIndex(a);
+            var second = new RingIndex(b);
+            return ContoursCross(a, b, InternalClipper.GetBounds(a), InternalClipper.GetBounds(b), ref first, ref second);
+        }
+
+        static bool ContoursCross(Path64 a, Path64 b, Rect64 ab, Rect64 bb, ref RingIndex first, ref RingIndex second)
+        {
+            if (ab.right < bb.left || ab.left > bb.right || ab.bottom < bb.top || ab.top > bb.bottom) return false;
+            var outer = first.Query(bb);
+            while (outer.Next(out int i))
+            {
+                Point64 p = a[i], q = a[(i + 1) % a.Count];
+                if (Math.Max(p.X,q.X)<bb.left || Math.Min(p.X,q.X)>bb.right ||
+                    Math.Max(p.Y,q.Y)<bb.top || Math.Min(p.Y,q.Y)>bb.bottom) continue;
+                var inner = second.Query(new Rect64(Math.Min(p.X, q.X), Math.Min(p.Y, q.Y), Math.Max(p.X, q.X), Math.Max(p.Y, q.Y)));
+                while (inner.Next(out int j))
+                {
+                    Point64 r = b[j], s = b[(j + 1) % b.Count];
+                    if (Math.Max(p.X, q.X) < Math.Min(r.X, s.X) || Math.Max(r.X, s.X) < Math.Min(p.X, q.X) ||
+                        Math.Max(p.Y, q.Y) < Math.Min(r.Y, s.Y) || Math.Max(r.Y, s.Y) < Math.Min(p.Y, q.Y)) continue;
+                    if (InternalClipper.CrossProductSign(p, q, r) * InternalClipper.CrossProductSign(p, q, s) < 0 &&
+                        InternalClipper.CrossProductSign(r, s, p) * InternalClipper.CrossProductSign(r, s, q) < 0) return true;
+                }
+            }
+            return false;
+        }
+
+        static float SignedArea(List<float2> points)
+        {
+            if (points.Count < 3) return 0;
+            float sum = 0;
+            float2 origin = points[0], a = points[1] - origin;
+            for (int i = 2; i < points.Count; i++)
+            {
+                float2 b = points[i] - origin;
+                sum += a.x * b.y - a.y * b.x;
+                a = b;
+            }
+            return sum * .5f;
+        }
+
     }
 }

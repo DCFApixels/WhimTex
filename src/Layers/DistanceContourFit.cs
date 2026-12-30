@@ -1,4 +1,5 @@
 using System;
+using DCFApixels.WhimTex.ThirdParty.Clipper2Lib;
 using System.Collections.Generic;
 using Unity.Burst;
 using Unity.Collections;
@@ -236,6 +237,308 @@ namespace DCFApixels.WhimTex
                 }
                 output[slot] = best;
             }
+        }
+    }
+
+    internal static partial class ArtisticDistanceField
+    {
+        static List<float2> Simplify(List<float2> points, bool closed, DistanceMetric metric,
+            bool recoverCorners = true, float tolerance = .25f)
+        {
+            if (points.Count < 4) return points;
+            if (closed)
+            {
+                float perimeter = 0;
+                for (int i = 0; i < points.Count; i++) perimeter += math.distance(points[i], points[(i + 1) % points.Count]);
+                // Do not spend a fixed simplification budget on an entire tiny island.
+                // Even a small lost cap can move a positive sample onto the boundary.
+                if (perimeter < 4) return points;
+            }
+            List<float2> original = points;
+            if (closed && recoverCorners && metric != DistanceMetric.EuclideanAntialiased)
+                points = RecoverCorners(points);
+            var ordered = new float2[points.Count + (closed ? 1 : 0)];
+            points.CopyTo(ordered);
+            if (closed) ordered[points.Count] = points[0];
+            var keep = new byte[ordered.Length];
+            SelectVertices(ordered, keep, new int2[ordered.Length], tolerance);
+            return CollectVertices(original, points, keep, closed);
+        }
+
+        static List<List<float2>> FitContours(List<List<float2>> contours, DistanceMetric metric, bool encloseCaps = false)
+        {
+            var holes = new List<Path64>();
+            foreach (var path in contours)
+                if (SignedArea(path) < 0) holes.Add(QuantizeContour(path));
+            if (holes.Count > 0)
+            {
+                var outer = new List<Path64>();
+                foreach (var path in contours)
+                    if (SignedArea(path) > 0) outer.Add(QuantizeContour(path));
+                // A negative ring outside every filled outline is a separate
+                // component under NonZero union, not an enclosed hole. Raster
+                // saddle/tip tracing can give such a component either winding.
+                holes.RemoveAll(hole => !outer.Exists(path =>
+                    InternalClipper.PointInPolygon(hole[0], path) != PointInPolygonResult.IsOutside));
+            }
+            var result = new List<List<float2>>(contours.Count);
+            foreach (var path in contours)
+            {
+                if (encloseCaps && SignedArea(path) <= 0) { result.Add(path); continue; }
+                if (holes.Count == 0 && !encloseCaps) { result.Add(Simplify(path, true, metric)); continue; }
+                var protectedHoles = new List<Path64>(holes.Count);
+                var own = QuantizeContour(path);
+                foreach (var hole in holes)
+                {
+                    bool same = hole.Count == own.Count;
+                    for (int i = 0; same && i < hole.Count; i++) same = hole[i] == own[i];
+                    if (!same) protectedHoles.Add(hole);
+                }
+                var recovered = metric != DistanceMetric.EuclideanAntialiased
+                    ? RecoverCorners(path, protectedHoles, encloseCaps) : path;
+                if (protectedHoles.Count > 0 && !ReferenceEquals(path, recovered) && !FittingPreservesHoles(path, recovered, protectedHoles)) recovered = path;
+                var fitted = encloseCaps ? recovered : Simplify(recovered, true, metric, false);
+                // An enclosing fitted tip must not sweep across an independent
+                // hole before the region union. Cleanup after union is too late.
+                if (protectedHoles.Count > 0 && !FittingPreservesHoles(path, fitted, protectedHoles)) fitted = recovered;
+                result.Add(fitted);
+            }
+            return result;
+        }
+
+        // Fit the raw isocontour, before RDP chooses individual edges. Arc-length
+        // weighting and orthogonal least squares avoid grid-axis and short-edge bias.
+        // The budgets describe raster uncertainty, not a promise to recover vectors.
+        static List<float2> RecoverCorners(List<float2> raw, List<Path64> holes = null, bool encloseCaps = false)
+        {
+            using var timing = DistanceFieldTiming.Measure("contour.cornerFit");
+            const float spacing = .5f, support = 8f;
+            float perimeter = 0;
+            var arc = new float[raw.Count + 1];
+            for (int i = 0; i < raw.Count; i++) arc[i + 1] = perimeter += math.distance(raw[i], raw[(i + 1) % raw.Count]);
+            if (perimeter < support * 4) return raw;
+            int n = (int)Math.Ceiling(perimeter / spacing);
+            float step = perimeter / n;
+            var samples = new float2[n];
+            int segment = 0;
+            for (int i = 0; i < n; i++)
+            {
+                float s = i * step;
+                while (segment + 1 < raw.Count && arc[segment + 1] < s) segment++;
+                samples[i] = math.lerp(raw[segment], raw[(segment + 1) % raw.Count],
+                    (s - arc[segment]) / (arc[segment + 1] - arc[segment]));
+            }
+            float2 At(int i) => samples[(i % n + n) % n];
+            float2 Project(float2 p, DistanceContourFit.Line line) => line.center + math.dot(p - line.center, line.direction) * line.direction;
+            int flank = (int)Math.Ceiling(support / step);
+            var candidates = new List<int>();
+            bool[] required = null;
+            for (int i = 0; i < n; i++)
+            {
+                // Cheap curvature gate before repeated fits. A smooth arc's two
+                // nearby chords cannot establish a hard turn supported by both flanks.
+                float2 incoming = math.normalizesafe(At(i) - At(i - flank));
+                float2 outgoing = math.normalizesafe(At(i + flank) - At(i));
+                if (math.dot(incoming, outgoing) > .8f) continue;
+                candidates.Add(i);
+                required ??= new bool[n];
+                for (int gap = 1; gap * step <= 4; gap++)
+                {
+                    required[((i - gap - flank) % n + n) % n] = true;
+                    required[(i + gap) % n] = true;
+                }
+            }
+            if (candidates.Count == 0) return raw;
+            var fitted = DistanceContourFit.Compute(samples, flank, required);
+            var proposals = new List<DistanceContourFit.Proposal>();
+            foreach (var candidate in DistanceContourFit.Propose(samples, fitted, candidates, flank, step, encloseCaps))
+            {
+                if (candidate.score >= float.MaxValue) continue;
+                var corner = candidate;
+                if (encloseCaps)
+                {
+                    float Cross(float2 a,float2 b) => a.x*b.y-a.y*b.x;
+                    float cross = Cross(corner.left.direction,corner.right.direction);
+                    if (!corner.stableFlanks || cross <= .05f) continue;
+                    int start=corner.index-corner.gap-flank, end=corner.index+corner.gap+flank;
+                    float from=start*step,to=end*step;
+                    var exact = new List<float2> { At(start) };
+                    var positions = new List<float> { from };
+                    int cycle=(int)Math.Floor(from/perimeter), index=Array.BinarySearch(arc,from-cycle*perimeter);
+                    index=index<0?~index:index+1;
+                    if(index>=raw.Count){index=0;cycle++;}
+                    while(arc[index]+cycle*perimeter<to)
+                    {
+                        exact.Add(raw[index]);positions.Add(arc[index]+cycle*perimeter);
+                        if(++index==raw.Count){index=0;cycle++;}
+                    }
+                    exact.Add(At(end));positions.Add(to);
+                    float2 nl=new float2(corner.left.direction.y,-corner.left.direction.x),nr=new float2(corner.right.direction.y,-corner.right.direction.x);
+                    float leftExcess=0,rightExcess=0;
+                    foreach(float2 p in exact)
+                    {
+                        leftExcess=math.max(leftExcess,math.dot(p-corner.left.center,nl));
+                        rightExcess=math.max(rightExcess,math.dot(p-corner.right.center,nr));
+                    }
+                    // Use actual unsampled union vertices, not only arc samples.
+                    // Shift supported convex walls outward minimally; never shave
+                    // a covered AA fragment to obtain a cleaner offset join.
+                    corner.left.center += leftExcess*nl; corner.right.center += rightExcess*nr;
+                    corner.point=corner.left.center+Cross(corner.right.center-corner.left.center,corner.right.direction)/cross*corner.left.direction;
+                    float2 a=Project(At(start),corner.left),b=Project(At(end),corner.right);
+                    bool valid=true;
+                    for(int k=0;k<exact.Count;k++)
+                    {
+                        float budget=positions[k]>=(corner.index-corner.gap)*step&&positions[k]<=(corner.index+corner.gap)*step ? .7071068f : .6f;
+                        if(math.min(SquaredSegmentDistance(exact[k],a,corner.point),SquaredSegmentDistance(exact[k],corner.point,b))>budget*budget) valid=false;
+                    }
+                    float tipDistance=float.MaxValue;
+                    for(int k=corner.index-corner.gap;k<corner.index+corner.gap;k++)
+                        tipDistance=math.min(tipDistance,SquaredSegmentDistance(corner.point,At(k),At(k+1)));
+                    if(!valid||tipDistance>flank*step*flank*step) continue;
+                }
+                proposals.Add(corner);
+            }
+            proposals.Sort((a, b) => {
+                int supportOrder = b.stableFlanks.CompareTo(a.stableFlanks);
+                if (supportOrder != 0) return supportOrder;
+                int order = a.score.CompareTo(b.score); return order != 0 ? order : a.index.CompareTo(b.index);
+            });
+            var selected = new List<DistanceContourFit.Proposal>();
+            var occupied = new bool[n];
+            foreach (DistanceContourFit.Proposal proposal in proposals)
+            {
+                DistanceContourFit.Proposal candidate = proposal;
+                bool overlap = false;
+                for (int k = -candidate.gap; k <= candidate.gap; k++) overlap |= occupied[(candidate.index + k + n) % n];
+                if (overlap) continue;
+                if (holes != null && holes.Count > 0)
+                {
+                    int start = candidate.index - candidate.gap - flank, end = candidate.index + candidate.gap + flank;
+                    var patch = new List<float2> { At(start) };
+                    float from = start * step, to = end * step;
+                    int cycle = (int)Math.Floor(from / perimeter);
+                    int index = Array.BinarySearch(arc, from - cycle * perimeter);
+                    index = index < 0 ? ~index : index + 1;
+                    if (index >= raw.Count) { index = 0; cycle++; }
+                    while (arc[index] + cycle * perimeter < to)
+                    {
+                        patch.Add(raw[index]);
+                        if (++index == raw.Count) { index = 0; cycle++; }
+                    }
+                    patch.Add(At(end));
+                    int rawCount = patch.Count;
+                    void UpdatePatch()
+                    {
+                        if (patch.Count > rawCount) patch.RemoveRange(rawCount,patch.Count-rawCount);
+                        patch.Add(Project(At(end),candidate.right)); patch.Add(candidate.point);
+                        patch.Add(Project(At(start),candidate.left));
+                    }
+                    UpdatePatch();
+                    // The local swept region must not contain or touch another
+                    // hole. Reject this corner only, not unrelated fitted tips.
+                    var swept = QuantizeContour(patch);
+                    Rect64 bounds = InternalClipper.GetBounds(swept);
+                    var conflicts = new List<Path64>();
+                    foreach (var hole in holes)
+                    {
+                        Rect64 holeBounds = InternalClipper.GetBounds(hole);
+                        if (holeBounds.right < bounds.left || holeBounds.left > bounds.right ||
+                            holeBounds.bottom < bounds.top || holeBounds.top > bounds.bottom) continue;
+                        bool touches = ContoursCross(swept,hole);
+                        foreach (Point64 p in hole)
+                            touches |= InternalClipper.PointInPolygon(p,swept) != PointInPolygonResult.IsOutside;
+                        if (touches) conflicts.Add(hole);
+                    }
+                    overlap = conflicts.Count > 0;
+                    float cross = candidate.left.direction.x*candidate.right.direction.y-candidate.left.direction.y*candidate.right.direction.x;
+                    if (overlap && cross < -.05f && SignedArea(raw) > 0)
+                    {
+                        // A supported concave corner need not become a raster cap
+                        // merely because its unconstrained walls cut a nearby hole.
+                        // Move the cheaper wall outward, within the same .6px
+                        // envelope, to keep the entire hole on its filled side.
+                        var original = QuantizeContour(raw);
+                        bool valid = true;
+                        foreach (var hole in conflicts)
+                        {
+                            float2 nl = new float2(candidate.left.direction.y,-candidate.left.direction.x);
+                            float2 nr = new float2(candidate.right.direction.y,-candidate.right.direction.x);
+                            float left = float.MinValue, right = float.MinValue;
+                            foreach (Point64 p in hole)
+                            {
+                                if (InternalClipper.PointInPolygon(p,original) != PointInPolygonResult.IsInside) valid = false;
+                                float2 q = new float2((float)(p.X*.000001),(float)(p.Y*.000001));
+                                left = math.max(left,math.dot(q-candidate.left.center,nl));
+                                right = math.max(right,math.dot(q-candidate.right.center,nr));
+                            }
+                            const float clearance = .001f;
+                            if (left <= right) candidate.left.center += math.max(0,left+clearance)*nl;
+                            else candidate.right.center += math.max(0,right+clearance)*nr;
+                        }
+                        candidate.point = candidate.left.center +
+                            ((candidate.right.center.x-candidate.left.center.x)*candidate.right.direction.y-
+                             (candidate.right.center.y-candidate.left.center.y)*candidate.right.direction.x)/cross*candidate.left.direction;
+                        float2 a = Project(At(start),candidate.left), b = Project(At(end),candidate.right);
+                        for (int k=0;k<rawCount;k++)
+                            if (math.min(SquaredSegmentDistance(patch[k],a,candidate.point),SquaredSegmentDistance(patch[k],candidate.point,b)) > .6f*.6f) valid = false;
+                        float cosine = math.sqrt(math.max(.0001f,(1+math.dot(candidate.left.direction,candidate.right.direction))*.5f));
+                        float tipLimit = candidate.stableFlanks && .7071068f/cosine <= flank*step ? flank*step : math.min(2,.6f/cosine);
+                        float tipDistance = float.MaxValue;
+                        for (int k=candidate.index-candidate.gap;k<candidate.index+candidate.gap;k++)
+                            tipDistance = math.min(tipDistance,SquaredSegmentDistance(candidate.point,At(k),At(k+1)));
+                        if (tipDistance > tipLimit*tipLimit) valid = false;
+                        if (valid)
+                        {
+                            UpdatePatch(); swept = QuantizeContour(patch);
+                            overlap = false;
+                            foreach (var hole in holes)
+                            {
+                                foreach (Point64 p in hole)
+                                    overlap |= InternalClipper.PointInPolygon(p,swept) != PointInPolygonResult.IsOutside;
+                                overlap |= ContoursCross(swept,hole);
+                            }
+                        }
+                    }
+                    if (overlap) continue;
+                }
+                selected.Add(candidate);
+                for (int k = -candidate.gap - 2; k <= candidate.gap + 2; k++) occupied[(candidate.index + k + n) % n] = true;
+            }
+            if (selected.Count == 0) return raw;
+            selected.Sort((a, b) => a.index.CompareTo(b.index));
+            var result = new List<float2>();
+            for (int c = 0; c < selected.Count; c++)
+            {
+                DistanceContourFit.Proposal current = selected[c], next = selected[(c + 1) % selected.Count], previous = selected[(c + selected.Count - 1) % selected.Count];
+                int before = (current.index - previous.index + n) % n, after = (next.index - current.index + n) % n;
+                if (selected.Count == 1) before = after = n;
+                int start = current.index - Math.Min(current.gap + flank, before / 2);
+                int end = current.index + Math.Min(current.gap + flank, after / 2);
+                result.Add(Project(At(start), current.left)); result.Add(current.point); result.Add(Project(At(end), current.right));
+                int nextStart = next.index + (c + 1 == selected.Count ? n : 0) - Math.Min(next.gap + flank, after / 2);
+                // Preserve unsampled details outside fitted regions. Resampling is
+                // only a weighting device; it must not replace the remaining contour.
+                float from = end * step, to = nextStart * step;
+                int cycle = (int)Math.Floor(from / perimeter);
+                int index = Array.BinarySearch(arc, from - cycle * perimeter);
+                index = index < 0 ? ~index : index + 1;
+                if (index >= raw.Count) { index = 0; cycle++; }
+                while (arc[index] + cycle * perimeter < to)
+                {
+                    result.Add(raw[index]);
+                    if (++index == raw.Count) { index = 0; cycle++; }
+                }
+            }
+            return result;
+        }
+
+        static float SquaredSegmentDistance(float2 p, float2 a, float2 b)
+        {
+            float2 delta = b - a;
+            float length = math.lengthsq(delta);
+            float t = length > 1e-12f ? math.saturate(math.dot(p - a, delta) / length) : 0;
+            return math.lengthsq(p - a - t * delta);
         }
     }
 }

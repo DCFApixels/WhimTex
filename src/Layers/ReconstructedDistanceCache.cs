@@ -1,8 +1,6 @@
 using System;
 using System.Collections.Generic;
-using Unity.Burst;
 using Unity.Collections;
-using Unity.Jobs;
 using Unity.Mathematics;
 using UnityEngine;
 
@@ -14,8 +12,10 @@ namespace DCFApixels.WhimTex
     internal sealed class ReconstructedDistanceCache : IDisposable
     {
         internal const long BudgetBytes = 64L * 1024 * 1024;
-        static readonly HashSet<ReconstructedDistanceCache> retained = new HashSet<ReconstructedDistanceCache>();
-        static long totalBytes, clock;
+        static readonly LinkedList<ReconstructedDistanceCache> retained = new LinkedList<ReconstructedDistanceCache>();
+        static long totalBytes;
+        readonly LinkedListNode<ReconstructedDistanceCache> entry;
+        public ReconstructedDistanceCache() => entry = new LinkedListNode<ReconstructedDistanceCache>(this);
         NativeArray<Color32> input;
         NativeArray<float> distances;
         NativeArray<float4> channels;
@@ -26,9 +26,6 @@ namespace DCFApixels.WhimTex
         SharpDistanceMode sharpMode;
         float miter;
         float merge;
-        bool fieldReady;
-        long used;
-        internal int PreparationCount { get; private set; }
         internal int DistanceCount { get; private set; }
         internal long RetainedBytes { get; private set; }
 
@@ -58,22 +55,17 @@ namespace DCFApixels.WhimTex
                 if (multiChannel.IsCreated)
                 {
                     DistanceFieldUtility.ComputeMtsdfDistancePhysical(source, multiChannel, w, h, boundary, sourceChannel, contourMergeDistance, mode);
-                    new CopyMedianJob { source = multiChannel, output = output }.Schedule(output.Length, 128).Complete();
+                    ArtisticDistanceField.CopyMedian(multiChannel, output);
                 }
                 else DistanceFieldUtility.ComputeArtisticDistancePhysical(source, output, w, h, boundary, sourceChannel, algorithm, miterLimit, contourMergeDistance, mode, temporary);
-                PreparationCount++; DistanceCount++;
+                DistanceCount++;
                 return temporary;
             }
-            bool same = fieldReady && input.IsCreated && width == w && height == h && channel == sourceChannel &&
+            bool same = entry.List != null && input.IsCreated && width == w && height == h && channel == sourceChannel &&
                 threshold == boundary && metric == algorithm && sharpMode == mode && miter == miterLimit && merge == contourMergeDistance;
             string miss = same ? "miss:source_pixels" : "miss:not_ready_or_settings";
             using (DistanceFieldTiming.Measure("reconstruction.match"))
-                if (same)
-                    for (int i = 0; i < source.Length; i++)
-                    {
-                        Color32 a = source[i], b = input[i];
-                        if (a.r != b.r || a.g != b.g || a.b != b.b || a.a != b.a) { same = false; break; }
-                    }
+                same = same && input.Reinterpret<byte>(4).AsReadOnlySpan().SequenceEqual(source.Reinterpret<byte>(4).AsReadOnlySpan());
             WhimTexProfiler.Event("sdf.cache", "cache", same ? "hit" : miss, RetainedBytes);
             if (!same)
             {
@@ -100,7 +92,7 @@ namespace DCFApixels.WhimTex
                             {
                                 var temporary = joins;
                                 NativeArray<float>.Copy(distances, output);
-                                Dispose(); PreparationCount++; DistanceCount++;
+                                Dispose(); DistanceCount++;
                                 return temporary;
                             }
                             MakeRoom(bytes);
@@ -108,31 +100,24 @@ namespace DCFApixels.WhimTex
                     }
                     width = w; height = h; channel = sourceChannel; threshold = boundary; metric = algorithm;
                     sharpMode = mode; miter = miterLimit; merge = contourMergeDistance;
-                    fieldReady = true; PreparationCount++; DistanceCount++;
-                    RetainedBytes = bytes; retained.Add(this); totalBytes += bytes;
+                    DistanceCount++;
+                    RetainedBytes = bytes; totalBytes += bytes;
                 }
                 catch { Dispose(); throw; }
             }
-            used = ++clock;
+            else retained.Remove(entry);
+            retained.AddLast(entry);
             WhimTexProfiler.NativeCacheBytes(this, RetainedBytes);
             using (DistanceFieldTiming.Measure("reconstruction.copy"))
             {
                 if (multi)
                 {
                     if (multiChannel.IsCreated) NativeArray<float4>.Copy(channels, multiChannel);
-                    new CopyMedianJob { source = channels, output = output }.Schedule(output.Length, 128).Complete();
+                    ArtisticDistanceField.CopyMedian(channels, output);
                 }
                 else NativeArray<float>.Copy(distances, output);
             }
             return joins;
-        }
-
-        [BurstCompile]
-        struct CopyMedianJob : IJobParallelFor
-        {
-            [ReadOnly] public NativeArray<float4> source;
-            [WriteOnly] public NativeArray<float> output;
-            public void Execute(int index) => output[index] = ArtisticDistanceField.Median(source[index].xyz);
         }
 
         static ReconstructedDistanceCache()
@@ -143,33 +128,22 @@ namespace DCFApixels.WhimTex
 
         static void ReleaseAll()
         {
-            while (retained.Count > 0)
-            {
-                ReconstructedDistanceCache first = null;
-                foreach (var item in retained) { first = item; break; }
-                first.Dispose();
-            }
+            while (retained.Count > 0) retained.First.Value.Dispose();
         }
 
         static void MakeRoom(long needed)
         {
-            while (totalBytes + needed > BudgetBytes && retained.Count > 0)
-            {
-                ReconstructedDistanceCache oldest = null;
-                foreach (var candidate in retained)
-                    if (oldest == null || candidate.used < oldest.used) oldest = candidate;
-                oldest.Dispose();
-            }
+            while (retained.Count > 0 && totalBytes + needed > BudgetBytes) retained.First.Value.Dispose();
         }
 
         public void Dispose()
         {
             WhimTexProfiler.NativeCacheBytes(this, 0);
-            if (retained.Remove(this)) totalBytes -= RetainedBytes;
+            if (entry.List != null) { retained.Remove(entry); totalBytes -= RetainedBytes; }
             if (input.IsCreated) input.Dispose(); input = default;
             if (distances.IsCreated) distances.Dispose(); distances = default;
             if (channels.IsCreated) channels.Dispose(); channels = default;
-            joins = null; RetainedBytes = 0; fieldReady = false;
+            joins = null; RetainedBytes = 0;
         }
     }
 }

@@ -138,8 +138,7 @@ namespace DCFApixels.WhimTex
             // Construct uncertain joins once in geometry. Pixel-by-pixel rejection
             // of a miter is not a substitute for a continuous boundary.
             var rounded = new List<List<float2>>(result.Count);
-            var previous = history?.caps;
-            if (history != null) history.caps = new Dictionary<int2, ContourCache.Cap>();
+            var previous = history?.BeginRounding();
             var obstacles = new ContourIndex(result.ConvertAll(QuantizeContour));
             for (int i = 0; i < result.Count; i++)
             {

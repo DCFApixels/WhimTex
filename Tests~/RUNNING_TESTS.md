@@ -1,5 +1,17 @@
 # Running WhimTex tests
 
+## Sharp AA and MTSDF
+
+Review and run `--profile sdf-contours` in an idle graphical Editor. This checks
+extraction, fitting, topology, merging, cache reuse and synchronous edits. The
+viewport case compares native field and join bytes with fresh solves.
+
+Review `--profile sdf-contour-timings` separately and run with `--keep-going
+--allow-effects temp-files` to record 512 px stars and rings under
+`Temp/WhimTex/distance-fields/performance`. Both diagnostics deliberately
+report `skip` (runner exit 1) after collecting samples. They have no timing
+threshold. Check both JSON files and their cleanup markers.
+
 ## defaultValue on absent fields — 2026-12-04
 
 Unity 6000.7.0a6 passed **49 scenarios / 71,110 assertions**: 48 in the full

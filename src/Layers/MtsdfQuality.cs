@@ -225,7 +225,7 @@ namespace DCFApixels.WhimTex
                     correction = new MtsdfQualityClassifyJob { field = field, protectedTexels = protectedTexels, flags = flags,
                         features = geometry.features, nodes = geometry.nodes, roots = geometry.roots, cosines = geometry.rootCosines,
                         segments = geometry.segments,
-                        width = width, height = height, phase = phase, columns = columns, unrestricted = geometry.sharpMode == SharpDistanceMode.Unrestricted
+                        width = width, height = height, phase = phase, columns = columns
                     }.Schedule(count, 64, correction);
                     correction = new MtsdfQualityApplyJob { field = field, flags = flags, width = width, columns = columns, phase = phase }
                         .Schedule(count, 128, correction);
@@ -252,7 +252,6 @@ namespace DCFApixels.WhimTex
             [ReadOnly] public NativeArray<float> cosines;
             [WriteOnly] public NativeArray<byte> flags;
             public int width, height, phase, columns;
-            public bool unrestricted;
 
             public void Execute(int slot)
             {
@@ -306,7 +305,7 @@ namespace DCFApixels.WhimTex
                     // complicated cells; it never accepts a partial validation.
                     if (++queries > 64) return false;
                     var allRoots = new FixedList512Bytes<int>();
-                    float reference = Median(EvaluateContours(origin + t * (float2)direction, features, nodes, roots, cosines, inside, unrestricted, segments, ref allRoots).xyz);
+                    float reference = Median(EvaluateContours(origin + t * (float2)direction, features, nodes, roots, cosines, inside, false, segments, ref allRoots).xyz);
                     if (!math.isfinite(reference) || math.abs(reference) >= EmptyDistance * .5f ||
                         (inside ? -reference : reference) <= .02f) return false;
                     float oldError = math.abs(oldMedian - reference), newError = math.abs(newMedian - reference);

@@ -335,7 +335,7 @@ public static class DistanceCornerFitTests
         {
             var holes = new List<Path64> { distant, Path(new List<float2>(points)) };
             var index = Activator.CreateInstance(obstacles, new object[] { holes });
-            bool Safe(List<Rect64> changes) => (bool)safe.Invoke(null, new object[] { Path(raw), Path(fitted), index, changes });
+            bool Safe(List<Rect64> changes) => (bool)safe.Invoke(null, new object[] { Path(raw), fitted, index, changes, -1 });
             t.Equal(expected, Safe(null), label + " full check");
             t.Equal(expected, Safe(new List<Rect64> { box }), label + " local check");
         }
