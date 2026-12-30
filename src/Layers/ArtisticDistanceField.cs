@@ -513,7 +513,8 @@ namespace DCFApixels.WhimTex
         // covers at least two RGB channels, so this also bounds the median.
         // Keep an outward margin for float arithmetic and channel tie tolerance.
         static void SelectRoots(int index, int width, int height, NativeArray<Node> nodes,
-            int tree, out int2 min, out int2 end, ref FixedList512Bytes<int> slots)
+            int tree, NativeArray<int> roots, NativeArray<Feature> features,
+            out int2 min, out int2 end, ref FixedList512Bytes<int> slots)
         {
             int columns = (width + TileSize - 1) / TileSize;
             min = new int2(index % columns, index / columns) * TileSize;
@@ -541,6 +542,9 @@ namespace DCFApixels.WhimTex
 
                 float2 far = math.max(node.maximum - min, max - node.minimum);
                 upper = math.min(upper, math.lengthsq(far) * 1.0001f + .0001f);
+                if (slots.Length == 0)
+                    upper = TightenTileBound(nodes, roots[node.start], features, min, max, upper);
+
                 // On dense overlaps use the full ordered traversal. Never truncate.
                 if (slots.Length == slots.Capacity) { slots.Clear(); return; }
                 int j = slots.Length;
@@ -552,6 +556,31 @@ namespace DCFApixels.WhimTex
                 }
                 slots[j] = node.start;
             }
+        }
+
+        // A real endpoint bounds every pixel in the tile more tightly than a
+        // large contour box. Descend just once, for the first spatial leaf.
+        // Picking a suboptimal leaf only affects how many roots we can reject.
+        static float TightenTileBound(NativeArray<Node> nodes, int id, NativeArray<Feature> features,
+            int2 min, int2 max, float upper)
+        {
+            Node node = nodes[id];
+            while (node.count == 0)
+            {
+                int left = id + 1, right = node.right;
+                id = GapSquared(nodes[left], min, max) < GapSquared(nodes[right], min, max) ? left : right;
+                node = nodes[id];
+            }
+            for (int i = node.start; i < node.start + node.count; i++)
+            {
+                Feature f = features[i];
+                // Join helpers are not finite segments. For the median we
+                // need an isolated point or an edge covering at least two channels.
+                if (f.vertex != 4 && (f.vertex != 0 || math.countbits(f.color & 7) < 2)) continue;
+                float2 far = math.max(f.a - min, max - f.a);
+                upper = math.min(upper, math.lengthsq(far) * 1.0001f + .0001f);
+            }
+            return upper;
         }
 
         // Preserve contour order for equal medians. A group's distance lower bound
@@ -1301,21 +1330,42 @@ namespace DCFApixels.WhimTex
         static bool FittingPreservesHoles(List<float2> original, List<float2> fitted, List<Path64> holes)
         {
             if (ReferenceEquals(original, fitted)) return true;
-            return FitIsSafe(QuantizeContour(original), QuantizeContour(fitted), new ContourIndex(holes));
+            return FitIsSafe(QuantizeContour(original), fitted, new ContourIndex(holes));
         }
 
-        static bool FitIsSafe(Path64 before, Path64 after, ContourIndex holes, List<Rect64> changes = null)
+        // Quantization is monotone on each axis. These are the exact bounds
+        // of QuantizeContour, including contacts on the rounded boundary.
+        static Rect64 QuantizedBounds(List<float2> path)
         {
-            if (holes.paths.Count == 0) return true;
-            Rect64 oldBounds = InternalClipper.GetBounds(before), newBounds = InternalClipper.GetBounds(after);
+            if (path.Count == 0) return default;
+            float2 min = path[0], max = min;
+            for (int i = 1; i < path.Count; i++)
+            {
+                float2 p = path[i];
+                min = math.min(min, p);
+                max = math.max(max, p);
+            }
+            Point64 lo = QuantizePoint(min), hi = QuantizePoint(max);
+            return new Rect64(lo.X, lo.Y, hi.X, hi.Y);
+        }
+
+        static bool FitIsSafe(Path64 before, List<float2> proposed, ContourIndex holes,
+            List<Rect64> changes = null, int self = -1)
+        {
+            if (holes.paths.Count == 0 || (self >= 0 && holes.paths.Count == 1)) return true;
+            Rect64 oldBounds = self >= 0 ? holes.bounds[self] : InternalClipper.GetBounds(before);
+            // Fits already have opposite-winding obstacles. Only the rounding
+            // pass includes the candidate itself in the index.
+            Path64 after = self < 0 ? QuantizeContour(proposed) : null;
+            Rect64 newBounds = after == null ? QuantizedBounds(proposed) : InternalClipper.GetBounds(after);
             var oldRing = new RingIndex(before);
-            var newRing = new RingIndex(after);
+            var newRing = after == null ? default : new RingIndex(after);
             var both = new Rect64(Math.Min(oldBounds.left, newBounds.left), Math.Min(oldBounds.top, newBounds.top),
                 Math.Max(oldBounds.right, newBounds.right), Math.Max(oldBounds.bottom, newBounds.bottom));
             var candidates = holes.Overlaps(oldBounds, newBounds);
             while (candidates.Next(out int h))
             {
-                var hole = holes.paths[h];
+                if (h == self) continue;
                 Rect64 holeBounds = holes.bounds[h];
                 if (!holeBounds.Intersects(oldBounds) && !holeBounds.Intersects(newBounds)) continue;
                 // Only the swept arcs can change winding or crossings. Touching a
@@ -1326,12 +1376,18 @@ namespace DCFApixels.WhimTex
                     while (i < changes.Count && !holeBounds.Intersects(changes[i])) i++;
                     if (i == changes.Count) continue;
                 }
+                var hole = holes.paths[h];
                 // A hole's own outline may be refined; protect other components.
                 if (hole.Count == before.Count)
                 {
                     bool same = true;
                     for (int i = 0; i < hole.Count; i++) if (hole[i] != before[i]) { same = false; break; }
                     if (same) continue;
+                }
+                if (after == null)
+                {
+                    after = QuantizeContour(proposed);
+                    newRing = new RingIndex(after);
                 }
                 ref var obstacle = ref holes.rings[h];
                 var vertices = obstacle.Query(both);
@@ -2184,7 +2240,7 @@ namespace DCFApixels.WhimTex
             public void Execute(int tile)
             {
                 var slots = new FixedList512Bytes<int>();
-                SelectRoots(tile, width, height, nodes, spatialTree, out int2 min, out int2 end, ref slots);
+                SelectRoots(tile, width, height, nodes, spatialTree, roots, features, out int2 min, out int2 end, ref slots);
                 // Each scheduled tile owns a disjoint rectangle of the output.
                 for (int y = min.y; y < end.y; y++)
                 for (int x = min.x; x < end.x; x++)
@@ -2219,7 +2275,7 @@ namespace DCFApixels.WhimTex
             public void Execute(int tile)
             {
                 var slots = new FixedList512Bytes<int>();
-                SelectRoots(tile, width, height, nodes, spatialTree, out int2 min, out int2 end, ref slots);
+                SelectRoots(tile, width, height, nodes, spatialTree, roots, features, out int2 min, out int2 end, ref slots);
                 // Each scheduled tile owns a disjoint rectangle of the output.
                 for (int y = min.y; y < end.y; y++)
                 for (int x = min.x; x < end.x; x++)

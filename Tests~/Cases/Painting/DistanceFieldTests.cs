@@ -26,6 +26,7 @@ public static class DistanceFieldTests
         CheckAcuteJoinFan(t);
         CheckTopology(t);
         CheckDisjointJoinIsolation(t);
+        CheckTileCompetition(t);
         CheckThresholdPoint(t);
         CheckWeakClosedContour(t);
         CheckTouchingBranchPairing(t);
@@ -327,6 +328,41 @@ public static class DistanceFieldTests
                 "Disjoint " + mode + " keeps diamond B's own inside distance instead of square A's -10 miter");
             t.Near(-9, values[11 * w + 11], .05, "Disjoint " + mode + " keeps square A's own inside distance");
             t.Near(1 / Math.Sqrt(2), values[21 * w + 21], .05, "Disjoint " + mode + " keeps the separating gap outside");
+        }
+    }
+
+    // Each half has eight independent islands, below the spatial lookup threshold.
+    // Compare their winners against one tiled 16-island field, including partial tiles.
+    static void CheckTileCompetition(TestContext t)
+    {
+        const int w = 67, h = 65;
+        var all = new Color32[w * h];
+        var even = new Color32[all.Length];
+        var odd = new Color32[all.Length];
+        for (int y = 0; y < 64; y++)
+        for (int x = 0; x < 64; x++)
+        {
+            int u = Math.Abs(x % 16 - 8), v = Math.Abs(y % 16 - 8);
+            bool alternate = ((x / 16 + y / 16) & 1) != 0;
+            if (alternate ? u + v > 5 : Math.Max(u, v) > 4) continue;
+            int i = y * w + x;
+            (alternate ? odd : even)[i] = all[i] = new Color32(255, 255, 255, 255);
+        }
+        float[] Sharp(Color32[] pixels) => Compute(t, pixels, w, h, DistanceMetric.Sharp);
+        var a = Sharp(even); var b = Sharp(odd); var ab = Sharp(all);
+        var left = ComputeMulti(t, even, w, h);
+        var right = ComputeMulti(t, odd, w, h);
+        var both = ComputeMulti(t, all, w, h);
+        float Median(float4 v) => math.abs(math.max(math.min(v.x, v.y), math.min(math.max(v.x, v.y), v.z)));
+        for (int i = 0; i < all.Length; i++)
+        {
+            if (all[i].a != 0) continue;
+            t.Equal(math.asuint(math.min(a[i], b[i])), math.asuint(ab[i]), "Sharp nearest island");
+            t.Equal(math.asuint(math.min(left[i].w, right[i].w)), math.asuint(both[i].w), "MTSDF nearest edge");
+            float l = Median(left[i]), r = Median(right[i]);
+            bool sameLeft = math.all(math.asuint(both[i].xyz) == math.asuint(left[i].xyz));
+            bool sameRight = math.all(math.asuint(both[i].xyz) == math.asuint(right[i].xyz));
+            t.True(l <= r && sameLeft || r <= l && sameRight, "MTSDF keeps the winning island's RGB together");
         }
     }
 
@@ -1015,6 +1051,19 @@ public static class DistanceFieldTests
         var notch = Path(0,0, 10,0, 10,10, 5.1f,10, 5.1f,3, 4.9f,3, 4.9f,10, 0,10);
         t.True(!(bool)fitGuard.Invoke(null, new object[] { original[0], notch, HoleList(original[1]) }),
             "A new notch crossing a hole is rejected even when every hole vertex retains its membership");
+
+        // Rounding includes the candidate itself. The new box alone reaches
+        // this neighbour, and even a contact at the quantization boundary counts.
+        var roundedGuard = artistic.GetMethod("FitIsSafe", BindingFlags.Static | BindingFlags.NonPublic);
+        var indexType = artistic.GetNestedType("ContourIndex", BindingFlags.NonPublic);
+        var own = Path(0,0, 1,0, 1,1, 0,1);
+        var indexed = (System.Collections.IList)HoleList(own);
+        indexed.Add(quantize.Invoke(null, new object[] { Path(2,0, 3,0, 3,1, 2,1) }));
+        var obstacles = Activator.CreateInstance(indexType, new object[] { indexed });
+        bool Safe(float x) => (bool)roundedGuard.Invoke(null, new object[] {
+            indexed[0], Path(0,0, x,0, x,1, 0,1), obstacles, null, 0 });
+        t.True(Safe(1.999998f), "Separated rounded ring can skip its own outline");
+        t.True(!Safe(1.9999999f), "Rounding to contact with a neighbour changes boundary membership");
 
         // Force indexed ray, edge and vertex queries on both sides of the guard.
         List<float2> LongRing(List<float2> path)

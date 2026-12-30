@@ -120,7 +120,7 @@ namespace DCFApixels.WhimTex
                     // Same-winding overlaps are resolved by NonZero union. A fit
                     // must still preserve opposite-winding holes and islands.
                     if (ReferenceEquals(fitted, contours[i]) || obstacles.paths.Count != 0 &&
-                        !FitIsSafe(quantized[i], QuantizeContour(fitted), obstacles, changes)) continue;
+                        !FitIsSafe(quantized[i], fitted, obstacles, changes)) continue;
                     result[i] = fitted;
                     reliable.UnionWith(local);
                     if (fits != null && local.Count != 0)
@@ -145,7 +145,7 @@ namespace DCFApixels.WhimTex
             {
                 var path = result[i];
                 var cap = history == null ? RoundUncertainCorners(path, reliable) : history.Round(path, reliable, previous);
-                rounded.Add(ReferenceEquals(path, cap) || FitIsSafe(obstacles.paths[i], QuantizeContour(cap), obstacles) ? cap : path);
+                rounded.Add(ReferenceEquals(path, cap) || FitIsSafe(obstacles.paths[i], cap, obstacles, self: i) ? cap : path);
             }
             return rounded;
         }

@@ -1391,6 +1391,12 @@ All notable changes to WhimTex are documented in this file.
   scanline when their order is stable. Painting still updates the field
   synchronously with the same subpixel precision and topology checks.
 
+- Sharp AA and MTSDF can update faster while painting masks with many
+  separate shapes. Each tile uses nearby contour endpoints to rule out
+  distant shapes earlier. Corner rounding uses less temporary memory by
+  converting the full outline to integer coordinates only when another
+  contour could touch it.
+
 - Round AA combines pending brush dabs into one update per canvas frame.
   With a direct Drawing input, SDF and Outline can update just the affected
   area while painting, even with Max Distance set to 0 (auto).
