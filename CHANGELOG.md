@@ -1385,6 +1385,12 @@ All notable changes to WhimTex are documented in this file.
   full contour in the same frame and skips further attempts to cache strips
   until its distance field cache resets.
 
+- Sharp AA and MTSDF now use less temporary memory and update faster on
+  complex contours. They pass points directly to the clipping engine, collect
+  bounds during the same pass and skip edges that continue past the current
+  scanline when their order is stable. Painting still updates the field
+  synchronously with the same subpixel precision and topology checks.
+
 - Round AA combines pending brush dabs into one update per canvas frame.
   With a direct Drawing input, SDF and Outline can update just the affected
   area while painting, even with Max Distance set to 0 (auto).

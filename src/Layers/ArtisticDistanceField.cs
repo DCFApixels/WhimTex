@@ -824,24 +824,53 @@ namespace DCFApixels.WhimTex
             return Cleanup(UnionContours(contours, null));
         }
 
+        // Record the original float bounds before micropixel rounding. Even
+        // vertices that quantize to the same point matter for band matching.
+        struct ContourCodec : IPathCodec<float2, List<float2>>
+        {
+            readonly Normalization plan;
+            float2 min, max;
+            int index;
+
+            public ContourCodec(Normalization plan)
+            {
+                this.plan = plan;
+                index = 0;
+                min = float.PositiveInfinity;
+                max = float.NegativeInfinity;
+            }
+
+            public Point64 Read(float2 p)
+            {
+                if (p.x < min.x) min.x = p.x;
+                if (p.y < min.y) min.y = p.y;
+                if (p.x > max.x) max.x = p.x;
+                if (p.y > max.y) max.y = p.y;
+                return QuantizePoint(p);
+            }
+
+            public void EndPath(List<float2> path)
+            {
+                plan?.SetRing(index++, path, min, max);
+                min = float.PositiveInfinity;
+                max = float.NegativeInfinity;
+            }
+
+            public List<float2> Create(int capacity) => new List<float2>(capacity);
+            public float2 Write(Point64 point) => new float2((float)(point.X * 1e-6), (float)(point.Y * 1e-6));
+        }
+
         static List<List<float2>> UnionContours(List<List<float2>> contours, Normalization plan)
         {
-            var subjects = new PathsD(contours.Count);
-            foreach (var contour in contours)
-            {
-                var path = new PathD(contour.Count);
-                foreach (float2 p in contour) path.Add(new PointD(p.x, p.y));
-                subjects.Add(path);
-            }
-            // Explicit micropixel quantization, not the library's default .01 px.
+            var codec = new ContourCodec(plan);
             var clipper = System.Threading.Interlocked.Exchange(ref spareClipper, null) ?? new ClipperD(6);
-            clipper.AddSubject(subjects);
+            clipper.AddSubjects(contours, codec);
             plan?.SelectDirty(clipper.SortedMinima());
             clipper.ClosedPathMinima = plan?.origins;
-            var union = new PathsD();
+            var normalized = new List<List<float2>>();
             bool succeeded;
             using (DistanceFieldTiming.Measure("contour.union"))
-                succeeded = clipper.Execute(ClipType.Union, FillRule.NonZero, union);
+                succeeded = clipper.Execute<float2, List<float2>, ContourCodec>(ClipType.Union, FillRule.NonZero, normalized, null, codec);
             if (!succeeded)
                 throw new InvalidOperationException("Distance contour normalization failed.");
             if (plan != null) plan.deferred = clipper.HasDeferredOutput;
@@ -851,13 +880,12 @@ namespace DCFApixels.WhimTex
                 clipper.Clear();
                 System.Threading.Interlocked.CompareExchange(ref spareClipper, clipper, null);
             }
-            var normalized = new List<List<float2>>(union.Count);
             int count = 0;
-            foreach (var path in union)
+            foreach (var contour in normalized)
             {
-                var contour = new List<float2>(path.Count);
-                foreach (PointD p in path) contour.Add(new float2((float)p.x, (float)p.y));
-                normalized.Add(contour);
+                // Clipper reserves space before removing duplicate points. Keep
+                // the original cache budget even when the output shrinks.
+                if (contour.Capacity != contour.Count) contour.Capacity = contour.Count;
                 count += contour.Count;
                 if (count > 2000000) throw new InvalidOperationException("Normalized distance contour exceeds two million segments.");
             }

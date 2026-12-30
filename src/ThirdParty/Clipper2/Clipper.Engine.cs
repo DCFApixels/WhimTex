@@ -219,6 +219,24 @@ namespace DCFApixels.WhimTex.ThirdParty.Clipper2Lib
     internal JoinWith joinWith;
   }
 
+  // Local adapters keep quantization at the input/output boundaries. The
+  // vertex builder, sweep, duplicate filtering and path order stay shared.
+  internal interface IPathCodec<T, TPath> where TPath : List<T>
+  {
+    Point64 Read(T point);
+    void EndPath(TPath path);
+    TPath Create(int capacity);
+    T Write(Point64 point);
+  }
+
+  internal readonly struct IntegerPaths : IPathCodec<Point64, Path64>
+  {
+    public Point64 Read(Point64 point) => point;
+    public void EndPath(Path64 path) { }
+    public Path64 Create(int capacity) => new Path64(capacity);
+    public Point64 Write(Point64 point) => point;
+  }
+
   internal static class ClipperEngine
   {
     internal static void AddLocMin(Vertex vert, PathType polytype, bool isOpen,
@@ -241,16 +259,22 @@ namespace DCFApixels.WhimTex.ThirdParty.Clipper2Lib
 
     internal static void AddPathsToVertexList(Paths64 paths, PathType polytype, bool isOpen,
       List<LocalMinima> minimaList, VertexPoolList vertexList)
+      => AddPathsToVertexList<Point64, Path64, IntegerPaths>(paths, polytype, isOpen, minimaList, vertexList, default);
+
+    internal static void AddPathsToVertexList<T, TPath, TCodec>(List<TPath> paths, PathType polytype,
+      bool isOpen, List<LocalMinima> minimaList, VertexPoolList vertexList, TCodec codec)
+      where TPath : List<T> where TCodec : struct, IPathCodec<T, TPath>
     {
       int totalVertCnt = 0;
-      foreach (Path64 path in paths) totalVertCnt += path.Count;
+      foreach (TPath path in paths) totalVertCnt += path.Count;
       vertexList.EnsureCapacity(vertexList.Count + totalVertCnt);
 
-      foreach (Path64 path in paths)
+      foreach (TPath path in paths)
       {
         Vertex? v0 = null, prev_v = null, curr_v;
-        foreach (Point64 pt in path)
+        foreach (T point in path)
         {
+          Point64 pt = codec.Read(point);
           if (v0 == null)
           {
             v0 = vertexList.Add(pt, VertexFlags.None, null);
@@ -263,6 +287,7 @@ namespace DCFApixels.WhimTex.ThirdParty.Clipper2Lib
             prev_v = curr_v;
           }
         }
+        codec.EndPath(path);
         if (prev_v?.prev == null) continue;
         if (!isOpen && prev_v.pt == v0!.pt) prev_v = prev_v.prev;
         prev_v.next = v0;
@@ -907,6 +932,13 @@ namespace DCFApixels.WhimTex.ThirdParty.Clipper2Lib
       if (isOpen) _hasOpenPaths = true;
       _isSortedMinimaList = false;
       ClipperEngine.AddPathsToVertexList(paths, polytype, isOpen, _minimaList, _vertexList);
+    }
+
+    internal void AddSubjects<T, TCodec>(List<List<T>> paths, TCodec codec)
+      where TCodec : struct, IPathCodec<T, List<T>>
+    {
+      _isSortedMinimaList = false;
+      ClipperEngine.AddPathsToVertexList<T, List<T>, TCodec>(paths, PathType.Subject, false, _minimaList, _vertexList, codec);
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -1902,18 +1934,24 @@ namespace DCFApixels.WhimTex.ThirdParty.Clipper2Lib
       // Keep computing X for every edge even after finding the first one.
       long previous = long.MinValue;
       bool ordered = true;
+      // An ordered level needs no merge sort. Reuse its jump links to
+      // visit only edges ending here. BuildIntersectList resets them on inversion.
       firstTop = null;
+      Active? lastTop = null;
       for (Active? ae = _actives; ae != null; ae = ae.nextInAEL)
       {
         if (ae.top.Y == topY)
         {
-          firstTop ??= ae;
+          if (lastTop == null) firstTop = ae;
+          else lastTop.jump = ae;
+          lastTop = ae;
           ae.curX = ae.top.X;
         }
         else ae.curX = TopX(ae, topY);
         ordered &= previous <= ae.curX;
         previous = ae.curX;
       }
+      if (lastTop != null) lastTop.jump = null;
       return ordered;
     }
 
@@ -1944,9 +1982,7 @@ namespace DCFApixels.WhimTex.ThirdParty.Clipper2Lib
           ProcessIntersectList();
           DisposeIntersectNodes();
         }
-        // With no inversion the prefix before the first vertex only needed
-        // its X updated. Intersections can reorder edges, so restart at the head.
-        DoTopOfScanbeam(y, intersected, ordered ? firstTop : _actives);
+        DoTopOfScanbeam(y, intersected, ordered, ordered ? firstTop : _actives);
         while (PopHorz(out ae)) DoHorizontal(ae!);
       }
       _scanOutputCount = _outrecList.Count;
@@ -2355,7 +2391,7 @@ private void DoHorizontal(Active horz)
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private void DoTopOfScanbeam(long y, bool intersected, Active? ae)
+    private void DoTopOfScanbeam(long y, bool intersected, bool ordered, Active? ae)
     {
       _sel = null; // sel_ is reused to flag horizontals (see PushHorz below)
       while (ae != null)
@@ -2366,6 +2402,9 @@ private void DoHorizontal(Active horz)
           ae.curX = ae.top.X;
           if (IsMaxima(ae))
           {
+            // A maximum may remove its pair and reorder intervening edges.
+            // Continue from DoMaxima's live cursor, ignoring the saved links.
+            ordered = false;
             ae = DoMaxima(ae); // TOP OF BOUND (MAXIMA)
             continue;
           }
@@ -2381,7 +2420,7 @@ private void DoHorizontal(Active horz)
         else if (intersected)
           ae.curX = TopX(ae, y);
 
-        ae = ae.nextInAEL;
+        ae = ordered ? ae.jump : ae.nextInAEL;
       }
     }
 
@@ -3036,6 +3075,10 @@ private void DoHorizontal(Active horz)
     }
 
     internal static bool BuildPath(OutPt? op, bool reverse, bool isOpen, Path64 path)
+      => BuildPath<Point64, Path64, IntegerPaths>(op, reverse, isOpen, path, default);
+
+    private static bool BuildPath<T, TPath, TCodec>(OutPt? op, bool reverse, bool isOpen, TPath path, TCodec codec)
+      where TPath : List<T> where TCodec : struct, IPathCodec<T, TPath>
     {
       if (op == null || op.next == op || (!isOpen && op.next == op.prev)) return false;
       path.Clear();
@@ -3053,14 +3096,14 @@ private void DoHorizontal(Active horz)
         lastPt = op.pt;
         op2 = op.next!;
       }
-      path.Add(lastPt);
+      path.Add(codec.Write(lastPt));
         
       while (op2 != op)
       {
         if (op2.pt != lastPt)
         {
           lastPt = op2.pt;
-          path.Add(lastPt);
+          path.Add(codec.Write(lastPt));
         }
         if (reverse)
           op2 = op2.prev;
@@ -3072,11 +3115,15 @@ private void DoHorizontal(Active horz)
     }
 
     protected bool BuildPaths(Paths64 solutionClosed, Paths64 solutionOpen)
+      => BuildPaths<Point64, Path64, IntegerPaths>(solutionClosed, solutionOpen, default);
+
+    internal bool BuildPaths<T, TPath, TCodec>(List<TPath> solutionClosed, List<TPath>? solutionOpen, TCodec codec)
+      where TPath : List<T> where TCodec : struct, IPathCodec<T, TPath>
     {
       solutionClosed.Clear();
-      solutionOpen.Clear();
+      solutionOpen?.Clear();
       solutionClosed.EnsureCapacity(_outrecList.Count);
-      solutionOpen.EnsureCapacity(_outrecList.Count);
+      solutionOpen?.EnsureCapacity(_outrecList.Count);
       
       int i = 0;
       // _outrecList.Count is not static here because
@@ -3086,18 +3133,18 @@ private void DoHorizontal(Active horz)
         OutRec outrec = _outrecList[i++];
         if (outrec.pts == null) continue;
 
-        Path64 path = new Path64(outrec.outPtCount);
+        TPath path = codec.Create(outrec.outPtCount);
         if (outrec.isOpen)
         {
-          if (BuildPath(outrec.pts, ReverseSolution, true, path))
-              solutionOpen.Add(path);
+          if (BuildPath<T, TPath, TCodec>(outrec.pts, ReverseSolution, true, path, codec))
+            solutionOpen!.Add(path);
         }
         else
         {
           CleanCollinear(outrec);
           // closed paths should always return a Positive orientation
           // except when ReverseSolution == true
-          if (BuildPath(outrec.pts, ReverseSolution, false, path))
+          if (BuildPath<T, TPath, TCodec>(outrec.pts, ReverseSolution, false, path, codec))
           {
             solutionClosed.Add(path);
             ClosedPathMinima?.Add(outrec.sourceMinimum);
@@ -3429,22 +3476,9 @@ private void DoHorizontal(Active horz)
       CheckZCallback();
 #endif
 
-      bool success = true;
       solutionClosed.Clear();
       solutionOpen.Clear();
-      try
-      {
-        ExecuteInternal(clipType, fillRule);
-        BuildPaths(solClosed64, solOpen64);
-      }
-      catch
-      {
-        success = false;
-      }
-
-      ClearSolutionOnly();
-      if (!success) return false;
-
+      if (!Execute<Point64, Path64, IntegerPaths>(clipType, fillRule, solClosed64, solOpen64, default)) return false;
       solutionClosed.EnsureCapacity(solClosed64.Count);
       foreach (Path64 path in solClosed64)
         solutionClosed.Add(Clipper.ScalePathD(path, _invScale));
@@ -3453,6 +3487,19 @@ private void DoHorizontal(Active horz)
         solutionOpen.Add(Clipper.ScalePathD(path, _invScale));
 
       return true;
+    }
+
+    internal bool Execute<T, TPath, TCodec>(ClipType clipType, FillRule fillRule,
+      List<TPath> closed, List<TPath>? open, TCodec codec)
+      where TPath : List<T> where TCodec : struct, IPathCodec<T, TPath>
+    {
+      try
+      {
+        ExecuteInternal(clipType, fillRule);
+        return BuildPaths<T, TPath, TCodec>(closed, open, codec);
+      }
+      catch { return false; }
+      finally { ClearSolutionOnly(); }
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

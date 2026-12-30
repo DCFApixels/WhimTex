@@ -288,8 +288,10 @@ An internal capacity counter limits retention of clipping buffers between calls.
 The SDF contour cache can inspect sorted minima, omit independent scan bands,
 track the originating minimum of each output and detect paths appended after the sweep.
 The sweep queues distinct scanline heights with an integer search. When active edges
-remain ordered, it reuses their projected positions, skips the auxiliary sort and
-starts vertex processing at the first edge ending on the new scanline. Join checks
+remain ordered, it reuses their projected positions and links edges ending on
+the new scanline using the idle sort links. At a maximum it resumes traversal
+of the live edge list. Internal path adapters share the original vertex and
+output construction between integer paths and SDF contours. Join checks
 reject mismatched projected positions early when exact equality is required.
 For signed 32-bit deltas, orientation and collinearity compare exact 64-bit
 products directly. Larger deltas retain the original wide product comparisons.

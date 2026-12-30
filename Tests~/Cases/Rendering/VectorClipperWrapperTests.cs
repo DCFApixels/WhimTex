@@ -111,6 +111,14 @@ public static class VectorClipperWrapperTests
             t.Equal(1, InternalClipper.CrossProductSign(boxes[0][0], boxes[0][1], boxes[0][2]), "Positive turn " + size);
             t.Equal(-1, InternalClipper.CrossProductSign(boxes[0][2], boxes[0][1], boxes[0][0]), "Negative turn " + size);
         }
+        // At y=6 the outer polygons turn, the box continues and the triangle's
+        // two edges disappear. The last polygon must still receive both turns.
+        Path64 Shoulder(long x) => new Path64 { new Point64(x, 6), new Point64(x + 4, 0),
+            new Point64(x + 8, 6), new Point64(x + 8, 18), new Point64(x, 18) };
+        var staggered = new Paths64 { Shoulder(0),
+            new Path64 { new Point64(12, 1), new Point64(18, 1), new Point64(18, 16), new Point64(12, 16) },
+            new Path64 { new Point64(26, 6), new Point64(30, 18), new Point64(22, 18) }, Shoulder(34) };
+        t.Equal(Canonical(staggered), Canonical(Resolve(staggered)), "Resume the scan after a shared maximum");
         var touching = Resolve(Fixture(0), Fixture(1), ClipType.Union, FillRule.EvenOdd);
         t.True(Canonical(touching) != Canonical(Reference(new[] { touching }, new[] { VectorFillRule.NonZero })),
             "Retained counterexample: Clipper output cannot be assumed stable under another union");

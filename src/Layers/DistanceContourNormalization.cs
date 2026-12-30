@@ -18,11 +18,11 @@ namespace DCFApixels.WhimTex
                 public readonly List<float2> points;
                 public readonly float2 min, max;
 
-                public Ring(List<float2> points)
+                public Ring(List<float2> points, float2 min, float2 max)
                 {
                     this.points = points;
-                    min = max = points[0];
-                    foreach (var p in points) { min = math.min(min, p); max = math.max(max, p); }
+                    this.min = min;
+                    this.max = max;
                 }
             }
 
@@ -110,12 +110,18 @@ namespace DCFApixels.WhimTex
             readonly bool previousJob;
             internal int skipped;
 
-            internal Normalization(List<List<float2>> input, Normalization previous)
+            internal Normalization(int count, Normalization previous)
             {
                 this.previous = previous;
                 previousJob = previous != null && previous.job;
-                rings = new Ring[input.Count];
-                for (int i = 0; i < input.Count; i++) rings[i] = new Ring(input[i]);
+                rings = new Ring[count];
+            }
+
+            internal void SetRing(int index, List<float2> points, float2 min, float2 max)
+                => rings[index] = new Ring(points, min, max);
+
+            void BuildBands()
+            {
                 Array.Sort(rings, (a, b) => b.max.y.CompareTo(a.max.y));
                 for (int i = 0; i < rings.Length;)
                 {
@@ -144,6 +150,7 @@ namespace DCFApixels.WhimTex
             internal void SelectDirty(List<LocalMinima> minima)
             {
                 int read = 0, write = 0, old = 0;
+                BuildBands();
                 foreach (var band in bands)
                 {
                     int first = read;
@@ -273,7 +280,7 @@ namespace DCFApixels.WhimTex
             saved = null;
             if (input.Count < 2 || input.Count > 32768) return NormalizeContours(input);
             using var timing = DistanceFieldTiming.Measure("contour.normalize");
-            var plan = new Normalization(input, previous);
+            var plan = new Normalization(input.Count, previous);
             var dirty = UnionContours(input, plan);
             // A late split can place a path after the last band. Restore the
             // complete sweep instead of guessing where to splice those paths.
