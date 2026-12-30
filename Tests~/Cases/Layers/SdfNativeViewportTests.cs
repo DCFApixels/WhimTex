@@ -240,6 +240,12 @@ public static class SdfNativeViewportTests
         Box(30, 5, 63, 5);
         for (int x = 30; x < 93; x += 3) Box(x, 10, 1, 15);
         Check("initial");
+        // Cross the spatial tree threshold in both directions while retaining
+        // the comb. Rebased tree indices must preserve the masks of its RGB branches.
+        for (int x = 4; x < 92; x += 6) Box(x, 29, 3, 4);
+        Check("insert detached islands", true);
+        Box(0, 29, size, 4, 0);
+        Check("remove detached islands", true);
         Box(21, 42, 3, 5, 176); Check("extend island", true);
         Box(18, 45, 27, 3); Check("join islands");
         Box(33, 40, 1, 16, 0); Check("cut bridge");

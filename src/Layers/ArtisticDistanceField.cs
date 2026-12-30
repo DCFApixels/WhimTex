@@ -36,6 +36,13 @@ namespace DCFApixels.WhimTex
             public float2 minimum, maximum;
             public int start, count, right;
             public float lowerScale;
+            // Local MTSDF trees keep the channel mask in the unused index.
+            // Cache relocation adjusts only the other index (branch right or leaf start).
+            public int ChannelMask
+            {
+                get => count == 0 ? start : right;
+                set { if (count == 0) start = value; else right = value; }
+            }
             // Only in the top-level root list. A group precedes all its children.
             public int GroupSize => count < 0 ? -count : 0;
         }
@@ -2033,7 +2040,9 @@ namespace DCFApixels.WhimTex
                 else if (multi) cosine = math.sqrt(.5f);
                 int cursor = path.root;
                 float lower = BuildLocalTree(path.firstFeature, path.featureCount, ref cursor);
-                path.cosine = multi ? cosine : unrestricted ? lower : 1;
+                // Keep the original angular bound when it is tighter than the
+                // conservative bound for endpoints that can actually extend.
+                path.cosine = multi ? math.max(cosine, lower) : unrestricted ? lower : 1;
                 paths[index] = path;
             }
 
@@ -2050,14 +2059,17 @@ namespace DCFApixels.WhimTex
                     float right = BuildLocalTree(start + count / 2, count - count / 2, ref cursor);
                     node.start = node.count = 0;
                     node.lowerScale = math.min(left, right);
+                    if (multi) node.ChannelMask = nodes[id + 1].ChannelMask | nodes[node.right].ChannelMask;
                 }
-                else if (!multi && unrestricted)
+                else if (multi || unrestricted)
                 {
                     // Only enabled endpoints can reduce the finite-distance bound.
                     float scale = 1;
+                    int mask = 0;
                     for (int i = start; i < start + count; i++)
                     {
                         Feature f = features[i];
+                        if (multi) mask |= f.vertex != 0 ? 7 : f.color & 7;
                         if (f.vertex != 0 || (f.color & UnresolvedContour) != 0 ||
                             (f.color & (NoStartExtension | NoEndExtension)) == (NoStartExtension | NoEndExtension)) continue;
                         float2 direction = EdgeDirection(f.b - f.a);
@@ -2067,6 +2079,7 @@ namespace DCFApixels.WhimTex
                             scale = math.min(scale, .5f * EdgeLength(direction + f.nextDirection));
                     }
                     node.lowerScale = math.max(0, scale - .0001f);
+                    if (multi) node.ChannelMask = mask;
                 }
                 nodes[id] = node;
                 return node.lowerScale;
@@ -2178,8 +2191,6 @@ namespace DCFApixels.WhimTex
         static readonly IComparer<Feature> CompareFeaturesX = new FeatureComparer { axis = 0 };
         static readonly IComparer<Feature> CompareFeaturesY = new FeatureComparer { axis = 1 };
 
-        // Halving the range down to eight features keeps a depth-first walk
-        // below 31 pending entries even for an int-sized array (FixedList128Bytes).
         static void BuildTree(Feature[] features, int start, int count, List<Node> nodes)
         {
             float2 minimum = new float2(float.MaxValue), maximum = new float2(-float.MaxValue);
@@ -2333,22 +2344,34 @@ namespace DCFApixels.WhimTex
             if (nodes.Length == 0) return new float4(inside ? -EmptyDistance : EmptyDistance);
             float best = EmptyDistance, trueDistance = EmptyDistance;
             float3 channelDistance = new float3(EmptyDistance), pseudo = new float3(EmptyDistance), alignment = new float3(-1);
-            var stack = new FixedList128Bytes<int>();
-            stack.Add(root);
-            while (stack.Length > 0)
+            // BuildTree and BuildLocalTree halve ranges down to eight features.
+            // Even int.MaxValue takes at most 28 splits plus the current node.
+            Span<int> stack = stackalloc int[32];
+            int top = 0;
+            stack[top++] = root;
+            while (top > 0)
             {
-                int last = stack.Length - 1, nodeId = stack[last]; stack.RemoveAt(last);
+                int nodeId = stack[--top];
                 Node node = nodes[nodeId];
                 float2 gap = math.max(math.max(node.minimum - p, p - node.maximum), 0);
                 float bound = metric == DistanceMetric.Diamond ? gap.x + gap.y
                     : metric == DistanceMetric.Square ? math.cmax(gap) : math.length(gap);
-                if (bound > (metric == DistanceMetric.MTSDF ? math.cmax(channelDistance) : best) + .00001f) continue;
+                float limit = best;
+                if (metric == DistanceMetric.MTSDF)
+                {
+                    // Missing channels must not hold this branch open. Every edge
+                    // still competes for alpha, including edges with no RGB bits.
+                    bool3 channels = (new int3(1, 2, 4) & node.ChannelMask) != 0;
+                    limit = math.max(trueDistance, math.cmax(math.select(new float3(0), channelDistance, channels)));
+                }
+                if (bound > limit + .00001f) continue;
                 if (node.count == 0)
                 {
                     int left = nodeId + 1, right = node.right;
                     float leftGap = math.lengthsq(math.max(math.max(nodes[left].minimum - p, p - nodes[left].maximum), 0));
                     float rightGap = math.lengthsq(math.max(math.max(nodes[right].minimum - p, p - nodes[right].maximum), 0));
-                    stack.Add(leftGap < rightGap ? right : left); stack.Add(leftGap < rightGap ? left : right);
+                    stack[top++] = leftGap < rightGap ? right : left;
+                    stack[top++] = leftGap < rightGap ? left : right;
                     continue;
                 }
                 for (int i = node.start; i < node.start + node.count; i++)

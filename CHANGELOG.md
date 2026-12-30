@@ -1356,6 +1356,9 @@ All notable changes to WhimTex are documented in this file.
   and reuses each closed contour's ordered corner indices for edge coloring.
   On drawings with many separate shapes, MTSDF and unrestricted Sharp AA
   narrow the search to nearby contours for each block of pixels.
+  MTSDF skips more distant contours and branches that cannot improve any
+  of their RGB channels or the true distance in alpha. This speeds up
+  updates while painting shapes with many sharp tips and narrow gaps.
   Unrestricted Sharp AA limits the extra work caused by acute corners
   to nearby edges. Edits that leave the selected source channel unchanged
   can reuse the cached field. During local edits, Sharp AA and MTSDF reuse
