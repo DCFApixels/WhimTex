@@ -181,9 +181,9 @@ public static class SdfNativeViewportTests
         finally { Object.DestroyImmediate(texture); }
     }
 
-    static void IncrementalContours(TestContext t, DistanceMetric metric)
+    static void IncrementalContours(TestContext t, DistanceMetric metric, bool longContour = false)
     {
-        const int size = 96;
+        int size = longContour ? 256 : 96;
         using var f = new Fixture();
         f.sdf.metric = metric;
         var reference = new SDFLayerBehaviour { metric = metric };
@@ -230,6 +230,39 @@ public static class SdfNativeViewportTests
                 t.True((int)history.GetType().GetField(name, F).GetValue(history) > 0, label + " " + name);
         }
 
+        if (longContour)
+        {
+            object Cached(string name)
+            {
+                var history = cache.GetValue(f.sdf);
+                return history.GetType().GetField(name, F).GetValue(history);
+            }
+            Box(20, 15, 200, 7);
+            Check("short base");
+            t.True(Cached("strips") == null, metric + " no strips for a short path");
+            for (int x = 20; x < 219; x += 8) Box(x, 20, 3, 212);
+            Check("long comb");
+            t.True(Cached("strips") != null, metric + " growing contour becomes eligible");
+            Box(60, 91, 10, 12);
+            Check("bridge across cut");
+            t.True((int)Cached("reusedLinks") > 0, metric + " kept unedited arcs");
+            Box(63, 91, 5, 12, 0);
+            Check("erase bridge");
+            // With one transparent padding row, source row 95 maps to cut 96.
+            Box(19, 95, 1, 1, 128);
+            Check("threshold vertex on cut");
+            t.True((bool)Cached("stripsDisabled") && Cached("strips") == null, metric + " rejected ambiguous cut");
+            Box(19, 95, 1, 1, 0);
+            Check("restore comb");
+            Box(32, 140, 5, 3);
+            Check("edit after rejection");
+            t.True((bool)Cached("stripsDisabled") && Cached("strips") == null, metric + " no repeated cut attempts");
+            Call(f.sdf, "ForgetField");
+            Check("fresh history");
+            t.True(Cached("strips") != null, metric + " reset rejection with field cache");
+            return;
+        }
+
         Box(4, 5, 20, 20); Box(5, 40, 16, 16); Box(42, 40, 16, 16); Box(10, 70, 55, 16);
         Check("small rectangles");
         var state = cache.GetValue(f.sdf);
@@ -272,6 +305,8 @@ public static class SdfNativeViewportTests
     {
         IncrementalContours(t, DistanceMetric.Sharp);
         IncrementalContours(t, DistanceMetric.MTSDF);
+        IncrementalContours(t, DistanceMetric.Sharp, true);
+        IncrementalContours(t, DistanceMetric.MTSDF, true);
         SharpPainting(t, DistanceMetric.Sharp);
         SharpPainting(t, DistanceMetric.MTSDF);
         using var f = new Fixture();

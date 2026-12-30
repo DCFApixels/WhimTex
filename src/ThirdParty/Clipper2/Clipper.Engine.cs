@@ -512,8 +512,8 @@ namespace DCFApixels.WhimTex.ThirdParty.Clipper2Lib
       if ((currentY == ae.top.Y) || (ae.top.X == ae.bot.X)) return ae.top.X;
       if (currentY == ae.bot.Y) return ae.bot.X;
 
-      // use MidpointRounding.ToEven in order to explicitly match the nearbyint behaviour on the C++ side
-      return ae.bot.X + (long) Math.Round(ae.dx * (currentY - ae.bot.Y), MidpointRounding.ToEven);
+      // Math.Round(double) rounds ties to even, as required for the sweep.
+      return ae.bot.X + (long) Math.Round(ae.dx * (currentY - ae.bot.Y));
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -813,7 +813,12 @@ namespace DCFApixels.WhimTex.ThirdParty.Clipper2Lib
 
       _scanlineList.EnsureCapacity(_minimaList.Count);
       for (int i = _minimaList.Count - 1; i >= 0; i--)
-        _scanlineList.Add(_minimaList[i].vertex.pt.Y);
+      {
+        long y = _minimaList[i].vertex.pt.Y;
+        // Minima at a shared height retain their original order in _minimaList.
+        if (i == _minimaList.Count - 1 || y != _minimaList[i + 1].vertex.pt.Y)
+          _scanlineList.Add(y);
+      }
 
       _currentBotY = 0;
       _currentLocMin = 0;
@@ -825,8 +830,14 @@ namespace DCFApixels.WhimTex.ThirdParty.Clipper2Lib
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private void InsertScanline(long y)
     {
-      // Compare scanline coordinates directly in the per-vertex search.
-      int lo = 0, hi = _scanlineList.Count;
+      // Raster edges frequently end at the next scanline already in the queue.
+      int lo = 0, hi = _scanlineList.Count - 1;
+      if (hi < 0 || y > _scanlineList[hi])
+      {
+        _scanlineList.Add(y);
+        return;
+      }
+      if (y == _scanlineList[hi]) return;
       while (lo < hi)
       {
         int mid = lo + ((hi - lo) >> 1);
@@ -849,9 +860,7 @@ namespace DCFApixels.WhimTex.ThirdParty.Clipper2Lib
       }
 
       y = _scanlineList[cnt];
-      _scanlineList.RemoveAt(cnt--);
-      while (cnt >= 0 && y == _scanlineList[cnt])
-        _scanlineList.RemoveAt(cnt--);
+      _scanlineList.RemoveAt(cnt);
       return true;
     }
 
@@ -1887,15 +1896,21 @@ namespace DCFApixels.WhimTex.ThirdParty.Clipper2Lib
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private bool UpdateXAndCheckOrder(long topY)
+    private bool UpdateXAndCheckOrder(long topY, out Active? firstTop)
     {
       // Only a strict inversion generates intersections in the stable merge.
       // Keep computing X for every edge even after finding the first one.
       long previous = long.MinValue;
       bool ordered = true;
+      firstTop = null;
       for (Active? ae = _actives; ae != null; ae = ae.nextInAEL)
       {
-        ae.curX = TopX(ae, topY);
+        if (ae.top.Y == topY)
+        {
+          firstTop ??= ae;
+          ae.curX = ae.top.X;
+        }
+        else ae.curX = TopX(ae, topY);
         ordered &= previous <= ae.curX;
         previous = ae.curX;
       }
@@ -1922,13 +1937,16 @@ namespace DCFApixels.WhimTex.ThirdParty.Clipper2Lib
         _currentBotY = y; // bottom of scanbeam
         if (!PopScanline(out y))
           break; // y new top of scanbeam
-        bool intersected = BuildIntersectList(y);
+        bool ordered = UpdateXAndCheckOrder(y, out Active? firstTop);
+        bool intersected = !ordered && BuildIntersectList(y);
         if (intersected)
         {
           ProcessIntersectList();
           DisposeIntersectNodes();
         }
-        DoTopOfScanbeam(y, intersected);
+        // With no inversion the prefix before the first vertex only needed
+        // its X updated. Intersections can reorder edges, so restart at the head.
+        DoTopOfScanbeam(y, intersected, ordered ? firstTop : _actives);
         while (PopHorz(out ae)) DoHorizontal(ae!);
       }
       _scanOutputCount = _outrecList.Count;
@@ -2007,8 +2025,6 @@ namespace DCFApixels.WhimTex.ThirdParty.Clipper2Lib
 
     private bool BuildIntersectList(long topY)
     {
-      if (UpdateXAndCheckOrder(topY)) return false;
-
       _sel = _actives;
       for (Active? ae = _actives; ae != null; ae = ae.nextInAEL)
       {
@@ -2339,10 +2355,9 @@ private void DoHorizontal(Active horz)
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private void DoTopOfScanbeam(long y, bool intersected)
+    private void DoTopOfScanbeam(long y, bool intersected, Active? ae)
     {
       _sel = null; // sel_ is reused to flag horizontals (see PushHorz below)
-      Active? ae = _actives;
       while (ae != null)
       {
         // NB 'ae' will never be horizontal here
@@ -2452,18 +2467,14 @@ private void DoHorizontal(Active horz)
       Point64 pt, bool checkCurrX = false)
     {
       Active? prev = e.prevInAEL;
-      if (prev == null || 
+      if (prev == null || (!checkCurrX && e.curX != prev.curX) ||
         !IsHotEdge(e) || !IsHotEdge(prev) || 
         IsHorizontal(e) || IsHorizontal(prev) ||
         IsOpen(e) || IsOpen(prev)) return;
       if ((pt.Y < e.top.Y + 2 || pt.Y < prev.top.Y + 2) &&  // avoid trivial joins
         ((e.bot.Y > pt.Y) || (prev.bot.Y > pt.Y))) return;  // (#490)
 
-      if (checkCurrX)
-      {
-        if (Clipper.PerpendicDistFromLineSqrd(pt, prev.bot, prev.top) > 0.25) return;
-      }
-      else if (e.curX != prev.curX) return;
+      if (checkCurrX && Clipper.PerpendicDistFromLineSqrd(pt, prev.bot, prev.top) > 0.25) return;
       if (!InternalClipper.IsCollinear(e.top, pt, prev.top)) return;
 
       if (e.outrec!.idx == prev.outrec!.idx)
@@ -2481,18 +2492,14 @@ private void DoHorizontal(Active horz)
       Point64 pt, bool checkCurrX = false)
     {
       Active? next = e.nextInAEL;
-      if (next == null || 
+      if (next == null || (!checkCurrX && e.curX != next.curX) ||
         !IsHotEdge(e) || !IsHotEdge(next) || 
         IsHorizontal(e) || IsHorizontal(next) ||
         IsOpen(e) || IsOpen(next)) return; 
       if ((pt.Y < e.top.Y + 2 || pt.Y < next.top.Y + 2) &&  // avoid trivial joins
         ((e.bot.Y > pt.Y) || (next.bot.Y > pt.Y)))  return; // (#490)
 
-      if (checkCurrX)
-      {
-        if (Clipper.PerpendicDistFromLineSqrd(pt, next.bot, next.top) > 0.25) return;
-      }
-      else if (e.curX != next.curX) return;
+      if (checkCurrX && Clipper.PerpendicDistFromLineSqrd(pt, next.bot, next.top) > 0.25) return;
       if (!InternalClipper.IsCollinear(e.top, pt, next.top)) return;
 
       if (e.outrec!.idx == next.outrec!.idx)

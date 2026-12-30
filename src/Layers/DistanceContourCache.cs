@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using Unity.Collections;
 using Unity.Mathematics;
+using UnityEngine;
 
 namespace DCFApixels.WhimTex
 {
@@ -16,29 +18,59 @@ namespace DCFApixels.WhimTex
             internal Normalization beforeFit, afterFit;
             int2 dirty;
             internal bool[] active;
-            internal int first, end;
+            internal int first, end, reusedLinks;
+            internal List<ContourStrip> strips;
+            internal bool stripsDisabled;
             List<List<float2>> traced;
             int suffix;
 
             internal void Begin(int2 rows)
             {
                 dirty = rows;
-                Bytes = reusedPaths = reusedFits = reusedTrees = reusedBands = reusedRings = 0;
+                Bytes = reusedLinks = reusedPaths = reusedFits = reusedTrees = reusedBands = reusedRings = 0;
             }
 
-            // Include the bilinear orientation probes. Stop only on rows that
-            // contained no crossing cells and cannot have changed this frame.
+            // Include the bilinear orientation probes. Expand to a cached cut,
+            // or to empty rows when reusing only whole rings.
             internal void MapRows(int bottom, int height, int expanded, bool repeat)
             {
                 first = 0; end = expanded - 1;
-                if (repeat || end > 131072) { active = null; traced = null; return; }
+                if (repeat || end > 131072) { active = null; traced = null; strips = null; return; }
                 active ??= new bool[end];
                 Bytes += active.Length + 64;
-                if (traced == null) return;
+                if (traced == null && strips == null) return;
                 if (dirty.x > 0) first = math.max(0, dirty.x - bottom - 2);
                 if (dirty.y < height - 1) end = math.min(end, dirty.y - bottom + 2);
+                if (strips != null)
+                {
+                    foreach (var strip in strips)
+                    {
+                        if (strip.first <= first && first < strip.end) first = strip.first;
+                        if (strip.end >= end) { end = strip.end; break; }
+                    }
+                    return;
+                }
                 while (first > 0 && active[first - 1]) first--;
                 while (end < active.Length && active[end]) end++;
+            }
+
+            // A failed cut costs a second extraction. Remember the rejection for
+            // this source cache. ForgetField resets it along with the geometry.
+            internal void DisableStrips()
+            {
+                strips = null;
+                stripsDisabled = true;
+            }
+
+            internal bool LongRun()
+            {
+                int run = 0;
+                foreach (bool occupied in active)
+                {
+                    run = occupied ? run + 1 : 0;
+                    if (run >= 128) return true;
+                }
+                return false;
             }
 
             internal int Prefix(List<List<float2>> paths)
@@ -61,6 +93,7 @@ namespace DCFApixels.WhimTex
 
             internal void FinishTrace(List<List<float2>> paths, bool simple)
             {
+                if (strips != null) { traced = null; return; }
                 if (traced != null)
                     for (int i = suffix; i < traced.Count; i++) paths.Add(traced[i]);
                 traced = null;
@@ -231,6 +264,218 @@ namespace DCFApixels.WhimTex
                     }
                 }
             }
+        }
+
+        // Each strip owns the links emitted by [first, end) cell rows. A crossing on
+        // the common boundary occurs in both neighbours, but belongs to the lower
+        // row index for traversal order. No references to the trace buffer survive.
+        internal sealed class ContourStrip
+        {
+            internal sealed class Arc
+            {
+                internal List<float2> points;
+                internal long rank;
+                internal int pivot;
+                internal bool reverse;
+            }
+
+            internal readonly List<Arc> arcs = new List<Arc>();
+            internal readonly List<(long rank, List<float2> points)> rings = new List<(long, List<float2>)>();
+            internal int first, end, links, bytes = 256;
+        }
+
+        static bool TryTraceStrips(ContourCache cache, TraceBuffer trace, int[] offsets, List<List<float2>> output,
+            NativeArray<Color32> input, int width, int height, int channel)
+        {
+            const int maxLinks = 160000;
+            var strips = cache.strips;
+            if (trace.count > maxLinks || trace.links.Count > maxLinks) return false;
+            if (strips == null)
+            {
+                // Do not cut through a pixel exactly on the threshold. A contact
+                // there can join several links, including links from the next row.
+                var blocked = new bool[height];
+                for (int i = 0; i < trace.count; i++)
+                {
+                    ref var v = ref trace.vertices[i];
+                    if (v.second < 0 || v.branch != null) return false;
+                    if (math.all(v.point == math.floor(v.point))) blocked[(int)v.point.y] = true;
+                }
+                strips = new List<ContourStrip>();
+                for (int first = 0; first < height - 1;)
+                {
+                    int end = math.min(first + 48, height - 1);
+                    while (end < height - 1 && blocked[end]) end++;
+                    strips.Add(new ContourStrip { first = first, end = end });
+                    first = end;
+                }
+            }
+
+            else
+            {
+                // An isolated threshold sample has no link and would be invisible
+                // to the arc walk. Preserve it via the ordinary point-feature path.
+                for (int i = 0; i < trace.count; i++)
+                    if (trace.vertices[i].first < 0) return false;
+            }
+
+            int kept = 0, bytes = 128 + strips.Capacity * 8;
+            var seen = new bool[trace.links.Count];
+            for (int i = 0; i < strips.Count; i++)
+            {
+                var strip = strips[i];
+                if (cache.strips != null && (strip.end <= cache.first || strip.first >= cache.end))
+                    kept += strip.links;
+                else
+                {
+                    if (cache.strips != null)
+                        strip = strips[i] = new ContourStrip { first = strip.first, end = strip.end };
+                    int begin = offsets[math.clamp(strip.first, cache.first, cache.end)];
+                    int end = offsets[math.clamp(strip.end, cache.first, cache.end)];
+                    if (!CutStrip(strip, trace, seen, begin, end, input, width, height, channel)) return false;
+                }
+                bytes += strip.bytes;
+                if (bytes > 8 * 1024 * 1024 || kept + trace.links.Count > maxLinks) return false;
+            }
+            if (!StitchStrips(strips, output, input, width, height, channel)) return false;
+            cache.reusedLinks = kept;
+            if (cache.Reserve(bytes)) cache.strips = strips;
+            else cache.DisableStrips();
+            return true;
+        }
+
+        static bool CutStrip(ContourStrip strip, TraceBuffer trace, bool[] seen, int begin, int end,
+            NativeArray<Color32> input, int width, int height, int channel)
+        {
+            strip.links = end - begin;
+            var vertices = trace.vertices;
+            bool Outside(int link) => link < begin || link >= end;
+            bool Terminal(int v) => Outside(vertices[v].first) || Outside(vertices[v].second);
+
+            // Start at an endpoint for open arcs, then collect the closed rings.
+            for (int pass = 0; pass < 2; pass++)
+            for (int start = begin; start < end; start++)
+            {
+                if (seen[start]) continue;
+                var edge = trace.links[start];
+                int origin = edge.a;
+                if (pass == 0 && !Terminal(origin))
+                {
+                    origin = edge.b;
+                    if (!Terminal(origin)) continue;
+                }
+                int pivot = -1, best = int.MaxValue, at = origin, link = start;
+                bool reverse = false;
+                var points = new List<float2>();
+                while (true)
+                {
+                    ref var v = ref vertices[at];
+                    bool seam = v.point.y == strip.first || v.point.y == strip.end;
+                    if (v.branch != null || seam != Terminal(at)) return false;
+                    if (seam && (v.point.x == math.floor(v.point.x) || v.point.y == 0 || v.point.y == height - 1)) return false;
+                    if (at < best && v.point.y != strip.first)
+                    {
+                        best = at;
+                        pivot = points.Count;
+                        reverse = link != v.first;
+                    }
+                    points.Add(v.point);
+                    if (Outside(link)) break;
+                    if (seen[link]) return false;
+                    seen[link] = true;
+                    var step = trace.links[link];
+                    at = step.a == at ? step.b : step.a;
+                    if (at == origin) break;
+                    ref var next = ref vertices[at];
+                    link = next.first == link ? next.second : next.first;
+                }
+                if ((at == origin) != (pass == 1)) return false;
+                long rank = pivot < 0 ? long.MaxValue : ((long)strip.first << 32) + best;
+                if (pass == 0)
+                    strip.arcs.Add(new ContourStrip.Arc { points = points, rank = rank, pivot = pivot, reverse = reverse });
+                else
+                {
+                    if (!OrderRing(points, pivot, reverse, input, width, height, channel)) return false;
+                    strip.rings.Add((rank, points));
+                }
+                strip.bytes += 192 + points.Capacity * 8;
+            }
+            return true;
+        }
+
+        static bool StitchStrips(List<ContourStrip> strips, List<List<float2>> output,
+            NativeArray<Color32> input, int width, int height, int channel)
+        {
+            var rings = new List<(long rank, List<float2> points)>();
+            var arcs = new List<ContourStrip.Arc>();
+            foreach (var strip in strips) { rings.AddRange(strip.rings); arcs.AddRange(strip.arcs); }
+
+            // Two endpoints per arc, even for its first point and odd for its last.
+            // Each exact crossing must have one partner and no other incident arc.
+            var next = new int[arcs.Count * 2];
+            var ends = new Dictionary<int2, int>(arcs.Count);
+            for (int side = 0; side < next.Length; side++)
+            {
+                var points = arcs[side / 2].points;
+                int2 key = math.asint(points[(side & 1) == 0 ? 0 : points.Count - 1]);
+                if (!ends.TryGetValue(key, out int mate)) { ends.Add(key, side); continue; }
+                if (mate < 0) return false;
+                next[side] = mate;
+                next[mate] = side;
+                ends[key] = -1;
+            }
+            if (ends.Count != arcs.Count) return false;
+            var used = new bool[arcs.Count];
+            for (int i = 0; i < arcs.Count; i++)
+            {
+                if (used[i]) continue;
+                int side = i * 2, pivot = -1;
+                bool reverse = false;
+                long rank = long.MaxValue;
+                var points = new List<float2>();
+                do
+                {
+                    int index = side / 2;
+                    if (used[index]) return false;
+                    used[index] = true;
+                    var arc = arcs[index];
+                    bool back = (side & 1) != 0;
+                    int last = arc.points.Count - 1;
+                    if (arc.rank < rank)
+                    {
+                        rank = arc.rank;
+                        pivot = points.Count + (back ? last - arc.pivot : arc.pivot);
+                        reverse = arc.reverse ^ back;
+                    }
+                    // The next arc contributes the shared endpoint.
+                    if (back)
+                        for (int k = last; k > 0; k--) points.Add(arc.points[k]);
+                    else { points.AddRange(arc.points); points.RemoveAt(points.Count - 1); }
+                    side = next[side ^ 1];
+                } while (side != 2 * i);
+                if (!OrderRing(points, pivot, reverse, input, width, height, channel)) return false;
+                rings.Add((rank, points));
+            }
+            rings.Sort((a, b) => a.rank.CompareTo(b.rank));
+            foreach (var ring in rings) output.Add(ring.points);
+            return true;
+        }
+
+        // Recover the full walk's starting vertex and outgoing link before the
+        // orientation probe. Even a cyclic shift can change fitting and coloring.
+        static bool OrderRing(List<float2> points, int pivot, bool reverse,
+            NativeArray<Color32> input, int width, int height, int channel)
+        {
+            if (points.Count < 3 || pivot < 0) return false;
+            if (pivot > 0 && pivot < points.Count)
+            {
+                points.Reverse(0, pivot);
+                points.Reverse(pivot, points.Count - pivot);
+                points.Reverse();
+            }
+            if (reverse) points.Reverse(1, points.Count - 1);
+            Orient(points, input, width, height, channel);
+            return math.abs(SignedArea(points)) > 1e-8f;
         }
 
         static void SaveTrees(ContourCache cache, List<(List<float2> points, bool closed)> contours, int offset,

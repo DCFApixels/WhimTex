@@ -531,12 +531,20 @@ namespace DCFApixels.WhimTex.ThirdParty.Clipper2Lib
               (double) (pt2.Y - pt1.Y) * (pt3.X - pt2.X));
     }
 
+    // Deltas of adjacent raster vertices normally fit in 32 bits. Both
+    // products then fit in signed long, even when the coordinates do not.
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static bool SmallDeltas(long a, long b, long c, long d) =>
+      a == unchecked((int)a) && b == unchecked((int)b) &&
+      c == unchecked((int)c) && d == unchecked((int)d);
+
     public static int CrossProductSign(Point64 pt1, Point64 pt2, Point64 pt3)
     {
       long a = pt2.X - pt1.X;
       long b = pt3.Y - pt2.Y;
       long c = pt2.Y - pt1.Y;
       long d = pt3.X - pt2.X;
+      if (SmallDeltas(a, b, c, d)) return (a * b).CompareTo(c * d);
       UInt128Struct ab = MultiplyUInt64((ulong) Math.Abs(a), (ulong) Math.Abs(b));
       UInt128Struct cd = MultiplyUInt64((ulong) Math.Abs(c), (ulong) Math.Abs(d));
       int signAB = TriSign(a) * TriSign(b);
@@ -605,6 +613,7 @@ namespace DCFApixels.WhimTex.ThirdParty.Clipper2Lib
     // returns true if (and only if) a * b == c * d
     internal static bool ProductsAreEqual(long a, long b, long c, long d)
     {
+      if (SmallDeltas(a, b, c, d)) return a * b == c * d;
       // nb: unsigned values will be needed for CalcOverflowCarry()
       ulong absA = (ulong) Math.Abs(a);
       ulong absB = (ulong) Math.Abs(b);

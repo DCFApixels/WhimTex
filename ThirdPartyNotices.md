@@ -287,8 +287,12 @@ annotations are explicitly enabled in `PooledList.cs` for the Unity compilation 
 An internal capacity counter limits retention of clipping buffers between calls.
 The SDF contour cache can inspect sorted minima, omit independent scan bands,
 track the originating minimum of each output and detect paths appended after the sweep.
-The sweep uses a direct integer search for scanline insertion. When active edges
-remain ordered, it reuses their projected positions and skips the auxiliary sort.
+The sweep queues distinct scanline heights with an integer search. When active edges
+remain ordered, it reuses their projected positions, skips the auxiliary sort and
+starts vertex processing at the first edge ending on the new scanline. Join checks
+reject mismatched projected positions early when exact equality is required.
+For signed 32-bit deltas, orientation and collinearity compare exact 64-bit
+products directly. Larger deltas retain the original wide product comparisons.
 Scaled PointD coordinates use the fractional remainder for midpoint rounding
 through ±2⁵² and retain the original rounding routine outside that range.
 Clipping operations and predicates are unchanged. Copyright headers are retained.

@@ -142,38 +142,46 @@ namespace DCFApixels.WhimTex
         }
 
         struct Link { public int a, b; }
-        // Nearly every contour vertex has two links. Keep those inline instead
-        // of allocating a List and backing array for every threshold crossing.
-        struct VertexLinks
-        {
-            int first, second, count;
-            List<int> extra;
-            public int Count => count;
-            public int First => first;
-            public int Other(int incoming) => first == incoming ? second : first;
-            public void Add(int link)
-            {
-                if (count == 0) first = link;
-                else if (count == 1) second = link;
-                else { extra ??= new List<int>(2); extra.Add(link); }
-                count++;
-            }
-            public void Clear() { count = 0; extra?.Clear(); }
-            public Enumerator GetEnumerator() => new Enumerator(this);
-            public struct Enumerator
-            {
-                readonly VertexLinks links;
-                int index;
-                internal Enumerator(VertexLinks links) { this.links = links; index = -1; }
-                public bool MoveNext() => ++index < links.count;
-                public int Current => index == 0 ? links.first : index == 1 ? links.second : links.extra[index - 2];
-            }
-        }
-        sealed class Vertex
+        // Keep the two ordinary links inline. Only threshold contacts need a
+        // longer list, and splitting replaces them with degree-one/two vertices.
+        struct Vertex
         {
             public float2 point;
-            public VertexLinks links;
+            public int first, second;
+            public List<int> branch;
+
+            public void Add(int link)
+            {
+                if (first < 0) first = link;
+                else if (second < 0) second = link;
+                else (branch ??= new List<int>(4) { first, second }).Add(link);
+            }
         }
+
+        // Only the trace owns these buffers. No entry escapes into the cached contours.
+        sealed class TraceBuffer
+        {
+            public Vertex[] vertices = new Vertex[256];
+            public readonly List<Link> links = new List<Link>();
+            public int count;
+
+            public void AddVertex(Vertex vertex)
+            {
+                if (count == vertices.Length) Array.Resize(ref vertices, count * 2);
+                vertices[count++] = vertex;
+            }
+
+            public void Release()
+            {
+                const int limit = 65536;
+                if (vertices.Length > limit || links.Capacity > limit) return;
+                count = 0;
+                links.Clear();
+                System.Threading.Interlocked.CompareExchange(ref spareTrace, this, null);
+            }
+        }
+
+        static TraceBuffer spareTrace;
 
         static Geometry BuildGeometry(NativeArray<Color32> input, int width, int height, byte threshold, int channel,
             DistanceMetric metric, float contourMergeDistance, SharpDistanceMode sharpMode, SharpJoinMap joins, ContourCache history)
@@ -185,12 +193,11 @@ namespace DCFApixels.WhimTex
             using var timing = DistanceFieldTiming.Measure("geometry.total");
             var contours = new List<List<float2>>();
             int reusedLinks = history?.Prefix(contours) ?? 0;
-            List<Vertex> vertices;
-            List<Link> links;
-            using (DistanceFieldTiming.Measure("contour.extract"))
+            var trace = System.Threading.Interlocked.Exchange(ref spareTrace, null) ?? new TraceBuffer();
+            var links = trace.links;
+            void ReadRows(int start, int end, int[] offsets)
             {
-                vertices = new List<Vertex>();
-                links = new List<Link>();
+                using var extraction = DistanceFieldTiming.Measure("contour.extract");
                 int[] crossings = new int[4];
                 // Cells arrive in row order. After visiting the top edge of
                 // column x its slot is free for the bottom edge, including at
@@ -201,7 +208,7 @@ namespace DCFApixels.WhimTex
                 int VertexAt(ref (int row, int id) edge, int row, float2 point)
                 {
                     if (edge.row == row + 1) return edge.id;
-                    int id = vertices.Count;
+                    int id = trace.count;
                     // Horizontal and vertical crossings can coincide exactly at a
                     // threshold pixel. All incident edges must share that vertex.
                     if (point.x == math.floor(point.x) && point.y == math.floor(point.y))
@@ -211,20 +218,20 @@ namespace DCFApixels.WhimTex
                         if (centers.TryGetValue(key, out int existing)) id = existing;
                         else centers.Add(key, id);
                     }
-                    if (id == vertices.Count) vertices.Add(new Vertex { point = point });
+                    if (id == trace.count) trace.AddVertex(new Vertex { point = point, first = -1, second = -1 });
                     edge = (row + 1, id);
                     return id;
                 }
                 void AddLink(int a, int b)
                 {
+                    var vertices = trace.vertices;
                     if (a == b || math.lengthsq(vertices[a].point - vertices[b].point) < 1e-12f) return;
                     int id = links.Count;
                     links.Add(new Link { a = a, b = b });
-                    vertices[a].links.Add(id); vertices[b].links.Add(id);
+                    vertices[a].Add(id); vertices[b].Add(id);
                 }
                 int rowsPerBatch = math.max(1, DistanceContourCells.CellsPerBatch / math.max(1, width - 1));
-                int end = history?.end ?? height - 1;
-                for (int firstRow = history?.first ?? 0; firstRow < end; firstRow += rowsPerBatch)
+                for (int firstRow = start; firstRow < end; firstRow += rowsPerBatch)
                 {
                     int rowCount = math.min(rowsPerBatch, end - firstRow);
                     using var cells = DistanceContourCells.Extract(input, width, height, threshold, channel, firstRow, rowCount);
@@ -255,7 +262,38 @@ namespace DCFApixels.WhimTex
                             if (links.Count + reusedLinks > 2000000)
                                 throw new InvalidOperationException("Distance contour exceeds two million segments. Reduce source detail or resolution.");
                         }
+                        if (offsets != null) offsets[firstRow + row + 1] = links.Count;
                         reader.EndForEachIndex();
+                    }
+                }
+            }
+
+            // The ordinary prefix path already saved any unchanged whole rings.
+            // Only switch to strips when all links are available in this walk.
+            bool candidate = adaptiveSharp && height >= 256 && history?.active != null &&
+                !history.stripsDisabled && reusedLinks == 0;
+            var offsets = candidate ? new int[height] : null;
+            ReadRows(history?.first ?? 0, history?.end ?? height - 1, offsets);
+            if (candidate && (history.strips != null || (links.Count >= 6000 && history.LongRun())))
+            {
+                bool stitched;
+                using (DistanceFieldTiming.Measure("contour.traceFit"))
+                    stitched = TryTraceStrips(history, trace, offsets, contours, input, width, height, channel);
+                if (stitched)
+                {
+                    // All rings are complete. Leave no links for the ordinary walk.
+                    trace.count = 0;
+                    links.Clear();
+                }
+                else
+                {
+                    bool needsFullTrace = history.strips != null && (history.first != 0 || history.end != height - 1);
+                    history.DisableStrips();
+                    if (needsFullTrace)
+                    {
+                        trace.count = 0;
+                        links.Clear();
+                        ReadRows(0, height - 1, null);
                     }
                 }
             }
@@ -274,22 +312,32 @@ namespace DCFApixels.WhimTex
             {
                 // With degree two everywhere, each component is one cycle. Its
                 // first visited link also marks the entire vertex as processed.
-                bool cycles = vertices.TrueForAll(vertex => vertex.links.Count == 2);
+                bool cycles = true;
+                for (int i = 0; i < trace.count; i++)
+                {
+                    ref var vertex = ref trace.vertices[i];
+                    if (vertex.second >= 0 && vertex.branch == null) continue;
+                    cycles = false;
+                    break;
+                }
                 if (!cycles)
                 {
-                    SplitTouchingBranches(vertices, links, input, width, height, threshold, channel);
-                    foreach (var vertex in vertices)
-                        if (vertex.links.Count == 0)
+                    SplitTouchingBranches(trace, input, width, height, threshold, channel);
+                    foreach (var vertex in trace.vertices.AsSpan(0, trace.count))
+                        if (vertex.first < 0)
                             features.Add(new Feature { a = vertex.point, b = vertex.point, vertex = 4, color = 7 });
                 }
+                var vertices = trace.vertices;
                 var visited = new bool[links.Count];
                 for (int pass = cycles ? 1 : 0; pass < 2; pass++)
-                for (int v = 0; v < vertices.Count; v++)
+                for (int v = 0; v < trace.count; v++)
                 {
-                    if (cycles ? visited[vertices[v].links.First] : pass == 0 && vertices[v].links.Count != 1) continue;
-                    foreach (int firstLink in vertices[v].links)
+                    ref var vertex = ref vertices[v];
+                    if (cycles ? visited[vertex.first] : pass == 0 && vertex.second >= 0) continue;
+                    for (int slot = 0; slot < 2; slot++)
                     {
-                        if (visited[firstLink]) continue;
+                        int firstLink = slot == 0 ? vertex.first : vertex.second;
+                        if (firstLink < 0 || visited[firstLink]) continue;
                         var path = new List<float2>();
                         int current = v, linkId = firstLink;
                         bool closed = false;
@@ -301,14 +349,9 @@ namespace DCFApixels.WhimTex
                             current = link.a == current ? link.b : link.a;
                             if (current == v) { closed = true; break; }
                             path.Add(vertices[current].point);
-                            if (cycles)
-                            {
-                                linkId = vertices[current].links.Other(linkId);
-                                continue;
-                            }
-                            linkId = -1;
-                            foreach (int candidate in vertices[current].links)
-                                if (!visited[candidate]) { linkId = candidate; break; }
+                            // After splitting, the incoming link leaves at most one choice.
+                            ref var next = ref vertices[current];
+                            linkId = next.first == linkId ? next.second : next.first;
                             if (linkId < 0) break;
                         }
                         if (path.Count < 2) continue;
@@ -323,6 +366,7 @@ namespace DCFApixels.WhimTex
                         }
                     }
                 }
+                trace.Release();
                 // Closed-loop coverage alone cannot explain an open foreground that
                 // crosses the canvas edge. Keep the raw geometry in that case.
                 history?.FinishTrace(contours, cycles && paths.Count == 0);
@@ -675,17 +719,17 @@ namespace DCFApixels.WhimTex
             return result;
         }
 
-        static void SplitTouchingBranches(List<Vertex> vertices, List<Link> links,
+        static void SplitTouchingBranches(TraceBuffer trace,
             NativeArray<Color32> input, int width, int height, byte threshold, int channel)
         {
-            for (int v = 0; v < vertices.Count; v++)
+            var links = trace.links;
+            for (int v = 0; v < trace.count; v++)
             {
-                Vertex vertex = vertices[v];
-                if (vertex.links.Count <= 2) continue;
+                var ordered = trace.vertices[v].branch;
+                if (ordered == null) continue;
+                Vertex vertex = trace.vertices[v];
                 int Other(int link) => links[link].a == v ? links[link].b : links[link].a;
-                float2 Direction(int link) => math.normalizesafe(vertices[Other(link)].point - vertex.point);
-                var ordered = new List<int>(vertex.links.Count);
-                foreach (int link in vertex.links) ordered.Add(link);
+                float2 Direction(int link) => math.normalizesafe(trace.vertices[Other(link)].point - vertex.point);
                 ordered.Sort((a, b) => math.atan2(Direction(a).y, Direction(a).x).CompareTo(math.atan2(Direction(b).y, Direction(b).x)));
                 var used = new bool[ordered.Count];
                 var pairs = new List<int2>();
@@ -727,12 +771,12 @@ namespace DCFApixels.WhimTex
                 }
                 // Ambiguous/unpaired branches stay open rather than joining unrelated islands.
                 for (int k = 0; k < ordered.Count; k++) if (!used[k]) pairs.Add(new int2(ordered[k], -1));
-                vertex.links.Clear();
                 for (int k = 0; k < pairs.Count; k++)
                 {
-                    int id = k == 0 ? v : vertices.Count;
-                    Vertex target = k == 0 ? vertex : new Vertex { point = vertex.point };
-                    if (k != 0) vertices.Add(target);
+                    int id = k == 0 ? v : trace.count;
+                    var split = new Vertex { point = vertex.point, first = pairs[k].x, second = pairs[k].y };
+                    if (k == 0) trace.vertices[v] = split;
+                    else trace.AddVertex(split);
                     for (int c = 0; c < 2; c++)
                     {
                         int linkId = pairs[k][c];
@@ -740,7 +784,6 @@ namespace DCFApixels.WhimTex
                         Link link = links[linkId];
                         if (link.a == v) link.a = id; else link.b = id;
                         links[linkId] = link;
-                        target.links.Add(linkId);
                     }
                 }
             }
@@ -1628,6 +1671,8 @@ namespace DCFApixels.WhimTex
             using var points = new NativeArray<EdgePoint>(pointCount, Allocator.TempJob, NativeArrayOptions.UninitializedMemory);
             using (DistanceFieldTiming.Measure("contour.prepareEdges"))
             {
+                using var corners = new NativeHashSet<uint2>(reliable.Count, Allocator.TempJob);
+                foreach (var key in reliable) corners.Add(SpatialKey((uint2)key));
                 var packed = points.AsSpan();
                 var ranges = paths.AsSpan();
                 if (offset != 0) ranges[0] = new EdgeRange { featureCount = isolated.Count };
@@ -1637,18 +1682,10 @@ namespace DCFApixels.WhimTex
                     var (path, closed) = contours[i];
                     bool fitted = i >= firstFitted;
                     ranges[i + offset] = new EdgeRange { start = start, count = path.Count, closed = closed, fitted = fitted };
-                    if (fitted && reliable.Count == 0)
-                    {
-                        foreach (var p in path) packed[start++] = new EdgePoint { p = p };
-                    }
-                    else
-                    {
-                        foreach (var p in path)
-                            packed[start++] = new EdgePoint { p = p, supported = !fitted || reliable.Contains(CornerKey(p)) };
-                    }
+                    foreach (var p in path) packed[start++] = new EdgePoint { p = p };
                 }
                 if (contours.Count > 0)
-                    new PrepareEdgesJob { points = points, paths = paths, unrestricted = unrestricted, multi = multi }
+                    new PrepareEdgesJob { points = points, paths = paths, corners = corners, unrestricted = unrestricted, multi = multi }
                         .Schedule(paths.Length, 8).Complete();
             }
 
@@ -1759,10 +1796,19 @@ namespace DCFApixels.WhimTex
             return lengthSquared > math.FLT_MIN_NORMAL ? d * math.rsqrt(lengthSquared) : default;
         }
 
+        // Grid-aligned coordinates share low bits. Both operations are bijections,
+        // so mixing them for the native hash buckets preserves exact equality.
+        static uint2 SpatialKey(uint2 bits)
+        {
+            uint2 key = bits * 0x9E3779B9u;
+            return key ^ (key >> 16);
+        }
+
         [BurstCompile(FloatMode = FloatMode.Strict)]
         struct PrepareEdgesJob : IJobParallelFor
         {
             public NativeArray<EdgeRange> paths;
+            [ReadOnly] public NativeHashSet<uint2> corners;
             // Each path owns its vertices, including the wrap from last to first.
             [NativeDisableParallelForRestriction] public NativeArray<EdgePoint> points;
             public bool unrestricted, multi;
@@ -1789,6 +1835,7 @@ namespace DCFApixels.WhimTex
                 for (int i = 0; i < n; i++)
                 {
                     var p = points[first + i];
+                    p.supported = !path.fitted || corners.Contains(SpatialKey((uint2)CornerKey(p.p)));
                     float2 incoming = points[first + (i + n - 1) % n].direction;
                     if (!unrestricted)
                         p.supported = p.supported && !path.unresolved &&

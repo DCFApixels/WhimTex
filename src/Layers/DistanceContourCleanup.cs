@@ -236,13 +236,11 @@ namespace DCFApixels.WhimTex
                             if (math.all(ring[i] == ring[j])) return true;
                     return false;
                 }
-                // Pixel-aligned floats share low bits. Mix the high bits into
-                // the bucket index bijectively, preserving exact equality.
                 using var seen = new NativeHashSet<uint2>(ring.Length, Allocator.Temp);
                 for (int i = 0; i < ring.Length; i++)
                 {
-                    uint2 key = math.asuint(math.select(ring[i], float2.zero, ring[i] == 0)) * 0x9E3779B9u;
-                    if (!seen.Add(key ^ (key >> 16))) return true;
+                    uint2 bits = math.asuint(math.select(ring[i], float2.zero, ring[i] == 0));
+                    if (!seen.Add(SpatialKey(bits))) return true;
                 }
                 return false;
             }

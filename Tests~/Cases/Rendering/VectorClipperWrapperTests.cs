@@ -96,6 +96,21 @@ public static class VectorClipperWrapperTests
             new Point64(x + 4, x + 4), new Point64(x, x + 4) };
         t.Equal("0,0;4,0;4,4;0,4;|4,4;8,4;8,8;4,8;", Canonical(Resolve(new Paths64 { Square(0), Square(4) })),
             "A shared extremum preserves both paths and their orientation");
+        // Equal scan heights, a new level to the right of two active edges,
+        // and right angles whose determinant can reach 2^64.
+        foreach (long size in new[] { 8L, int.MaxValue, 1L << 31, 1L << 32 })
+        {
+            Path64 Box(long x, long y) => new Path64 { new Point64(x, y), new Point64(x + size, y),
+                new Point64(x + size, y + size), new Point64(x, y + size) };
+            var boxes = new Paths64 { Box(0, 0), Box(2 * size, size / 2), Box(4 * size, size / 2) };
+            var engine = new Clipper64 { PreserveCollinear = false };
+            engine.AddSubject(boxes);
+            var output = new Paths64();
+            t.True(engine.Execute(ClipType.Union, FillRule.NonZero, output), "Independent boxes " + size);
+            t.Equal(Canonical(boxes), Canonical(output), "Preserve all four corners at scale " + size);
+            t.Equal(1, InternalClipper.CrossProductSign(boxes[0][0], boxes[0][1], boxes[0][2]), "Positive turn " + size);
+            t.Equal(-1, InternalClipper.CrossProductSign(boxes[0][2], boxes[0][1], boxes[0][0]), "Negative turn " + size);
+        }
         var touching = Resolve(Fixture(0), Fixture(1), ClipType.Union, FillRule.EvenOdd);
         t.True(Canonical(touching) != Canonical(Reference(new[] { touching }, new[] { VectorFillRule.NonZero })),
             "Retained counterexample: Clipper output cannot be assumed stable under another union");

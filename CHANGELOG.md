@@ -1348,10 +1348,13 @@ All notable changes to WhimTex are documented in this file.
   containment using one index of original and replacement edges. Checks for point contacts,
   narrow gaps and holes still finish in the same frame. Unrestricted Sharp AA
   skips duplicate joins on fitted closed contours. Tracing reuses
-  grid crossings across rows and walks unbranched loops directly. Both modes
-  skip lookups when no corners are confirmed and build the top-level search
-  tree in Burst. They reuse one set of Clipper buffers between calculations
-  and discard oversized buffers. MTSDF colors edges directly in the prepared
+  grid crossings across rows, keeps vertices and links in bounded reusable
+  buffers and walks unbranched loops directly. Both modes check corner
+  support during edge preparation in Burst and build the top-level search
+  tree in Burst. Contour merging visits each scan height once, skips
+  redundant edge updates on ordered spans and uses faster exact comparisons
+  for small coordinate differences. Both modes reuse Clipper buffers between
+  calculations and discard oversized buffers. MTSDF colors edges directly in the prepared
   contour buffers with Burst, including long contours that change on every stroke.
   On drawings with many separate shapes, MTSDF and unrestricted Sharp AA
   narrow the search to nearby contours for each block of pixels.
@@ -1362,7 +1365,7 @@ All notable changes to WhimTex are documented in this file.
   to nearby edges. Edits that leave the selected source channel unchanged
   can reuse the cached field. During local edits, Sharp AA and MTSDF reuse
   unchanged contour runs, fitted corners, rounded joins and large local
-  search trees. They rebuild small trees in Burst to save memory on dense
+  search trees. Both modes rebuild small trees in Burst to save memory on dense
   patterns. MTSDF keeps small trees when they also save edge coloring work.
   Before and after corner fitting, both modes reuse the combined
   boundary and topology checks for unchanged groups separated by empty
@@ -1375,6 +1378,12 @@ All notable changes to WhimTex are documented in this file.
   edges no longer force repeated scans of long contours. Joining or splitting
   shapes updates the affected groups and distances in the same frame, including
   on a zoomed-out canvas.
+
+- Sharp AA and MTSDF can now reuse sections of long, continuous contours
+  while painting. Each stroke retraces only the affected horizontal strips.
+  If the sections cannot be joined unambiguously, the layer retraces the
+  full contour in the same frame and skips further attempts to cache strips
+  until its distance field cache resets.
 
 - Round AA combines pending brush dabs into one update per canvas frame.
   With a direct Drawing input, SDF and Outline can update just the affected
